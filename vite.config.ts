@@ -3,7 +3,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
-import { handleChatRequest, type ChatEnv } from './server/openai-chat'
 import { proxyBackend, type BackendEnv } from './server/backend-proxy'
 import { reviewCopyPlugin } from './server/review-copy.ts'
 import { localAssetsPlugin } from './server/local-assets.ts'
@@ -13,13 +12,12 @@ import { loginStillPreload } from './server/login-still-preload.ts'
 import { siteVerification } from './server/site-verification.ts'
 
 /** Local API gateway. Production uses api/router.ts on Vercel or server/worker.ts on Cloudflare. */
-function chatApi(env: ChatEnv & BackendEnv): Plugin {
+function backendApi(env: BackendEnv): Plugin {
   async function middleware(req: IncomingMessage, res: ServerResponse, next: () => void) {
-    const backend = req.url?.startsWith('/api/backend/')
-    if (!backend && req.url?.split('?')[0] !== '/api/chat') return next()
+    if (!req.url?.startsWith('/api/backend/')) return next()
     const chunks: Buffer[] = []
     for await (const chunk of req) chunks.push(chunk as Buffer)
-    const response = await (backend ? proxyBackend : handleChatRequest)(
+    const response = await proxyBackend(
       new Request(new URL(req.url!, `http://${req.headers.host ?? 'localhost'}`), {
         method: req.method,
         headers: Object.fromEntries(Object.entries(req.headers).filter((entry): entry is [string, string] => typeof entry[1] === 'string')),
@@ -47,7 +45,7 @@ function chatApi(env: ChatEnv & BackendEnv): Plugin {
     res.end()
   }
   return {
-    name: 'capsule-chat-api',
+    name: 'capsule-backend-api',
     configureServer: (server) => { server.middlewares.use(middleware) },
     configurePreviewServer: (server) => { server.middlewares.use(middleware) },
   }
@@ -71,10 +69,10 @@ function invitePreview(env: BackendEnv): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-  // Empty prefix loads OPENAI_* from .env.local without exposing it to client code (only VITE_* is exposed).
+  // Empty prefix also loads server-only values (BACKEND_API_ORIGIN) from .env.local; only VITE_* reaches client code.
   const env = loadEnv(mode, process.cwd(), '')
   return {
-    plugins: [react(), tailwindcss(), loginStillPreload(), siteVerification(env), reviewCopyPlugin(), localAssetsPlugin(), remoteVisionModelsPlugin(), chatApi({ OPENAI_API_KEY: env.OPENAI_API_KEY, OPENAI_MODEL: env.OPENAI_MODEL, BACKEND_API_ORIGIN: env.BACKEND_API_ORIGIN }), invitePreview({ BACKEND_API_ORIGIN: env.BACKEND_API_ORIGIN })],
+    plugins: [react(), tailwindcss(), loginStillPreload(), siteVerification(env), reviewCopyPlugin(), localAssetsPlugin(), remoteVisionModelsPlugin(), backendApi({ BACKEND_API_ORIGIN: env.BACKEND_API_ORIGIN }), invitePreview({ BACKEND_API_ORIGIN: env.BACKEND_API_ORIGIN })],
     server: { port: 3000, strictPort: true, headers: { 'Referrer-Policy': 'no-referrer' } },
     preview: { port: 3000, strictPort: true, headers: { 'Referrer-Policy': 'no-referrer' } },
     worker: { format: 'es' },
