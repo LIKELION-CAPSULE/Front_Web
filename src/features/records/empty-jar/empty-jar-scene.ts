@@ -1,10 +1,11 @@
 import {
-  AdditiveBlending, Color, Group, LatheGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene,
+  Color, Group, LatheGeometry, Mesh, PerspectiveCamera, PlaneGeometry, Scene,
   SRGBColorSpace, NoToneMapping, Vector2, WebGLRenderer,
 } from 'three'
 import {
   BRAND_CAPSULE_COLORS, createCapsuleFigure, forAlphaCanvas, fresnelGlassMaterial, radialGlowTexture,
 } from '../../../shared/three/capsule-model.ts'
+import { additiveGlowMaterial } from '../../../shared/three/glow-material.ts'
 
 /**
  * WebGL scene of the empty records page (「아직 함께한 기록이 없어요」): the bottom of an empty glass jar — the same
@@ -89,14 +90,14 @@ export function createEmptyJarScene(options: EmptyJarSceneOptions): EmptyJarScen
 
   const poolTexture = radialGlowTexture([[0, 'rgba(255,255,255,0.85)'], [0.35, 'rgba(255,255,255,0.28)'], [1, 'rgba(255,255,255,0)']])
   const flat = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
-  const poolMaterial = new MeshBasicMaterial({ map: poolTexture, color: glow, blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 })
+  const poolMaterial = additiveGlowMaterial({ map: poolTexture, color: glow, opacity: 0.5 })
   const pool = new Mesh(flat, poolMaterial)
   pool.position.y = 0.012
   pool.scale.set(1.9, 1, 1.9)
   pool.renderOrder = 1
   scene.add(pool)
   // Outside the jar: a wide, faint glow on the floor it stands on.
-  const floorMaterial = new MeshBasicMaterial({ map: poolTexture, color: glow, blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.22 })
+  const floorMaterial = additiveGlowMaterial({ map: poolTexture, color: glow, opacity: 0.22 })
   const floor = new Mesh(flat, floorMaterial)
   floor.position.y = -0.01
   floor.scale.set(5.4, 1, 2.8)

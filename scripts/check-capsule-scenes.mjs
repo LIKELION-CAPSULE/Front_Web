@@ -84,7 +84,9 @@ async function change(page, selector, waitMs) {
 const STILL = 0.25
 const ART = '.invite-art'
 /** Draw calls of the dome without capsules. */
-const DOME_CALLS = 50 // Includes the ten shared additive light cards inside the wells.
+// Includes the ten shared additive light cards inside the wells. The two double-sided floor light cards draw once each
+// (a ShaderMaterial is single-pass; a transparent double-sided MeshBasicMaterial took a back and a front pass).
+const DOME_CALLS = 48
 const INVITE = (scenario) => `/credits/invite?__review=${scenario}`
 
 // ── Invite dome ──

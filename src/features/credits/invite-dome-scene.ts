@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide,
+  AmbientLight, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide,
   ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
   NoToneMapping, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, Shape, SphereGeometry,
   SRGBColorSpace, TorusGeometry, Vector2, WebGLRenderer,
@@ -9,6 +9,7 @@ import {
   capsuleGeometry, capsuleStudioEnvironment, createCapsuleFigure, forAlphaCanvas,
   fresnelGlassMaterial, radialGlowTexture, type CapsuleFigure,
 } from '../../shared/three/capsule-model.ts'
+import { additiveGlowMaterial } from '../../shared/three/glow-material.ts'
 
 /**
  * Real-time 친구 초대 capsule dome (the hero art of /credits/invite), rebuilt in code from its front reference
@@ -198,7 +199,7 @@ export function createInviteDomeScene(options: InviteDomeSceneOptions): InviteDo
   icon.position.z = 0.07
   const emblemGlow = new Mesh(
     keep(new PlaneGeometry(2.4, 2.4)),
-    own(new MeshBasicMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0.7)'], [0.45, 'rgba(255,255,255,0.18)'], [1, 'rgba(255,255,255,0)']])), color: VIOLET, blending: AdditiveBlending, transparent: true, depthWrite: false })),
+    own(additiveGlowMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0.7)'], [0.45, 'rgba(255,255,255,0.18)'], [1, 'rgba(255,255,255,0)']])), color: VIOLET })),
   )
   emblemGlow.position.z = 0.14
   emblem.add(emblemGlow, emblemRing, emblemDisc, icon)
@@ -212,20 +213,20 @@ export function createInviteDomeScene(options: InviteDomeSceneOptions): InviteDo
   // ── Floor: a violet ring of light around the base and a soft pool ──
   const floorPool = new Mesh(
     keep(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)),
-    own(new MeshBasicMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0.4)'], [0.55, 'rgba(255,255,255,0.14)'], [1, 'rgba(255,255,255,0)']])), color: VIOLET, blending: AdditiveBlending, transparent: true, depthWrite: false })),
+    own(additiveGlowMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0.4)'], [0.55, 'rgba(255,255,255,0.14)'], [1, 'rgba(255,255,255,0)']])), color: VIOLET })),
   )
   floorPool.scale.set(10, 1, 10)
   floorPool.position.y = 0.005
   floorPool.renderOrder = 1
   const floorRing = new Mesh(
     keep(new PlaneGeometry(9.2, 9.2).rotateX(-Math.PI / 2)),
-    own(new MeshBasicMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0)'], [0.78, 'rgba(255,255,255,0)'], [0.81, 'rgba(255,255,255,0.35)'], [0.835, 'rgba(255,255,255,1)'], [0.855, 'rgba(255,255,255,0.35)'], [0.91, 'rgba(255,255,255,0)'], [1, 'rgba(255,255,255,0)']])), color: '#D2C2FF', blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide })),
+    own(additiveGlowMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0)'], [0.78, 'rgba(255,255,255,0)'], [0.81, 'rgba(255,255,255,0.35)'], [0.835, 'rgba(255,255,255,1)'], [0.855, 'rgba(255,255,255,0.35)'], [0.91, 'rgba(255,255,255,0)'], [1, 'rgba(255,255,255,0)']])), color: '#D2C2FF', side: DoubleSide })),
   )
   floorRing.position.y = 0.01
   floorRing.renderOrder = 2
   const floorHalo = new Mesh(
     keep(new PlaneGeometry(10, 10).rotateX(-Math.PI / 2)),
-    own(new MeshBasicMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0)'], [0.62, 'rgba(255,255,255,0)'], [0.76, 'rgba(255,255,255,0.65)'], [0.85, 'rgba(255,255,255,0.2)'], [1, 'rgba(255,255,255,0)']])), color: VIOLET, opacity: 0.9, blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide })),
+    own(additiveGlowMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0)'], [0.62, 'rgba(255,255,255,0)'], [0.76, 'rgba(255,255,255,0.65)'], [0.85, 'rgba(255,255,255,0.2)'], [1, 'rgba(255,255,255,0)']])), color: VIOLET, opacity: 0.9, side: DoubleSide })),
   )
   floorHalo.position.y = 0.008
   floorHalo.renderOrder = 1
@@ -241,7 +242,7 @@ export function createInviteDomeScene(options: InviteDomeSceneOptions): InviteDo
   const wellMaterial = own(new MeshStandardMaterial({ color: '#302344', emissive: '#5A368D', emissiveIntensity: 0.28, metalness: 0.2, roughness: 0.2 }))
   // A shared soft light card per well approximates bloom without a full-screen post-process.
   const wellGlowGeometry = keep(new PlaneGeometry(1.25, 2.05))
-  const wellGlowMaterial = own(new MeshBasicMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0.32)'], [0.52, 'rgba(255,255,255,0.14)'], [1, 'rgba(255,255,255,0)']])), color: '#A77AFF', blending: AdditiveBlending, transparent: true, depthWrite: false }))
+  const wellGlowMaterial = own(additiveGlowMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0.32)'], [0.52, 'rgba(255,255,255,0.14)'], [1, 'rgba(255,255,255,0)']])), color: '#A77AFF' }))
   const slots: { x: number; y: number }[] = []
   for (const y of DOME_SLOTS.rowY) {
     for (let column = 0; column < DOME_SLOTS.columns; column++) {
@@ -260,14 +261,14 @@ export function createInviteDomeScene(options: InviteDomeSceneOptions): InviteDo
   // The violet glow inside the dome, behind and below the wells.
   const innerGlow = new Mesh(
     keep(new PlaneGeometry(1, 1)),
-    own(new MeshBasicMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0.55)'], [0.5, 'rgba(255,255,255,0.16)'], [1, 'rgba(255,255,255,0)']])), color: VIOLET, blending: AdditiveBlending, transparent: true, depthWrite: false })),
+    own(additiveGlowMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0.55)'], [0.5, 'rgba(255,255,255,0.16)'], [1, 'rgba(255,255,255,0)']])), color: VIOLET })),
   )
   innerGlow.scale.set(6.4, 4.6, 1)
   innerGlow.position.set(0, 2.9, -0.6)
   innerGlow.renderOrder = 2
   const domeFloorGlow = new Mesh(
     keep(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)),
-    own(new MeshBasicMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0.5)'], [0.6, 'rgba(255,255,255,0.16)'], [1, 'rgba(255,255,255,0)']])), color: '#8E66FF', blending: AdditiveBlending, transparent: true, depthWrite: false })),
+    own(additiveGlowMaterial({ map: own2Texture(radialGlowTexture([[0, 'rgba(255,255,255,0.5)'], [0.6, 'rgba(255,255,255,0.16)'], [1, 'rgba(255,255,255,0)']])), color: '#8E66FF' })),
   )
   domeFloorGlow.scale.set(6.2, 1, 6.2)
   domeFloorGlow.position.y = BASE_TOP + 0.03
