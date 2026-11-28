@@ -25,3 +25,11 @@
   .not-found-page { padding: 48px 20px; }
   .not-found-page__actions { flex-direction: column; align-items: stretch; width: 100%; }
 }
+
+/* Shown by a detail page (없는 메이트 · 연결 기록) inside DetailLayout: the same screen as an unknown address, so
+   without the layout's footer. */
+.detail-shell:has(> .not-found-page) > .app-footer { display: none; }
+
+/* The scene's still image covers a stage twice the box's width (not-found-scene.css): undo the app's base
+   `img { max-width: 100% }` (Tailwind preflight), which squeezed it into the box and moved the capsule aside. */
+.not-found-page .nf-still { max-width: none; }

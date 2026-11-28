@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { ButtonLink } from '@/shared/ui/Button'
+import { NOT_FOUND_TITLE } from '@/app/page-title'
 import { useBackend } from '@/features/backend/backend-context'
 import { useDemo } from '@/features/demo/demo-context'
 import NotFoundScene from '@/features/not-found/NotFoundScene'
@@ -12,8 +14,9 @@ const LANDING_URL = 'https://landing.capsule.ai.kr'
 const STILL = { src: still1x, srcSet: `${still1x} 1760w, ${still2x} 3520w` }
 
 /**
- * Any address the app does not have (the `*` route), signed in or not: the same screen as the landing's 404, without
- * the site header. Signed in, one way back (홈으로); signed out, 로그인 and 서비스 소개. Until the session is known the
+ * Any address the app does not have (the `*` route, signed in or not), and a mate or connection record this account
+ * does not have (MateDetailPage, ConnectionPage, ConnectionRecordPage; signed out, those still go to the login): the
+ * same screen as the landing's 404, without the site header or footer. Signed in, one way back (홈으로); signed out, 로그인 and 서비스 소개. Until the session is known the
  * buttons' row keeps its height and stays empty, so nothing jumps or offers the wrong way.
  * The page is not indexed: vercel.json sends `X-Robots-Tag: noindex` for every path but the public ones.
  */
@@ -21,6 +24,8 @@ export default function NotFoundPage() {
   const backend = useBackend()
   const { state } = useDemo()
   const known = backend.status !== 'loading'
+  // A missing mate or record keeps its address, whose own title (「메이트」 · 「연결 기록」) would be wrong here.
+  useEffect(() => { document.title = NOT_FOUND_TITLE }, [])
   return (
     <main id="main-content" tabIndex={-1} className="not-found-page focus:outline-none">
       <NotFoundScene canAnimate={notFoundSceneCanAnimate} still={STILL} />

@@ -21,6 +21,7 @@ import { worldOpenedAt, worldStageUpLine } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { Button, ButtonLink } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
+import NotFoundPage from '@/pages/NotFoundPage'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
 import '@/features/mates/connections.css'
@@ -36,7 +37,7 @@ export default function ConnectionRecordPage() {
   const bare = entrance === 'hangup'
   const backend = useBackend()
   const { state } = useDemo()
-  const { record, error, retry, redirectTo } = useServerReport(connectionId)
+  const { record, error, retry, redirectTo, missing } = useServerReport(connectionId)
   const [modelAttempt, setModelAttempt] = useState(0)
   // Dev server only: force the level-up card (true) or the regular card (false) instead of what the record says.
   const [devLevelUp, setDevLevelUp] = useState<boolean | null>(null)
@@ -73,6 +74,8 @@ export default function ConnectionRecordPage() {
       />
     )
   }
+  // No such record for this account (the server's 404): the same 404 screen as an unknown address.
+  if (missing) return <NotFoundPage />
 
   const header = bare ? null : (
     <SiteHeader

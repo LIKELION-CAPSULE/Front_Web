@@ -33,7 +33,7 @@ import { AnimatedClock } from '@/shared/ui/AnimatedClock'
 import { clock } from '@/shared/lib/format'
 import { ApiError } from '@/shared/api/client'
 import { CREDIT_PRICING } from '@/features/credits/credit-utils'
-import { NotFoundRedirect } from '@/features/not-found/NotFoundRedirect'
+import NotFoundPage from './NotFoundPage'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
 import '@/features/mates/connections.css'
@@ -642,7 +642,7 @@ export default function ConnectionPage() {
       void document.documentElement.requestFullscreen?.().catch(() => {})
     }
   }
-  if (!mate) return <NotFoundRedirect />
+  if (!mate) return <NotFoundPage />
   if (!shown) {
     const heroSrc = mateHeroPortrait(mate.id, mate.image)
     return (

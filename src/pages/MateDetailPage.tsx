@@ -15,7 +15,7 @@ import { Button, ButtonLink } from '@/shared/ui/Button'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { MatePreview } from '@/features/mates/components/MatePreview'
 import { VoiceSampleButton } from '@/features/mates/components/VoiceSampleButton'
-import { NotFoundRedirect } from '@/features/not-found/NotFoundRedirect'
+import NotFoundPage from './NotFoundPage'
 import capsuleOpen from '@/assets/capsule/capsule-open.webp'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
@@ -56,7 +56,7 @@ export default function MateDetailPage() {
     }
   }, [id, key, attempt, loadMateDetail])
 
-  if (!mate) return <NotFoundRedirect />
+  if (!mate) return <NotFoundPage />
 
   const introduction = detail?.introduction ?? mate.introduction
   const description = detail?.description ?? mate.description

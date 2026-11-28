@@ -18,6 +18,9 @@ const titles: Record<string, string> = {
   '/login/kakao-terms': '약관 동의',
 }
 
+/** The 404 screen's title: unknown addresses here, and the pages that show the 404 screen set it themselves (NotFoundPage). */
+export const NOT_FOUND_TITLE = 'CAPSULE · 페이지를 찾을 수 없어요'
+
 /** The mate id of a page titled by the mate's name: 메이트 상세 (/mates/:id) and 연결 (/connect/:id). */
 export function titledMateId(pathname: string) {
   const match = /^\/(mates|connect)\/([^/]+)\/?$/.exec(pathname)
@@ -40,6 +43,7 @@ export function pageTitle(pathname: string, mateName?: string) {
         ? '연결 기록'
         : pathname.startsWith('/characters/')
           ? '내 메이트'
-          : '페이지를 찾을 수 없어요'
-  return `CAPSULE · ${titles[pathname] ?? fallback}`
+          : null
+  const title = titles[pathname] ?? fallback
+  return title ? `CAPSULE · ${title}` : NOT_FOUND_TITLE
 }
