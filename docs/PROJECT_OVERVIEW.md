@@ -10,7 +10,7 @@ CAPSULE은 AI 캐릭터와 함께 공부하며 웹캠에서 관측한 상태에 
 
 | 위치 | 역할 | 현재 데이터·외부 연결 |
 |---|---|---|
-| `Front_Web/` | 로그인·온보딩·룸·공부·리포트·캡슐 카드 | React Context/reducer + localStorage. 선택형 LLM 채팅만 자체 `/api/chat` 서버에 연결 |
+| `Front_Web/` | 로그인·온보딩·룸·공부·리포트·캡슐 카드 | React Context/reducer + localStorage. 자체 `/api/chat` LLM 경로는 2026-11-29 삭제 |
 | `Landing_Page/` | 소개·스터디룸 투표·이메일 사전예약·후속 설문 | 브라우저 → Supabase REST, 행동 분석 → Mixpanel |
 | 루트의 `.blend`·`.glb`, `macbook_web_ready_notes/` | 랜딩 MacBook 연출의 제작 원본·관련 자료 | 앱 런타임과 별도. 실제 랜딩 모델 참조는 `Landing_Page/src/components/macbook/`에서 관리 |
 | 외부 Railway 백엔드 | 계정·약관·프로필·일정·세션·캐릭터 반응·정산 API | 현재 `Front_Web`에서 호출하지 않음. [전체 API 정리](BACKEND_API.md) 참고 |
@@ -24,8 +24,6 @@ flowchart LR
   Front[Front_Web] --> Demo[DemoProvider: 로컬 상태·기록]
   Demo --> Storage[localStorage]
   Front --> Media[MediaProvider: 웹캠·로컬 추론]
-  Front --> Chat[자체 POST /api/chat]
-  Chat --> LLM[OpenAI]
   Front -. 연동 예정 .-> Backend[Railway: 계정·세션·반응·리포트]
 ```
 
@@ -65,7 +63,7 @@ flowchart LR
 | `features/characters/` | 인물 이미지·공부 레벨·호감도 표시·콘텐츠 해금 표현 |
 | `features/schedule/` | 모든 캐릭터가 공유하는 일정·달력·편집 |
 | `src/shared/ui/`, `src/shared/lib/` | 공통 UI와 날짜·숫자·접근성 도구 |
-| [server/openai-chat.ts](../server/openai-chat.ts), [server/worker.ts](../server/worker.ts) | 자체 LLM 프록시, 배포 시 정적 파일 제공 |
+| [server/worker.ts](../server/worker.ts) | Cloudflare 배포 시 `/api/backend/*` 프록시와 정적 파일 제공 |
 
 ### 상태와 시간
 
@@ -83,7 +81,7 @@ flowchart LR
 
 ### 채팅과 인증의 현재 구현
 
-llm-chat.ts (2026-11-25 정리에서 삭제)는 `POST /api/chat`으로 `{ userName, room, character, phase, elapsedMinutes, goalMinutes, history, text }`를 보내고 `{ reply }`를 받는다. 서버는 입력 최대 500자·최근 이력 12건을 처리한다. Railway의 세션 메시지 API는 최대 300자이며 응답 구조도 달라 URL 교체만으로 연결되지 않는다.
+llm-chat.ts (2026-11-25 정리에서 삭제)와 서버 `/api/chat`(2026-11-29, 익명 호출로 서버 OpenAI 키가 쓰이던 문제로 삭제)은 예전에 `POST /api/chat`으로 `{ userName, room, character, phase, elapsedMinutes, goalMinutes, history, text }`를 보내고 `{ reply }`를 받았다. 서버는 입력 최대 500자·최근 이력 12건을 처리했다. Railway의 세션 메시지 API는 최대 300자이며 응답 구조도 달라 URL 교체만으로 연결되지 않는다.
 
 이메일 인증은 [EmailVerificationForm.tsx](../src/features/auth/components/EmailVerificationForm.tsx)의 명시적인 화면 확인용 흐름이다. [PasswordRecoveryForm.tsx](../src/features/auth/components/PasswordRecoveryForm.tsx)는 API 미연결 안내를 표시한다. 실제 메일 발송·가입·로그인·카카오 OAuth·토큰 갱신은 별도 연결이 필요하다.
 
@@ -105,7 +103,7 @@ Front_Web은 React 19·TypeScript·Vite·React Router·Tailwind v4, GSAP·Motion
 |---|---|---|
 | 설치·로컬 | Node `^22.13.0` 또는 `>=24`, `npm ci`, `npm run dev` | 별도 디렉터리에서 `npm ci`, `npm run dev` |
 | 검사 | `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, `npm run tokens:check` | `npm run lint`, `npm run build` |
-| 설정 | `.env.example`의 서버용 `OPENAI_API_KEY`, 선택 `OPENAI_MODEL` | `.env.example`의 공개 Supabase·Mixpanel 설정 |
+| 설정 | `.env.example`의 `VITE_DATA_SOURCE`·`BACKEND_API_ORIGIN`·카카오 설정 | `.env.example`의 공개 Supabase·Mixpanel 설정 |
 | 배포 설정 | [wrangler.jsonc](../wrangler.jsonc): Cloudflare Worker + `dist`, `/api/*` 우선 처리 | [vercel.json](../../Landing_Page/vercel.json): SPA rewrite |
 
 두 앱은 별도 터미널에서 실행한다. 기본 포트가 겹치면 Vite 출력 주소를 확인한다. 실제 `.env.local`의 키 값은 이 문서에 복사하지 않았다.

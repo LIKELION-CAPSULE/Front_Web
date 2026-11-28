@@ -48,6 +48,19 @@ test('Vercel preserves nested API paths, queries, JSON and same-origin refresh c
   assert.doesNotMatch(cookie, /Domain=/i)
 })
 
+test('Vercel: the retired /api/chat is a 404 for anonymous callers and never reaches OpenAI', async t => {
+  const previous = env.OPENAI_API_KEY
+  env.OPENAI_API_KEY = 'test-key'
+  t.after(() => { if (previous === undefined) delete env.OPENAI_API_KEY; else env.OPENAI_API_KEY = previous })
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => Response.json({}))
+  for (const init of [{ method: 'POST' }, { method: 'POST', body: '{"text":"hi"}', headers: { 'content-type': 'application/json' } }, { method: 'GET' }]) {
+    const response = await gateway.fetch(new Request(origin + '/api/chat', init))
+    assert.equal(response.status, 404)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+  }
+  assert.equal(fetchMock.mock.callCount(), 0)
+})
+
 test('Vercel SPA fallback includes app deep links and excludes every API route', () => {
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
   const routes = config.rewrites.filter((rule: { destination: string }) => rule.destination === '/index.html')
