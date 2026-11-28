@@ -32,7 +32,7 @@ import { Icon } from '@/shared/ui/Icon'
 import { AnimatedClock } from '@/shared/ui/AnimatedClock'
 import { clock } from '@/shared/lib/format'
 import { ApiError } from '@/shared/api/client'
-import { CREDIT_PRICING } from '@/features/credits/credit-utils'
+import { CREDIT_PRICING, callCreditsShort } from '@/features/credits/credit-utils'
 import NotFoundPage from './NotFoundPage'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
@@ -707,13 +707,11 @@ export default function ConnectionPage() {
   const isAdvanced = backend.connectionMode === 'advanced'
   const canSwitchMode = !finishing
   const credits = creditDisplay.value
-  const creditInsufficient = Boolean(
-    backend.wallet &&
-    backend.betaSettings &&
-    (backend.betaSettings.voice ? CREDIT_PRICING.voice : 0) +
-      (isAdvanced ? CREDIT_PRICING.advanced : 0) >
-      backend.wallet.attendance + backend.wallet.invitation,
-  )
+  const creditInsufficient = callCreditsShort({
+    voiceOn,
+    advanced: isAdvanced,
+    balance: backend.wallet ? backend.wallet.attendance + backend.wallet.invitation : null,
+  })
   const floatingErrors = [sync.error, devices.camera.error, pip.error].filter(Boolean)
   // Her reply came as text because the credits ran short for 메이트 음성: over the composer, or among the stage's
   // notices while the chat is closed (the voice is used most with the chat closed).
