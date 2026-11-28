@@ -35,7 +35,6 @@ export function MateMenu({
   const [error, setError] = useState<{ tone: 'error' | 'warning'; text: string } | null>(null)
   const pending = useRef(false)
   const mounted = useRef(false)
-  const wasConfirmOpen = useRef(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -46,12 +45,6 @@ export function MateMenu({
       mounted.current = false
     }
   }, [])
-  useEffect(() => {
-    // Dialog closes in a layout effect. Restore focus after that commit so the
-    // trigger is no longer inert, including when React defers an async result.
-    if (!confirm && wasConfirmOpen.current) trigger.current?.focus({ preventScroll: true })
-    wasConfirmOpen.current = confirm
-  }, [confirm])
   useEffect(() => {
     if (!menuOpen) return
     menu.current?.querySelector<HTMLButtonElement>('button')?.focus()
@@ -163,6 +156,8 @@ export function MateMenu({
         dismissible={!busy}
         // 「취소」 is the way back (Esc and the backdrop do the same), so no X in the header (2026-11-26).
         showCloseButton={false}
+        // Opened from a menu item that is gone by then: focus returns to the menu button.
+        returnFocus={trigger}
         className="mate-reset-dialog"
       >
         <dl className="mate-reset-scope">

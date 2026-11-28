@@ -101,7 +101,7 @@ export default function LoginPage() {
     [],
   )
   useEffect(() => {
-    document.title = `CAPSULE · ${verifying ? '이메일 인증' : view === 'login' ? '로그인' : view === 'signup' ? '회원가입' : view === 'forgot-password' ? '비밀번호 찾기' : view === 'waitlist' ? '출시 알림' : '나만의 메이트가 기다리고 있어요'}`
+    document.title = `CAPSULE · ${verifying ? '이메일 인증' : view === 'login' ? '로그인' : view === 'signup' ? '회원가입' : view === 'forgot-password' ? '비밀번호 찾기' : view === 'waitlist' ? '출시 알림' : '나만의 AI 메이트'}`
     panel.current
       ?.querySelector<HTMLElement>(verifying ? 'input[autocomplete="one-time-code"]' : 'h1')
       ?.focus({ preventScroll: true })

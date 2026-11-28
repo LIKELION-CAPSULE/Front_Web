@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useBackend } from '@/features/backend/backend-context'
 import { getCreditTransactions, getCredits, getMyReferral } from '@/features/backend/server-api'
-import { noteServerCredits } from '@/features/backend/server-credits'
-import { cachedServerData, storeServerData } from '@/features/backend/server-data-cache'
+import { serverCreditsWriter } from '@/features/backend/server-credits'
+import { cachedServerData, serverDataWriter } from '@/features/backend/server-data-cache'
 import { api } from '@/shared/api/client'
 import type { CreditTransactionFilter } from '@/shared/api/types'
 import { appendCreditPage, creditPage, creditSummary, referralView, type CreditEntry, type CreditSummary, type ReferralView } from './credits-data'
@@ -40,12 +40,14 @@ export function useCreditSummary() {
   useEffect(() => {
     if (!ready) return
     let alive = true
+    const noteCredits = serverCreditsWriter()
+    const store = serverDataWriter(String(userId), cache)
     getCredits(api)
       .then(dto => {
         if (!alive) return
-        noteServerCredits(dto, userId)
+        noteCredits(dto, userId)
         const data = creditSummary(dto)
-        storeServerData(String(userId), cache, data)
+        store(data)
         setResult({ key, value: { status: 'ready', data } })
       })
       .catch(error => { if (alive) setResult({ key, value: { status: 'error', error: message(error, '크레딧 정보를 불러오지 못했어요.') } }) })
@@ -68,12 +70,13 @@ export function useCreditActivity(filter: CreditTransactionFilter) {
   useEffect(() => {
     if (!ready) return
     let alive = true
+    const store = serverDataWriter(String(userId), cache)
     getCreditTransactions(api, { filter, size: PAGE_SIZE })
       .then(dto => {
         if (!alive) return
         const page = creditPage(dto)
         // The first page only (「더 보기」 pages are read again on the next visit).
-        if (userId !== undefined) storeServerData(String(userId), cache, page)
+        if (userId !== undefined) store(page)
         setList({ key, entries: page.entries, nextCursor: page.nextCursor, error: null, more: 'idle' })
       })
       .catch(error => { if (alive) setList({ key, entries: [], nextCursor: null, error: message(error, '크레딧 내역을 불러오지 못했어요.'), more: 'idle' }) })
@@ -118,10 +121,12 @@ export function useReferralStatus() {
   useEffect(() => {
     if (!ready) return
     let alive = true
+    const store = serverDataWriter(String(userId), cache)
     getMyReferral(api)
       .then(dto => {
         const data = referralView(dto)
-        storeServerData(String(userId), cache, data)
+        // Kept even when the screen has gone (the next visit shows it), never after a logout.
+        store(data)
         if (alive) setResult({ key, value: { status: 'ready', data } })
       })
       .catch(error => { if (alive) setResult({ key, value: { status: 'error', error: message(error, '초대 정보를 불러오지 못했어요.') } }) })

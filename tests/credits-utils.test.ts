@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { attendanceBarRatio, groupCreditEntriesByDate } from '../src/features/credits/credit-utils.ts'
+import { attendanceBarRatio, callCreditsShort, groupCreditEntriesByDate } from '../src/features/credits/credit-utils.ts'
 import type { BetaCreditEntry } from '../src/features/credits/beta-types.ts'
 
 test('attendanceBarRatio computes and clamps ratio for 0, mid, max, over-max, negative, and non-finite values', () => {
@@ -41,4 +41,16 @@ test('groupCreditEntriesByDate groups consecutive entries by Asia/Seoul date and
   assert.equal(groups[1]?.dateKey, '2026-11-22')
   assert.equal(groups[1]?.dateHeading, '11월 22일')
   assert.deepEqual(groups[1]?.entries.map((e) => e.id), ['3'])
+})
+
+test('callCreditsShort: only what the call really spends can run short (voice actually on, 고급 대화)', () => {
+  // Free basic chat with the mate's voice off: never a warning, even with no credits.
+  assert.equal(callCreditsShort({ voiceOn: false, advanced: false, balance: 0 }), false)
+  assert.equal(callCreditsShort({ voiceOn: true, advanced: false, balance: 19 }), true)
+  assert.equal(callCreditsShort({ voiceOn: true, advanced: false, balance: 20 }), false)
+  assert.equal(callCreditsShort({ voiceOn: false, advanced: true, balance: 29 }), true)
+  assert.equal(callCreditsShort({ voiceOn: true, advanced: true, balance: 49 }), true)
+  assert.equal(callCreditsShort({ voiceOn: true, advanced: true, balance: 50 }), false)
+  // The wallet not read yet: no warning.
+  assert.equal(callCreditsShort({ voiceOn: true, advanced: true, balance: null }), false)
 })

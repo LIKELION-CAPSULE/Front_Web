@@ -32,7 +32,7 @@ import { Icon } from '@/shared/ui/Icon'
 import { AnimatedClock } from '@/shared/ui/AnimatedClock'
 import { clock } from '@/shared/lib/format'
 import { ApiError } from '@/shared/api/client'
-import { CREDIT_PRICING } from '@/features/credits/credit-utils'
+import { CREDIT_PRICING, callCreditsShort } from '@/features/credits/credit-utils'
 import NotFoundPage from './NotFoundPage'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
@@ -59,7 +59,7 @@ import { CallMateTitle } from '@/features/mates/components/CallMateTitle'
 import { callWorld } from '@/features/mates/call-world'
 import { serverItemsFromUnlocked, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
-import { callIntimacy, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
+import { callIntimacy, callIntimacyLabel, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
 import { pickStageLine } from '@/features/mates/call-dialogue'
 import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
@@ -707,13 +707,11 @@ export default function ConnectionPage() {
   const isAdvanced = backend.connectionMode === 'advanced'
   const canSwitchMode = !finishing
   const credits = creditDisplay.value
-  const creditInsufficient = Boolean(
-    backend.wallet &&
-    backend.betaSettings &&
-    (backend.betaSettings.voice ? CREDIT_PRICING.voice : 0) +
-      (isAdvanced ? CREDIT_PRICING.advanced : 0) >
-      backend.wallet.attendance + backend.wallet.invitation,
-  )
+  const creditInsufficient = callCreditsShort({
+    voiceOn,
+    advanced: isAdvanced,
+    balance: backend.wallet ? backend.wallet.attendance + backend.wallet.invitation : null,
+  })
   const floatingErrors = [sync.error, devices.camera.error, pip.error].filter(Boolean)
   // Her reply came as text because the credits ran short for 메이트 음성: over the composer, or among the stage's
   // notices while the chat is closed (the voice is used most with the chat closed).
@@ -857,7 +855,7 @@ export default function ConnectionPage() {
               <span className="connection-affinity-steps" aria-hidden="true">
                 {Array.from({ length: AFFINITY_STAGE_COUNT }, (_, index) => <span key={index} data-on={index < (relation?.stage ?? 0) || undefined} />)}
               </span>
-              <span className="sr-only">친밀도 {relation?.stage ?? 0}단계</span>
+              <span className="sr-only">{callIntimacyLabel(relation)}</span>
             </span>
           )}
           <div className="connection-mode-segment" role="group" aria-label="대화 모드">

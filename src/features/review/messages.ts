@@ -33,7 +33,6 @@ export function messagePreview(entry: ReviewMessageEntry): { id: string; exact: 
   if (entry.file.includes('ConnectionPage')) return { id: 'connection-active', exact: false }
   if (entry.file.includes('HomePage')) {
     const states: Record<string, string> = {
-      '페이지를 찾을 수 없어요': 'not-found', '홈으로 이동했어요. 주소를 다시 확인해 주세요.': 'not-found',
       '앱 연결 실패': 'app-error', '다시 시도': 'app-error',
     }
     return { id: states[entry.text] ?? 'home-first', exact: !!states[entry.text] }
@@ -79,5 +78,5 @@ export const reviewMessageScenarios: { id: string; tone: ReviewMessageTone }[] =
 
 
   { id: 'withdraw', tone: 'warning' }, { id: 'withdraw-conflict', tone: 'error' }, { id: 'withdraw-error', tone: 'error' },
-  { id: 'withdraw-pending', tone: 'loading' }, { id: 'withdraw-done', tone: 'success' }, { id: 'not-found', tone: 'warning' },
+  { id: 'withdraw-pending', tone: 'loading' }, { id: 'withdraw-done', tone: 'success' },
 ]

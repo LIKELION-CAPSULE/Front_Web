@@ -12,7 +12,8 @@
 | `characters/chaerin-call-bg/` | 채린 통화 배경(가로·세로) | 연결 화면, 홈 히어로 |
 | `connection/` | 통화 종료·전화 받기 연출의 수화기 3D 이미지 · [제작 기록](connection/README.md) | `features/mates/hangup-sequence.ts`, `pickup-sequence.ts` |
 | `attendance/` | 홈 출석 위젯 그림 | `features/attendance/` |
-| `public/favicon.svg` | `Landing_Page/public/favicon.svg` 복사 | 파비콘 |
+| `public/favicon.svg` | 로고 v2 심볼 `design/brand/capsule-logo-2026-11-22-v2/capsule-symbol-color.svg` 복사(랜딩 파비콘과 같은 파일) | 파비콘 |
+| `public/favicon.ico`·`apple-touch-icon.png`·`icon-192/512.png`·`icon-maskable-512.png` | `node scripts/build-icons.mjs`가 `favicon.svg`에서 생성(설치된 Chrome 사용, 새 의존성 없음) · 목록은 `public/site.webmanifest` | ICO 대체 파비콘, iOS 홈 화면, 매니페스트 |
 
 `characters/*/expressions/`·`expressions-bust/`는 `scripts/render-chaerin-expressions.mjs`·`render-mate-stills.mjs`가 만든 세트 전체를 둔다. 화면이 지금 쓰는 것은 그중 일부다.
 

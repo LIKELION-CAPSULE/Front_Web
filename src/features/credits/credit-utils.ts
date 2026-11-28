@@ -12,6 +12,16 @@ export const CREDIT_PRICING = {
 } as const
 
 /**
+ * Whether the call screen's 「크레딧이 부족해요」 notice shows: only what this call actually spends can run short — 메이트
+ * 음성 when it is really on (`mateVoiceOn`: the server default alone does not speak) and 고급 대화. The free basic chat
+ * with the voice off never warns.
+ */
+export function callCreditsShort({ voiceOn, advanced, balance }: { voiceOn: boolean; advanced: boolean; balance: number | null }): boolean {
+  if (balance === null || (!voiceOn && !advanced)) return false
+  return (voiceOn ? CREDIT_PRICING.voice : 0) + (advanced ? CREDIT_PRICING.advanced : 0) > balance
+}
+
+/**
  * Returns the remaining attendance credit ratio in [0, 1] against the daily cap (1,500).
  */
 export function attendanceBarRatio(

@@ -99,3 +99,7 @@
   .app-panel-head { padding: 24px 20px 0; }
   .auth-panel-content { padding: 24px; }
 }
+
+/* The app's last-resort error screen (AppErrorBoundary): the shared empty state centred on the canvas. */
+.app-error-screen { display: grid; min-height: 100dvh; place-content: center; justify-items: center; gap: 16px; padding: 32px 24px; background: var(--color-canvas); color: var(--color-ink); }
+.app-error-screen-detail { max-width: min(640px, 100%); margin: 0; overflow-x: auto; color: var(--color-muted); font-size: 12px; white-space: pre-wrap; }

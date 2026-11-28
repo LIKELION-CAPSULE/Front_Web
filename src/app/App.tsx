@@ -5,7 +5,6 @@ import { AppLayout } from '@/app/layouts/AppLayout'
 import { DetailLayout } from '@/app/layouts/DetailLayout'
 import { RequireDemo } from '@/app/layouts/RequireDemo'
 import HomePage from '@/pages/HomePage'
-import NotFoundPage from '@/pages/NotFoundPage'
 import { RouteLoading } from '@/app/components/RouteLoading'
 import { MobileAccessGate } from '@/app/components/MobileAccessGate'
 import { AccountRedirect } from '@/app/components/AccountRedirect'
@@ -22,6 +21,7 @@ const MateDetailPage = lazy(() => import('@/pages/MateDetailPage'))
 const ConnectionPage = lazy(() => import('@/pages/ConnectionPage'))
 const MyMatesPage = lazy(() => import('@/pages/MyMatesPage'))
 const ConnectionRecordPage = lazy(() => import('@/pages/ConnectionRecordPage'))
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 // Only /login uses the wake-up layout; onboarding / password reset have a plain panel shell.
 const LoginLayout = lazy(() => import('@/features/auth/login-variants/LoginVariantLayout'))
 const LoginPage = lazy(() => import('@/pages/LoginPage'))
@@ -122,8 +122,9 @@ export function App() {
             <Route path="capsules/:recordId" element={<BetaLegacyRedirect />} />
             <Route path="characters" element={<BetaLegacyRedirect />} />
             <Route path="characters/:characterId" element={<BetaLegacyRedirect />} />
-            <Route path="*" element={<NotFoundPage />} />
           </Route>
+          {/* Outside RequireDemo: an unknown address shows the 404 screen signed out too, not the login page. */}
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
       {/* Outside the keyed Suspense: the tour stays mounted while the address changes (src/features/tour). */}
