@@ -261,7 +261,7 @@ export const reviewScenarios: ReviewScenario[] = [
   { id: 'notifications', group: '계정·공통', title: '알림 · 목록', path: '/', steps: [{ click: '알림 · 안 읽은 알림', includes: true }], note: '43 · 44: 헤더 종 아이콘 점·목록(제목·본문·상대 시각·안 읽음 표시), 열면 보이는 항목 읽음 처리, 아래로 스크롤하면 이어서 불러옴' },
   { id: 'notifications-empty', group: '계정·공통', title: '알림 · 없음', path: '/', fault: 'notifications-empty', steps: [click('알림')], note: '알림 0개: 점 없음·빈 상태 문구' },
   { id: 'notifications-error', group: '계정·공통', title: '알림 · 불러오기 실패', path: '/', fault: 'notifications-error', steps: [click('알림')], note: '43 실패: 오류 안내·다시 시도' },
-  { id: 'not-found', group: '계정·공통', title: '없는 주소 · 404 화면', path: '/review-not-found', note: '헤더 없이 가운데: 깨진 캡슐 「404」 장면(지금은 랜딩 SVG, 3D로 교체 예정)·「이 페이지를 찾을 수 없어요」·보조 문구·「홈으로」 하나. 탭 제목 「CAPSULE · 페이지를 찾을 수 없어요」' },
+  { id: 'not-found', group: '계정·공통', title: '없는 주소 · 404 화면', path: '/review-not-found', note: '헤더 없이 가운데: 깨진 캡슐 「404」 3D 장면(랜딩과 같음: 두 쪽으로 깨진 캡슐·껍질 파편, 동작 줄이기·저사양·WebGL2 없음은 같은 프레임의 정지 이미지)·「이 페이지를 찾을 수 없어요」·보조 문구·「홈으로」 하나. 탭 제목 「CAPSULE · 페이지를 찾을 수 없어요」' },
   { id: 'not-found-guest', group: '계정·공통', title: '없는 주소 · 404 화면(로그아웃)', path: '/review-not-found', guest: true, note: '로그인으로 보내지 않고 같은 404 화면: 버튼은 「로그인」과 「서비스 소개」(랜딩)' },
   { id: 'mate-not-found', group: '계정·공통', title: '없는 메이트 · 홈 안내', path: '/mates/review-missing', note: '/home에 없는 메이트(/mates/:id·/connect/:id)는 404 화면이 아니라 홈으로 이동·우측 상단 「페이지를 찾을 수 없어요」 알림·한 번만 안내' },
   { id: 'component-showcase', group: '공용 컴포넌트', title: '공용 컴포넌트 · 확인 창·알림', path: '/', showcase: true, note: '실제 공용 Dialog(톤 없음·danger·info·credit·celebrate)와 NotificationStack(성공·안내·주의·오류)을 한 화면에서. 버튼으로 창을 열고, ?dialog=plain|danger|info|credit|celebrate로 처음부터 연 상태로 공유. 2026-11-28 모달 시안(dialog-design-*)·토스트 후보를 대신함' },

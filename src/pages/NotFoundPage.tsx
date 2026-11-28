@@ -1,10 +1,15 @@
 import { ButtonLink } from '@/shared/ui/Button'
 import { useBackend } from '@/features/backend/backend-context'
 import { useDemo } from '@/features/demo/demo-context'
-import { NotFoundScene } from '@/features/not-found/NotFoundScene'
+import NotFoundScene from '@/features/not-found/NotFoundScene'
+import { notFoundSceneCanAnimate } from '@/features/not-found/realtime'
+import still1x from '@/assets/not-found/broken-capsule.webp'
+import still2x from '@/assets/not-found/broken-capsule@2x.webp'
 import '@/features/not-found/not-found-page.css'
 
 const LANDING_URL = 'https://landing.capsule.ai.kr'
+/** The scene's still image (the frame the 3D starts from): before the 3D, and instead of it when it cannot run. */
+const STILL = { src: still1x, srcSet: `${still1x} 1760w, ${still2x} 3520w` }
 
 /**
  * Any address the app does not have (the `*` route), signed in or not: the same screen as the landing's 404, without
@@ -18,7 +23,7 @@ export default function NotFoundPage() {
   const known = backend.status !== 'loading'
   return (
     <main id="main-content" tabIndex={-1} className="not-found-page focus:outline-none">
-      <NotFoundScene />
+      <NotFoundScene canAnimate={notFoundSceneCanAnimate} still={STILL} />
       <div className="not-found-page__copy">
         <p className="sr-only">404 오류</p>
         <h1 className="type-page-title text-ink">이 페이지를 찾을 수 없어요</h1>
