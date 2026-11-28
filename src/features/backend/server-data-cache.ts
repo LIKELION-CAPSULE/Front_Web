@@ -7,6 +7,9 @@
  *   version (a connection that ended bumps it): another key is never shown as this one's.
  * - Only good answers are kept (never errors), for at most `maxAgeMs`, at most `maxEntries` (oldest out first).
  * - `clearServerDataCache()` on logout / account change (DemoProvider `clear`).
+ * - A read keeps its answer through `serverDataWriter()`, taken when it starts: nothing once the cache was cleared
+ *   since (a late answer of the account that left), nor over the answer of a read of the same key started after it.
+ *   Leaving the screen does not cancel it (the next visit shows it).
  * - Reads of the same scope and token (`key#attempt`) in flight at once share one request.
  * Dependency-free so the tests import it directly.
  */
@@ -21,6 +24,11 @@ export const SERVER_DATA_CACHE = {
 type Entry = { data: unknown; at: number }
 const entries = new Map<string, Entry>()
 const inflight = new Map<string, Promise<unknown>>()
+/** Bumped by every clear: writers taken before it are stale. */
+let generation = 0
+/** Start order of reads (`serverDataWriter`), and per entry the start number of the read whose answer it holds. */
+let started = 0
+const written = new Map<string, number>()
 const id = (scope: string | null, key: string) => `${scope ?? ''}\u0000${key}`
 
 /** The kept answer for this scope and key, while it is not too old. */
@@ -35,11 +43,32 @@ export function cachedServerData<T>(scope: string | null, key: string | null, no
   return entry as { data: T; at: number }
 }
 
-export function storeServerData(scope: string | null, key: string, data: unknown, now = Date.now()) {
-  const entryId = id(scope, key)
+function keep(entryId: string, data: unknown, now: number) {
   entries.delete(entryId)
   entries.set(entryId, { data, at: now })
   while (entries.size > SERVER_DATA_CACHE.maxEntries) entries.delete(entries.keys().next().value!)
+}
+
+export function storeServerData(scope: string | null, key: string, data: unknown, now = Date.now()) {
+  const entryId = id(scope, key)
+  written.set(entryId, ++started)
+  keep(entryId, data, now)
+}
+
+/**
+ * For a read about to start: keeps its answer for `scope` and `key` unless the cache was cleared since (logout, another
+ * account) or a read of the same key started later has already kept its own. Returns whether it was kept.
+ */
+export function serverDataWriter(scope: string | null, key: string): (data: unknown, now?: number) => boolean {
+  const since = generation
+  const order = ++started
+  const entryId = id(scope, key)
+  return (data, now = Date.now()) => {
+    if (since !== generation || (written.get(entryId) ?? 0) > order) return false
+    written.set(entryId, order)
+    keep(entryId, data, now)
+    return true
+  }
 }
 
 /** One request for reads of the same scope and token running at once (two screens, StrictMode's second effect). */
@@ -54,6 +83,8 @@ export function sharedServerRead<T>(scope: string | null, token: string, load: (
 
 /** Logout, withdrawal, another account: nothing of the previous one may show. */
 export function clearServerDataCache() {
+  generation++
   entries.clear()
   inflight.clear()
+  written.clear()
 }

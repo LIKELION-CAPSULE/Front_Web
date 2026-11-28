@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cachedServerData, clearServerDataCache, SERVER_DATA_CACHE, sharedServerRead, storeServerData } from '../src/features/backend/server-data-cache.ts'
+import { cachedServerData, clearServerDataCache, SERVER_DATA_CACHE, serverDataWriter, sharedServerRead, storeServerData } from '../src/features/backend/server-data-cache.ts'
 import { isCurrentServerData, resolveServerData } from '../src/features/backend/server-data.ts'
 
 test('server data cache: by account and key, only while fresh enough, never another account or key', () => {
@@ -42,4 +42,44 @@ test('coming back to a key: its kept answer is current at once (no skeleton, not
   // The background read failed: the kept answer stays as this key's.
   const failed = resolveServerData({ key: 'k', token: 'k#0', state: { token: 'k#0', value: { status: 'error', data: null, error: 'x' } }, last: null, scope: '7', cached: { key: 'k', data: 3 } })
   assert.deepEqual([failed.status, failed.data, isCurrentServerData(failed, 'k')], ['error', 3, true])
+})
+
+test('server data cache: a read still running at logout never fills the cache again when it lands', async () => {
+  clearServerDataCache()
+  let finish!: (value: { capsules: number }) => void
+  const store = serverDataWriter('7', '7:0:mates')
+  const read = sharedServerRead('7', '7:0:mates#0', () => new Promise<{ capsules: number }>(resolve => { finish = resolve }))
+    .then(data => store(data, 1000))
+  // Logout (DemoProvider clear) while the request is on its way; the same account signs in again (home version 0 again).
+  clearServerDataCache()
+  finish({ capsules: 4 })
+  assert.equal(await read, false)
+  // Before the fix the old answer was back as fresh data, and within 15 s the new visit would not even read again.
+  assert.equal(cachedServerData('7', '7:0:mates', 1000), null)
+})
+
+test('server data cache: an older read of a key finishing after a newer one does not overwrite it', () => {
+  clearServerDataCache()
+  const older = serverDataWriter('7', '7:0:records')
+  const newer = serverDataWriter('7', '7:0:records')
+  assert.equal(newer({ rows: 'new' }, 1000), true)
+  assert.equal(older({ rows: 'old' }, 1001), false)
+  assert.deepEqual(cachedServerData('7', '7:0:records', 1002)?.data, { rows: 'new' })
+  // Another key (or account) is not held back by it.
+  assert.equal(serverDataWriter('8', '8:0:records')({ rows: 'b' }, 1000), true)
+  clearServerDataCache()
+})
+
+test('server data cache: the older read still fills it when the newer one has not answered (or failed), and leaving the screen keeps it', () => {
+  clearServerDataCache()
+  const older = serverDataWriter('7', '7:0:capsules')
+  serverDataWriter('7', '7:0:capsules') // started, never answers
+  assert.equal(older({ capsules: 2 }, 1000), true)
+  assert.deepEqual(cachedServerData('7', '7:0:capsules', 1000)?.data, { capsules: 2 })
+  // A later direct write wins over a read started before it.
+  const before = serverDataWriter('7', '7:0:capsules')
+  storeServerData('7', '7:0:capsules', { capsules: 3 }, 1001)
+  assert.equal(before({ capsules: 1 }, 1002), false)
+  assert.deepEqual(cachedServerData('7', '7:0:capsules', 1002)?.data, { capsules: 3 })
+  clearServerDataCache()
 })
