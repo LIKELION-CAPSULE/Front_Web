@@ -72,6 +72,9 @@ export function PhoneDozeScene({ deskFront, minModelWidth, headMargin, className
           data-nodding={!reduced || undefined}
           draggable={false}
           decoding="async"
+          // CORS mode like the screen light's CSS mask below (masks always load in CORS mode), so the still downloads
+          // once — the same fix as the login stage (DozeMateStage).
+          crossOrigin="anonymous"
           style={box(scene.still)}
         />
         <i className="doze-screen-light" style={{ ...box(scene.still), WebkitMaskImage: `url(${dozeStillUrl})`, maskImage: `url(${dozeStillUrl})` }} />

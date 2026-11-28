@@ -27,6 +27,8 @@ const seoulWeekdayHour = (timestamp: number) => {
  * more rows.
  */
 const RECENT_MAX = 10
+/** Narrow screens (≤ 959px, stacked): the room holds up to this many rows (mate-time-column.css). */
+const NARROW_ROWS = 4
 /** NEW marks only the newest connections since the last visit. */
 const MAX_NEW = 2
 
@@ -149,7 +151,13 @@ export function MateTimeColumn({
         >
           최근 캡슐
         </BlockLabel>
-        <div ref={roomRef} className="mate-game-inventory-room">
+        {/* Narrow screens: the room is as tall as the rows it has (up to four), not four rows' worth over one or two
+            (mate-time-column.css). Wide screens ignore it: the room is what the column leaves. */}
+        <div
+          ref={roomRef}
+          className="mate-game-inventory-room"
+          style={connections.length > 0 ? ({ '--recent-listed': Math.min(connections.length, NARROW_ROWS) } as CSSProperties) : undefined}
+        >
           {recent.length === 0 ? (
             <CapsuleEmptyState
               size="sm"

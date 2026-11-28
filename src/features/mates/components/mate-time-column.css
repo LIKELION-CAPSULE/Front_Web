@@ -115,10 +115,12 @@
   .mate-game-empty-state .capsule-empty-state-art { width: 40px; height: 40px; }
 }
 
-/* Narrow screens: the column follows its content; the list gets room for four rows. */
+/* Narrow screens: the column follows its content; the list gets room for its rows, at most four (40px each and the
+   1px lines between: 163px for four). With fewer connections the room is only as tall as they are (`--recent-listed`,
+   MateTimeColumn), so no empty rows sit under one or two; the empty state (none) keeps the four-row room. */
 @media (max-width: 959px) {
   .mate-game > .mate-game-recent { flex: none; min-height: 0; }
-  .mate-game-inventory-room { flex: none; height: 163px; }
+  .mate-game-inventory-room { flex: none; height: calc(var(--recent-listed, 4) * 41px - 1px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

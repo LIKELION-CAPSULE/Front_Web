@@ -13,12 +13,14 @@ import { NativeDragGuard } from '@/shared/ui/NativeDragGuard'
 import { api } from '@/shared/api/client'
 import { createServerAccountPort, createServerMatePort } from '@/features/backend/server-ports'
 import { ChunkReloadOnNavigate } from './ChunkReloadOnNavigate'
+import { AppErrorBoundary } from './AppErrorBoundary'
 import '@/features/media/media.css'
 
 /** Account (4 · 8 · 10 · 35 · 36 · 39) and mate detail (31) ports default to the 11-25 API, in production and local mock alike. */
 export function mountApp(root: HTMLElement, extra?: ReactNode, page?: ReactNode, modelFactory?: SessionModelFactory, accountPort: BetaAccountPort = createServerAccountPort(api), matePort: MateContentPort = createServerMatePort(api), featurePort?: BetaFeaturePort) {
   createRoot(root).render(
     <StrictMode>
+      <AppErrorBoundary>
       <BrowserRouter>
         <NativeDragGuard />
         <ChunkReloadOnNavigate />
@@ -26,6 +28,7 @@ export function mountApp(root: HTMLElement, extra?: ReactNode, page?: ReactNode,
           <ConnectionPreferencesProvider><MediaProvider>{page ?? <App />}{extra}</MediaProvider></ConnectionPreferencesProvider>
         </DemoProvider>
       </BrowserRouter>
+      </AppErrorBoundary>
     </StrictMode>,
   )
 }
