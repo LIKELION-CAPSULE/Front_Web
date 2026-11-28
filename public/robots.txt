@@ -1,0 +1,28 @@
+# CAPSULE 웹 앱 (https://capsule.ai.kr)
+# 공개 화면은 첫 화면(/)과 로그인(/login)뿐이다. 나머지는 로그인한 사람의 화면이라 색인하지 않는다:
+# 그 화면들은 응답 헤더 X-Robots-Tag: noindex로 막는다(vercel.json). 크롤링을 막으면 noindex를 읽지 못하므로
+# 여기서는 화면 경로를 막지 않고, 화면이 아닌 경로(API·로그인 콜백·재설정 링크·초대 링크·모델 파일)만 막는다.
+# 서비스 소개와 검색 입구: https://landing.capsule.ai.kr
+
+User-agent: *
+Disallow: /api/
+Disallow: /oauth/
+Disallow: /password/
+Disallow: /reset-password
+Disallow: /i/
+Disallow: /live2d/
+Disallow: /models/
+Disallow: /runtime/
+
+# AI 수집기: 공개 화면과 이 안내 파일만.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: PerplexityBot
+User-agent: Google-Extended
+Allow: /$
+Allow: /login$
+Allow: /llms.txt
+Allow: /sitemap.xml
+Disallow: /
+
+Sitemap: https://capsule.ai.kr/sitemap.xml
