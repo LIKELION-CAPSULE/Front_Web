@@ -1,0 +1,45 @@
+import { withParticle } from '../shared/lib/korean.ts'
+
+/** The browser tab title for each route: 「CAPSULE · 화면」. Pages with their own steps (로그인 · 온보딩 · 비밀번호) refine it. */
+const titles: Record<string, string> = {
+  '/': '홈',
+  '/records': '내 기록',
+  '/characters': '내 메이트',
+  '/mates/me': '내 메이트',
+  '/credits': '내 크레딧',
+  '/credits/invite': '친구 초대',
+  '/credits/charge': '친구 초대',
+  // The same as index.html's <title> (the OG block), so the first screen keeps one title from first paint on.
+  '/login': '나만의 AI 메이트',
+  '/onboarding': '프로필 선택',
+  '/password/reset': '비밀번호 재설정',
+  '/reset-password': '비밀번호 재설정',
+  '/oauth/kakao': '카카오 로그인',
+  '/login/kakao-terms': '약관 동의',
+}
+
+/** The mate id of a page titled by the mate's name: 메이트 상세 (/mates/:id) and 연결 (/connect/:id). */
+export function titledMateId(pathname: string) {
+  const match = /^\/(mates|connect)\/([^/]+)\/?$/.exec(pathname)
+  return match && !titles[pathname] ? match[2] : undefined
+}
+
+/**
+ * 메이트 상세 is 「CAPSULE · 채린」 and the call 「CAPSULE · 채린과 연결 중」 once the mate is known (/home); until then
+ * 「메이트」 and 「연결」. After hanging up, the record page (/connections/:id) has its own title.
+ */
+export function pageTitle(pathname: string, mateName?: string) {
+  const name = titledMateId(pathname) ? mateName : undefined
+  if (name && pathname.startsWith('/mates/')) return `CAPSULE · ${name}`
+  if (name && pathname.startsWith('/connect/')) return `CAPSULE · ${withParticle(name, '과', '와')} 연결 중`
+  const fallback = pathname.startsWith('/rooms/') || pathname.startsWith('/mates/')
+    ? '메이트'
+    : pathname.startsWith('/study/') || pathname.startsWith('/connect/')
+      ? '연결'
+      : pathname.startsWith('/reports/') || pathname.startsWith('/connections/') || pathname.startsWith('/capsules/')
+        ? '연결 기록'
+        : pathname.startsWith('/characters/')
+          ? '내 메이트'
+          : '페이지를 찾을 수 없어요'
+  return `CAPSULE · ${titles[pathname] ?? fallback}`
+}
