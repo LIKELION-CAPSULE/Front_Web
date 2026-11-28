@@ -2,6 +2,7 @@
 import '@/styles/index.css'
 import { captureReferralFromLocation } from '@/features/auth/referral-code'
 import { reviewIdFromWindowName } from '@/shared/lib/review-window-name'
+import { installChunkRecovery } from '@/app/chunk-recovery'
 
 // Capture ?ref=<code> synchronously before React renders so forms auto-fill on direct entry.
 captureReferralFromLocation()
@@ -24,5 +25,7 @@ if (import.meta.env.DEV) {
       .then(([app, review]) => app.mountApp(root, <review.ReviewLauncher />))
   }
 } else {
+  // A tab opened before a deploy asks for chunks that are gone: reload once for the new build (chunk-recovery.ts).
+  installChunkRecovery()
   void import('@/app/bootstrap').then(module => module.mountApp(root))
 }
