@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { callIntimacy, recallCallIntimacy, rememberCallIntimacy } from '../src/features/mates/call-intimacy.ts'
+import { callIntimacy, callIntimacyLabel, recallCallIntimacy, rememberCallIntimacy } from '../src/features/mates/call-intimacy.ts'
 
 test('the chip starts from 16 relation: stage 1 reads 처음 만남 (a missing name takes the table name)', () => {
   assert.deepEqual(callIntimacy({ stage: 1, stageName: null }, null), { stage: 1, stageName: '처음 만남' })
@@ -50,4 +50,12 @@ test('storage that throws only loses the recall', () => {
   const broken = { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') } }
   assert.doesNotThrow(() => rememberCallIntimacy('1', { stage: 1, stageName: '처음 만남' }, broken))
   assert.equal(recallCallIntimacy('1', broken), null)
+})
+
+test('the chip\'s screen reader text: stage and name once known, never a 0단계 before', () => {
+  assert.equal(callIntimacyLabel(null), '친밀도 확인 중')
+  assert.equal(callIntimacyLabel(undefined), '친밀도 확인 중')
+  assert.equal(callIntimacyLabel({ stage: 0, stageName: '' }), '친밀도 확인 중')
+  assert.equal(callIntimacyLabel({ stage: 2, stageName: '조금 친해짐' }), '친밀도 2단계 · 조금 친해짐')
+  assert.equal(callIntimacyLabel({ stage: 3, stageName: '' }), '친밀도 3단계')
 })

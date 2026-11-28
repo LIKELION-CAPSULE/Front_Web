@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/Button'
 import { api } from '@/shared/api/client'
 import type { ConfirmRequest, EmailRequest, ExpiresResponse, VerificationResponse } from '@/shared/api/types'
 import { EMAIL_VERIFICATION_RESEND_MS } from '@/shared/api/constraints'
+import { resendCodeLabel } from '@/shared/lib/verification-code'
 
 export function EmailVerificationForm({ email, expiresAt: initialExpiresAt, onBack, onVerified }: {
   email: string
@@ -78,7 +79,7 @@ export function EmailVerificationForm({ email, expiresAt: initialExpiresAt, onBa
       {error && <FeedbackMessage id={`${id}-error`} tone="error">{error}</FeedbackMessage>}
       {notice && <FeedbackMessage tone="info">{notice}</FeedbackMessage>}
       <Button type="submit" className="w-full" loading={busy === 'verify' || busy === 'signup'} disabled={!!busy || code.length !== 6 || seconds === 0}>인증하고 가입하기</Button>
-      <button type="button" disabled={!!busy || resendCoolingDown} title={resendCoolingDown ? '인증번호를 받은 뒤 60초 후에 다시 받을 수 있어요.' : undefined} onClick={() => { void resend() }} className="min-h-11 w-full text-body-compact text-muted underline underline-offset-4 transition-colors hover:text-ink disabled:cursor-not-allowed disabled:no-underline disabled:opacity-40">인증번호 다시 받기</button>
+      <button type="button" disabled={!!busy || resendCoolingDown} onClick={() => { void resend() }} className="min-h-11 w-full text-body-compact text-muted underline underline-offset-4 transition-colors hover:text-ink disabled:cursor-not-allowed disabled:no-underline disabled:opacity-40 tabular-nums">{resendCodeLabel(now, resendAt)}</button>
     </form>
   </>
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useDemo } from '@/features/demo/demo-context'
 import { useBackend } from '@/features/backend/backend-context'
 import { Avatar } from '@/shared/ui/Avatar'
@@ -79,8 +79,11 @@ export default function AccountSettingsDialog({
   onClose,
   initialView = 'profile',
   locked = false,
+  returnFocus,
 }: {
   onClose: () => void
+  /** Where focus goes when it closes (the header's avatar button). */
+  returnFocus?: RefObject<HTMLElement | null>
   initialView?: 'profile' | 'settings'
   /** Held open by the service tour: the backdrop and Esc do not close it (the tour closes it with itself). */
   locked?: boolean
@@ -147,10 +150,12 @@ export default function AccountSettingsDialog({
       showHeader={false}
       showCloseButton={false}
       dismissible={!busy && !locked}
+      returnFocus={returnFocus}
       className="account-settings-dialog"
     >
       <div ref={windowRef} className="account-settings-window" tabIndex={-1} data-dialog-initial-focus>
-        <CloseButton disabled={busy} className="account-settings-close" label="계정 설정 닫기" onClick={onClose} />
+        {/* Held open by the tour: the X is off too (the tour closes it with itself). */}
+        <CloseButton disabled={busy || locked} className="account-settings-close" label="계정 설정 닫기" onClick={() => { if (!busy && !locked) onClose() }} />
 
         <div className="account-settings-layout">
           <aside className="account-settings-sidebar">

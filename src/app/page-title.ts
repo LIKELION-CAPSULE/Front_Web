@@ -9,9 +9,14 @@ const titles: Record<string, string> = {
   '/credits': '내 크레딧',
   '/credits/invite': '친구 초대',
   '/credits/charge': '친구 초대',
+  // The invite link's landing (/i/<code> → /invite) shows the same page.
+  '/invite': '친구 초대',
+  // Opens 홈's account settings at once (AccountRedirect).
+  '/mypage': '계정 설정',
   // The same as index.html's <title> (the OG block), so the first screen keeps one title from first paint on.
   '/login': '나만의 AI 메이트',
-  '/onboarding': '프로필 선택',
+  // OnboardingPage's own first-step title, so the tab does not change once it shows.
+  '/onboarding': '프로필 만들기',
   '/password/reset': '비밀번호 재설정',
   '/reset-password': '비밀번호 재설정',
   '/oauth/kakao': '카카오 로그인',
@@ -21,9 +26,12 @@ const titles: Record<string, string> = {
 /** The 404 screen's title: unknown addresses here, and the pages that show the 404 screen set it themselves (NotFoundPage). */
 export const NOT_FOUND_TITLE = 'CAPSULE · 페이지를 찾을 수 없어요'
 
-/** The mate id of a page titled by the mate's name: 메이트 상세 (/mates/:id) and 연결 (/connect/:id). */
+/**
+ * The mate id of a page titled by the mate's name: 메이트 상세 (/mates/:id), 연결 (/connect/:id) and the service tour's
+ * practice call (/tour/call/:id, the same call screen).
+ */
 export function titledMateId(pathname: string) {
-  const match = /^\/(mates|connect)\/([^/]+)\/?$/.exec(pathname)
+  const match = /^\/(mates|connect|tour\/call)\/([^/]+)\/?$/.exec(pathname)
   return match && !titles[pathname] ? match[2] : undefined
 }
 
@@ -34,10 +42,10 @@ export function titledMateId(pathname: string) {
 export function pageTitle(pathname: string, mateName?: string) {
   const name = titledMateId(pathname) ? mateName : undefined
   if (name && pathname.startsWith('/mates/')) return `CAPSULE · ${name}`
-  if (name && pathname.startsWith('/connect/')) return `CAPSULE · ${withParticle(name, '과', '와')} 연결 중`
+  if (name && (pathname.startsWith('/connect/') || pathname.startsWith('/tour/call/'))) return `CAPSULE · ${withParticle(name, '과', '와')} 연결 중`
   const fallback = pathname.startsWith('/rooms/') || pathname.startsWith('/mates/')
     ? '메이트'
-    : pathname.startsWith('/study/') || pathname.startsWith('/connect/')
+    : pathname.startsWith('/study/') || pathname.startsWith('/connect/') || pathname.startsWith('/tour/call/')
       ? '연결'
       : pathname.startsWith('/reports/') || pathname.startsWith('/connections/') || pathname.startsWith('/capsules/')
         ? '연결 기록'
