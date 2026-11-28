@@ -225,7 +225,7 @@ BrowserRouter를 사용하므로 배포 서버에서는 `/rooms/1` 같은 URL도
 
 Vercel 프로젝트의 Environment Variables에 `BACKEND_API_ORIGIN`, `VITE_KAKAO_REST_API_KEY`, `VITE_KAKAO_REDIRECT_URI`를 설정합니다. 현재 운영 callback은 `https://capsule-front-web.vercel.app/oauth/kakao`이며 카카오 개발자 콘솔에도 같은 주소가 등록되어 있어야 합니다. 로컬의 `.env.local`은 Git에서 제외되며 Vercel로 자동 전송되지 않습니다. 환경변수 변경은 새 배포에서 적용합니다.
 
-함수는 공통 `server/backend-proxy.ts`를 사용해 Authorization·JSON·쿼리를 전달하고 refresh cookie를 현재 도메인의 HttpOnly/Secure 쿠키로 맞춥니다. 브라우저의 API 주소는 계속 `/api/backend/*`입니다. `/api/chat`은 기존 서버 전용 OpenAI 설정을 사용하는 별도 경로이며 정상 공부 대화는 백엔드 `/messages`를 사용합니다.
+함수는 공통 `server/backend-proxy.ts`를 사용해 Authorization·JSON·쿼리를 전달하고 refresh cookie를 현재 도메인의 HttpOnly/Secure 쿠키로 맞춥니다. 브라우저의 API 주소는 계속 `/api/backend/*`입니다. 공부 대화는 백엔드 `/messages`를 사용합니다. 예전 자체 OpenAI 경로 `/api/chat`은 인증 없이 서버 키로 호출되던 문제로 2026-11-29에 삭제했으며 지금은 404입니다.
 
 배포 확인은 `GET /api/backend/terms`의 **200 JSON**, 쿠키 없는 `POST /api/backend/auth/refresh`의 **401 JSON**, `/login`·`/rooms/1`·`/oauth/kakao` 직접 접속의 HTML 응답으로 구분합니다. 초기 refresh 401은 로그아웃 상태의 정상 응답이며, 플랫폼의 `404 NOT_FOUND`나 HTML 응답과 다릅니다.
 
