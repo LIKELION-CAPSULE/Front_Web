@@ -2,7 +2,7 @@ import { applyCheckIn, attendanceFromDays, resolveAttendance, rewardsOf, type At
 import { CYCLE_DAYS, DAILY_ATTENDANCE_CREDIT } from './attendance-config.ts'
 import { attendanceSource, type AttendanceSource } from './attendance-source.ts'
 import { checkInAttendance, getAttendance, getCreditTransactions, getCredits } from '../backend/server-api.ts'
-import { attendanceGrantFor, noteServerCredits, takeAttendanceGrant } from '../backend/server-credits.ts'
+import { attendanceGrantFor, serverCreditsWriter, takeAttendanceGrant } from '../backend/server-credits.ts'
 import { creditPage, CreditDataError } from '../credits/credits-data.ts'
 import { ApiError, type ApiClient } from '../../shared/api/client.ts'
 import type { AttendanceStatusResponse } from '../../shared/api/types.ts'
@@ -69,7 +69,8 @@ const creditsAdapter: Adapter = {
     let credit = current.pendingDay && current.pendingDay !== today ? 0 : (current.pendingCredit ?? 0)
     if (!credit) {
       // Today was never granted (the page stayed open past 05:00): only a credit read grants it (4.5).
-      noteServerCredits(await getCredits(client), userId)
+      const noteCredits = serverCreditsWriter()
+      noteCredits(await getCredits(client), userId)
       const state = await creditsAdapter.fetch(client, userId, today)
       credit = state.pendingCredit ?? 0
       if (state.checkedToday) return { state, credit: 0 }
@@ -99,8 +100,9 @@ const apiAdapter: Adapter = {
   fetch: async (client) => attendanceFromApi(await getAttendance(client)),
   async checkIn(client, userId, _today, current) {
     try {
+      const noteCredits = serverCreditsWriter()
       const result = await checkInAttendance(client)
-      noteServerCredits(result.credits, userId)
+      noteCredits(result.credits, userId)
       const credit = typeof result.granted === 'number' && result.granted > 0 ? result.granted : current.rewards[0]?.credit ?? DAILY_ATTENDANCE_CREDIT
       const cycleDay = typeof result.cycleDay === 'number' ? Math.min(CYCLE_DAYS, Math.max(1, Math.trunc(result.cycleDay))) : Math.min(CYCLE_DAYS, current.cycleDay + 1)
       return { state: { ...current, cycleDay, checkedToday: true, totalDays: current.totalDays + 1, pendingCredit: 0 }, credit }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { resolveServerData, type ServerData, type ServerDataInput } from './server-data'
-import { cachedServerData, SERVER_DATA_CACHE, sharedServerRead, storeServerData } from './server-data-cache'
+import { cachedServerData, SERVER_DATA_CACHE, sharedKeptRead } from './server-data-cache'
 
 export type { ServerData } from './server-data'
 
@@ -39,10 +39,10 @@ export function useServerData<T>(key: string | null, load: () => Promise<T>, sco
       })
       return () => { current = false }
     }
-    sharedServerRead(scope, token, () => loadRef.current()).then(
+    // Kept even when this screen has gone (the next visit shows it); errors never are. Not over a newer read of this
+    // key, nor after a logout: then this screen gets the newer kept answer instead (sharedKeptRead).
+    sharedKeptRead(scope, key, token, () => loadRef.current()).then(
       data => {
-        // Kept even when this screen has gone (the next visit shows it); errors never are.
-        storeServerData(scope, key, data)
         if (!current) return
         setState({ token, value: { status: 'ready', data, error: null } })
         setLast({ scope, key, data })

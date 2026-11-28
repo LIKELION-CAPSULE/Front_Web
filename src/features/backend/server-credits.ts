@@ -11,6 +11,9 @@ import { businessDay } from '../../shared/lib/format.ts'
  * One account at a time: an update with a user id starts (or replaces) that account's entry; one without (a response
  * inside the running connection) only refreshes the current account's. Sign-out clears it.
  *
+ * A request that outlives its account (A's call reaction landing after B signed in) must not write: requests write
+ * through `serverCreditsWriter()`, taken when they start, which drops the answer once the store was cleared since.
+ *
  * Attendance (4.5): there is no attendance API. The server grants the day's 1,500 the first time the day's credits are
  * read or spent (8 · 16 · 33 · 34 · a charge) and says so once with `attendanceGrantedNow`. That flag is kept here as
  * the account's 「출석 지급」 until the home attendance path plays it (`takeAttendanceGrant`).
@@ -25,6 +28,8 @@ const DAILY_ATTENDANCE = 1500
 let entry: Entry | null = null
 let grant: AttendanceGrant | null = null
 let grantSequence = 0
+/** Bumped by every clear (sign-out, another account): writers taken before it are stale. */
+let epoch = 0
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((listener) => listener())
 
@@ -46,7 +51,21 @@ export function noteServerCredits(credits: Credits | null | undefined, userId?: 
   emit()
 }
 
+/**
+ * For a request about to start: keeps its answer like `noteServerCredits`, unless the store was cleared meanwhile (the
+ * account that asked has gone), so a late answer never lands on the next account. Returns whether it was kept.
+ */
+export function serverCreditsWriter(): (credits: Credits | null | undefined, userId?: number) => boolean {
+  const since = epoch
+  return (credits, userId) => {
+    if (since !== epoch) return false
+    noteServerCredits(credits, userId)
+    return true
+  }
+}
+
 export function clearServerCredits() {
+  epoch++
   if (!entry && !grant) return
   entry = null
   grant = null
