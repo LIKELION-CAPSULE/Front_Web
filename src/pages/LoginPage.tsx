@@ -26,6 +26,8 @@ import { useDesktopShell } from '@/features/auth/login-backgrounds/desktop/deskt
 /** Text links in the login form: one neutral tone; only 회원가입 keeps the accent color. Focus uses the global ring. */
 const neutralLinkClass = 'inline-flex min-h-11 items-center text-muted underline underline-offset-4 transition-colors hover:text-ink'
 const signupLinkClass = 'inline-flex min-h-11 items-center text-text-accent underline underline-offset-4'
+/** The service's own pages (what CAPSULE is): the landing site. The app links to it once, quietly, from the first screen. */
+const LANDING_URL = 'https://landing.capsule.ai.kr'
 
 function loginWindowTitle(
   view: 'welcome' | 'login' | 'signup' | 'forgot-password' | 'waitlist',
@@ -272,6 +274,17 @@ export default function LoginPage() {
                 회원가입
               </Link>
             </nav>
+            {/* The quietest place on the first screen: one small subtle line under the email links. */}
+            <p className="mt-6 text-center">
+              <a
+                href={LANDING_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center text-caption text-subtle underline-offset-4 transition-colors hover:text-muted hover:underline"
+              >
+                서비스 소개<span className="sr-only"> (새 탭)</span>
+              </a>
+            </p>
           </>
         ) : (
           <>
