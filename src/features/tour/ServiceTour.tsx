@@ -553,8 +553,8 @@ export default function ServiceTour() {
       )}
 
       {/* On the practice call the dock and the chat box sit at the bottom: the panel moves up there. */}
-      <div ref={panel} className="service-tour-panel" data-place={step.screen === 'call' ? 'top' : undefined} role="dialog" aria-modal="true" aria-labelledby="service-tour-title">
-        <p className="sr-only" aria-live="polite" aria-atomic="true">{live}</p>
+      <div ref={panel} className="service-tour-panel" data-place={step.screen === 'call' ? 'top' : undefined} role="dialog" aria-modal="true" aria-labelledby="service-tour-title" aria-describedby="service-tour-description">
+        <p id="service-tour-description" className="sr-only" aria-live="polite" aria-atomic="true">{live}</p>
         <h2 id="service-tour-title" className="service-tour-title">
           캡슐 사용법 <span className="service-tour-count">{index + 1} / {steps.length}</span>
           <span className="service-tour-screen">{SCREEN_LABELS[step.screen]}</span>

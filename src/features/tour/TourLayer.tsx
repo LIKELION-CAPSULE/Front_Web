@@ -55,6 +55,27 @@ export function TourLayer({ children }: { children: ReactNode }) {
     return div
   }, [host]) // eslint-disable-line react-hooks/exhaustive-deps -- a new layer for each host
 
+  // A popover does not trap focus by itself: keep Tab inside the tour, including while loading.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !layer.isConnected) return
+      const controls = [...layer.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]')]
+        .filter((node) => node.checkVisibility({ visibilityProperty: true }))
+      const first = controls[0]
+      const last = controls.at(-1)
+      if (!first || !last) return
+      const active = document.activeElement
+      if (!layer.contains(active) || active === (event.shiftKey ? first : last)) {
+        event.preventDefault()
+        event.stopPropagation()
+        const destination = event.shiftKey ? last : first
+        destination.focus({ preventScroll: true })
+      }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [layer])
+
   useLayoutEffect(() => {
     host.append(layer)
     try { layer.showPopover() } catch { /* No popover support: the fixed layer still covers the page. */ }
