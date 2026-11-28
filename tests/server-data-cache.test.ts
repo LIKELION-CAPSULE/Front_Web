@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cachedServerData, clearServerDataCache, SERVER_DATA_CACHE, serverDataWriter, sharedServerRead, storeServerData } from '../src/features/backend/server-data-cache.ts'
+import { cachedServerData, clearServerDataCache, SERVER_DATA_CACHE, serverDataWriter, sharedKeptRead, sharedServerRead, storeServerData } from '../src/features/backend/server-data-cache.ts'
 import { isCurrentServerData, resolveServerData } from '../src/features/backend/server-data.ts'
 
 test('server data cache: by account and key, only while fresh enough, never another account or key', () => {
@@ -81,5 +81,79 @@ test('server data cache: the older read still fills it when the newer one has no
   storeServerData('7', '7:0:capsules', { capsules: 3 }, 1001)
   assert.equal(before({ capsules: 1 }, 1002), false)
   assert.deepEqual(cachedServerData('7', '7:0:capsules', 1002)?.data, { capsules: 3 })
+  clearServerDataCache()
+})
+
+/** A request the test finishes by hand, counting how often it was actually sent. */
+function pending<T>() {
+  let resolve!: (value: T) => void
+  let sent = 0
+  const promise = new Promise<T>(done => { resolve = done })
+  return { load: () => { sent++; return promise }, resolve: (value: T) => resolve(value), sent: () => sent }
+}
+
+test('server data cache: a screen joining the old read R0 after the retry R1 started does not make R0 newer than R1', async () => {
+  clearServerDataCache()
+  const r0 = pending<{ rows: string }>()
+  const r1 = pending<{ rows: string }>()
+  // R0 (key#0) is sent, then 「다시 시도」 sends R1 (key#1).
+  const first = sharedKeptRead('7', '7:0:records', '7:0:records#0', r0.load)
+  const retried = sharedKeptRead('7', '7:0:records', '7:0:records#1', r1.load)
+  // Before R1 answers (no fresh answer yet), another screen mounts on key#0 and joins R0 (no new request).
+  const joined = sharedKeptRead('7', '7:0:records', '7:0:records#0', pending<{ rows: string }>().load)
+  assert.equal(r0.sent(), 1)
+  // R1 answers first, then R0 late: before the fix R0 was kept as the newest (the joining screen's writer was newer).
+  r1.resolve({ rows: 'new' })
+  assert.deepEqual(await retried, { rows: 'new' })
+  r0.resolve({ rows: 'old' })
+  assert.deepEqual(cachedServerData('7', '7:0:records')?.data, { rows: 'new' })
+  // Both screens on R0 get the newer kept answer, not R0's.
+  assert.deepEqual(await first, { rows: 'new' })
+  assert.deepEqual(await joined, { rows: 'new' })
+  clearServerDataCache()
+})
+
+test('server data cache: R0 alone still fills it and is shown as read', async () => {
+  clearServerDataCache()
+  const r0 = pending<number>()
+  const read = sharedKeptRead('7', 'k', 'k#0', r0.load)
+  const joined = sharedKeptRead('7', 'k', 'k#0', r0.load)
+  r0.resolve(5)
+  assert.deepEqual([await read, await joined, r0.sent()], [5, 5, 1])
+  assert.equal(cachedServerData('7', 'k')?.data, 5)
+  clearServerDataCache()
+})
+
+test('server data cache: after a clear, the new read of the same key keeps its request and answer whatever the old one does', async () => {
+  // Old first: the old answer lands while the new request is still on its way.
+  clearServerDataCache()
+  const old = pending<string>()
+  const oldRead = sharedKeptRead('7', '7:0:mates', '7:0:mates#0', old.load)
+  clearServerDataCache() // logout; the same account signs in again (same scope, key and token)
+  const fresh = pending<string>()
+  const freshRead = sharedKeptRead('7', '7:0:mates', '7:0:mates#0', fresh.load)
+  old.resolve('A-old')
+  await oldRead
+  assert.equal(cachedServerData('7', '7:0:mates'), null)
+  // The new request is still the one in flight (the old one's finally did not drop it): joining it sends nothing.
+  const third = pending<string>()
+  const joined = sharedKeptRead('7', '7:0:mates', '7:0:mates#0', third.load)
+  assert.equal(third.sent(), 0)
+  fresh.resolve('A-new')
+  assert.deepEqual([await freshRead, await joined], ['A-new', 'A-new'])
+  assert.equal(cachedServerData('7', '7:0:mates')?.data, 'A-new')
+
+  // New first: the old answer arriving afterwards changes nothing.
+  clearServerDataCache()
+  const old2 = pending<string>()
+  const oldRead2 = sharedKeptRead('7', '7:0:mates', '7:0:mates#0', old2.load)
+  clearServerDataCache()
+  const fresh2 = pending<string>()
+  const freshRead2 = sharedKeptRead('7', '7:0:mates', '7:0:mates#0', fresh2.load)
+  fresh2.resolve('B-new')
+  await freshRead2
+  old2.resolve('B-old')
+  assert.equal(await oldRead2, 'B-new', 'the old screen gets the newer kept answer')
+  assert.equal(cachedServerData('7', '7:0:mates')?.data, 'B-new')
   clearServerDataCache()
 })

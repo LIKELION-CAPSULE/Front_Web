@@ -9,7 +9,8 @@
  * - `clearServerDataCache()` on logout / account change (DemoProvider `clear`).
  * - A read keeps its answer through `serverDataWriter()`, taken when it starts: nothing once the cache was cleared
  *   since (a late answer of the account that left), nor over the answer of a read of the same key started after it.
- *   Leaving the screen does not cancel it (the next visit shows it).
+ *   Leaving the screen does not cancel it (the next visit shows it). Shared reads (`sharedKeptRead`) take it once, with
+ *   the request: a screen joining a read already running does not make that read newer.
  * - Reads of the same scope and token (`key#attempt`) in flight at once share one request.
  * Dependency-free so the tests import it directly.
  */
@@ -79,6 +80,19 @@ export function sharedServerRead<T>(scope: string | null, token: string, load: (
   const read = load().finally(() => { if (inflight.get(entryId) === read) inflight.delete(entryId) })
   inflight.set(entryId, read)
   return read
+}
+
+/**
+ * `sharedServerRead` whose answer is kept for `key` by the writer taken when the request itself starts (not when a
+ * screen joins it). An answer that may not be kept — a read of the key started later has kept a newer one, or the cache
+ * was cleared since — is not shown either when the key has a newer kept answer: every screen on this read gets that
+ * one instead. With nothing newer kept (cleared: the screen is about to go with its account) it gets the answer as read.
+ */
+export function sharedKeptRead<T>(scope: string | null, key: string, token: string, load: () => Promise<T>): Promise<T> {
+  return sharedServerRead(scope, token, () => {
+    const store = serverDataWriter(scope, key)
+    return load().then(data => store(data) ? data : cachedServerData<T>(scope, key)?.data ?? data)
+  })
 }
 
 /** Logout, withdrawal, another account: nothing of the previous one may show. */
