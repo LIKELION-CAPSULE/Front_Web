@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useBackend } from '@/features/backend/backend-context'
 import { getCreditTransactions, getCredits, getMyReferral } from '@/features/backend/server-api'
-import { noteServerCredits } from '@/features/backend/server-credits'
+import { serverCreditsWriter } from '@/features/backend/server-credits'
 import { cachedServerData, storeServerData } from '@/features/backend/server-data-cache'
 import { api } from '@/shared/api/client'
 import type { CreditTransactionFilter } from '@/shared/api/types'
@@ -40,10 +40,11 @@ export function useCreditSummary() {
   useEffect(() => {
     if (!ready) return
     let alive = true
+    const noteCredits = serverCreditsWriter()
     getCredits(api)
       .then(dto => {
         if (!alive) return
-        noteServerCredits(dto, userId)
+        noteCredits(dto, userId)
         const data = creditSummary(dto)
         storeServerData(String(userId), cache, data)
         setResult({ key, value: { status: 'ready', data } })

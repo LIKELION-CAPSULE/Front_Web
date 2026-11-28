@@ -3,7 +3,7 @@ import { animate, useReducedMotion } from 'motion/react'
 import { useLocation } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { getCredits } from '@/features/backend/server-api'
-import { noteServerCredits, serverCreditsAge, useServerCredits } from '@/features/backend/server-credits'
+import { serverCreditsAge, serverCreditsWriter, useServerCredits } from '@/features/backend/server-credits'
 import { api } from '@/shared/api/client'
 import { useCreditReward } from './credit-reward'
 import { balanceShownAwayFromHome, markAttendanceReceived } from './attendance-service'
@@ -73,8 +73,9 @@ export function useServerCreditsRefresh() {
     let alive = true
     const refresh = () => {
       if (document.visibilityState !== 'visible' || serverCreditsAge(userId) < CREDITS_REFRESH_MS) return
+      const noteCredits = serverCreditsWriter()
       getCredits(api)
-        .then((credits) => { if (alive) noteServerCredits(credits, userId) })
+        .then((credits) => { if (alive) noteCredits(credits, userId) })
         .catch(() => { /* Keep the last balance; the next chance tries again. */ })
     }
     refresh()
