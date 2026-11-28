@@ -28,20 +28,6 @@ export default function HomePage() {
     setNotifications(current => enqueueNotification(current, notice))
   }, [])
   useEffect(() => {
-    const notice = location.state?.notice
-    if (!notice) return
-    const content = notice === 'study-not-found'
-      ? { title: '진행 중인 연결이 없어요', text: '홈으로 이동했어요.' }
-      : notice === 'report-not-found'
-        ? { title: '연결 기록을 찾을 수 없어요', text: '이 계정에서 조회할 수 있는 완료 기록이 없어 홈으로 이동했어요.' }
-        : { title: '페이지를 찾을 수 없어요', text: '홈으로 이동했어요. 주소를 다시 확인해 주세요.' }
-    const frame = requestAnimationFrame(() => {
-      setNotifications(current => enqueueNotification(current, { id: 'route-notice', tone: 'warning', ...content }))
-      navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null, preventScrollReset: true })
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [location, navigate])
-  useEffect(() => {
     if (status !== 'error') return
     const frame = requestAnimationFrame(() => showError(error || '앱에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'))
     return () => cancelAnimationFrame(frame)
