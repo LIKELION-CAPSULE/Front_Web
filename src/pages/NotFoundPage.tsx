@@ -1,5 +1,37 @@
-import { Navigate } from 'react-router'
+import { ButtonLink } from '@/shared/ui/Button'
+import { useBackend } from '@/features/backend/backend-context'
+import { useDemo } from '@/features/demo/demo-context'
+import { NotFoundScene } from '@/features/not-found/NotFoundScene'
+import '@/features/not-found/not-found-page.css'
 
+const LANDING_URL = 'https://landing.capsule.ai.kr'
+
+/**
+ * Any address the app does not have (the `*` route), signed in or not: the same screen as the landing's 404, without
+ * the site header. Signed in, one way back (홈으로); signed out, 로그인 and 서비스 소개. Until the session is known the
+ * buttons' row keeps its height and stays empty, so nothing jumps or offers the wrong way.
+ * The page is not indexed: vercel.json sends `X-Robots-Tag: noindex` for every path but the public ones.
+ */
 export default function NotFoundPage() {
-  return <Navigate to="/" replace state={{ notice: 'page-not-found' }} />
+  const backend = useBackend()
+  const { state } = useDemo()
+  const known = backend.status !== 'loading'
+  return (
+    <main id="main-content" tabIndex={-1} className="not-found-page focus:outline-none">
+      <NotFoundScene />
+      <div className="not-found-page__copy">
+        <p className="sr-only">404 오류</p>
+        <h1 className="type-page-title text-ink">이 페이지를 찾을 수 없어요</h1>
+        <p className="type-body text-muted">주소가 바뀌었거나 사라진 페이지예요. 주소를 다시 확인하거나 홈에서 시작해 주세요.</p>
+        <div className="not-found-page__actions" aria-busy={!known || undefined}>
+          {known && (state.profile.loggedIn
+            ? <ButtonLink to="/" replace>홈으로</ButtonLink>
+            : <>
+              <ButtonLink to="/login">로그인</ButtonLink>
+              <ButtonLink to={LANDING_URL} variant="secondary">서비스 소개</ButtonLink>
+            </>)}
+        </div>
+      </div>
+    </main>
+  )
 }
