@@ -12,6 +12,7 @@ import type { BetaFeaturePort } from '@/features/backend/beta-feature-port'
 import { NativeDragGuard } from '@/shared/ui/NativeDragGuard'
 import { api } from '@/shared/api/client'
 import { createServerAccountPort, createServerMatePort } from '@/features/backend/server-ports'
+import { ChunkReloadOnNavigate } from './ChunkReloadOnNavigate'
 import '@/features/media/media.css'
 
 /** Account (4 · 8 · 10 · 35 · 36 · 39) and mate detail (31) ports default to the 11-25 API, in production and local mock alike. */
@@ -20,6 +21,7 @@ export function mountApp(root: HTMLElement, extra?: ReactNode, page?: ReactNode,
     <StrictMode>
       <BrowserRouter>
         <NativeDragGuard />
+        <ChunkReloadOnNavigate />
         <DemoProvider modelFactory={modelFactory} accountPort={accountPort} matePort={matePort} featurePort={featurePort}>
           <ConnectionPreferencesProvider><MediaProvider>{page ?? <App />}{extra}</MediaProvider></ConnectionPreferencesProvider>
         </DemoProvider>

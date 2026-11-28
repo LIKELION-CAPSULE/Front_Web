@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { resolveServerData, type ServerData, type ServerDataInput } from './server-data'
+import { cachedServerData, SERVER_DATA_CACHE, sharedServerRead, storeServerData } from './server-data-cache'
 
 export type { ServerData } from './server-data'
 
@@ -9,6 +10,9 @@ export type { ServerData } from './server-data'
  * the key it came from (`dataKey`, server-data.ts): a screen shows its sums only for the key it asked for.
  * `retry()` reads the same key again. `scope` (default: the key) limits what is kept: pass the account so a filter change
  * keeps the last answer on screen while another account starts empty.
+ *
+ * Coming back to a key read in this page session (server-data-cache.ts): its last answer shows at once as this key's
+ * data, and it is read again in the background (not when it is only seconds old). Reads of one key share a request.
  */
 export function useServerData<T>(key: string | null, load: () => Promise<T>, scope: string | null = key): ServerData<T> & { retry: () => void } {
   const [attempt, setAttempt] = useState(0)
@@ -20,11 +24,25 @@ export function useServerData<T>(key: string | null, load: () => Promise<T>, sco
   useEffect(() => { loadRef.current = load })
   const token = key === null ? null : `${key}#${attempt}`
 
+  const cached = attempt === 0 ? cachedServerData<T>(scope, key) : null
+
   useEffect(() => {
     if (token === null || key === null) return
     let current = true
-    loadRef.current().then(
+    // Just read (another screen, a quick tab switch): that answer is this read's, no request.
+    const kept = attempt === 0 ? cachedServerData<T>(scope, key) : null
+    if (kept && Date.now() - kept.at < SERVER_DATA_CACHE.freshMs) {
+      queueMicrotask(() => {
+        if (!current) return
+        setState({ token, value: { status: 'ready', data: kept.data, error: null } })
+        setLast({ scope, key, data: kept.data })
+      })
+      return () => { current = false }
+    }
+    sharedServerRead(scope, token, () => loadRef.current()).then(
       data => {
+        // Kept even when this screen has gone (the next visit shows it); errors never are.
+        storeServerData(scope, key, data)
         if (!current) return
         setState({ token, value: { status: 'ready', data, error: null } })
         setLast({ scope, key, data })
@@ -36,8 +54,8 @@ export function useServerData<T>(key: string | null, load: () => Promise<T>, sco
     )
     // A newer read (or leaving) drops this one's answer.
     return () => { current = false }
-  }, [token, key, scope])
+  }, [token, key, scope, attempt])
 
   const retry = useCallback(() => setAttempt(value => value + 1), [])
-  return { ...resolveServerData({ key, token, state, last, scope }), retry }
+  return { ...resolveServerData({ key, token, state, last, scope, cached: cached && key !== null ? { key, data: cached.data } : null }), retry }
 }

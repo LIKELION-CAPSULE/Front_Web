@@ -38,6 +38,7 @@ import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
 import { forgetAllChatRooms, forgetChatRoom } from '@/features/mates/chat-room'
 import type { BetaFeaturePort, BetaFeatureSnapshot } from '@/features/backend/beta-feature-port'
 import { clearServerCredits, noteServerCredits } from '@/features/backend/server-credits'
+import { clearServerDataCache } from '@/features/backend/server-data-cache'
 
 type Meta = Pick<BackendContextValue, 'status' | 'loadingStage' | 'error' | 'signedOutNotice' | 'me' | 'accountDetails' | 'home' | 'homeContentVersion' | 'mateDetails' | 'mateContentVersion' | 'wallet' | 'activeSummary' | 'avatars' | 'terms' | 'visuals' | 'affinities'>
 /**
@@ -177,6 +178,8 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     homeRevision.current++
     pending.current = new Set()
     clearServerCredits()
+    // The screens' kept server views (내 메이트 · 내 기록 …) belong to the account that just ended.
+    clearServerDataCache()
     failedMessages.current.clear()
     mateVersions.current.clear()
     mateReads.current.clear()
