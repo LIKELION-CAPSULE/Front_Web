@@ -122,7 +122,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
       { targets: ['[data-tour="call-dock"] [data-action="camera"]', '[data-tour="call-dock"]'], at: CORNER, action: 'hover' },
       { targets: ['[data-tour="call-mode"]'], at: CORNER, action: 'hover' },
     ],
-    say: '채팅으로 쓰거나 누르고 말하면 음성으로 대화하고, 카메라를 켜면 같이 있던 시간도 재 줘. 기본 모드는 크레딧 없이, 고급 모드는 크레딧을 써서 더 깊게 얘기해.',
+    say: '채팅을 쓰거나 누르고 말하기로 음성 대화를 하고, 카메라를 켜면 함께한 시간을 재 줘. 기본 모드는 크레딧 없이, 고급 모드는 크레딧으로 더 깊게 얘기해.',
   },
   {
     id: 'call-end', screen: 'call', labelSide: 'left',
@@ -149,11 +149,11 @@ export const TOUR_STEPS: readonly TourStep[] = [
     marks: [
       // The recent list sits at the bottom of the side column, controls all round: the arrow takes its left edge.
       { targets: ['[data-tour="my-mates-recent"]'], at: { x: 0.03, y: 0.5 }, action: 'hover' },
-      // The world area of the affinity card: its 「다음 세계관」 arrow.
-      { targets: ['[data-tour="my-mates-world"]'], at: CORNER, action: 'hover', feature: 'world' },
+      // The separate world card: point at 「다음 세계관」 while lighting the whole card.
+      { targets: ['[data-tour="my-mates-world"] .world-card-arrow:not(.world-card-arrow--prev)', '[data-tour="my-mates-world"]'], lit: '[data-tour="my-mates-world"]', at: CORNER, action: 'hover', feature: 'world' },
     ],
-    say: '최근 캡슐을 누르면 그날의 기록 카드가 열려. 친밀도가 오를 때마다 새 세계관이 하나씩 열리니까, 화살표로 넘겨 봐.',
-    sayWithout: '최근 캡슐을 누르면 그날의 기록 카드가 열려. 보고 싶으면 언제든 만나러 와.',
+    say: '최근 캡슐에서 연결별 기록 카드를 열고, 더 보려면 목록 보기를 눌러. 친밀도가 오르면 새 세계관이 열리니까 화살표로 넘겨 봐.',
+    sayWithout: '최근 캡슐에서 연결별 기록 카드를 열어 봐. 더 보려면 목록 보기를 누르면 돼.',
   },
   // 내 기록
   {
