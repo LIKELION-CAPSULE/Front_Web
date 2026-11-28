@@ -94,7 +94,7 @@ test('Vercel: every screen but the public ones (/, /login) and the crawler files
   for (const path of ['/login/kakao-terms', '/records', '/mates/me', '/mates/chaerin', '/credits', '/invite', '/connect/chaerin', '/connections/9', '/onboarding', '/mypage', '/tour/call/chaerin', '/oauth/kakao', '/password/reset', '/i/CAP-7K2Q', '/no-such-page', '/loginx']) {
     assert.ok(pattern.test(path), path)
   }
-  for (const path of ['/', '/login', '/robots.txt', '/sitemap.xml', '/llms.txt', '/favicon.svg', '/og/og-default.jpg', '/assets/index-a1.js']) {
+  for (const path of ['/', '/login', '/robots.txt', '/sitemap.xml', '/llms.txt', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/site.webmanifest', '/og/og-default.jpg', '/assets/index-a1.js']) {
     assert.equal(pattern.test(path), false, path)
   }
 })
