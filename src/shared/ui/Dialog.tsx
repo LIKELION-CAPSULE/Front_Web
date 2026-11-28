@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef } from 'react'
-import type { MouseEvent, PointerEvent, ReactNode } from 'react'
+import type { MouseEvent, PointerEvent, ReactNode, RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { CloseButton } from './CloseButton'
 import { PixelRoofStrip, PixelSnowfall, PixelToneIcon, type PixelTone } from './pixel/PixelFrame'
@@ -10,6 +10,13 @@ function isBackdrop(event: MouseEvent<HTMLDialogElement> | PointerEvent<HTMLDial
   if (event.target !== event.currentTarget) return false
   const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect()
   return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom
+}
+
+/** Whether focus can go back to `element`: still in the page, shown, enabled and not inside an inert region. */
+function canTakeFocus(element: HTMLElement | null | undefined): element is HTMLElement {
+  if (!element || !element.isConnected || element === document.body) return false
+  if (element.matches(':disabled') || element.closest('[inert]')) return false
+  return element.getClientRects().length > 0
 }
 
 export function Dialog({
@@ -27,6 +34,7 @@ export function Dialog({
   dismissible = true,
   onOpen,
   tone,
+  returnFocus,
 }: {
   open: boolean
   onClose: () => void
@@ -46,6 +54,11 @@ export function Dialog({
    * roof), credit (credit gold). Without a tone the header shows the title alone.
    */
   tone?: DialogTone
+  /**
+   * Where focus goes when the dialog closes or unmounts. By default the element that had focus when it opened; give
+   * the opener here when that element is gone by then (a menu item) or the dialog opens without a click (the tour).
+   */
+  returnFocus?: RefObject<HTMLElement | null>
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const startedOnBackdrop = useRef(false)
@@ -81,10 +94,14 @@ export function Dialog({
       window.removeEventListener('resize', position)
     }
   }, [open, presentation])
+  const returnFocusRef = useRef(returnFocus)
+  useLayoutEffect(() => { returnFocusRef.current = returnFocus })
   useLayoutEffect(() => {
     const dialog = ref.current
     let cleanup: void | (() => void)
+    let opener: HTMLElement | null = null
     if (open && dialog && !dialog.open) {
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
       dialog.showModal()
       dialog.querySelector<HTMLElement>('[data-dialog-initial-focus]')?.focus({ preventScroll: true })
       cleanup = onOpen?.(dialog)
@@ -93,6 +110,16 @@ export function Dialog({
     return () => {
       cleanup?.()
       if (dialog?.open) dialog.close()
+      if (!dialog || !opener) return
+      // Closed or unmounted: focus back to where it came from (else it falls to <body> and Tab starts over). After the
+      // commit, so the opener is no longer inert, and only if nothing else took focus meanwhile.
+      const from = opener
+      requestAnimationFrame(() => {
+        const active = document.activeElement
+        if (dialog.open || (active && active !== document.body && !dialog.contains(active))) return
+        const target = returnFocusRef.current?.current ?? from
+        if (canTakeFocus(target)) target.focus({ preventScroll: true })
+      })
     }
   }, [open, onOpen])
   function dismiss() {
