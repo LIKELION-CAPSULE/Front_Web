@@ -16,7 +16,7 @@ import { IDLE_TALK_EVENT, IdleTalkTimer } from './idle-talk'
 import { flushSessionOutbox } from './session-outbox'
 import { isConnectionEnded } from './ended-connection'
 import { minorDeadlineOf } from '../mates/minor-limit'
-import { serverCreditsWriter } from './server-credits'
+import { reactionAnswer } from './reaction-answer'
 
 export type SessionTotals = ConnectionTotals
 const totalsBySession = new Map<string, () => SessionTotals>()
@@ -106,16 +106,15 @@ export function useSessionSync(input: Input) {
     const requestId = crypto.randomUUID()
     const voiceTicket = latest.current.voiceTicket?.()
     // Taken now: an answer arriving after this account signed out (another one may be in) is not its balance.
-    const noteCredits = serverCreditsWriter()
+    const answered = reactionAnswer(requestId)
     current.reactions++
     try {
       const result = await api.request<ReactionResponse>(`${connectionPath(current.sessionId)}/events/${eventId}/reaction`, {
         method: 'POST', body: { requestId, ...(event === 'AWAY' ? { intensity: intensity ?? 1 } : {}), tts: latest.current.tts === true } satisfies ReactionRequest,
       })
-      if (result.requestId !== requestId) return
-      // With `tts` the line's summary comes back (20 when its voice was made): the chips follow it (server-credits.ts),
-      // even when a newer state made the line itself stale (it was still charged) — never for an account that has gone.
-      noteCredits(result.credits)
+      // With `tts` the line's summary comes back (20 when its voice was made): the chips follow it, even for a line a
+      // newer state has made stale (reaction-answer.ts).
+      if (!answered(result)) return
       const pending: Pending = { result, event, revision, turn, voiceTicket }
       if (!stillCurrent(current, pending)) return
       if (latest.current.busy || current.held.length) { if (!idle) current.held.push({ value: pending, heldAt: Date.now() }) }

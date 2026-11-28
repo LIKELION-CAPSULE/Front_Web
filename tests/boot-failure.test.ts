@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { bootApp, showBootFailure } from '../src/app/boot-failure.ts'
-import { installChunkRecovery, markChunkReload, resetChunkRecovery } from '../src/app/chunk-recovery.ts'
+import { CHUNK_RELOAD_GUARD_MS, CHUNK_RELOAD_KEY, installChunkRecovery, markChunkReload, resetChunkRecovery } from '../src/app/chunk-recovery.ts'
 
 type Fake = { tag: string; text: string; type?: string; attributes: Record<string, string>; style: Record<string, string>; children: Fake[]; click?: () => void }
 function fakeDocument() {
@@ -19,40 +19,66 @@ function fakeDocument() {
   return { doc: { createElement: (tag: string) => element(make(tag)) } as unknown as Document, root: element(make('div')) }
 }
 
-const failingImport = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module: /assets/bootstrap-old.js'))
+type Session = { getItem: (key: string) => string | null; setItem: (key: string, value: string) => void; removeItem: (key: string) => void }
+const memory = (): Session => {
+  const map = new Map<string, string>()
+  return { getItem: key => map.get(key) ?? null, setItem: (key, value) => { map.set(key, value) }, removeItem: key => { map.delete(key) } }
+}
 
-test('boot: the first chunk failing inside the reload guard (or on /connect/*) leaves the failure line, not a blank root', async () => {
-  // The sequence of review item 4: chunk-recovery declines to reload (reloaded a moment ago), so the import rejects.
+/**
+ * The production entry as built: chunk-recovery installed on a page at `pathname`, then `bootApp` with an import that
+ * fails the way Vite's preload helper does — it fires `vite:preloadError` and rethrows unless a listener prevented it
+ * (then it resolves undefined while the page reloads).
+ */
+async function boot(pathname: string, storage: () => Session | null, now = 100_000) {
   resetChunkRecovery()
   const listeners: ((event: Event) => void)[] = []
-  const storage = new Map<string, string>()
-  const session = { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => { storage.set(key, value) }, removeItem: () => {} }
   let reloads = 0
-  installChunkRecovery({ addEventListener: (_type: string, listener: (event: Event) => void) => { listeners.push(listener) }, location: { pathname: '/mates/me' } } as never,
-    { reload: () => { reloads++ }, now: () => 10_000, storage: () => session })
-  markChunkReload(session, 5_000)
-  const event = new Event('vite:preloadError', { cancelable: true })
-  listeners.forEach(listener => listener(event))
-  assert.equal(event.defaultPrevented, false)
-  assert.equal(reloads, 0)
-
-  const failed: unknown[] = []
-  const mounted: unknown[] = []
+  installChunkRecovery({ addEventListener: (_type: string, listener: (event: Event) => void) => { listeners.push(listener) }, location: { pathname } } as never,
+    { reload: () => { reloads++ }, now: () => now, storage })
+  const load = async () => {
+    const error = new TypeError('Failed to fetch dynamically imported module: /assets/bootstrap-old.js')
+    const event = new Event('vite:preloadError', { cancelable: true })
+    listeners.forEach(listener => listener(event))
+    if (!event.defaultPrevented) throw error
+    return undefined
+  }
+  const failed: HTMLElement[] = []
   const root = {} as HTMLElement
-  await bootApp(root, failingImport, value => { failed.push(value) })
-  assert.deepEqual(failed, [root])
-  // Only the user's click reloads (no automatic reload beside chunk-recovery's).
-  assert.equal(reloads, 0)
-  await bootApp(root, () => Promise.resolve({ mountApp: value => { mounted.push(value) } }), value => { failed.push(value) })
-  assert.deepEqual(mounted, [root])
-  assert.equal(failed.length, 1)
+  await bootApp(root, load, value => { failed.push(value) })
   resetChunkRecovery()
+  return { reloads, failure: failed.length === 1 && failed[0] === root, drawn: failed.length }
+}
+
+test('boot: the first chunk failing where chunk-recovery may reload → one reload, nothing drawn over it', async () => {
+  const session = memory()
+  assert.deepEqual(await boot('/mates/me', () => session), { reloads: 1, failure: false, drawn: 0 })
+  assert.equal(session.getItem(CHUNK_RELOAD_KEY), '100000')
 })
 
-test('boot: when chunk-recovery is already reloading (the import resolves empty), nothing is mounted or drawn', async () => {
+test('boot: within the reload guard (reloaded a moment ago) → the failure line, no second reload', async () => {
+  const session = memory()
+  markChunkReload(session, 100_000 - CHUNK_RELOAD_GUARD_MS / 2)
+  assert.deepEqual(await boot('/mates/me', () => session), { reloads: 0, failure: true, drawn: 1 })
+})
+
+test('boot: entering a call screen directly (/connect/*, /tour/call/*) → the failure line at once (the reload waits for a screen change that never comes)', async () => {
+  assert.deepEqual(await boot('/connect/chaerin', () => memory()), { reloads: 0, failure: true, drawn: 1 })
+  assert.deepEqual(await boot('/tour/call/chaerin', () => memory()), { reloads: 0, failure: true, drawn: 1 })
+})
+
+test('boot: no sessionStorage (null, or reading it throws) → the failure line, never a reload', async () => {
+  assert.deepEqual(await boot('/mates/me', () => null), { reloads: 0, failure: true, drawn: 1 })
+  const blocked: Session = { getItem: () => { throw new Error('SecurityError') }, setItem: () => { throw new Error('SecurityError') }, removeItem: () => {} }
+  assert.deepEqual(await boot('/mates/me', () => blocked), { reloads: 0, failure: true, drawn: 1 })
+})
+
+test('boot: a working first chunk mounts the app and draws nothing else', async () => {
+  const mounted: HTMLElement[] = []
   let failed = 0
-  await bootApp({} as HTMLElement, () => Promise.resolve(undefined), () => { failed++ })
-  assert.equal(failed, 0)
+  const root = {} as HTMLElement
+  await bootApp(root, () => Promise.resolve({ mountApp: value => { mounted.push(value) } }), () => { failed++ })
+  assert.deepEqual([mounted.length, mounted[0] === root, failed], [1, true, 0])
 })
 
 test('boot failure line: 「문제가 생겼어요」 and one 새로고침 button that reloads on click, in the app colors', () => {
