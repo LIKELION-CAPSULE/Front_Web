@@ -127,6 +127,10 @@ export function NotificationBell() {
       const result = await readNotifications(api)
       if (gate.accept(ticket)) setUnread({ userId, count: typeof result?.unreadCount === 'number' ? result.unreadCount : 0 })
       setList(current => ({ ...current, items: markRead(current.items) }))
+      // 「모두 읽음」 disappears with nothing left unread: keep the keyboard in the panel (its close button), not on <body>.
+      requestAnimationFrame(() => {
+        if (!root.current?.contains(document.activeElement)) closeButton.current?.focus({ preventScroll: true })
+      })
     } catch { /* Nothing changes. */ }
   }
 

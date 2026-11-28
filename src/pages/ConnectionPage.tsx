@@ -59,7 +59,7 @@ import { CallMateTitle } from '@/features/mates/components/CallMateTitle'
 import { callWorld } from '@/features/mates/call-world'
 import { serverItemsFromUnlocked, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
-import { callIntimacy, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
+import { callIntimacy, callIntimacyLabel, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
 import { pickStageLine } from '@/features/mates/call-dialogue'
 import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
@@ -855,7 +855,7 @@ export default function ConnectionPage() {
               <span className="connection-affinity-steps" aria-hidden="true">
                 {Array.from({ length: AFFINITY_STAGE_COUNT }, (_, index) => <span key={index} data-on={index < (relation?.stage ?? 0) || undefined} />)}
               </span>
-              <span className="sr-only">친밀도 {relation?.stage ?? 0}단계</span>
+              <span className="sr-only">{callIntimacyLabel(relation)}</span>
             </span>
           )}
           <div className="connection-mode-segment" role="group" aria-label="대화 모드">

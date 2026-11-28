@@ -50,3 +50,9 @@ function sessionStorageOrUndefined(): StorageLike | undefined {
     return undefined
   }
 }
+
+/** What a screen reader hears for the titlebar's chip: the stage and its name once known, else that it is still coming. */
+export function callIntimacyLabel(value: CallIntimacy | null | undefined): string {
+  if (!value || !(value.stage >= 1)) return '친밀도 확인 중'
+  return value.stageName ? `친밀도 ${value.stage}단계 · ${value.stageName}` : `친밀도 ${value.stage}단계`
+}

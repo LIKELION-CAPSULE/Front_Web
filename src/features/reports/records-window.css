@@ -107,7 +107,7 @@
 }
 
 /* The selected period: the selection colour. */
-.records-period-tab[aria-selected='true'] {
+.records-period-tab[aria-pressed='true'] {
   background: var(--color-selected);
   color: var(--color-selected-text);
   font-weight: 600;

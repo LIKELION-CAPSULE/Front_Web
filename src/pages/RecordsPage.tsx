@@ -383,14 +383,14 @@ export default function RecordsPage() {
   return (
     <RecordsWindowFrame>
       <div className="records-toolbar">
-        <div className="records-period-tabs" role="tablist" aria-label="기록 기간" data-tour="records-periods">
+        {/* One board, three views of it: a group of toggle buttons (as the shared Tabs), not ARIA tabs without panels. */}
+        <div className="records-period-tabs" role="group" aria-label="기록 기간" data-tour="records-periods">
           {recordPeriods.map((item) => (
             <button
               key={item.id}
               type="button"
-              role="tab"
               className="records-period-tab"
-              aria-selected={period === item.id}
+              aria-pressed={period === item.id}
               data-period-tab={item.id}
               onClick={() => (item.id === period ? undefined : switchPeriod(item.id))}
             >
