@@ -85,6 +85,20 @@ test('Vercel: hashed /assets files are cached for a year, and a missing one is a
   assert.ok(config.headers.some(rule => rule.source === '/(.*)' && rule.headers?.some(header => header.key === 'Referrer-Policy')))
 })
 
+test('Vercel: every screen but the public ones (/, /login) and the crawler files is noindex, including unknown paths', () => {
+  type Rule = { source: string; headers?: { key: string; value: string }[] }
+  const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')) as { headers: Rule[] }
+  const rules = config.headers.filter(rule => rule.headers?.some(header => header.key === 'X-Robots-Tag' && header.value === 'noindex'))
+  assert.equal(rules.length, 1)
+  const pattern = new RegExp(`^${rules[0]!.source}$`)
+  for (const path of ['/login/kakao-terms', '/records', '/mates/me', '/mates/chaerin', '/credits', '/invite', '/connect/chaerin', '/connections/9', '/onboarding', '/mypage', '/tour/call/chaerin', '/oauth/kakao', '/password/reset', '/i/CAP-7K2Q', '/no-such-page', '/loginx']) {
+    assert.ok(pattern.test(path), path)
+  }
+  for (const path of ['/', '/login', '/robots.txt', '/sitemap.xml', '/llms.txt', '/favicon.svg', '/og/og-default.jpg', '/assets/index-a1.js']) {
+    assert.equal(pattern.test(path), false, path)
+  }
+})
+
 test('unknown Vercel API paths return a JSON 404 without contacting an upstream', async t => {
   const fetch = t.mock.method(globalThis, 'fetch')
   const response = await gateway.fetch(new Request(origin + '/api/unknown'))
