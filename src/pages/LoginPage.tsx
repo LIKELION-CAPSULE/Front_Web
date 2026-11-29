@@ -240,7 +240,7 @@ export default function LoginPage() {
                 className="kakao-button w-full"
                 aria-describedby="kakao-signup-note"
               >
-                <KakaoSymbol /> 카카오로 시작
+                <KakaoSymbol /> 카카오 로그인
               </Button>
             </div>
             {/* Rollback path only (KAKAO_SIGNUP_CONSENT_SCREEN false; the backend runs a′ since 2026-11-29): without the
