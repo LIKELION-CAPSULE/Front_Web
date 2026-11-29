@@ -88,11 +88,28 @@
 }
 
 .records-period-tabs {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 2px;
   padding: 3px;
   border-radius: 999px;
+}
+
+/* The selection pill (RecordsPeriodTabs): one fill under the buttons that slides to the chosen one (2026-11-29). */
+.records-period-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: var(--pill-w);
+  border-radius: 999px;
+  background: var(--color-selected);
+  transform: translateX(var(--pill-x));
+  pointer-events: none;
+}
+.records-period-tabs[data-pill='slide'] .records-period-pill {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .records-period-tab {
@@ -113,11 +130,17 @@
   color: var(--color-ink);
 }
 
-/* The selected period: the selection colour. */
+/* The selected period: the selection colour (the sliding pill once it is measured; the button's own fill before). */
 .records-period-tab[aria-pressed='true'] {
   background: var(--color-selected);
   color: var(--color-selected-text);
   font-weight: 600;
+}
+.records-period-tab {
+  position: relative;
+}
+.records-period-tabs[data-pill] .records-period-tab[aria-pressed='true'] {
+  background: transparent;
 }
 
 .records-period-tab:focus-visible {
@@ -446,17 +469,142 @@
   border-top: 1px solid rgb(255 255 255 / 0.06);
 }
 
-.records-day-summary {
+/*
+ * The selected day's head (2026-11-29): the date as a title, led by a small cell that repeats the selected grid cell
+ * (its shade `--color-records-grid-*` and the same bright ink ring, contribution-grid.css), 「오늘」, then the day's
+ * numbers as a row of small stats in the summary cards' language (icon + muted label over a bold number), one step
+ * smaller. A new day replays a short entrance (keyed in CapsuleDayDetail; none under reduced motion).
+ */
+.records-day-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: records-day-head-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.records-day-head-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.records-day-head-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--color-records-grid-0);
+  outline: 2px solid var(--color-ink);
+  outline-offset: 1px;
+}
+.records-day-head-mark[data-level='1'] { background: var(--color-records-grid-1); }
+.records-day-head-mark[data-level='2'] { background: var(--color-records-grid-2); }
+.records-day-head-mark[data-level='3'] { background: var(--color-records-grid-3); }
+.records-day-head-mark[data-level='4'] { background: var(--color-records-grid-4); }
+
+.records-day-head-weekday {
+  color: var(--color-muted);
+  font-weight: 700;
+}
+
+/* 「오늘」: the grid's today mark (a small dot in the text colour) with the word, as a quiet pill. */
+.records-day-head-today {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 9px 1px 7px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--color-ink);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 700;
+}
+.records-day-head-today::before {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+
+.records-day-head-empty {
   margin: 0;
   color: var(--color-muted);
   font-size: 13px;
   line-height: 18px;
+}
+
+.records-day-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 0;
+}
+
+.records-day-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 16px;
+}
+.records-day-stat:first-child { padding-left: 0; }
+.records-day-stat + .records-day-stat { border-left: 1px solid rgb(255 255 255 / 0.06); }
+
+.records-day-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.records-day-stat-value {
+  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums lining-nums;
-  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.records-day-stat--keepsake .records-day-stat-value {
+  color: var(--color-text-accent);
+}
+
+/* Narrow: two even columns, no dividers (a wrapped stat would start a row with one). */
+@media (max-width: 479px) {
+  .records-day-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 16px;
+  }
+  .records-day-stat { padding: 0; }
+  .records-day-stat + .records-day-stat { border-left: 0; }
+  .records-day-stat-label { white-space: normal; }
+}
+
+@keyframes records-day-head-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .records-day-head { animation: none; }
 }
 
 .records-day-list {
-  margin-top: 6px;
+  margin-top: 10px;
 }
 
 /* Connection rows (recent list and selected day): rows divided by thin lines inside the block, no surface of their own
@@ -552,9 +700,10 @@
   color: var(--color-subtle);
 }
 
-/* Another range or filter is loading (or failed): the previous screen stays, dimmed and inert, without its sums. */
+/* Another range or filter is loading (or failed): the previous screen stays, a little dimmed and inert, without its
+   sums, until the new one replaces it (no loading line on screen: 2026-11-29). */
 [data-records-stale] {
-  opacity: 0.42;
+  opacity: 0.6;
   transition: opacity 0.2s ease;
 }
 
@@ -576,6 +725,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   [data-records-stale] {
+    transition: none;
+  }
+  .records-period-tabs[data-pill='slide'] .records-period-pill {
     transition: none;
   }
 }
