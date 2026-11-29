@@ -61,14 +61,6 @@
   color: var(--color-ink);
 }
 
-.credits-intro-sub {
-  margin: 12px 0 0;
-  font-size: var(--text-body);
-  line-height: var(--text-body--line-height);
-  color: var(--color-muted);
-  word-break: keep-all;
-}
-
 /* The balance card: copy on the left, the capsule art on the right, purple glass with no outline. */
 .credits-hero {
   position: relative;

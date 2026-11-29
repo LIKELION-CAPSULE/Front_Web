@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CreditsAppWindow } from '@/features/credits/components/CreditsAppWindow'
 import { CreditHeroArt } from '@/features/credits/components/CreditArt'
-import { CREDIT_PRICING } from '@/features/credits/credit-utils'
+import { attendanceRemainingSeconds, CREDIT_PRICING } from '@/features/credits/credit-utils'
 import { CREDIT_FILTERS, type CreditEntry, type CreditKind } from '@/features/credits/credits-data'
 import { useCreditActivity, useCreditSummary } from '@/features/credits/use-credits'
 import type { CreditTransactionFilter } from '@/shared/api/types'
@@ -75,15 +75,14 @@ export default function CreditsPage() {
 
   const wallet = summary.data
   const total = displayTotal ?? wallet.remaining
-  const remainingSeconds = wallet.attendanceExpiresAt === null ? null : Math.max(0, (wallet.attendanceExpiresAt - now) / 1000)
+  const remainingSeconds = attendanceRemainingSeconds(wallet.attendance, wallet.attendanceExpiresAt, now)
   const days = groupByDay(activity.entries)
 
   return (
     <CreditsAppWindow page="credits" dashboard>
       <div className="credits-top">
         <div className="credits-intro">
-          <p className="credits-intro-title type-page-title" aria-hidden="true">내 크레딧</p>
-          <p className="credits-intro-sub">CAPSULE에서 모은 크레딧을 확인해 보세요.</p>
+          <p className="credits-intro-title type-hero-title" aria-hidden="true">내 크레딧</p>
         </div>
 
         {/* What is left: today's attendance part (gone at 5am) plus the invite part (kept), and today's use. */}
@@ -102,20 +101,22 @@ export default function CreditsPage() {
                 <span className="credits-stat-icon" aria-hidden="true"><Icon name="calendar" size={20} /></span>
                 <dt>출석 크레딧</dt>
                 <dd className="credits-stat-value">{number(wallet.attendance)} 크레딧</dd>
-                <dd className="credits-stat-note">
-                  오전 5시 만료{remainingSeconds !== null && ` · ${clock(remainingSeconds)} 남음`}
-                </dd>
+                {remainingSeconds !== null && (
+                  <>
+                    <dd className="credits-stat-note">{clock(remainingSeconds)} 남음</dd>
+                    <dd className="sr-only">오전 5시에 사라져요</dd>
+                  </>
+                )}
               </div>
               <div className="credits-stat">
                 <span className="credits-stat-icon" aria-hidden="true"><Icon name="gift" size={20} /></span>
                 <dt>초대 크레딧</dt>
                 <dd className="credits-stat-value">{number(wallet.invite)} 크레딧</dd>
-                <dd className="credits-stat-note">사라지지 않아요</dd>
               </div>
               <div className="credits-stat">
                 <span className="credits-stat-icon" aria-hidden="true"><Icon name="coin" size={20} /></span>
                 <dt>오늘 사용</dt>
-                <dd className="credits-stat-value">{wallet.todayUsed > 0 ? '−' : ''}{number(wallet.todayUsed)} 크레딧</dd>
+                <dd className="credits-stat-value">{number(wallet.todayUsed)} 크레딧</dd>
               </div>
             </dl>
           </div>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { attendanceBarRatio, callCreditsShort, groupCreditEntriesByDate } from '../src/features/credits/credit-utils.ts'
+import { attendanceBarRatio, attendanceRemainingSeconds, callCreditsShort, groupCreditEntriesByDate } from '../src/features/credits/credit-utils.ts'
 import type { BetaCreditEntry } from '../src/features/credits/beta-types.ts'
 
 test('attendanceBarRatio computes and clamps ratio for 0, mid, max, over-max, negative, and non-finite values', () => {
@@ -53,4 +53,11 @@ test('callCreditsShort: only what the call really spends can run short (voice ac
   assert.equal(callCreditsShort({ voiceOn: true, advanced: true, balance: 50 }), false)
   // The wallet not read yet: no warning.
   assert.equal(callCreditsShort({ voiceOn: true, advanced: true, balance: null }), false)
+})
+
+test('attendanceRemainingSeconds counts down only while attendance credit is above 0', () => {
+  assert.equal(attendanceRemainingSeconds(1500, 10_000, 4_000), 6)
+  assert.equal(attendanceRemainingSeconds(1500, 1_000, 4_000), 0)
+  assert.equal(attendanceRemainingSeconds(0, 10_000, 4_000), null)
+  assert.equal(attendanceRemainingSeconds(1500, null, 4_000), null)
 })
