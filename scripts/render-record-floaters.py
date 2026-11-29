@@ -4,10 +4,19 @@ the brand colours, each on a transparent background.
 Writes, into the output folder (default src/assets/records/floaters next to this script, or $RECORD_FLOATERS_OUT):
   capsule-closed-a.webp / @256   closed glass capsule, frosted white half + violet half (1:1, seam in the middle),
                                  a soft light inside; tilted to the upper right
-  capsule-closed-b.webp / @256   the same capsule turned toward the viewer, the seam reads as an ellipse
-  capsule-open.webp / @256       the capsule opened: the upper half lifted and tilted, light spilling from the gap
+  capsule-closed-b.webp / @256   the same capsule turned toward the viewer, the seam reads as an ellipse; its frosted
+                                 half dimmed to the brightness of A
+  capsule-open.webp / @256       the capsule opened wide: the upper half lifted and tipped back, light filling the gap
+                                 and a few motes of light drifting out
   heart.webp / @256              glossy lavender glass heart with bright rims
+  hearts.webp / @256             three small glass hearts in a bunch (level up)
+  headset.webp / @256            over-ear glass headset, frosted ear cushions (the call)
+  laptop.webp / @256             small glass laptop, lid part way open, a soft violet screen (time at the laptop)
+  hourglass.webp / @256          glass hourglass between violet caps, glowing sand (the time together)
+  moon.webp / @256               plump glass crescent with one small sparkle (a night together)
   sparkle.webp / @256            four-point sparkle, white to lavender light
+  sparkle-eight.webp / @256      eight-point sparkle, four long and four short points
+  sparkle-six.webp / @256        six even short points, a small twinkle
   orb.webp                       a small blurred glass bead for depth (256 only)
 Every image is trimmed to its content (plus its glow) and scaled so the long side is 512 (or 256).
 
@@ -158,6 +167,49 @@ def glow_ball(scene, name, radius, color, strength, falloff=2.2):
     obj.data.materials.append(volume_glow(name.lower(), color, strength, falloff))
     obj.scale = (radius, radius, radius)
     obj.visible_shadow = False
+    return obj
+
+
+def glow_sprite(scene, name, radius, color, strength, opacity=0.85, power=2.0):
+    """A soft ball of light that shows on the transparent film: emission mixed with transparency, densest where the
+    surface faces the camera and fading to nothing at the outline. (Volume light outside the glass has no alpha, so
+    on a transparent background it would vanish.)"""
+    mat = bpy.data.materials.new(PREFIX + name.lower())
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    for node in list(nodes):
+        nodes.remove(node)
+    out = nodes.new('ShaderNodeOutputMaterial')
+    weight = nodes.new('ShaderNodeLayerWeight')
+    weight.inputs['Blend'].default_value = 0.5
+    invert = nodes.new('ShaderNodeMath')
+    invert.operation = 'SUBTRACT'
+    invert.inputs[0].default_value = 1.0
+    curve = nodes.new('ShaderNodeMath')
+    curve.operation = 'POWER'
+    curve.inputs[1].default_value = power
+    scale = nodes.new('ShaderNodeMath')
+    scale.operation = 'MULTIPLY'
+    scale.inputs[1].default_value = opacity
+    transparent = nodes.new('ShaderNodeBsdfTransparent')
+    emit = nodes.new('ShaderNodeEmission')
+    emit.inputs['Color'].default_value = (*color, 1)
+    emit.inputs['Strength'].default_value = strength
+    mix = nodes.new('ShaderNodeMixShader')
+    links.new(weight.outputs['Facing'], invert.inputs[1])
+    links.new(invert.outputs['Value'], curve.inputs[0])
+    links.new(curve.outputs['Value'], scale.inputs[0])
+    links.new(scale.outputs['Value'], mix.inputs['Fac'])
+    links.new(transparent.outputs['BSDF'], mix.inputs[1])
+    links.new(emit.outputs['Emission'], mix.inputs[2])
+    links.new(mix.outputs['Shader'], out.inputs['Surface'])
+    obj = link(scene, name, sphere_mesh(name.lower(), 1.0, 48, 24))
+    obj.data.materials.append(mat)
+    obj.scale = (radius, radius, radius)
+    obj.visible_shadow = False
+    obj.visible_diffuse = False
+    obj.visible_glossy = False
+    obj.visible_transmission = False
     return obj
 
 
@@ -346,6 +398,151 @@ def sparkle_mesh(name, tall=1.0, wide=0.66, power=3.8, bulge=0.14, steps=512):
     return mesh
 
 
+def star_mesh(name, tips, valley=0.12, sharpness=3.2, bulge=0.12, steps=720):
+    """An n-point sparkle: `tips` are the point lengths going round from the top (e.g. long and short in turn), the
+    sides between them concave (r = valley + (tip - valley) * u^sharpness, u = 1 at a point, 0 half way), and a low
+    dome on both faces so the facets catch the light."""
+    n = len(tips)
+    bm = bmesh.new()
+    outline = []
+    for i in range(steps):
+        t = i / steps * n
+        k = int(t) % n
+        f = t - int(t)
+        u = abs(2 * f - 1)
+        tip = tips[k] if f < 0.5 else tips[(k + 1) % n]
+        r = valley + (tip - valley) * u ** sharpness
+        a = math.pi / 2 - 2 * math.pi * i / steps
+        outline.append(bm.verts.new((r * math.cos(a), 0, r * math.sin(a))))
+    front = bm.verts.new((0, -bulge, 0))
+    back = bm.verts.new((0, bulge, 0))
+    for i in range(steps):
+        a, b = outline[i], outline[(i + 1) % steps]
+        bm.faces.new((front, a, b))
+        bm.faces.new((back, b, a))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = to_mesh(bm, name)
+    for poly in mesh.polygons:
+        poly.use_smooth = False
+    return mesh
+
+
+def metaballs(scene, name, elements, resolution=0.02, threshold=0.6):
+    """One metaball object from (kind, location, radius, size) elements: soft, inflated shapes (the bubble, the moon)
+    whose parts melt into each other."""
+    data = bpy.data.metaballs.new(PREFIX + name.lower())
+    data.render_resolution = resolution
+    data.resolution = resolution * 2
+    data.threshold = threshold
+    for kind, location, radius, size in elements:
+        element = data.elements.new(type=kind)
+        element.co = location
+        element.radius = radius
+        if size:
+            element.size_x, element.size_y, element.size_z = size
+    return link(scene, name, data)
+
+
+def sweep_mesh(name, path, across, through, segments=48):
+    """A tube along `path` (points) whose cross-section is an ellipse: `across` wide along the path's side axis (+Y
+    here) and `through` thick along its normal. The ends are closed with a pole."""
+    bm = bmesh.new()
+    rings = []
+    for i, p in enumerate(path):
+        prev_p, next_p = path[max(i - 1, 0)], path[min(i + 1, len(path) - 1)]
+        tangent = (next_p - prev_p).normalized()
+        side = Vector((0, 1, 0))
+        normal = side.cross(tangent).normalized()
+        rings.append([bm.verts.new(p + normal * (through * math.cos(f)) + side * (across * math.sin(f)))
+                      for f in (2 * math.pi * k / segments for k in range(segments))])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(segments):
+            bm.faces.new((a[k], a[(k + 1) % segments], b[(k + 1) % segments], b[k]))
+    for ring, p, sign in ((rings[0], path[0], -1), (rings[-1], path[-1], 1)):
+        pole = bm.verts.new(p)
+        for k in range(segments):
+            face = (ring[k], ring[(k + 1) % segments], pole)
+            bm.faces.new(face if sign > 0 else face[::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return to_mesh(bm, name)
+
+
+def torus_mesh(name, major, minor, segments=96, sides=32):
+    """A ring around Z (the ear cushions)."""
+    profile = [(major + minor * math.cos(a), minor * math.sin(a))
+               for a in (2 * math.pi * k / sides for k in range(sides))]
+    bm = bmesh.new()
+    lathe(bm, profile, segments=segments, closed=True)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return to_mesh(bm, name)
+
+
+def rounded_box(scene, name, size, radius, segments=5):
+    """A box with rounded edges (bevel modifier), its origin at the centre."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+    obj = link(scene, name, to_mesh(bm, name.lower()))
+    bevel = obj.modifiers.new('Round', 'BEVEL')
+    bevel.width = radius
+    bevel.segments = segments
+    bevel.limit_method = 'NONE'
+    return obj
+
+
+def hourglass_radius(z, inner=False):
+    """The hourglass glass: two round bulbs, a narrow neck at z = 0, ends at z = ±1 under the caps."""
+    s = min(abs(z), 1.0)
+    r = 0.075 + 0.47 * math.sin(math.pi * 0.78 * s) ** 0.85
+    return max(0.035, r - 0.03) if inner else r
+
+
+def hourglass_glass_mesh(name):
+    zs = [-1 + 2 * i / 160 for i in range(161)]
+    outer = [(hourglass_radius(z), z) for z in zs]
+    inner = [(hourglass_radius(z, True), z) for z in reversed(zs)]
+    bm = bmesh.new()
+    lathe(bm, outer + inner, segments=96, closed=True)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return to_mesh(bm, name)
+
+
+def sand_mesh(name, upper):
+    """The sand: in the lower bulb a pile with a little cone where the stream lands, in the upper bulb what is left,
+    with a funnel dip in its surface."""
+    shrink = 0.012
+    if upper:
+        zs = [0.03 + (0.42 - 0.03) * i / 40 for i in range(41)]
+        profile = [(0.0, 0.03)] + [(hourglass_radius(z, True) - shrink, z) for z in zs] + [(0.0, 0.30)]
+    else:
+        zs = [-0.97 + (0.97 - 0.60) * i / 40 for i in range(41)]
+        profile = [(0.0, -0.97)] + [(hourglass_radius(z, True) - shrink, z) for z in zs]
+        top_r = profile[-1][0]
+        profile += [(top_r * (1 - i / 10), -0.60 + 0.20 * (i / 10) ** 1.4) for i in range(1, 10)] + [(0.0, -0.40)]
+    bm = bmesh.new()
+    lathe(bm, profile, segments=96)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return to_mesh(bm, name)
+
+
+def disc_mesh(name, radius, height):
+    """A short rounded cylinder (the hourglass caps)."""
+    rounding = height * 0.45
+    profile = [(0.0, -height / 2)]
+    for step in range(9):
+        a = math.pi / 2 * step / 8
+        profile.append((radius - rounding + rounding * math.sin(a), -height / 2 + rounding - rounding * math.cos(a)))
+    for step in range(9):
+        a = math.pi / 2 * step / 8
+        profile.append((radius - rounding + rounding * math.cos(a), height / 2 - rounding + rounding * math.sin(a)))
+    profile.append((0.0, height / 2))
+    bm = bmesh.new()
+    lathe(bm, profile, segments=96)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return to_mesh(bm, name)
+
+
 # ── Light ──
 
 def world(scene, top=VIOLET_300, bottom=VIOLET_950, strength=1.0):
@@ -462,19 +659,26 @@ def setup_render(scene, samples):
 
 # ── The pieces ──
 
-def capsule_materials():
-    frosted = principled('frosted half', LIGHT_HALF, roughness=0.5, transmission=0.82, ior=1.45, coat=1.0,
-                         coat_roughness=0.03)
-    fresnel_glow(frosted, LIGHT_HALF, 0.55)
+def capsule_materials(frost=0.0):
+    """`frost` 0…1 dims the frosted half: a lavender-leaning, clearer glass with a weaker rim, so a half that faces the
+    key light reads as glass instead of a white lump."""
+    light = tuple(a + (b - a) * 0.4 * frost for a, b in zip(LIGHT_HALF, VIOLET_300))
+    frosted = principled('frosted half', light, roughness=0.5 - 0.24 * frost, transmission=0.82 + 0.14 * frost,
+                         ior=1.45, coat=1.0, coat_roughness=0.03)
+    fresnel_glow(frosted, LIGHT_HALF, 0.55 - 0.3 * frost)
     tinted = principled('violet half', VIOLET_400, roughness=0.18, transmission=1.0, ior=1.45, coat=1.0,
                         coat_roughness=0.03)
     fresnel_glow(tinted, TINT_HALF, 0.6)
     return frosted, tinted
 
 
-def capsule(scene, rotation, open_amount=0.0, glow=1.0):
+# Light motes drifting out of the opened capsule (x, z in the root's frame, radius, strength).
+MOTES = ((-0.62, 0.42, 0.060, 10), (-0.40, 0.80, 0.050, 9), (-0.82, 0.86, 0.036, 8), (-0.18, 1.02, 0.032, 7))
+
+
+def capsule(scene, rotation, open_amount=0.0, glow=1.0, frost=0.0):
     """The closed (or opened) capsule around the origin. The lower half is frosted white, the upper half violet."""
-    frosted, tinted = capsule_materials()
+    frosted, tinted = capsule_materials(frost)
     root = link(scene, 'Capsule', None)
     lower = link(scene, 'Lower', capsule_half_mesh('lower half', upper=False))
     lower.data.materials.append(frosted)
@@ -492,15 +696,61 @@ def capsule(scene, rotation, open_amount=0.0, glow=1.0):
     halo.parent = root
     point(scene, 'Inner light', (0, 0, 0), 60 * glow, GLOW, 0.1).parent = root
     if open_amount:
-        # Lift the upper half off the seam and tip it back, hinged on one side of the rim.
+        # Lift the upper half well off the seam and tip it back, hinged on one side of the rim, so the opening is
+        # unmistakable; a wide flat glow fills the gap and a few motes of light drift out of it.
         hinge = Vector((-CAPSULE_RADIUS, 0, 0))
-        tilt = math.radians(40) * open_amount
-        upper.location = hinge + Vector((0.0, 0.0, 0.40 * open_amount)) - Euler((0, tilt, 0)).to_matrix() @ hinge
+        tilt = math.radians(42) * open_amount
+        lift = (2 * CAPSULE_RADIUS * math.sin(tilt) + 0.12) * open_amount
+        upper.location = hinge + Vector((0.0, 0.0, lift)) - Euler((0, tilt, 0)).to_matrix() @ hinge
         upper.rotation_euler = (0, tilt, 0)
-        core.location = (0.0, 0, 0.02)
+        core.location = (0.0, 0, -0.04)
         halo.location = (0.0, 0, 0.0)
+        # White only in the gap itself (white at half alpha reads grey on the dark card); lavender light around it.
+        gap = glow_sprite(scene, 'Gap glow', 1.0, LIGHT_HALF, 2.5 * glow, opacity=0.95, power=3.0)
+        gap.scale = (CAPSULE_RADIUS * 0.95, CAPSULE_RADIUS * 0.95, 0.24)
+        gap.location = (-0.06, 0, 0.20)
+        gap.rotation_euler = (0, tilt * 0.5, 0)
+        gap.parent = root
+        wide = glow_sprite(scene, 'Gap haze', 1.0, GLOW, 1.0, opacity=0.5, power=2.2)
+        wide.scale = (CAPSULE_RADIUS * 2.0, CAPSULE_RADIUS * 2.0, 0.70)
+        wide.location = (-0.20, 0, 0.34)
+        wide.rotation_euler = (0, tilt * 0.5, 0)
+        wide.parent = root
+        point(scene, 'Gap light', (-0.08, 0, 0.26), 60 * glow, GLOW, 0.2).parent = root
+        for i, (x, z, r, strength) in enumerate(MOTES):
+            mote = glow_sprite(scene, f'Mote {i}', r, LIGHT_HALF, strength / 8, opacity=1.0, power=1.2)
+            mote.location = (x, -0.05, z)
+            mote.parent = root
     root.rotation_euler = rotation
     return root
+
+
+def sparkle_material(name, core=9.0, tip=0.9, white_to=0.42):
+    """Light itself: hot white in the middle, softer lavender light towards the points (by distance from the
+    centre, so it suits any star drawn at unit size)."""
+    mat = principled(name, WHITE, roughness=0.2, emission=WHITE, strength=1.0)
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = next(n for n in nodes if n.type == 'BSDF_PRINCIPLED')
+    coords = nodes.new('ShaderNodeTexCoord')
+    length = nodes.new('ShaderNodeVectorMath')
+    length.operation = 'LENGTH'
+    ramp = nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].position = 0.03
+    ramp.color_ramp.elements[0].color = (*WHITE, 1)
+    ramp.color_ramp.elements[1].position = white_to
+    ramp.color_ramp.elements[1].color = (*VIOLET_400, 1)
+    links.new(coords.outputs['Object'], length.inputs[0])
+    links.new(length.outputs['Value'], ramp.inputs['Fac'])
+    links.new(ramp.outputs['Color'], bsdf.inputs['Emission Color'])
+    links.new(ramp.outputs['Color'], bsdf.inputs['Base Color'])
+    strength = nodes.new('ShaderNodeMapRange')
+    strength.inputs['From Min'].default_value = 0.04
+    strength.inputs['From Max'].default_value = white_to + 0.03
+    strength.inputs['To Min'].default_value = core
+    strength.inputs['To Max'].default_value = tip
+    links.new(length.outputs['Value'], strength.inputs['Value'])
+    links.new(strength.outputs['Result'], bsdf.inputs['Emission Strength'])
+    return mat
 
 
 def build(scene, name):
@@ -510,8 +760,10 @@ def build(scene, name):
         studio(scene)
         capsule(scene, Euler((math.radians(12), math.radians(38), math.radians(-18))))
     elif name == 'capsule-closed-b':
-        studio(scene)
-        capsule(scene, Euler((math.radians(-48), math.radians(-24), math.radians(28))), glow=0.32)
+        # Turned toward the viewer the frosted half faces the key light head on: a weaker key, a dimmer, clearer
+        # frosted half and a fainter light inside keep it at capsule A's brightness.
+        studio(scene, key=620)
+        capsule(scene, Euler((math.radians(-48), math.radians(-24), math.radians(28))), glow=0.16, frost=1.0)
     elif name == 'capsule-open':
         studio(scene)
         capsule(scene, Euler((math.radians(18), math.radians(-34), math.radians(-10))), open_amount=1.0, glow=1.5)
@@ -539,34 +791,189 @@ def build(scene, name):
     elif name == 'sparkle':
         world(scene, strength=0.6)
         area(scene, 'Key', (-2.5, -4.0, 3.0), 300, 2.0, WHITE)
-        mat = principled('sparkle', WHITE, roughness=0.2, emission=WHITE, strength=1.0)
         sparkle = link(scene, 'Sparkle', sparkle_mesh('sparkle'))
-        sparkle.data.materials.append(mat)
-        # Lavender towards the tips: colour by distance from the centre.
-        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        sparkle.data.materials.append(sparkle_material('sparkle'))
+    elif name == 'sparkle-eight':
+        # Eight points, the four long ones upright and the four short ones on the diagonals.
+        world(scene, strength=0.6)
+        area(scene, 'Key', (-2.5, -4.0, 3.0), 300, 2.0, WHITE)
+        star = link(scene, 'Sparkle', star_mesh('sparkle eight', (1.0, 0.5) * 4, valley=0.2, sharpness=2.4))
+        star.data.materials.append(sparkle_material('sparkle eight'))
+    elif name == 'sparkle-six':
+        # Six even, short points: a small twinkle, rounder and more lavender than the four-point one.
+        world(scene, strength=0.6)
+        area(scene, 'Key', (-2.5, -4.0, 3.0), 300, 2.0, WHITE)
+        star = link(scene, 'Sparkle', star_mesh('sparkle six', (0.78,) * 6, valley=0.26, sharpness=2.1, bulge=0.1))
+        star.data.materials.append(sparkle_material('sparkle six', core=5.0, white_to=0.24))
+        star.rotation_euler = Euler((0, math.radians(8), 0))
+    elif name == 'headset':
+        # Over-ear headset: a violet glass band, lavender glass ear cups, frosted cushions facing in, a soft light in
+        # each cup.
+        studio(scene)
+        band_mat = principled('band', VIOLET_400, roughness=0.16, transmission=1.0, ior=1.45, coat=1.0,
+                              coat_roughness=0.03)
+        fresnel_glow(band_mat, TINT_HALF, 0.6)
+        cup_mat = principled('cup', VIOLET_400, roughness=0.12, transmission=1.0, ior=1.45, coat=1.0,
+                             coat_roughness=0.02)
+        fresnel_glow(cup_mat, TINT_HALF, 0.7, power=2.6)
+        cushion_mat, _ = capsule_materials(frost=0.6)
+        root = link(scene, 'Headset', None)
+        path = [Vector((1.0 * math.cos(a), 0, 0.12 + 1.0 * math.sin(a)))
+                for a in (math.radians(-8 + 196 * i / 120) for i in range(121))]
+        band = link(scene, 'Band', sweep_mesh('band', path, 0.15, 0.065))
+        band.data.materials.append(band_mat)
+        band.parent = root
+        for sign in (1, -1):
+            cup = link(scene, f'Cup {sign}', disc_mesh(f'cup {sign}', 0.42, 0.30))
+            cup.data.materials.append(cup_mat)
+            cup.rotation_euler = (0, math.radians(90), 0)
+            cup.location = (sign * 1.0, 0, -0.3)
+            cup.parent = root
+            cushion = link(scene, f'Cushion {sign}', torus_mesh(f'cushion {sign}', 0.29, 0.12))
+            cushion.data.materials.append(cushion_mat)
+            cushion.rotation_euler = (0, math.radians(90), 0)
+            cushion.location = (sign * 0.80, 0, -0.3)
+            cushion.parent = root
+            glow = glow_ball(scene, f'Cup glow {sign}', 0.36, GLOW, 2.4, 1.8)
+            glow.location = (sign * 1.0, 0, -0.3)
+            glow.parent = root
+        root.rotation_euler = Euler((math.radians(14), math.radians(-6), math.radians(-32)))
+    elif name == 'laptop':
+        # A small glass laptop, its lid opened part way; the screen gives a soft violet light that falls on the base.
+        studio(scene, key=800)
+        body = principled('laptop body', VIOLET_300, roughness=0.12, transmission=1.0, ior=1.45, coat=1.0,
+                          coat_roughness=0.03)
+        fresnel_glow(body, TINT_HALF, 0.7, power=2.6)
+        root = link(scene, 'Laptop', None)
+        base = rounded_box(scene, 'Base', (1.7, 1.15, 0.09), 0.04)
+        base.data.materials.append(body)
+        base.parent = root
+        hinge = link(scene, 'Hinge', None)
+        hinge.location = (0, 0.55, 0.045)
+        hinge.parent = root
+        lid = rounded_box(scene, 'Lid', (1.7, 1.12, 0.06), 0.03)
+        lid.data.materials.append(body)
+        lid.location = (0, -0.56, 0.03)
+        lid.parent = hinge
+        screen_mat = principled('screen', VIOLET_950, roughness=0.3, emission=GLOW, strength=0.75)
+        nodes, links = screen_mat.node_tree.nodes, screen_mat.node_tree.links
         bsdf = next(n for n in nodes if n.type == 'BSDF_PRINCIPLED')
         coords = nodes.new('ShaderNodeTexCoord')
         length = nodes.new('ShaderNodeVectorMath')
         length.operation = 'LENGTH'
         ramp = nodes.new('ShaderNodeValToRGB')
-        ramp.color_ramp.elements[0].position = 0.08
-        ramp.color_ramp.elements[0].color = (*WHITE, 1)
-        ramp.color_ramp.elements[0].position = 0.03
-        ramp.color_ramp.elements[1].position = 0.42
-        ramp.color_ramp.elements[1].color = (*VIOLET_400, 1)
+        ramp.color_ramp.elements[0].position = 0.0
+        ramp.color_ramp.elements[0].color = (*TINT_HALF, 1)
+        ramp.color_ramp.elements[1].position = 0.8
+        ramp.color_ramp.elements[1].color = (*VIOLET_950, 1)
         links.new(coords.outputs['Object'], length.inputs[0])
         links.new(length.outputs['Value'], ramp.inputs['Fac'])
         links.new(ramp.outputs['Color'], bsdf.inputs['Emission Color'])
-        links.new(ramp.outputs['Color'], bsdf.inputs['Base Color'])
-        # Hot white in the middle, softer lavender light towards the points.
-        strength = nodes.new('ShaderNodeMapRange')
-        strength.inputs['From Min'].default_value = 0.04
-        strength.inputs['From Max'].default_value = 0.45
-        strength.inputs['To Min'].default_value = 9.0
-        strength.inputs['To Max'].default_value = 0.9
-        links.new(length.outputs['Value'], strength.inputs['Value'])
-        links.new(strength.outputs['Result'], bsdf.inputs['Emission Strength'])
-        sparkle.rotation_euler = Euler((0, 0, math.radians(0)))
+        bm = bmesh.new()
+        bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=0.5)
+        for v in bm.verts:
+            v.co = Vector((v.co.x * 1.46, v.co.y * 0.9, 0))
+        screen = link(scene, 'Screen', to_mesh(bm, 'screen'))
+        screen.data.materials.append(screen_mat)
+        screen.location = (0, -0.58, -0.002)
+        screen.rotation_euler = (math.radians(180), 0, 0)
+        screen.parent = hinge
+        hinge.rotation_euler = (math.radians(-52), 0, 0)
+        root.rotation_euler = Euler((math.radians(22), 0, math.radians(-28)))
+    elif name == 'hourglass':
+        # Clear glass bulbs between two violet glass caps; the sand is light itself.
+        studio(scene)
+        glass = principled('hourglass glass', TINT_HALF, roughness=0.04, transmission=1.0, ior=1.45, coat=1.0,
+                           coat_roughness=0.02)
+        fresnel_glow(glass, VIOLET_300, 1.2, power=2.2)
+        cap = principled('hourglass cap', VIOLET_400, roughness=0.16, transmission=1.0, ior=1.45, coat=1.0,
+                         coat_roughness=0.03)
+        fresnel_glow(cap, TINT_HALF, 0.6)
+        sand = principled('sand', TINT_HALF, roughness=0.8, emission=GLOW, strength=1.5)
+        sand_hot = principled('sand hot', WHITE, roughness=0.8, emission=LIGHT_HALF, strength=4.0)
+        root = link(scene, 'Hourglass', None)
+        body = link(scene, 'Glass', hourglass_glass_mesh('hourglass glass'))
+        body.data.materials.append(glass)
+        parts = [body]
+        for sign in (1, -1):
+            c = link(scene, f'Cap {sign}', disc_mesh(f'cap {sign}', 0.58, 0.18))
+            c.data.materials.append(cap)
+            c.location = (0, 0, sign * 1.08)
+            parts.append(c)
+        lower = link(scene, 'Sand low', sand_mesh('sand low', upper=False))
+        lower.data.materials.append(sand)
+        upper = link(scene, 'Sand high', sand_mesh('sand high', upper=True))
+        upper.data.materials.append(sand)
+        stream = link(scene, 'Stream', disc_mesh('stream', 0.014, 0.44))
+        stream.data.materials.append(sand_hot)
+        stream.location = (0, 0, -0.18)
+        parts += [lower, upper, stream]
+        for part in parts:
+            part.parent = root
+        glow = glow_ball(scene, 'Sand glow', 0.5, GLOW, 3.0, 1.8)
+        glow.location = (0, 0, -0.62)
+        glow.parent = root
+        # A faint light in the upper bulb too, so its glass reads up to the cap instead of vanishing on the dark card.
+        upper_glow = glow_ball(scene, 'Upper glow', 0.42, GLOW, 1.6, 1.6)
+        upper_glow.location = (0, 0, 0.62)
+        upper_glow.parent = root
+        root.scale = (1.18, 1.18, 1.18)
+        root.rotation_euler = Euler((math.radians(10), math.radians(-14), math.radians(4)))
+    elif name == 'moon':
+        # A plump glass crescent (balls along an arc, thickest in the middle) and one small sparkle in its curve.
+        studio(scene)
+        mat = principled('moon', TINT_HALF, roughness=0.06, transmission=1.0, ior=1.45, coat=1.0,
+                         coat_roughness=0.02)
+        fresnel_glow(mat, VIOLET_300, 0.9, power=3.0)
+        elements = []
+        count = 64
+        for i in range(count):
+            t = i / (count - 1)
+            a = math.radians(66 + 228 * t)
+            width = 0.15 + 0.30 * math.sin(math.pi * t) ** 1.2
+            elements.append(('BALL', (0.95 * math.cos(a) + 0.18 * math.sin(math.pi * t) * math.cos(a), 0,
+                                      0.95 * math.sin(a) + 0.18 * math.sin(math.pi * t) * math.sin(a)),
+                             width, None))
+        moon = metaballs(scene, 'Moon', elements, resolution=0.016, threshold=1.0)
+        moon.data.materials.append(mat)
+        moon.scale = (1.0, 0.72, 1.0)
+        glow = glow_ball(scene, 'Moon glow', 0.7, GLOW, 2.0, 1.6)
+        glow.location = (-0.85, 0, 0)
+        glow.parent = moon
+        star = link(scene, 'Star', sparkle_mesh('moon star'))
+        star.data.materials.append(sparkle_material('moon star'))
+        star.scale = (0.3, 0.3, 0.3)
+        star.location = (0.62, -0.2, 0.42)
+        moon.rotation_euler = Euler((0, math.radians(-16), 0))
+    elif name == 'hearts':
+        # Three small glass hearts in a bunch, three tints of the brand lavender (the level-up accent).
+        world(scene)
+        area(scene, 'Key', (-4.5, -3.0, 4.2), 1500, 6.0, WHITE, shape='ELLIPSE', size_y=3.0)
+        area(scene, 'Rim', (3.6, 2.6, 1.0), 900, 0.35, VIOLET_300, shape='RECTANGLE', size_y=5.0)
+        area(scene, 'Rim left', (-3.8, 2.4, 0.4), 500, 0.35, VIOLET_300, shape='RECTANGLE', size_y=5.0)
+        mesh = heart_mesh('hearts', u=160, v=96, depth=0.85)
+        for i, (tint, scale, location, rotation, glow) in enumerate((
+                (TINT_HALF, 0.78, (-0.32, 0.0, -0.18), (4, -10, -20), 2.0),
+                (VIOLET_300, 0.52, (0.74, 0.35, 0.52), (2, 14, 22), 1.6),
+                (LIGHT_HALF, 0.36, (0.56, -0.3, -0.70), (0, 8, 12), 1.4))):
+            mat = principled(f'heart {i}', tint, roughness=0.06, transmission=1.0, ior=1.45, coat=1.0,
+                             coat_roughness=0.02)
+            fresnel_glow(mat, VIOLET_300, 0.9, power=3.0)
+            heart = link(scene, f'Heart {i}', mesh)
+            if not mesh.materials:
+                mesh.materials.append(mat)
+            # One mesh, three tints: each heart carries its own material on the object.
+            heart.material_slots[0].link = 'OBJECT'
+            heart.material_slots[0].material = mat
+            smooth = heart.modifiers.new('Smooth', 'SMOOTH')
+            smooth.factor = 0.8
+            smooth.iterations = 12
+            heart.scale = (scale, scale, scale)
+            heart.location = location
+            heart.rotation_euler = Euler(tuple(math.radians(v) for v in rotation))
+            inner = glow_ball(scene, f'Heart glow {i}', 0.75, GLOW, glow, 1.6)
+            inner.location = (0, 0, 0.12)
+            inner.parent = heart
     elif name == 'orb':
         studio(scene, key=900, rim=900)
         mat = principled('orb', VIOLET_300, roughness=0.05, transmission=1.0, ior=1.45, coat=1.0)
@@ -584,6 +991,13 @@ ASSETS = {
     'heart': ((512, 256), 0.9, 0.0, 0.05),
     'sparkle': ((512, 256), 1.8, 0.0, 0.10),
     'orb': ((256,), 0.6, 0.035, 0.14),
+    'headset': ((512, 256), 0.9, 0.0, 0.05),
+    'laptop': ((512, 256), 1.0, 0.0, 0.05),
+    'hourglass': ((512, 256), 1.1, 0.0, 0.05),
+    'moon': ((512, 256), 0.9, 0.0, 0.05),
+    'hearts': ((512, 256), 0.9, 0.0, 0.05),
+    'sparkle-eight': ((512, 256), 1.8, 0.0, 0.10),
+    'sparkle-six': ((512, 256), 1.8, 0.0, 0.10),
 }
 
 
