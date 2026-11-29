@@ -22,13 +22,17 @@
   .attendance-path-scroller[data-dragging] { cursor: grabbing; }
   .attendance-path-scene, .attendance-path-actors { position: absolute; inset: 0; }
   .attendance-path-actors { pointer-events: none; }
-  /* More road past a side: that side fades out. */
+  /*
+   * More road past a side: that side fades out. Where something sits beside the window, --path-fade-clear leaves its
+   * left edge empty and --path-fade-start widens the fade after it.
+   */
   .attendance-path-scene {
-    --fade-start: 7%;
+    --fade-clear: var(--path-fade-clear, 0%);
+    --fade-start: var(--path-fade-start, 7%);
     --fade-end: 7%;
-    mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, transparent var(--fade-clear), #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent 100%);
   }
-  .attendance-path[data-at-start] .attendance-path-scene { --fade-start: 0%; }
+  .attendance-path[data-at-start] .attendance-path-scene { --fade-clear: 0%; --fade-start: 0%; }
   .attendance-path[data-at-end] .attendance-path-scene { --fade-end: 0%; }
   .attendance-path-track {
     position: absolute;

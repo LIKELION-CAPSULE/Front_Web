@@ -50,6 +50,13 @@
   .home-hero-figure .attendance-path {
     /* The window hangs past the column by the old art's clear right margin: keep its 「next」 arrow on this side. */
     --path-nav-end: calc(12.25% - 20px);
+    /*
+     * The subtitle's end reaches over the window's left side (up to 5.2% of it at 900 px): scrolled on from the start,
+     * the road leaves that band empty and fades in after it, so it never runs under the words (the start itself is
+     * clear of them).
+     */
+    --path-fade-clear: 6%;
+    --path-fade-start: 19%;
     animation: home-figure-in 0.4s ease both;
   }
   @keyframes home-figure-in { from { opacity: 0; } }

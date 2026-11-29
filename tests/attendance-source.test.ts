@@ -76,10 +76,10 @@ test('attendance-api source (proposed GET /attendance): the line as sent; requir
 })
 
 test('attendance-api source: cycleLength (the server setting) wins; a filled line is completed', () => {
-  const custom = attendanceFromApi({ checkedToday: false, cycleDay: 9, cycleLength: 10 } as never)
+  const custom = attendanceFromApi({ checkedToday: false, cycleDay: 9, cycleLength: 10 })
   assert.deepEqual([custom.cycleLength, custom.rewards.length, custom.completed], [10, 10, false])
   assert.deepEqual(custom.rewards.filter(reward => reward.milestone).map(reward => reward.day), [7])
-  const filled = attendanceFromApi({ checkedToday: false, cycleDay: 14, cycleLength: 14 } as never)
+  const filled = attendanceFromApi({ checkedToday: false, cycleDay: 14, cycleLength: 14 })
   assert.deepEqual([filled.cycleDay, filled.completed], [14, true])
   for (const odd of [0, -3, Number.NaN, '14']) {
     assert.equal(attendanceFromApi({ checkedToday: false, cycleDay: 2, cycleLength: odd } as never).cycleLength, 14)

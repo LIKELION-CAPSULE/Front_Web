@@ -88,11 +88,8 @@ const creditsAdapter: Adapter = {
 
 // ── attendance-api: the proposed contract ──
 
-/** `GET /attendance` with the line's length (the server's setting); absent from older answers. */
-type AttendanceStatusDto = AttendanceStatusResponse & { cycleLength?: number }
-
 /** `GET /attendance` → the line. Throws without `checkedToday` and `cycleDay`; `cycleLength` defaults to `CYCLE_DAYS`. */
-export function attendanceFromApi(dto: AttendanceStatusDto | null | undefined): AttendanceState {
+export function attendanceFromApi(dto: AttendanceStatusResponse | null | undefined): AttendanceState {
   if (!dto || typeof dto.checkedToday !== 'boolean' || typeof dto.cycleDay !== 'number' || !Number.isFinite(dto.cycleDay)) {
     throw new CreditDataError('출석 정보를 확인하지 못했어요.')
   }
@@ -133,7 +130,7 @@ const apiAdapter: Adapter = {
 
 const ADAPTERS: Record<AttendanceSource, Adapter> = { credits: creditsAdapter, 'attendance-api': apiAdapter }
 
-// ── Development override (AttendanceDevPanel): any point of the cycle, nothing sent ──
+// ── Development override (AttendanceDevPanel): any day of the line, nothing sent ──
 const devOverride = new Map<number, StoredAttendance>()
 
 /**

@@ -576,14 +576,20 @@ export type EnterReferralRequest = { code: string; deviceHash: string }
  */
 export type AttendanceStatusResponse = {
   checkedToday?: boolean
-  /** Days attended in the current 7-day cycle, 0–7. */
+  /** Days filled in the line, 0 (none yet) to `cycleLength`. */
   cycleDay?: number
+  /** Days in the line, the server's setting (14 for the beta); absent → the app's `CYCLE_DAYS`. */
+  cycleLength?: number
   totalDays?: number
   rewardPerDay?: number
 }
-/** PROPOSED: `POST /attendance/check-in` (201). 409 `ALREADY_CHECKED_IN` when today is done. */
+/**
+ * PROPOSED: `POST /attendance/check-in` (201). 409 `ALREADY_CHECKED_IN` when today is done, `ATTENDANCE_COMPLETED`
+ * once every day of the line is filled (nothing more is granted).
+ */
 export type AttendanceCheckInResponse = {
   granted?: number
+  /** Days filled after this check-in. */
   cycleDay?: number
   credits?: CreditSummaryResponse
 }
