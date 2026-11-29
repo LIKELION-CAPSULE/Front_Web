@@ -397,7 +397,9 @@ export class LocalBetaStore {
     const active = this.data.active!
     const mate = this.activeMate()
     const messageCount = this.data.messages.filter(message => message.sessionId === String(active.id) && message.sender === 'character').length
-    const reward = this.rewardFirstConnection()
+    // Cancelled during the pickup (22 CANCELLED): left out of every list and count, and no first-connection reward.
+    const cancelled = endType === 'CANCELLED'
+    const reward = !cancelled && this.rewardFirstConnection()
     const report: ReportResponse = { connectionId: active.id, mate: { id: mate.characterId, name: mate.name, myRole: mate.myRole }, startedAt: new Date(active.startedAt).toISOString(), endedAt: new Date(this.now()).toISOString(), endType,
       connectedSeconds: totals.connectedSeconds, presentSeconds: totals.presentSeconds, cameraOnSeconds: totals.cameraOnSeconds,
       awaySeconds: Math.max(0, totals.cameraOnSeconds - totals.presentSeconds), returnCount: 0, messageCount,
@@ -405,7 +407,8 @@ export class LocalBetaStore {
     const record = toRecord(report)
     // New camera measurements belong to MediaProvider, never to a generated percentage.
     delete record.cameraFocus
-    this.data.records.unshift(record); this.data.active = null; this.changed(); return report
+    if (!cancelled) this.data.records.unshift(record)
+    this.data.active = null; this.changed(); return report
   }
   /** The referral reward of the first connection ending after a code was entered; true when paid now. */
   rewardFirstConnection() {

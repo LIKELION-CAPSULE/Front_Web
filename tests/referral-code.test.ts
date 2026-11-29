@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  REFERRAL_MEMORY_ONLY,
   REFERRAL_TTL_MS,
   captureReferralFromLocation,
   clearStoredReferralCode,
@@ -138,4 +139,35 @@ test('simulateMockReferralValidation reproduces valid, invalid, self, and alread
     assert.equal(alreadyRes.reason, 'already_registered')
     assert.equal(alreadyRes.message, '이미 초대 코드가 등록된 계정이에요.')
   }
+})
+
+test('the UI review and the local mock keep an address ?ref= in memory only, never in the real storage', async () => {
+  const { devEntry, storesReferralForReal } = await import('../src/app/dev-entry.ts')
+  const real = createMemoryStorage()
+  const now = 1_700_000_000_000
+  const base = { pathname: '/', search: '?ref=CAP-7K2Q', reviewWindowId: null }
+  // Review (query, workbench path, preview iframe name) and the mock: memory only.
+  for (const entry of [
+    devEntry({ ...base, search: '?__review=mobile-notice&ref=CAP-7K2Q', dataSource: 'api' }),
+    devEntry({ ...base, pathname: '/__review', dataSource: 'api' }),
+    devEntry({ ...base, reviewWindowId: 'mobile-notice', dataSource: 'api' }),
+    devEntry({ ...base, dataSource: undefined }),
+    devEntry({ ...base, dataSource: 'mock' }),
+  ]) {
+    assert.equal(storesReferralForReal(entry), false, entry)
+  }
+  clearStoredReferralCode(null)
+  const captured = captureReferralFromLocation({ pathname: '/', search: '?ref=CAP-7K2Q', hash: '' }, { replaceState: () => {} }, REFERRAL_MEMORY_ONLY, now)
+  assert.deepEqual(captured, { code: 'CAP-7K2Q' })
+  // Nothing in the real storage …
+  assert.equal(real.getItem('capsule-referral-link:v1'), null)
+  // … but the page still shows it (the default storage here is none: the in-memory copy answers).
+  assert.deepEqual(readStoredReferralCode(now + 1000, null), { code: 'CAP-7K2Q' })
+  clearStoredReferralCode(null)
+  // The app against the API (dev) and production store the invite code for real, as before.
+  assert.equal(devEntry({ ...base, dataSource: 'api' }), 'api')
+  assert.equal(storesReferralForReal('api'), true)
+  assert.equal(storesReferralForReal('production'), true)
+  captureReferralFromLocation({ pathname: '/', search: '?ref=CAP-7K2Q', hash: '' }, { replaceState: () => {} }, real, now)
+  assert.match(real.getItem('capsule-referral-link:v1') ?? '', /CAP-7K2Q/)
 })

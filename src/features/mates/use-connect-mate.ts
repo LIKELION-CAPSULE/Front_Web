@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { cancelledConnectionEnd } from './cancel-connection'
 import { useNavigate } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { EndedConnectionError } from '@/features/backend/ended-connection'
@@ -57,11 +58,10 @@ export function useConnectMate(mate: AvailableMate | null | undefined) {
     const cancelControl = pickup ? showPickupCancel(() => { cancelled = true; pickup.cancel() }) : null
     /** After a cancel: end the connection only if this click started it (see the note above). */
     const settleCancelled = async (connection: ActiveSession) => {
-      if (runningBefore || connection.initialTotals !== undefined) return
+      const end = cancelledConnectionEnd({ runningBefore, resumed: connection.initialTotals !== undefined })
+      if (!end) return
       try {
-        // The call screen never opened, so nothing was measured: zero totals (connected time included — the user was
-        // never on the call).
-        await finishSession({ totals: { connectedSeconds: 0, presentSeconds: 0, cameraOnSeconds: 0, pipSeconds: 0 } })
+        await finishSession(end)
       } catch {
         if (mounted.current) setError('연결을 취소했지만 정리하지 못했어요. 잠시 후 다시 시도해 주세요.')
       }

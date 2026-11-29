@@ -470,3 +470,26 @@ test('production (no feature port) sends the connection mode it holds; not enoug
   } finally { api.stream = originalStream }
   assert.equal(backend.acknowledgeEndedSession('31', 7), true)
 })
+
+test('a cancelled pickup ends its connection with 22 endType CANCELLED and zero totals', async () => {
+  const backend = mount(() => ({ getStatus: () => 'ready', subscribe: () => () => {}, attach() {}, detach() {}, setTracking() {}, setExpression() {}, destroy() {} }))
+  const character = { id: 42, name: 'server mate', modelJsonUrl: '/mate.model3.json' }
+  const bodies: unknown[] = []
+  api.request = async <T>(path: string, options?: { body?: unknown }) => {
+    if (path === '/me') return me as T
+    if (path === '/avatars') return { avatars: [] } as T
+    if (path === '/home') return { mates: [] } as T
+    if (path.endsWith('/resume')) return { connectionId: 31, mate: character, connectedSeconds: 0, presentSeconds: 0, cameraOnSeconds: 0, pipSeconds: 0, serverTime: new Date().toISOString() } as T
+    if (path.endsWith('/events')) return {} as T
+    if (path.endsWith('/end')) {
+      bodies.push(options?.body)
+      return { connectionId: 31, mate: { id: 42, name: 'server mate' }, startedAt: new Date().toISOString(), endedAt: new Date().toISOString(), endType: 'CANCELLED', connectedSeconds: 0, presentSeconds: 0, cameraOnSeconds: 0 } as T
+    }
+    throw new Error(`Unexpected request: ${path}`)
+  }
+  await backend.authenticate({ accessToken: 'cancelled-pickup' })
+  await backend.resumeSession('31')
+  const { cancelledConnectionEnd } = await server.ssrLoadModule('/src/features/mates/cancel-connection.ts')
+  await backend.finishSession(cancelledConnectionEnd({ runningBefore: false, resumed: false })!)
+  assert.deepEqual(bodies, [{ connectedSeconds: 0, presentSeconds: 0, cameraOnSeconds: 0, pipSeconds: 0, endType: 'CANCELLED' }])
+})
