@@ -207,6 +207,70 @@ export function worldContentFromServer(
 
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
 
+/** 16 · 17 `episode` / 50 `code` (`EP01` … `EP05`) → 1–5; anything else is null. */
+export function episodeFromCode(code: unknown): number | null {
+  const match = typeof code === 'string' ? /^EP0*([1-9]\d*)$/i.exec(code.trim()) : null
+  const episode = match ? Number(match[1]) : NaN
+  return Number.isInteger(episode) && episode >= 1 && episode <= WORLD_COUNT ? episode : null
+}
+
+/** The raw 50 item, as loose as the wire (everything optional, anything may be null or the wrong type). */
+type ServerEpisodeItem = {
+  code?: unknown
+  title?: unknown
+  unlockStage?: unknown
+  unlocked?: unknown
+  background?: { name?: unknown; imageUrl?: unknown } | null
+  outfit?: { name?: unknown; imageUrl?: unknown } | null
+  place?: unknown
+  summary?: unknown
+  sampleLine?: unknown
+  unlockedAt?: unknown
+}
+
+/**
+ * 50 `episodes[]` → world content (2026-11-29: the server's scenes are the worlds). The episode is the item's `code`
+ * (`EP03`), else its `unlockStage`; an item with neither in 1–5 is skipped, and so is a second item for the same
+ * episode. Missing fields stay missing (the screens fall back as before): no `place` → its `title`, then the background's
+ * name, is the place; `background.imageUrl` is the picture, `outfit` its words and still, `unlockedAt` an ISO time.
+ */
+export function worldContentFromEpisodes(response: { episodes?: unknown } | null | undefined): MateWorldContent[] {
+  const items = Array.isArray(response?.episodes) ? (response.episodes as unknown[]) : []
+  const seen = new Set<number>()
+  return items.flatMap((raw) => {
+    if (!raw || typeof raw !== 'object') return []
+    const item = raw as ServerEpisodeItem
+    const stage = typeof item.unlockStage === 'number' && Number.isInteger(item.unlockStage) ? item.unlockStage : null
+    const episode = episodeFromCode(item.code) ?? (stage !== null && stage >= 1 && stage <= WORLD_COUNT ? stage : null)
+    if (episode === null || seen.has(episode)) return []
+    seen.add(episode)
+    const background = item.background && typeof item.background === 'object' ? item.background : null
+    const outfit = item.outfit && typeof item.outfit === 'object' ? item.outfit : null
+    const title = text(item.title)
+    const place = text(item.place) ?? title ?? text(background?.name)
+    const unlockedAt = typeof item.unlockedAt === 'string' ? Date.parse(item.unlockedAt) : NaN
+    const backgroundUrl = text(background?.imageUrl)
+    const outfitWords = text(outfit?.name)
+    const outfitPreviewUrl = text(outfit?.imageUrl)
+    const summary = text(item.summary)
+    const sampleLine = text(item.sampleLine)
+    return [{
+      episode,
+      ...(text(item.code) ? { id: text(item.code) } : {}),
+      ...(stage !== null && stage >= 1 ? { unlockStage: stage } : {}),
+      ...(typeof item.unlocked === 'boolean' ? { unlocked: item.unlocked } : {}),
+      ...(place ? { place } : {}),
+      ...(place && title && title !== place ? { title } : {}),
+      ...(outfitWords ? { outfit: outfitWords } : {}),
+      ...(summary ? { summary } : {}),
+      ...(sampleLine ? { sampleLine } : {}),
+      ...(backgroundUrl ? { backgroundUrl } : {}),
+      ...(outfitPreviewUrl ? { outfitPreviewUrl } : {}),
+      ...(Number.isFinite(unlockedAt) ? { unlockedAt } : {}),
+    }]
+  })
+}
+
 /** Only the fields that hold text (a missing one stays missing). */
 function optionalText<K extends string>(fields: Record<K, unknown>): Partial<Record<K, string>> {
   const out: Partial<Record<K, string>> = {}

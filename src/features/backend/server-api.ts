@@ -1,6 +1,6 @@
 import type { ApiClient } from '../../shared/api/client.ts'
 import type {
-  AttendanceCheckInResponse, AttendanceStatusResponse, ChatRoomResponse, CreditSummaryResponse, CreditTransactionFilter, CreditTransactionsResponse, EnterReferralRequest,
+  AttendanceCheckInResponse, AttendanceStatusResponse, ChatRoomResponse, EpisodesResponse, CreditSummaryResponse, CreditTransactionFilter, CreditTransactionsResponse, EnterReferralRequest,
   FeedbackCreated, FeedbackRequest, LoginMatesResponse, MateDetailResponse, MeResponse, MessageRatingRequest,
   MessageReportRequest, MessageReportResponse, MyMatesResponse, NotificationList, RecordsRange, RecordsResponse,
   ReferralEntered, ReferralStatus, Unread, UpdateMeRequest, UserSettings, UserSettingsPatch,
@@ -36,6 +36,8 @@ export const getMateDetail = (client: Client, mateId: number) => client.request<
 export const getLoginMates = (client: Client) => client.request<LoginMatesResponse>('/login-mates', { auth: false })
 /** [37] Mates connected at least once, last connected first. */
 export const getMyMates = (client: Client) => client.request<MyMatesResponse>('/mates/me')
+/** [50] The mate's episodes (scenes): lock state, background · outfit previews, the one the next connection uses. */
+export const getMateEpisodes = (client: Client, mateId: number) => client.request<EpisodesResponse>(`/mates/${segment(mateId)}/episodes`)
 /** [46] '알림 받기' for a coming-soon mate (204). */
 export const requestMateAlert = (client: Client, mateId: number) => client.request<null>(`/mates/${segment(mateId)}/alert`, { method: 'POST' })
 
