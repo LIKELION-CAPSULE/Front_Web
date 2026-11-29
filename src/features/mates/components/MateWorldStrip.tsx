@@ -46,12 +46,15 @@ export function MateWorldStrip({ worlds, mateName, className, tour }: {
       return previous.before === next.before && previous.after === next.after ? previous : next
     })
     const wheel = (event: WheelEvent) => {
-      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+      if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
       const max = node.scrollWidth - node.clientWidth
       if ((event.deltaY < 0 && node.scrollLeft <= 0) || (event.deltaY > 0 && node.scrollLeft >= max - 1)) return
       event.preventDefault()
-      // Wheel deltas are on screen, scrollLeft in CSS px: ÷ the wide-window zoom, as the browser's own scrolling does.
-      node.scrollLeft += event.deltaY / appZoom()
+      // Normalize line/page units; pixel deltas should match native scrolling under CSS zoom.
+      const delta = event.deltaMode === 1 ? event.deltaY * 16
+        : event.deltaMode === 2 ? event.deltaY * node.clientWidth
+          : event.deltaY / appZoom()
+      node.scrollLeft += delta
     }
     update()
     node.addEventListener('scroll', update, { passive: true })

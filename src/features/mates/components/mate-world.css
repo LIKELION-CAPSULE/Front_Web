@@ -66,16 +66,15 @@ button.mate-world-tile:focus-visible { outline: 2px solid var(--color-focus-ring
   padding: 2px 2px 10px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scroll-padding-inline: 2px;
-  scroll-snap-type: x proximity;
+  /* Keep small trackpad/wheel deltas: proximity snap pulls each step back to the same card. */
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--color-ink) 24%, transparent) transparent;
   list-style: none;
   cursor: grab;
 }
-.mate-world-strip-list[data-dragging] { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+.mate-world-strip-list[data-dragging] { cursor: grabbing; user-select: none; }
 .mate-world-strip-list[data-dragging] img { pointer-events: none; }
-.mate-world-strip-list > li { min-width: 0; scroll-snap-align: start; }
+.mate-world-strip-list > li { min-width: 0; }
 .mate-world-strip-list img { -webkit-user-drag: none; }
 .mate-world-strip-list[data-fade-after] {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--strip-fade)), transparent);
