@@ -67,7 +67,7 @@ export const enterReferral = (client: Client, body: EnterReferralRequest) => cli
 /** [39] Public (no login). 404 `REFERRAL_CODE_NOT_FOUND`. Does not check own code, the 7 days or an earlier entry. */
 export const checkReferral = (client: Client, code: string) => client.request<ReferralEntered>(`/referrals/${segment(code.trim())}`, { auth: false })
 
-// ── Attendance (PROPOSED 2026-11-27, not on the server yet; used only when attendance-source.ts says so) ──
+// ── Attendance (52 · 53, deployed 2026-11-29; the source is attendance-source.ts) ──
 /** Today's check-in and the 14-day line (`cycleLength`). */
 export const getAttendance = (client: Client) => client.request<AttendanceStatusResponse>('/attendance')
 /** Grants today's 1,500. 201 with the new credit summary; 409 `ALREADY_CHECKED_IN` or `ATTENDANCE_COMPLETED`. */

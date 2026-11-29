@@ -96,6 +96,16 @@ export function sharedKeptRead<T>(scope: string | null, key: string, token: stri
 }
 
 /** Logout, withdrawal, another account: nothing of the previous one may show. */
+/**
+ * Drops this account's kept answers whose key starts with `prefix` (the data changed on the server: a check-in moved
+ * the balance and the ledger), so the next visit reads them again instead of showing the old ones. A read already
+ * running still keeps its own answer.
+ */
+export function forgetServerData(scope: string | null, prefix: string) {
+  const head = id(scope, prefix)
+  for (const entryId of [...entries.keys()]) if (entryId.startsWith(head)) entries.delete(entryId)
+}
+
 export function clearServerDataCache() {
   generation++
   entries.clear()

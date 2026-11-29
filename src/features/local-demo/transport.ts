@@ -354,7 +354,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
         rewardedCredits: invitation.rewardedCredits, friends: [...joined, ...rewarded], canEnterCode: invitation.canRedeem && !store.data.details.referralRegistered,
         codeInputDeadline: invitation.canRedeem ? new Date(Date.now() + 7 * 86_400_000).toISOString() : null })
     }
-    // Proposed attendance API (attendance-source.ts): answered only when the local server plays it; otherwise 404 as now.
+    // 52 · 53 attendance API (attendance-source.ts `attendance-api`, the default); 404 under the `credits` QA switch.
     if (path === '/attendance' && method === 'GET') return store.attendanceApi ? reply(store.attendanceStatus()) : error('NOT_FOUND', 404)
     if (path === '/attendance/check-in' && method === 'POST') {
       if (!store.attendanceApi) return error('NOT_FOUND', 404)

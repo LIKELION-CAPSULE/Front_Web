@@ -13,8 +13,8 @@ test('the reward table is 1,500 every day; milestones stay decoration only', () 
   assert.ok(DEFAULT_REWARDS.every(reward => reward.credit === DAILY_ATTENDANCE_CREDIT))
   assert.equal(new Set(DEFAULT_REWARDS.map(reward => reward.credit)).size, 1)
   assert.deepEqual(DEFAULT_REWARDS.filter(reward => reward.milestone).map(reward => reward.day), [7, 14])
-  // The switches as shipped: the server as it is, 14 days, counted cumulatively, stopping once filled.
-  assert.deepEqual([ATTENDANCE_SOURCE, CYCLE_DAYS, ATTENDANCE_COUNTING, AFTER_LAST_DAY], ['credits', 14, 'cumulative', 'stop'])
+  // The switches as shipped: the attendance API (2026-11-29), 14 days, counted cumulatively, stopping once filled.
+  assert.deepEqual([ATTENDANCE_SOURCE, CYCLE_DAYS, ATTENDANCE_COUNTING, AFTER_LAST_DAY], ['attendance-api', 14, 'cumulative', 'stop'])
 })
 
 test('credits source: today granted, not yet received → not checked in, 1,500 pending; received → the next day of the cycle', () => {
