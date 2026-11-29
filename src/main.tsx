@@ -1,25 +1,31 @@
 // Keep global CSS first in development; index.html also pins layer order before production CSS chunks.
 import '@/styles/index.css'
-import { captureReferralFromLocation } from '@/features/auth/referral-code'
+import { captureReferralFromLocation, REFERRAL_MEMORY_ONLY } from '@/features/auth/referral-code'
 import { reviewIdFromWindowName } from '@/shared/lib/review-window-name'
 import { installChunkRecovery } from '@/app/chunk-recovery'
 import { bootApp } from '@/app/boot-failure'
-
-// Capture ?ref=<code> synchronously before React renders so forms auto-fill on direct entry.
-captureReferralFromLocation()
+import { devEntry, storesReferralForReal, type DevEntry } from '@/app/dev-entry'
 
 const root = document.getElementById('root')
 
 if (!root) throw new Error('CAPSULE root element was not found.')
 
-// Review code and fixtures are excluded from production, including direct review URLs.
+// Which app the development server mounts; decided first, so the invite code below knows where it may be stored.
+// Only inside the workbench's iframe: a top-level tab drops a name left by an earlier review address.
+const reviewWindowId = import.meta.env.DEV ? reviewIdFromWindowName() : null
+const entry: DevEntry | 'production' = import.meta.env.DEV
+  ? devEntry({ pathname: location.pathname, search: location.search, reviewWindowId, dataSource: import.meta.env.VITE_DATA_SOURCE })
+  : 'production'
+
+// Capture ?ref=<code> synchronously before React renders so forms auto-fill on direct entry. The UI review and the local
+// mock keep it in memory only (their own scoped storage), never in the browser's real localStorage (referral-code.ts).
+captureReferralFromLocation(undefined, undefined, storesReferralForReal(entry) ? undefined : REFERRAL_MEMORY_ONLY)
+
+// Review code and fixtures are excluded from production, including direct review URLs (the DEV branch is dropped there).
 if (import.meta.env.DEV) {
-  const query = new URLSearchParams(location.search).get('__review')
-  // Only inside the workbench's iframe: a top-level tab drops a name left by an earlier review address.
-  const named = reviewIdFromWindowName()
-  if (location.pathname === '/__review' || query || named) {
-    void import('@/features/review/bootstrap').then(module => module.mountReview(root, query || named))
-  } else if (import.meta.env.VITE_DATA_SOURCE !== 'api') {
+  if (entry === 'review') {
+    void import('@/features/review/bootstrap').then(module => module.mountReview(root, new URLSearchParams(location.search).get('__review') || reviewWindowId))
+  } else if (entry === 'local-demo') {
     void import('@/features/local-demo/bootstrap').then(module => module.mountLocalDemo(root))
   } else {
     void Promise.all([import('@/app/bootstrap'), import('@/features/review/ReviewLauncher')])
