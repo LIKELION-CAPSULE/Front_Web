@@ -63,6 +63,18 @@
   background: linear-gradient(180deg, color-mix(in srgb, var(--color-dialog-surface) 96%, transparent) 0%, color-mix(in srgb, var(--color-panel) 94%, transparent) 100%);
   clip-path: var(--call-dialogue-steps);
   pointer-events: none;
+  /* The box's own width decides where the roof's capsule can sit (below). */
+  container: call-dialogue-frame / inline-size;
+}
+/*
+ * 「채린 | 말하는 중」 makes the name tag long: in a narrow box (the PIP window) the roof's capsule would sit under it, so it
+ * moves to the roof's right end, and in a very narrow box it steps aside. The call stage's box is wider than this.
+ */
+@container call-dialogue-frame (max-width: 399px) {
+  .call-dialogue:has(.call-dialogue-speaking) .call-dialogue-frame .px-roof-strip > .px-image { right: 24px; left: auto; margin-left: 0; }
+}
+@container call-dialogue-frame (max-width: 239px) {
+  .call-dialogue:has(.call-dialogue-speaking) .call-dialogue-frame .px-roof-strip > .px-image { display: none; }
 }
 .call-dialogue-name {
   position: absolute;
