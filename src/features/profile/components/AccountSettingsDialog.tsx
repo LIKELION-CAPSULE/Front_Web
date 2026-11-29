@@ -68,7 +68,6 @@ function AccountLogout({
         }}
         data-account-logout
       >
-        <Icon name="arrow" size={18} className="rotate-180" />
         로그아웃
       </Button>
     </div>

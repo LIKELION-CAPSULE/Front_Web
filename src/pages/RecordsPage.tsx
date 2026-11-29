@@ -404,9 +404,10 @@ export default function RecordsPage() {
             aria-label="이전 기간"
             disabled={!canShiftPrev}
             data-period-prev
+            title="이전 기간"
             onClick={() => updateParams({ offset: offset - 1 })}
           >
-            ‹
+            <Icon name="chevron" size={16} className="rotate-180" />
           </button>
           <span className="records-date-range">{range.dateLabel}</span>
           <button
@@ -415,9 +416,10 @@ export default function RecordsPage() {
             aria-label="다음 기간"
             disabled={!canShiftNext}
             data-period-next
+            title="다음 기간"
             onClick={() => updateParams({ offset: offset + 1 })}
           >
-            ›
+            <Icon name="chevron" size={16} />
           </button>
           {!isCurrentPeriod && (
             <button
@@ -497,11 +499,11 @@ export default function RecordsPage() {
               )}
             </section>
             <section className="records-stat-card">
-              <BlockTitle icon="check">함께한 날</BlockTitle>
+              <BlockTitle icon="calendar">함께한 날</BlockTitle>
               <p className="records-stat-value">{stat(`${summary.activeDays}일`)}</p>
             </section>
             <section className="records-stat-card">
-              <BlockTitle icon="video">연결 횟수</BlockTitle>
+              <BlockTitle icon="phone">연결 횟수</BlockTitle>
               <p className="records-stat-value">{stat(`${summary.sessions}회`)}</p>
             </section>
             {showMateCard && (
@@ -522,7 +524,7 @@ export default function RecordsPage() {
             inert={stale}
           >
             <div className="records-card-head">
-              <BlockTitle id="records-board-title" icon="sparkle">
+              <BlockTitle id="records-board-title" icon="chart">
                 함께 쌓은 시간
               </BlockTitle>
               <div className="records-board-tools">

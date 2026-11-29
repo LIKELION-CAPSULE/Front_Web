@@ -51,7 +51,7 @@ export function CapsuleRecordCard(props: CapsuleRecordCardProps) {
           {/* Only a stage-up has a badge: the current stage is in the affinity part below (user decision 2026-11-29). */}
           {levelUp && (
             <span className="capsule-record-badge capsule-record-badge--levelup">
-              <StarGlyph />
+              <Icon name="sparkle" size={16} className="capsule-record-star" />
               {COPY.levelUpBadge}
             </span>
           )}
@@ -130,7 +130,7 @@ function RecordStats({ stats }: { stats: CapsuleRecordStats }) {
   return (
     <dl className="capsule-record-stats" {...reveal(2)}>
       <Stat icon="clock" label={COPY.together}>{together}</Stat>
-      <Stat icon="chat" label={COPY.connection}><StatValue {...recordAmount(stats.connectionSeconds)} /></Stat>
+      <Stat icon="phone" label={COPY.connection}><StatValue {...recordAmount(stats.connectionSeconds)} /></Stat>
       <Stat icon="chat" label={COPY.dialogue}>{dialogue}</Stat>
     </dl>
   )
@@ -198,7 +198,6 @@ function LevelUpBlock({ mateName, stage, nextStageCaption, stageProgress, unlock
           </span>
           {unlock.to && (
             <Link to={unlock.to} className="capsule-record-unlock-view">
-              <Icon name="book" size={14} />
               {COPY.view}
             </Link>
           )}
@@ -217,7 +216,7 @@ function StageProgress({ value }: { value?: number }) {
   )
 }
 
-function Stat({ icon, label, children }: { icon: 'clock' | 'chat'; label: string; children: ReactNode }) {
+function Stat({ icon, label, children }: { icon: 'clock' | 'phone' | 'chat'; label: string; children: ReactNode }) {
   return (
     <div className="capsule-record-stat">
       <dt><Icon name={icon} size={18} />{label}</dt>
@@ -290,14 +289,6 @@ function Sparkle({ className }: { className: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
       <path fill="currentColor" d="M12 1.5c.5 5.6 4.9 10 10.5 10.5-5.6.5-10 4.9-10.5 10.5C11.5 16.9 7.1 12.5 1.5 12 7.1 11.5 11.5 7.1 12 1.5z" />
-    </svg>
-  )
-}
-
-function StarGlyph() {
-  return (
-    <svg className="capsule-record-star" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-      <path fill="currentColor" d="m12 2.6 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z" />
     </svg>
   )
 }

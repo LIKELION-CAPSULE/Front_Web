@@ -21,7 +21,7 @@ export function ConnectMateButton({
   const { connect, busy, error } = useConnectMate(mate)
   return <div className="mate-connect-action">
     {error && errorPlacement === 'above' && <FeedbackMessage tone="error">{error}</FeedbackMessage>}
-    <Button onClick={() => { if (!disabled) void connect({ pickup }) }} loading={busy} disabled={disabled}><Icon name="play" size={18} />{label}</Button>
+    <Button onClick={() => { if (!disabled) void connect({ pickup }) }} loading={busy} disabled={disabled}><Icon name="phone" size={18} />{label}</Button>
     {error && errorPlacement === 'below' && <FeedbackMessage tone="error">{error}</FeedbackMessage>}
   </div>
 }

@@ -5,7 +5,7 @@ import { useBackend } from '@/features/backend/backend-context'
 import { useDemo } from '@/features/demo/demo-context'
 import { ageRatingLabel, availableMates, withComingSoon } from '@/features/mates/catalog'
 import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton'
-import { AgeRatingMark, VoiceWaveIcon } from '@/features/mates/components/MateDetailMarks'
+import { AgeRatingMark } from '@/features/mates/components/MateDetailMarks'
 import { MateAlertButton } from '@/features/mates/components/MateAlertButton'
 import { matePortrait } from '@/features/mates/artwork'
 import { AppNavigation } from '@/app/components/AppNavigation'
@@ -167,7 +167,6 @@ export default function MateDetailPage() {
                     url={detail?.voiceSampleUrl}
                     disabled={false}
                     idleLabel="목소리 듣기"
-                    idleArt={<VoiceWaveIcon size={18} />}
                     iconSize={16}
                   />
                 </div>
