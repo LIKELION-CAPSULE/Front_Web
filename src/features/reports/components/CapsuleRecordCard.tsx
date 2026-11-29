@@ -19,7 +19,7 @@ import '../capsule-record-card.css'
 /**
  * The connection record (SCR-21), and its stage-up state (SCR-22): the mate on the left, fading into the page with
  * hearts and sparkles around them and their closing line centred below, and the glass result card on the right with
- * capsules and coins drifting behind its right side. One skeleton for both states (user decision 2026-11-29): the
+ * capsules and coins drifting between it and the screen's edge. One skeleton for both states (user decision 2026-11-29): the
  * header, the connection time large with two small chips (camera, dialogue), the affinity line and the actions. A
  * stage-up only turns the affinity line into the stage change (its one accent) with the world that opened under it.
  * The content rises in order (brand → header → time → affinity → actions) via `data-reveal` steps.
@@ -42,8 +42,8 @@ export function CapsuleRecordCard(props: CapsuleRecordCardProps) {
         </>
       }
     >
+      <RecordFloaters levelUp={levelUp} />
       <div className="capsule-record-stack">
-        <RecordFloaters levelUp={levelUp} />
         <section
           className={levelUp ? 'capsule-record-card capsule-record-card--levelup connection-record-window' : 'capsule-record-card connection-record-window'}
           aria-labelledby={titleId}

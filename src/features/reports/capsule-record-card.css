@@ -134,13 +134,17 @@
 
 /* ─── Result column ─── */
 .capsule-record-result {
+  /* The column's side padding and the card's width, also for placing the floaters beside the card. */
+  --record-pad-left: clamp(8px, 1vw, 24px);
+  --record-pad-right: clamp(24px, 4vw, 80px);
+  --record-card-width: clamp(540px, 40vw, 720px);
   position: relative;
   display: grid;
   place-items: center;
   min-height: var(--capsule-record-height);
   /* The vertical room follows the screen's height (the card is centred; this only counts once it fills the column). */
-  padding: clamp(20px, 3vh, 72px) clamp(24px, 4vw, 80px) clamp(20px, 3vh, 72px) clamp(8px, 1vw, 24px);
-  /* The floaters peek past the card's right side; never past the screen. */
+  padding: clamp(20px, 3vh, 72px) var(--record-pad-right) clamp(20px, 3vh, 72px) var(--record-pad-left);
+  /* The floaters never reach past the screen. */
   overflow-x: clip;
 }
 
@@ -155,14 +159,13 @@
   content: '';
 }
 
-/* The card and what drifts behind it. */
 .capsule-record-stack {
   position: relative;
   z-index: 1;
-  width: min(100%, clamp(540px, 40vw, 720px));
+  width: min(100%, var(--record-card-width));
 }
 
-/* Glass: the same purple gradient, thinner, so the floaters and the glow show through blurred. */
+/* Glass: the same purple gradient, thinner, so the glow behind it shows through blurred. */
 .capsule-record-card {
   position: relative;
   z-index: 1;
@@ -193,10 +196,15 @@
 
 /*
  * ─── Floaters (RecordFloaters.tsx) ───
- * Placed around the card's right side, behind it. Each one bobs on its own clock (`--float-*`) and shifts with the
- * pointer by its depth (`--depth`, the parallax: nearer ones move more).
+ * In the free strip between the card's right edge and the screen's, spread down the column, never over the card.
+ * Everything comes from the item (inline): `--x` across that strip (0 = card edge, 1 = screen edge, the centre),
+ * `--y` down the column, `--size`, `--depth` (parallax), `--tilt` and the bobbing clock (`--float-*`).
  */
 .capsule-record-floaters {
+  /* The strip's width: the right padding and half the room the card leaves in the column (no less than the padding).
+     Its % is the column's width (it is substituted where a floater uses it, against this box). */
+  --record-strip: max(var(--record-pad-right), calc((100% + var(--record-pad-right) - var(--record-pad-left) - var(--record-card-width)) / 2));
+  --floater-scale: 1;
   position: absolute;
   inset: 0;
   z-index: 0;
@@ -204,12 +212,12 @@
 }
 
 .capsule-record-floater {
-  --depth: 0.6;
-  --tilt: 0deg;
-  --float-duration: 7s;
-  --float-delay: 0s;
+  --floater-width: calc(var(--size) * var(--floater-scale));
   position: absolute;
+  top: calc(var(--y) * 100% - var(--floater-width) / 2);
+  right: calc(var(--record-strip) * (1 - var(--x)) - var(--floater-width) / 2);
   display: block;
+  width: var(--floater-width);
   rotate: var(--tilt);
   translate:
     calc(var(--pointer-x, 0) * var(--depth) * -16px)
@@ -229,23 +237,17 @@
   background-repeat: no-repeat;
 }
 
-.capsule-record-floater--reward { --depth: 1; --tilt: 16deg; --float-duration: 7.2s; top: -9%; right: -54px; width: clamp(92px, 7.6vw, 128px); }
-.capsule-record-floater--glow { --depth: 0.35; --tilt: -8deg; --float-duration: 8.4s; --float-delay: -2s; top: -15%; right: 15%; width: clamp(84px, 6.6vw, 112px); opacity: 0.9; }
-.capsule-record-floater--coin-a { --depth: 0.55; --tilt: -12deg; --float-duration: 6.2s; --float-delay: -1s; top: 30%; right: -52px; width: clamp(54px, 4.4vw, 74px); }
-.capsule-record-floater--heart { --depth: 0.9; --tilt: 12deg; --float-duration: 5.6s; --float-delay: -3s; top: 55%; right: -36px; width: clamp(40px, 3.2vw, 54px); }
-.capsule-record-floater--pill { --depth: 0.75; --tilt: -30deg; --float-duration: 6.8s; --float-delay: -4s; bottom: 6%; right: -30px; width: clamp(32px, 2.6vw, 44px); }
-.capsule-record-floater--coin-b { --depth: 1.2; --tilt: 18deg; --float-duration: 5.2s; --float-delay: -2.5s; bottom: -7%; right: 17%; width: clamp(40px, 3.2vw, 54px); }
-/* Stage-up: one more capsule along the top and two sparkles. */
-.capsule-record-floater--glow-b { --depth: 0.5; --tilt: 0deg; --float-duration: 7.8s; --float-delay: -5s; top: -11%; right: 38%; width: clamp(60px, 4.8vw, 80px); opacity: 0.85; }
-.capsule-record-floater--spark-a,
-.capsule-record-floater--spark-b {
-  --depth: 0.7;
-  width: 16px;
+.capsule-record-floater[data-shape='sparkle'] {
   color: var(--color-ink);
   filter: drop-shadow(0 0 6px var(--color-text-accent-hover));
 }
-.capsule-record-floater--spark-a { --float-duration: 3.4s; top: 18%; right: -22px; }
-.capsule-record-floater--spark-b { --float-duration: 4.2s; --float-delay: -1.6s; bottom: 26%; right: -48px; width: 12px; }
+
+/* A narrower strip: the floaters a little smaller. */
+@media (max-width: 1365px) {
+  .capsule-record-floaters {
+    --floater-scale: 0.8;
+  }
+}
 
 /* Brand line */
 .capsule-record-brand-row {
@@ -708,8 +710,9 @@ button.capsule-record-unlock:hover {
 
   .capsule-record-result {
     min-height: 0;
-    /* Room above the card for the capsule peeking over its corner. */
-    padding: 28px 16px 40px;
+    /* Room above the card for the floaters over its corner. */
+    --record-narrow-top: 64px;
+    padding: var(--record-narrow-top) 16px 40px;
   }
 
   /* The shorter mate area leaves no room low down beside the closing line. */
@@ -726,19 +729,17 @@ button.capsule-record-unlock:hover {
     padding: 24px 20px;
   }
 
-  /* The card fills the width: a capsule peeking over its top-right corner, a few more along its right edge. */
-  .capsule-record-floater--glow,
-  .capsule-record-floater--coin-b,
-  .capsule-record-floater--glow-b,
-  .capsule-record-floater--spark-b {
+  /* The card fills the width: the items with a `narrow` place sit in the band above its top-right corner. */
+  .capsule-record-floater {
     display: none;
   }
 
-  .capsule-record-floater--reward { top: -44px; right: 12px; width: 64px; }
-  .capsule-record-floater--coin-a { top: 34%; right: -12px; width: 40px; }
-  .capsule-record-floater--heart { top: 58%; right: -10px; width: 32px; }
-  .capsule-record-floater--pill { bottom: 8%; right: -8px; width: 26px; }
-  .capsule-record-floater--spark-a { top: -22px; right: 86px; }
+  .capsule-record-floaters > .capsule-record-floater[data-narrow] {
+    top: calc(var(--record-narrow-top) + var(--narrow-top));
+    right: calc(16px + var(--narrow-right));
+    display: block;
+    width: var(--narrow-size);
+  }
 }
 
 @media (max-width: 599px) {
@@ -825,8 +826,7 @@ button.capsule-record-unlock:hover {
     animation: capsule-record-float var(--float-duration) ease-in-out var(--float-delay) infinite alternate;
   }
 
-  .capsule-record-floater--spark-a .capsule-record-floater-art,
-  .capsule-record-floater--spark-b .capsule-record-floater-art {
+  .capsule-record-floater[data-shape='sparkle'] .capsule-record-floater-art {
     animation-name: capsule-record-twinkle;
   }
 
