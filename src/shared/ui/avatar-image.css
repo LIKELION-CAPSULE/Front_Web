@@ -1,0 +1,10 @@
+@layer components {
+  /* AvatarImage: the stand-in fills the (positioned) parent until the image is in. */
+  .avatar-image-placeholder { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: inherit; }
+  .avatar-image-placeholder > .avatar-illustration { width: 100%; height: 100%; }
+  img[data-avatar-image] { position: relative; transition: opacity 150ms ease-out; }
+  img[data-avatar-image='pending'] { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    img[data-avatar-image] { transition: none; }
+  }
+}

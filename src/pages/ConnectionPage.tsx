@@ -28,6 +28,8 @@ import { Button, ButtonLink } from '@/shared/ui/Button'
 import { Dialog } from '@/shared/ui/Dialog'
 import { GlassDock, type GlassDockItem } from '@/shared/ui/dock/GlassDock'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
+import { AvatarImage } from '@/shared/ui/AvatarImage'
+import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
 import { Icon } from '@/shared/ui/Icon'
 import { AnimatedClock } from '@/shared/ui/AnimatedClock'
 import { clock } from '@/shared/lib/format'
@@ -1005,7 +1007,7 @@ export default function ConnectionPage() {
                 {!camera && (
                   <div className="connection-avatar">
                     {state.profile.profileImage ? (
-                      <img src={state.profile.profileImage} alt="내 아바타" />
+                      <AvatarImage src={state.profile.profileImage} alt="내 아바타" placeholder={<AvatarIllustration settings={state.profile.avatar} />} />
                     ) : (
                       <Icon name="user" size={32} />
                     )}
