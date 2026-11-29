@@ -399,15 +399,20 @@ html { transition-property: none; }
     background: inherit;
     transform: translateX(-50%) rotate(45deg);
   }
-  .kakao-button {
+  /* Kakao login: Kakao's brand guide, not our tokens (developers.kakao.com › 카카오 로그인 › 디자인 가이드). Container
+     #FEE500, label #000000 85%, radius 12px (= radius-control). The guide allows no other colours, so hover and press
+     keep the same yellow. The symbol is Kakao's own file (KakaoSymbol), sized to the label, never recoloured. */
+  .kakao-button,
+  .kakao-button:enabled:is(:hover, :active) {
     border-color: transparent;
     background: #FEE500;
     box-shadow: none;
-    color: #241F14;
+    color: rgb(0 0 0 / 0.85);
   }
-  .kakao-button:enabled:hover {
-    background: #FADA0A;
-    box-shadow: none;
+  .kakao-button-symbol {
+    width: auto;
+    height: 0.9em;
+    flex: none;
   }
 
   /* A quiet, full-screen study desk. */

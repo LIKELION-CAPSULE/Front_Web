@@ -12,6 +12,7 @@ import { enqueueNotification, type NotificationContent, type NotificationItem } 
 import { postAuthDestination } from '@/features/auth/post-auth'
 import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
+import { KakaoSymbol } from '@/features/auth/components/KakaoSymbol'
 import { EmailAuthForm, type EmailAuthMode } from '@/features/auth/components/EmailAuthForm'
 import { EmailVerificationForm } from '@/features/auth/components/EmailVerificationForm'
 import { PasswordRecoveryForm } from '@/features/auth/components/PasswordRecoveryForm'
@@ -236,10 +237,10 @@ export default function LoginPage() {
               </span>
               <Button
                 onClick={kakao}
-                className="kakao-button w-full text-[#241f14]"
+                className="kakao-button w-full"
                 aria-describedby="kakao-signup-note"
               >
-                <Icon name="chat" size={18} fill="currentColor" /> 카카오로 시작
+                <KakaoSymbol /> 카카오로 시작
               </Button>
             </div>
             {/* Rollback path only (KAKAO_SIGNUP_CONSENT_SCREEN false; the backend runs a′ since 2026-11-29): without the
