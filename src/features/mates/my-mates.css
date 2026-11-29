@@ -28,7 +28,7 @@
   }
 }
 /* Cards and panels on this screen: the faintest border step (`divider`, 1px inset ring, so the box size is kept) so
-   they stand off the page (2026-11-29 team feedback; docs/DESIGN_SYSTEM.md 1.0.34). Fill and glass are unchanged. */
+   they stand off the page (2026-11-29 team feedback; docs/DESIGN_SYSTEM.md 1.0.35). Fill and glass are unchanged. */
 .mate-game-block,
 .my-mates-scene .capsule-jar-caption {
   box-shadow: inset 0 0 0 1px var(--color-divider);
