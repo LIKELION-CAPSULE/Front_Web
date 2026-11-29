@@ -30,6 +30,7 @@ import { SlidersHorizontalIcon } from './sliders-horizontal-icon'
 import { MaximizeIcon } from './maximize-icon'
 import { MinimizeIcon } from './minimize-icon'
 import { PictureInPictureIcon } from './picture-in-picture-icon'
+import { PictureInPictureExitIcon } from './picture-in-picture-exit-icon'
 import { MoonIcon } from './moon-icon'
 import { CoffeeIcon } from './coffee-icon'
 import { LockKeyholeIcon } from './lock-keyhole-icon'
@@ -79,6 +80,7 @@ export const animatedIcons = {
   expand: MaximizeIcon,
   shrink: MinimizeIcon,
   pip: PictureInPictureIcon,
+  pipExit: PictureInPictureExitIcon,
   moon: MoonIcon,
   coffee: CoffeeIcon,
   lock: LockKeyholeIcon,

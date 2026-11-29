@@ -13,7 +13,8 @@
     "Use the shared live reduced-motion subscription so icons mounted with reduced motion can animate after the preference is switched off.",
     "Heart artwork optionally auto-repeats its original heartbeat (0.8s motion + 0.7s delay). The current-affection Icon opts in and skips interaction triggers; reduced motion sets the normal pose.",
     "X (close) artwork does not move on hover/focus: its 90° rotation (2026-11-27) and its scale pulse (2026-11-28) are removed, so its unused duration prop is dropped.",
-    "2026-11-29 icon cleanup: added phone, bell, volume-2, volume-x, circle-alert, link and users with the same local changes as the others (span root, typed events, local cn and live reduced motion; no other edits). Removed book-open, play, headphones and camera, which no screen used any more."
+    "2026-11-29 icon cleanup: added phone, bell, volume-2, volume-x, circle-alert, link and users with the same local changes as the others (span root, typed events, local cn and live reduced motion; no other edits). Removed book-open, play, headphones and camera, which no screen used any more.",
+    "2026-11-29 pipExit: copy of picture-in-picture with the arrow reversed (chevron M8 4H2v6, hover nudge toward the upper left); rects unchanged."
   ],
   "icons": [
     {
@@ -201,6 +202,13 @@
       "icon": "picture-in-picture",
       "path": "icons/lucide/picture-in-picture-icon.tsx",
       "originalSha256": "37fd8f3acbab4d06a77f7508f9a29e745fb480b58d93bd3a1ae8f25604579084"
+    },
+    {
+      "name": "pipExit",
+      "icon": "picture-in-picture",
+      "path": "icons/lucide/picture-in-picture-icon.tsx",
+      "originalSha256": "37fd8f3acbab4d06a77f7508f9a29e745fb480b58d93bd3a1ae8f25604579084",
+      "modified": "arrow reversed (exit variant)"
     },
     {
       "name": "moon",

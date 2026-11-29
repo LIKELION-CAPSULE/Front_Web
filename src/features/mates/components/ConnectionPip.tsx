@@ -123,7 +123,7 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
         </div>
         {time && <time className="connection-pip-time" aria-label="연결 시간">{time}</time>}
         <Button variant="ghost" size="sm" className="connection-pip-return" onClick={onReturn} aria-label="연결 화면으로 돌아가기" title="연결 화면으로 돌아가기">
-          <Icon name="pip" size={18} />
+          <Icon name="pipExit" size={18} />
         </Button>
       </header>
 
