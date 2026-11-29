@@ -1,4 +1,3 @@
-import { Link } from 'react-router'
 import type { SkeletonScreen } from '@/shared/lib/loading-screen'
 import { AppFrame } from '@/app/layouts/AppFrame'
 import { AppNavigation } from '@/app/components/AppNavigation'
@@ -58,15 +57,9 @@ function Account() {
   )
 }
 
-/** 메이트 상세 · 연결 기록: 「홈 › …」 with the page's name still to come. */
+/** 메이트 상세 · 연결 기록: the same header as the app screens (the main menu, none of it current). */
 function DetailHeader() {
-  return (
-    <SiteHeader
-      sticky
-      navigation={<nav aria-label="현재 위치" className="detail-breadcrumb"><Link to="/">홈</Link><Icon name="chevron" size={14} /><SkeletonLine className="h-5 w-24" /></nav>}
-      account={<Account />}
-    />
-  )
+  return <SiteHeader sticky navigation={<AppNavigation />} account={<Account />} />
 }
 
 function Home() {

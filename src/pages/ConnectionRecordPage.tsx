@@ -8,6 +8,7 @@ import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton
 import { MatePreview } from '@/features/mates/components/MatePreview'
 import { matePortrait } from '@/features/mates/artwork'
 import { focusDetectedSeconds } from '@/features/session/focus'
+import { AppNavigation } from '@/app/components/AppNavigation'
 import { HeaderAccount } from '@/app/components/HeaderAccount'
 import { SiteHeader } from '@/app/components/SiteHeader'
 import { CapsuleRecordCard, CapsuleRecordLayout } from '@/features/reports/components/CapsuleRecordCard'
@@ -20,7 +21,6 @@ import { resolveMateFeatures } from '@/features/mates/mate-features'
 import { worldOpenedAt, worldStageUpLine } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { Button, ButtonLink } from '@/shared/ui/Button'
-import { Icon } from '@/shared/ui/Icon'
 import NotFoundPage from '@/pages/NotFoundPage'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
@@ -80,13 +80,7 @@ export default function ConnectionRecordPage() {
   const header = bare ? null : (
     <SiteHeader
       sticky
-      navigation={
-        <nav aria-label="현재 위치" className="detail-breadcrumb">
-          <Link to="/">홈</Link>
-          <Icon name="chevron" size={14} />
-          <span aria-current="page">{profile ? `${profile.name} · 연결 기록` : '연결 기록'}</span>
-        </nav>
-      }
+      navigation={<AppNavigation />}
       account={
         state.profile.loggedIn ? (
           <HeaderAccount />
