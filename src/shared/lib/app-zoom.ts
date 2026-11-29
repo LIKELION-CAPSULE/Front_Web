@@ -47,25 +47,43 @@ export const VIEWPORT_SMALL_HEIGHT = 'calc(100svh / var(--app-zoom, 1))'
 /** First enlargement boundary in index.css; smaller windows need no compatibility measurement. */
 export const APP_ZOOM_MEDIA = '(min-width: 2048px) and (min-height: 968px)'
 
+/** Frames the guard waits for the root's zoom to reach `--app-zoom` (a transition, late CSS) before it decides. */
+const SETTLE_FRAMES = 30
+
 /**
  * Run before mounting the app, after global CSS has loaded. One hidden rect read verifies the engine itself,
  * rather than currentCSSZoom availability (older WebKit reports unscaled rects under CSS zoom).
  * A boot at zoom 1 defers that read until the first enlargement; the result remains valid across later steps.
+ *
+ * The rect is compared with the zoom the root actually has (computed `zoom`), not only with `--app-zoom`: when the two
+ * differ the zoom is still on its way (2026-11-29: with reduced motion the global `transition-duration: 0.01ms` rule
+ * animated `zoom` on <html>, so a standard engine read 100px against 133px and was taken for a legacy one), so the
+ * guard looks again on the next frames instead of deciding. An engine without a computed `zoom` is measured against
+ * `--app-zoom` as before (no enlargement there either way).
  */
 export function installAppZoomGuard(doc: Document = document): void {
   const win = doc.defaultView
   if (!win) return
   const root = doc.documentElement
   const media = win.matchMedia(APP_ZOOM_MEDIA)
+  let waited = 0
   const check = () => {
-    const zoom = Number.parseFloat(win.getComputedStyle(root).getPropertyValue('--app-zoom'))
+    const style = win.getComputedStyle(root)
+    const zoom = Number.parseFloat(style.getPropertyValue('--app-zoom'))
     if (!Number.isFinite(zoom) || zoom <= 1) return
+    const applied = Number.parseFloat((style as CSSStyleDeclaration & { zoom?: string }).zoom ?? '')
+    if (Number.isFinite(applied) && Math.abs(applied - zoom) > 0.001 && waited < SETTLE_FRAMES && typeof win.requestAnimationFrame === 'function') {
+      waited++
+      win.requestAnimationFrame(check)
+      return
+    }
+    const expected = Number.isFinite(applied) && applied > 0 ? applied : zoom
     const probe = doc.createElement('div')
     probe.style.cssText = 'all: initial; position: fixed; left: -10000px; top: 0; width: 100px; height: 0; visibility: hidden; pointer-events: none;'
     root.appendChild(probe)
     try {
       const width = probe.getBoundingClientRect().width
-      if (Math.abs(width - 100 * zoom) > 0.5) root.setAttribute('data-zoom-legacy', '')
+      if (Math.abs(width - 100 * expected) > 0.5) root.setAttribute('data-zoom-legacy', '')
     } finally {
       probe.remove()
       media.removeEventListener('change', check)
