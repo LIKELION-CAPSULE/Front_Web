@@ -108,6 +108,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { appZoom } from '@/shared/lib/app-zoom';
 import { CursorLabel, type CursorLabelAnimation } from './cursor-label';
 import {
   createRandom,
@@ -540,19 +541,24 @@ export const ShowcasePointer = forwardRef<ShowcasePointerHandle, ShowcasePointer
 
     // React detaches the ref before unmount cleanups run; measure nothing then.
     const rootRect = () => root.current?.getBoundingClientRect() ?? new DOMRect();
+    // Capsule addition (wide-window zoom, src/shared/lib/app-zoom.ts): points are kept in the root's CSS px, because
+    // they are written to styles (cursor, trail, selections). Rects and client coordinates are on screen: ÷ zoom when
+    // measuring, × zoom when dispatching events or hit-testing.
+    const zoomNow = () => appZoom();
     const resolveElement = (target: string | Element) =>
       typeof target === 'string' ? root.current?.querySelector(target) : target;
 
     const resolve = (cursor: CursorRuntime, target: CursorTarget, jitter = true) => {
       const box = rootRect();
+      const zoom = zoomNow();
       if (typeof target === 'object' && !(target instanceof Element) && !('target' in target))
         return {
           point: target.client
             ? {
-                x: cssPoint(target.x, window.innerWidth) - box.left,
-                y: cssPoint(target.y, window.innerHeight) - box.top,
+                x: (cssPoint(target.x, window.innerWidth) - box.left) / zoom,
+                y: (cssPoint(target.y, window.innerHeight) - box.top) / zoom,
               }
-            : { x: cssPoint(target.x, box.width), y: cssPoint(target.y, box.height) },
+            : { x: cssPoint(target.x, box.width / zoom), y: cssPoint(target.y, box.height / zoom) },
           size: 40,
           element: null as Element | null,
           track: null as (() => Point | null) | null,
@@ -566,8 +572,8 @@ export const ShowcasePointer = forwardRef<ShowcasePointerHandle, ShowcasePointer
       const fx = spec.x ?? 0.5 + (jitter ? (cursor.random() - 0.5) * 0.28 * spread : 0);
       const fy = spec.y ?? 0.5 + (jitter ? (cursor.random() - 0.5) * 0.24 * spread : 0);
       const point = {
-        x: rect.left - box.left + rect.width * fx,
-        y: rect.top - box.top + rect.height * fy,
+        x: (rect.left - box.left + rect.width * fx) / zoom,
+        y: (rect.top - box.top + rect.height * fy) / zoom,
       };
       // Capsule addition: the same spot on the element, re-measured only after a scroll (null once it is gone).
       let seen = clock.current.scrolls;
@@ -578,10 +584,11 @@ export const ShowcasePointer = forwardRef<ShowcasePointerHandle, ShowcasePointer
         seen = clock.current.scrolls;
         const now = element.getBoundingClientRect();
         const area = rootRect();
-        last = { x: now.left - area.left + now.width * fx, y: now.top - area.top + now.height * fy };
+        const scale = zoomNow();
+        last = { x: (now.left - area.left + now.width * fx) / scale, y: (now.top - area.top + now.height * fy) / scale };
         return last;
       };
-      return { point, size: Math.min(rect.width, rect.height), element, track };
+      return { point, size: Math.min(rect.width, rect.height) / zoom, element, track };
     };
 
     /* ---------- scheduling ---------- */
@@ -635,12 +642,13 @@ export const ShowcasePointer = forwardRef<ShowcasePointerHandle, ShowcasePointer
     ) => {
       if (!root.current) return;
       const box = rootRect();
+      const zoom = zoomNow();
       const init = {
         bubbles: true,
         cancelable: true,
         composed: true,
-        clientX: box.left + point.x,
-        clientY: box.top + point.y,
+        clientX: box.left + point.x * zoom,
+        clientY: box.top + point.y * zoom,
         view: window,
         ...extra,
       };
@@ -667,7 +675,8 @@ export const ShowcasePointer = forwardRef<ShowcasePointerHandle, ShowcasePointer
 
     const hitTest = (point: Point, fallback: Element | null) => {
       const box = rootRect();
-      const hit = document.elementFromPoint(box.left + point.x, box.top + point.y);
+      const zoom = zoomNow();
+      const hit = document.elementFromPoint(box.left + point.x * zoom, box.top + point.y * zoom);
       return hit && root.current?.contains(hit) && !overlay.current?.contains(hit) ? hit : fallback;
     };
 
@@ -798,12 +807,13 @@ export const ShowcasePointer = forwardRef<ShowcasePointerHandle, ShowcasePointer
 
     const drawRange = (cursor: CursorRuntime, range: Range, layer: HTMLDivElement) => {
       const box = rootRect();
+      const zoom = zoomNow();
       const rects = [...range.getClientRects()].filter((rect) => rect.width > 0.5);
       layer.replaceChildren(
         ...rects.map((rect) => {
           const block = document.createElement('span');
           block.className = 'showcase-pointer-cursor-highlight';
-          block.style.cssText = `left:${rect.left - box.left}px;top:${rect.top - box.top}px;width:${rect.width}px;height:${rect.height}px;--showcase-pointer-cursor-color:${color(cursor)}`;
+          block.style.cssText = `left:${(rect.left - box.left) / zoom}px;top:${(rect.top - box.top) / zoom}px;width:${rect.width / zoom}px;height:${rect.height / zoom}px;--showcase-pointer-cursor-color:${color(cursor)}`;
           return block;
         }),
       );
@@ -944,9 +954,10 @@ export const ShowcasePointer = forwardRef<ShowcasePointerHandle, ShowcasePointer
             range.setEnd(node, Math.min(node.length, a + 1));
             const rect = range.getBoundingClientRect();
             const box = rootRect();
+            const zoom = zoomNow();
             return {
-              x: (edge === 'start' ? rect.left : rect.right) - box.left,
-              y: rect.top - box.top + rect.height * 0.62,
+              x: ((edge === 'start' ? rect.left : rect.right) - box.left) / zoom,
+              y: (rect.top - box.top + rect.height * 0.62) / zoom,
             };
           };
           const startPoint = caret(from, 'start');
@@ -1013,13 +1024,14 @@ export const ShowcasePointer = forwardRef<ShowcasePointerHandle, ShowcasePointer
             const height = Math.abs(point.y - start.point.y);
             box.style.cssText += `;left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
             const area = rootRect();
+            const zoom = zoomNow();
             for (const item of items) {
               const rect = item.getBoundingClientRect();
               const hit =
-                rect.right - area.left > left &&
-                rect.left - area.left < left + width &&
-                rect.bottom - area.top > top &&
-                rect.top - area.top < top + height;
+                (rect.right - area.left) / zoom > left &&
+                (rect.left - area.left) / zoom < left + width &&
+                (rect.bottom - area.top) / zoom > top &&
+                (rect.top - area.top) / zoom < top + height;
               if (hit && !cursor.marked.has(item)) {
                 cursor.marked.add(item);
                 item.setAttribute('data-cursor-selected', cursor.id);

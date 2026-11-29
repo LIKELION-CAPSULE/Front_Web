@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { ShowcasePointer, type CursorConfig, type CursorPath, type CursorStep, type CursorTarget } from '@/shared/ui/showcase-pointer/showcase-pointer'
+import { appZoom } from '@/shared/lib/app-zoom'
 import { useBackend } from '@/features/backend/backend-context'
 import { availableMates } from '@/features/mates/catalog'
 import { mateAvatar } from '@/features/mates/artwork'
@@ -84,7 +85,9 @@ function cursorOnScreen(): Point | null {
   const y = parseFloat(cursor.style.getPropertyValue('--cursor-y'))
   const box = cursor.isConnected ? cursor.closest('.service-tour-pointer')?.getBoundingClientRect() : null
   const origin = box ? { x: box.left, y: box.top } : pointerOrigin
-  return Number.isFinite(x) && Number.isFinite(y) ? { x: x + origin.x, y: y + origin.y } : null
+  // The cursor's place is in CSS px (showcase-pointer), × the wide-window zoom on screen (src/shared/lib/app-zoom.ts).
+  const zoom = appZoom()
+  return Number.isFinite(x) && Number.isFinite(y) ? { x: x * zoom + origin.x, y: y * zoom + origin.y } : null
 }
 function measurePointerOrigin(): Point {
   const box = document.querySelector('.service-tour-pointer')?.getBoundingClientRect()
@@ -109,7 +112,9 @@ function spotOf(elements: readonly Element[]): SpotRect | null {
     left = Math.min(left, rect.left); top = Math.min(top, rect.top); right = Math.max(right, rect.right); bottom = Math.max(bottom, rect.bottom)
   }
   if (!Number.isFinite(left)) return null
-  return insideScreen({ left: Math.round(left - PAD), top: Math.round(top - PAD), width: Math.round(right - left + PAD * 2), height: Math.round(bottom - top + PAD * 2) }, window.innerWidth)
+  // Spots are on screen: the padding is PAD CSS px, × the wide-window zoom.
+  const pad = PAD * appZoom()
+  return insideScreen({ left: Math.round(left - pad), top: Math.round(top - pad), width: Math.round(right - left + pad * 2), height: Math.round(bottom - top + pad * 2) }, window.innerWidth)
 }
 
 /** Light the marks as one area when that area is small enough; otherwise the light moves with the cursor. */
@@ -167,7 +172,8 @@ function tipOf(element: Element, at: TourMark['at']) {
 /** Clear of the header and the tour panel. */
 function inView(element: Element): boolean {
   const rect = element.getBoundingClientRect()
-  return rect.top >= 72 && rect.bottom <= window.innerHeight - 96
+  const zoom = appZoom()
+  return rect.top >= 72 * zoom && rect.bottom <= window.innerHeight - 96 * zoom
 }
 
 /** The boxes that scroll around `element` (and the page), with their offsets now. */
@@ -472,8 +478,10 @@ export default function ServiceTour() {
 
   const live = `${index + 1}/${steps.length}, ${SCREEN_LABELS[step.screen]}. 채린: ${say}${step.screen === 'outro' ? ' 메이트 만나러 가기 또는 다시 보기를 고를 수 있어요.' : ''}`
   const side: LabelSide = placed?.id === step.id ? placed.side : preferredSide(step)
-  const lift = placed?.id === step.id ? placed.lift : 0
-  const shift = placed?.id === step.id ? placed.shift : 0
+  // Measured on screen; written to styles in CSS px (÷ the wide-window zoom, src/shared/lib/app-zoom.ts).
+  const zoom = appZoom()
+  const lift = placed?.id === step.id ? placed.lift / zoom : 0
+  const shift = placed?.id === step.id ? placed.shift / zoom : 0
   // Reduced motion: 채린's line beside the lit area — below, above, right or left, wherever it covers no control.
   const lineBox = reduced && litBox
     ? chooseLineBox({ left: litBox.left, top: litBox.top, right: litBox.left + litBox.width, bottom: litBox.top + litBox.height }, lineSize ?? { width: 320, height: 64 }, avoidAround(marks[0]?.lit ?? null))
@@ -481,12 +489,12 @@ export default function ServiceTour() {
   // Until the new screen's area is lit the line has no place: hidden (still measured), not at the centre over the page.
   // With nothing to light (the outro, a missing target) it keeps the centre.
   const lineStyle = lineBox
-    ? ({ left: lineBox.left, top: lineBox.top } as CSSProperties)
+    ? ({ left: lineBox.left / zoom, top: lineBox.top / zoom } as CSSProperties)
     : marks.length ? ({ visibility: 'hidden' } as CSSProperties) : undefined
   // The press preview sits next to 채린's line, on the side away from the arrow.
   const shownPreview = preview?.id === step.id ? preview.chips : null
   const previewStyle = label
-    ? ({ left: label.left, ...(side.endsWith('up') ? { top: label.top - 8, translate: '0 -100%' } : { top: label.bottom + 8 }) } as CSSProperties)
+    ? ({ left: label.left / zoom, ...(side.endsWith('up') ? { top: label.top / zoom - 8, translate: '0 -100%' } : { top: label.bottom / zoom + 8 }) } as CSSProperties)
     : undefined
 
   // No mate to show (the server listed none, or home is still loading): say so; nothing waits or navigates.
@@ -638,8 +646,14 @@ function buildScript({ step, marks, next, go, light, start, stepAt, place, visit
 }): CursorConfig {
   const elements = marks.map((entry) => entry.lit)
   const together = litTogether(elements)
-  /** The pointer's own px (see pointerOrigin): a screen point there, and the middle of the screen the paths bow to. */
-  const local = (point: Point, origin: Point) => ({ x: point.x - origin.x, y: point.y - origin.y })
+  /**
+   * The pointer's own CSS px (see pointerOrigin; ÷ the wide-window zoom, src/shared/lib/app-zoom.ts): a screen point
+   * there, and the middle of the screen the paths bow to.
+   */
+  const local = (point: Point, origin: Point) => {
+    const zoom = appZoom()
+    return { x: (point.x - origin.x) / zoom, y: (point.y - origin.y) / zoom }
+  }
   const centerIn = (origin: Point) => local({ x: window.innerWidth / 2, y: window.innerHeight / 2 }, origin)
   /** Per mark: where the tip lands and the lit box, as they will be once any scroll ends. */
   const aims: { tip: Point; spot: SpotRect | null }[] = []

@@ -1,5 +1,6 @@
 import { spring } from 'motion'
 import { spotSpring } from './tour-motion.ts'
+import { appZoom } from '../../shared/lib/app-zoom.ts'
 
 /**
  * The tour's dim with its lit hole, moved on the compositor only (user decision 2026-11-26: the old hole animated
@@ -141,6 +142,10 @@ export function spotlightTransforms(spot: SpotRect, width: number, height: numbe
   }
 }
 
+/** A screen spot in CSS px. */
+const cssSpot = (spot: SpotRect, zoom: number): SpotRect =>
+  zoom === 1 ? spot : { left: spot.left / zoom, top: spot.top / zoom, width: spot.width / zoom, height: spot.height / zoom }
+
 const PIECES = ['top', 'bottom', 'left', 'right', 'tl', 'tr', 'bl', 'br'] as const
 type Piece = (typeof PIECES)[number]
 
@@ -255,8 +260,10 @@ export class Spotlight {
   }
 
   private draw(spot: SpotRect) {
+    // Spots are on screen; the pieces' transforms are CSS px (÷ the wide-window zoom, src/shared/lib/app-zoom.ts).
+    const zoom = appZoom()
     const { x, y } = this.origin
-    const next = spotlightTransforms({ ...spot, left: spot.left - x, top: spot.top - y }, innerWidth, innerHeight)
+    const next = spotlightTransforms(cssSpot({ ...spot, left: spot.left - x, top: spot.top - y }, zoom), innerWidth / zoom, innerHeight / zoom)
     this.root.toggleAttribute('data-corners', next.corners)
     for (const name of PIECES) this.pieces[name].style.transform = next[name]
   }
@@ -272,14 +279,16 @@ export class Spotlight {
   private showRing() {
     const spot = this.current
     if (!spot) { this.ring.removeAttribute('data-spot'); return }
-    const size = `${Math.round(spot.width)}x${Math.round(spot.height)}`
+    const zoom = appZoom()
+    const css = cssSpot({ ...spot, left: spot.left - this.origin.x, top: spot.top - this.origin.y }, zoom)
+    const size = `${Math.round(spot.width)}x${Math.round(spot.height)}@${zoom}`
     // A new size repaints the ring once; a new place only moves it.
     if (size !== this.ringSize) {
-      this.ring.style.width = `${spot.width}px`
-      this.ring.style.height = `${spot.height}px`
+      this.ring.style.width = `${css.width}px`
+      this.ring.style.height = `${css.height}px`
       this.ringSize = size
     }
-    this.ring.style.transform = `translate3d(${spot.left - this.origin.x}px, ${spot.top - this.origin.y}px, 0)`
+    this.ring.style.transform = `translate3d(${css.left}px, ${css.top}px, 0)`
     this.ring.setAttribute('data-spot', 'true')
   }
 }
