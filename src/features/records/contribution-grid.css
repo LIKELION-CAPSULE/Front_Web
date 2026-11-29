@@ -10,7 +10,8 @@
  */
 .contribution-grid,
 .contribution-legend {
-  --grid-0: var(--color-records-grid-0);
+  /* Empty day: one step darker than the lighter 내 기록 card (the token's #272630 vanished into it). */
+  --grid-0: var(--color-panel);
   --grid-1: var(--color-records-grid-1);
   --grid-2: var(--color-records-grid-2);
   --grid-3: var(--color-records-grid-3);

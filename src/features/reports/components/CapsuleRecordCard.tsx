@@ -2,22 +2,27 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { capsuleLogo } from '@/shared/design/brand-logo'
 import { Icon } from '@/shared/ui/Icon'
-import { ProgressRing } from '@/shared/ui/ProgressRing'
 import { StageDialogueBox } from '@/features/mates/components/StageDialogueBox'
 import {
   CAPSULE_RECORD_COPY as COPY,
   recordAmount,
+  recordAmountText,
   recordEndedStamp,
   recordStageLine,
   type CapsuleRecordCardProps,
   type CapsuleRecordStats,
+  type CapsuleRecordUnlock,
 } from '../capsule-record'
+import { RecordFloaters } from './RecordFloaters'
 import '../capsule-record-card.css'
 
 /**
  * The connection record (SCR-21), and its stage-up state (SCR-22): the mate on the left, fading into the page with
- * hearts and sparkles around them and their closing line centred below, and the result card on the right. Its
- * content rises in order (brand → header → results → affinity → actions) via `data-reveal` steps.
+ * hearts and sparkles around them and their closing line centred below, and the glass result card on the right with
+ * capsules and coins drifting between it and the screen's edge. One skeleton for both states (user decision 2026-11-29): the
+ * header, the connection time large with two small chips (camera, dialogue), the affinity line and the actions. A
+ * stage-up only turns the affinity line into the stage change (its one accent) with the world that opened under it.
+ * The content rises in order (brand → header → time → affinity → actions) via `data-reveal` steps.
  */
 export function CapsuleRecordCard(props: CapsuleRecordCardProps) {
   const { titleId, mateName, portrait, quote, levelUp } = props
@@ -37,42 +42,36 @@ export function CapsuleRecordCard(props: CapsuleRecordCardProps) {
         </>
       }
     >
-      <ResultDecor />
-      <section
-        className={levelUp ? 'capsule-record-card capsule-record-card--levelup connection-record-window' : 'capsule-record-card connection-record-window'}
-        aria-labelledby={titleId}
-      >
-        <CardSparkles />
-        <div className="capsule-record-brand-row" {...reveal(0)}>
-          <span className="capsule-record-brand">
-            <img src={capsuleLogo.symbol.color} width={22} height={21} alt="" />
-            <span>CAPSULE · <time dateTime={new Date(props.endedAt).toISOString()}>{recordEndedStamp(props.endedAt)}</time></span>
-          </span>
-          {/* Only a stage-up has a badge: the current stage is in the affinity part below (user decision 2026-11-29). */}
-          {levelUp && (
-            <span className="capsule-record-badge capsule-record-badge--levelup">
-              <Icon name="sparkle" size={16} className="capsule-record-star" />
-              {COPY.levelUpBadge}
+      <div className="capsule-record-stack">
+        <RecordFloaters seed={props.floaterSeed ?? String(props.endedAt)} levelUp={levelUp} />
+        <section
+          className={levelUp ? 'capsule-record-card capsule-record-card--levelup connection-record-window' : 'capsule-record-card connection-record-window'}
+          aria-labelledby={titleId}
+        >
+          <div className="capsule-record-brand-row" {...reveal(0)}>
+            <span className="capsule-record-brand">
+              <img src={capsuleLogo.symbol.color} width={22} height={21} alt="" />
+              <span>CAPSULE · <time dateTime={new Date(props.endedAt).toISOString()}>{recordEndedStamp(props.endedAt)}</time></span>
             </span>
+          </div>
+          <RecordHeader {...props} />
+          <RecordTime stats={props.stats} />
+          {levelUp ? <LevelUpAffinity {...props} /> : <RecordAffinity {...props} />}
+          {props.remembered && (
+            <p className="capsule-record-remembered" {...reveal(4)}>
+              <span>{COPY.remembered}</span> “{props.remembered}”
+            </p>
           )}
-        </div>
-        <RecordHeader {...props} />
-        <RecordStats stats={props.stats} />
-        {levelUp ? <LevelUpBlock {...props} /> : <RecordAffinity {...props} />}
-        {props.remembered && (
-          <p className="capsule-record-remembered" {...reveal(4)}>
-            <span>{COPY.remembered}</span> “{props.remembered}”
-          </p>
-        )}
-        {props.notice && <div className="capsule-record-notice" {...reveal(4)}>{props.notice}</div>}
-        <div className="capsule-record-actions" {...reveal(4)}>
-          <Link to={props.homeTo} className="capsule-record-home">
-            <Icon name="home" size={18} />
-            {COPY.home}
-          </Link>
-          {props.reconnect && <div className="capsule-record-reconnect">{props.reconnect}</div>}
-        </div>
-      </section>
+          {props.notice && <div className="capsule-record-notice" {...reveal(4)}>{props.notice}</div>}
+          <div className="capsule-record-actions" {...reveal(4)}>
+            <Link to={props.homeTo} className="capsule-record-home">
+              <Icon name="home" size={18} />
+              {COPY.home}
+            </Link>
+            {props.reconnect && <div className="capsule-record-reconnect">{props.reconnect}</div>}
+          </div>
+        </section>
+      </div>
     </CapsuleRecordLayout>
   )
 }
@@ -87,82 +86,91 @@ export function CapsuleRecordLayout({ mate, children }: { mate: ReactNode; child
   )
 }
 
-/**
- * The title with the mate (and the mode) under it, and the camera ring beside them. No subtitle and no 「23분 동안 같이
- * 있었어요.」 (user decision 2026-11-29): the title says it, and the stats below give the minutes.
- */
-function RecordHeader({ titleId, mateName, modeLabel, levelUp, stats }: CapsuleRecordCardProps) {
-  const ratio = stats.togetherSeconds !== null && stats.connectionSeconds > 0
-    ? Math.min(100, (stats.togetherSeconds / stats.connectionSeconds) * 100)
-    : null
+/** The title on the left, the mate (and the mode) on the right. */
+function RecordHeader({ titleId, mateName, modeLabel, levelUp }: CapsuleRecordCardProps) {
   return (
     <header className="capsule-record-head" {...reveal(1)}>
-      <div className="capsule-record-head-main">
-        <h1 id={titleId} className="capsule-record-title">
-          {levelUp ? COPY.levelUpTitle : COPY.title}
-          {!levelUp && <Icon name="heart" size={26} className="capsule-record-title-heart" />}
-        </h1>
-        <p className="capsule-record-meta-mate">{modeLabel ? `${mateName} · ${modeLabel}` : mateName}</p>
-      </div>
-      {ratio !== null && (
-        <div className="capsule-record-meta">
-          <div className="capsule-record-ring">
-            <ProgressRing value={ratio} label={COPY.togetherRing} size={64} />
-            <span>{COPY.togetherRing}</span>
-          </div>
-        </div>
-      )}
+      <h1 id={titleId} className="capsule-record-title">
+        {levelUp ? COPY.levelUpTitle : COPY.title}
+        {!levelUp && <Icon name="heart" size={24} className="capsule-record-title-heart" />}
+      </h1>
+      <p className="capsule-record-meta-mate">{modeLabel ? `${mateName} · ${modeLabel}` : mateName}</p>
     </header>
   )
 }
 
-function RecordStats({ stats }: { stats: CapsuleRecordStats }) {
-  const together = stats.togetherSeconds === null
-    ? <StatNote>{COPY.togetherOff}</StatNote>
-    : stats.togetherSeconds < 1
-      ? <StatNote>{COPY.togetherNone}</StatNote>
-      : <StatValue {...recordAmount(stats.togetherSeconds)} />
-  const dialogue = stats.dialogueCount === undefined
-    ? <StatNote>{COPY.dialogueUnknown}</StatNote>
-    : stats.dialogueCount === 0
-      ? <StatNote>{COPY.dialogueNone}</StatNote>
-      : <StatValue value={stats.dialogueCount.toLocaleString('ko-KR')} unit={COPY.dialogueUnit} />
+/**
+ * The connection time, the card's one real number, large (「5초 함께 있었어요」), and two small chips: the camera
+ * (「카메라 23분 · 92%」 with a small ring, or 「카메라 꺼짐」) and the dialogue (「대화 4번」, 「조용히 함께」; none
+ * when the server did not count it).
+ */
+function RecordTime({ stats }: { stats: CapsuleRecordStats }) {
+  const { value, unit } = recordAmount(stats.connectionSeconds)
+  const ratio = stats.togetherSeconds !== null && stats.connectionSeconds > 0
+    ? Math.min(1, Math.max(0, stats.togetherSeconds / stats.connectionSeconds))
+    : null
   return (
-    <dl className="capsule-record-stats" {...reveal(2)}>
-      <Stat icon="clock" label={COPY.together}>{together}</Stat>
-      <Stat icon="phone" label={COPY.connection}><StatValue {...recordAmount(stats.connectionSeconds)} /></Stat>
-      <Stat icon="chat" label={COPY.dialogue}>{dialogue}</Stat>
-    </dl>
+    <div className="capsule-record-time" {...reveal(2)}>
+      <p className="capsule-record-hero">
+        <span className="capsule-record-hero-value">{value}<small>{unit}</small></span>
+        <span className="capsule-record-hero-text">{COPY.together}</span>
+      </p>
+      <ul className="capsule-record-chips">
+        {stats.togetherSeconds === null || ratio === null ? (
+          <li className="capsule-record-chip capsule-record-chip--off">
+            <Icon name="videoOff" size={16} />
+            {COPY.cameraOff}
+          </li>
+        ) : (
+          <li className="capsule-record-chip">
+            <MiniRing value={ratio} />
+            {COPY.camera} {recordAmountText(stats.togetherSeconds)} · {Math.round(ratio * 100)}%
+            <span className="sr-only"> ({COPY.togetherRing})</span>
+          </li>
+        )}
+        {stats.dialogueCount !== undefined && (
+          <li className="capsule-record-chip">
+            <Icon name="chat" size={16} />
+            {stats.dialogueCount > 0 ? COPY.dialogue(stats.dialogueCount) : COPY.dialogueNone}
+          </li>
+        )}
+      </ul>
+    </div>
   )
 }
 
-/** Regular record: the stage (unchanged), time to the next stage, and its progress. */
+/** Regular record, one line: 친밀도 · the stage · its progress · time to the next stage (내 메이트 로드맵's wording). */
 function RecordAffinity({ mateName, stage, nextStageCaption, stageProgress }: CapsuleRecordCardProps) {
   const stageLine = recordStageLine(stage)
   if (!stageLine && !nextStageCaption && stageProgress === undefined) return null
   return (
     <section className="capsule-record-affinity" aria-label={COPY.affinity(mateName)} {...reveal(3)}>
-      <h2>{COPY.affinity(mateName)}</h2>
-      <div className="capsule-record-affinity-row">
-        {stageLine && (
-          <p className="capsule-record-stage-text">
-            {stageLine.previous && (
-              <>{stageLine.previous} <span aria-hidden="true">→</span><span className="sr-only">에서</span> </>
-            )}
-            {stageLine.current}
-          </p>
-        )}
-        {nextStageCaption && <p className="capsule-record-next">{nextStageCaption}</p>}
-      </div>
+      <h2 className="capsule-record-affinity-label">{COPY.affinityLabel}</h2>
+      {stageLine && (
+        <p className="capsule-record-stage-text">
+          {stageLine.previous && (
+            <>{stageLine.previous} <span aria-hidden="true">→</span><span className="sr-only">에서</span> </>
+          )}
+          {stageLine.current}
+        </p>
+      )}
       <StageProgress value={stageProgress} />
+      {nextStageCaption && <p className="capsule-record-next">{nextStageCaption}</p>}
     </section>
   )
 }
 
-/** Stage-up: the stage pills, LEVEL UP!, progress to the next stage, and the expression that opened. */
-function LevelUpBlock({ mateName, stage, nextStageCaption, stageProgress, unlock }: CapsuleRecordCardProps) {
+/**
+ * Stage-up: the affinity line becomes 「친밀도 상승」 with the stage change large (아는 사이 → ♥ 친구, the card's one
+ * accent), the progress to the next stage small under it, and the world that opened as one row that opens it.
+ */
+function LevelUpAffinity({ mateName, stage, nextStageCaption, stageProgress, unlock }: CapsuleRecordCardProps) {
   return (
-    <section className="capsule-record-levelup-block" aria-label={COPY.affinity(mateName)} {...reveal(3)}>
+    <section className="capsule-record-affinity capsule-record-affinity--levelup" aria-label={COPY.affinity(mateName)} {...reveal(3)}>
+      <h2 className="capsule-record-affinity-label">
+        <Icon name="sparkle" size={16} className="capsule-record-star" />
+        {COPY.levelUpLabel}
+      </h2>
       <div className="capsule-record-stage-change">
         <span className="sr-only">
           {stage.previous && `${stage.previous}에서 `}{stage.current}
@@ -170,7 +178,7 @@ function LevelUpBlock({ mateName, stage, nextStageCaption, stageProgress, unlock
         {stage.previous && (
           <>
             <span className="capsule-record-stage capsule-record-stage--previous" aria-hidden="true">{stage.previous}</span>
-            <span className="capsule-record-stage-arrow" aria-hidden="true"><Icon name="arrow" size={26} /></span>
+            <span className="capsule-record-stage-arrow" aria-hidden="true"><Icon name="arrow" size={22} /></span>
           </>
         )}
         <span className="capsule-record-stage capsule-record-stage--current" aria-hidden="true">
@@ -178,59 +186,54 @@ function LevelUpBlock({ mateName, stage, nextStageCaption, stageProgress, unlock
           {stage.current}
         </span>
       </div>
-      <p className="capsule-record-levelup">
-        <Sparkle className="capsule-record-levelup-spark capsule-record-levelup-spark--left" />
-        <span className="capsule-record-levelup-text">{COPY.levelUp}</span>
-        <Sparkle className="capsule-record-levelup-spark capsule-record-levelup-spark--right" />
-      </p>
       {(nextStageCaption || stageProgress !== undefined) && (
-        <div className="capsule-record-levelup-progress">
-          {nextStageCaption && <p className="capsule-record-next">{nextStageCaption}</p>}
+        <div className="capsule-record-levelup-next">
           <StageProgress value={stageProgress} />
+          {nextStageCaption && <p className="capsule-record-next">{nextStageCaption}</p>}
         </div>
       )}
-      {unlock && (
-        <div className="capsule-record-unlock">
-          <span className="capsule-record-unlock-icon"><Icon name="sparkle" size={22} /></span>
-          <span className="capsule-record-unlock-copy">
-            <strong>{unlock.line}</strong>
-            <span>{COPY.unlockSub}</span>
-          </span>
-          {unlock.to && (
-            <Link to={unlock.to} className="capsule-record-unlock-view">
-              {COPY.view}
-            </Link>
-          )}
-        </div>
-      )}
+      {unlock && <UnlockRow unlock={unlock} />}
     </section>
+  )
+}
+
+/** 「새 세계관이 열렸어요 · EP.03 …」 with its background thumbnail; a button that opens the world's window. */
+function UnlockRow({ unlock }: { unlock: CapsuleRecordUnlock }) {
+  const body = (
+    <>
+      <span className="capsule-record-unlock-thumb" aria-hidden="true">
+        {unlock.imageUrl ? <img src={unlock.imageUrl} alt="" loading="lazy" decoding="async" /> : <Icon name="sparkle" size={18} />}
+      </span>
+      <span className="capsule-record-unlock-line">{unlock.line}</span>
+    </>
+  )
+  if (!unlock.onOpen) return <div className="capsule-record-unlock">{body}</div>
+  return (
+    <button type="button" className="capsule-record-unlock" aria-haspopup="dialog" onClick={unlock.onOpen}>
+      {body}
+      <Icon name="chevron" size={18} className="capsule-record-unlock-chevron" />
+    </button>
   )
 }
 
 function StageProgress({ value }: { value?: number }) {
   if (value === undefined) return null
   return (
-    <div className="capsule-record-progress" aria-hidden="true">
-      <span style={{ width: `${Math.round(value * 100)}%` }} />
+    <div className="capsule-record-progress" aria-hidden="true" style={{ '--progress': `${Math.round(value * 100)}%` } as CSSProperties}>
+      <span />
     </div>
   )
 }
 
-function Stat({ icon, label, children }: { icon: 'clock' | 'phone' | 'chat'; label: string; children: ReactNode }) {
+/** A small ring for the camera chip (the share of the connection the camera saw the user). */
+function MiniRing({ value }: { value: number }) {
+  const length = 2 * Math.PI * 7
   return (
-    <div className="capsule-record-stat">
-      <dt><Icon name={icon} size={18} />{label}</dt>
-      <dd>{children}</dd>
-    </div>
+    <svg className="capsule-record-mini-ring" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+      <circle cx="9" cy="9" r="7" />
+      <circle cx="9" cy="9" r="7" strokeDasharray={length} strokeDashoffset={length * (1 - value)} transform="rotate(-90 9 9)" />
+    </svg>
   )
-}
-
-function StatValue({ value, unit }: { value: string; unit: string }) {
-  return <span className="capsule-record-stat-value">{value}<small>{unit}</small></span>
-}
-
-function StatNote({ children }: { children: ReactNode }) {
-  return <span className="capsule-record-stat-note">{children}</span>
 }
 
 /** Hearts and sparkles around the mate (more of them on a stage-up). */
@@ -249,30 +252,6 @@ function MateDecor({ levelUp }: { levelUp: boolean }) {
           <Sparkle className="capsule-record-spark capsule-record-spark--d" />
         </>
       )}
-    </div>
-  )
-}
-
-/** The orbit line with its star, and a few sparkles, floating around the card (outside it, clear of the text). */
-function ResultDecor() {
-  return (
-    <div className="capsule-record-result-decor" aria-hidden="true">
-      <svg className="capsule-record-orbit" viewBox="0 0 220 120">
-        <path d="M2 118 C 80 108, 160 70, 218 2" />
-        <path className="capsule-record-orbit-star" d="M168 50 l2.4 6 6 2.4 -6 2.4 -2.4 6 -2.4 -6 -6 -2.4 6 -2.4z" />
-      </svg>
-      <Sparkle className="capsule-record-spark capsule-record-spark--e" />
-      <Sparkle className="capsule-record-spark capsule-record-spark--f" />
-    </div>
-  )
-}
-
-/** Two small sparkles in the card's free corners. */
-function CardSparkles() {
-  return (
-    <div className="capsule-record-card-decor" aria-hidden="true">
-      <Sparkle className="capsule-record-spark capsule-record-spark--g" />
-      <Sparkle className="capsule-record-spark capsule-record-spark--h" />
     </div>
   )
 }

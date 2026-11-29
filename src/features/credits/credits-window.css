@@ -4,8 +4,8 @@
  * 친구 초대 is its own dashboard (invite.css) on the same frame. Colours come from the design tokens only.
  *
  * No card outlines (DESIGN_SYSTEM.md 4.2): the page is `canvas`, each card a `panel` face, what sits inside a card a
- * `surface` face (the balance card keeps its purple glass). Earned amounts are credit gold
- * (exception 2, `warning`).
+ * `surface` face (the balance card keeps its purple glass, slanted like the 2026-11-29 mockup). Earned amounts are the
+ * accent violet; gold stays for the credit coin only (exception 2). No sparkles anywhere.
  */
 .credits-window {
   --credits-card: var(--color-panel);
@@ -48,12 +48,45 @@
   color: var(--color-muted);
 }
 
-/* ─── Title and balance ─── */
+/* ─── Title and balance (mockup 2026-11-29): the title, the slanted glass card, the wallet art overlapping its end ─── */
 .credits-top {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(200px, 0.38fr) minmax(0, 1.62fr);
+  grid-template-columns: minmax(200px, 0.27fr) minmax(0, 1fr);
   align-items: center;
-  gap: 40px;
+  gap: 28px;
+  padding: 12px 0 4px;
+}
+
+/* Soft violet clouds at the page's edges behind the top, bled out of the column (the page clips them). */
+.credits-top::before {
+  position: absolute;
+  z-index: -1;
+  inset: -40px calc(50% - 50vw) -24px;
+  background:
+    radial-gradient(26% 72% at 0% 96%, color-mix(in srgb, var(--color-primary) 34%, transparent), transparent 72%),
+    radial-gradient(22% 84% at 100% 72%, color-mix(in srgb, var(--color-primary) 38%, transparent), transparent 72%),
+    radial-gradient(36% 60% at 74% 40%, color-mix(in srgb, var(--color-primary) 14%, transparent), transparent 70%);
+  pointer-events: none;
+  content: '';
+}
+
+.credits-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 6px 14px 6px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary) 22%, var(--color-panel));
+  color: var(--color-ink);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  font-weight: 600;
+}
+
+.credits-badge svg {
+  color: var(--color-text-accent);
 }
 
 .credits-intro-title {
@@ -61,21 +94,53 @@
   color: var(--color-ink);
 }
 
-/* The balance card: copy on the left, the capsule art on the right, purple glass with no outline. */
-.credits-hero {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(180px, 0.5fr);
-  align-items: stretch;
-  overflow: hidden;
-  border-radius: 20px;
-  background: var(--credits-glass);
+.credits-intro-sub {
+  margin: 12px 0 0;
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  color: var(--color-muted);
+  word-break: keep-all;
 }
 
-.credits-hero-copy {
+/* The card and the art: the art sits on the card's right end and runs past it. */
+.credits-stage {
+  position: relative;
+  display: grid;
+  /* The rings may cross the card, never the column's edge (no sideways scroll on narrow screens). */
+  overflow-x: clip;
+  overflow-clip-margin: 0;
+  grid-template-columns: minmax(0, 1.7fr) minmax(220px, 1fr);
+  align-items: center;
+}
+
+/* The balance card: purple glass with a slanted left edge (the face is skewed, the text is not), no outline: a soft
+   top highlight and the glow give its edge. It fades out under the art on the right. */
+.credits-hero {
   position: relative;
   z-index: 1;
-  padding: 32px 0 28px 36px;
+  grid-column: 1;
+  grid-row: 1;
+  padding: 30px 32px 28px 52px;
+}
+
+.credits-hero::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 -18% 0 0;
+  border-radius: 32px;
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--color-primary) 52%, var(--color-panel)) 0%,
+    color-mix(in srgb, var(--color-primary) 24%, var(--color-panel)) 46%,
+    color-mix(in srgb, var(--color-primary) 10%, transparent) 78%,
+    transparent 100%
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-ink) 16%, transparent),
+    -18px 0 48px -24px color-mix(in srgb, var(--color-primary) 60%, transparent);
+  transform: skewX(-9deg);
+  transform-origin: 0 100%;
+  content: '';
 }
 
 .credits-hero-eyebrow {
@@ -86,31 +151,46 @@
   font-size: var(--text-label);
   line-height: var(--text-label--line-height);
   font-weight: 600;
-  color: var(--color-text-accent);
-}
-
-.credits-hero-total {
-  margin: 8px 0 0;
-  font-size: clamp(48px, 5vw, 64px);
-  line-height: 1.1;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums lining-nums;
   color: var(--color-ink);
 }
 
-.credits-hero-total .credits-unit {
-  font-size: 0.36em;
+.credits-hero-total {
+  margin: 6px 0 0;
+  font-size: clamp(52px, 5.4vw, 76px);
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--color-ink);
+  white-space: nowrap;
 }
 
-/* Attendance part, invite part, today's use: under one inner divider. */
+.credits-hero-total .credits-unit {
+  margin-left: 10px;
+  font-size: 0.4em;
+  letter-spacing: 0;
+  color: var(--color-text-accent);
+}
+
+.credits-hero-updated {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+}
+
+/* Attendance part, invite part, today's use: under one inner divider, each a round icon and its figure. */
 .credits-hero-stats {
   display: grid;
   grid-template-columns: repeat(3, max-content);
-  gap: 16px 28px;
-  margin: 24px 0 0;
-  padding-top: 20px;
-  border-top: 1px solid var(--color-divider);
+  gap: 16px 24px;
+  margin: 20px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
 }
 
 .credits-stat {
@@ -129,10 +209,11 @@
   grid-area: icon;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--color-canvas) 45%, transparent);
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-canvas) 50%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-ink) 12%, transparent);
   color: var(--color-text-accent);
 }
 
@@ -146,11 +227,18 @@
 .credits-stat-value {
   grid-area: value;
   margin: 0;
-  font-size: 18px;
-  line-height: 26px;
+  font-size: 20px;
+  line-height: 28px;
   font-weight: 700;
   font-variant-numeric: tabular-nums lining-nums;
   color: var(--color-ink);
+}
+
+.credits-stat-unit {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted);
 }
 
 .credits-stat-note {
@@ -159,29 +247,87 @@
   font-size: var(--text-caption);
   line-height: var(--text-caption--line-height);
   font-variant-numeric: tabular-nums;
-  color: var(--color-muted);
+  color: var(--color-subtle);
 }
 
-/* Balance art: the open capsule, coins and orbit over a soft purple glow (one image, transparent). */
+/* ─── The wallet art (CreditArt.tsx): a glow, two orbit rings behind, the wallet with the capsule in its pocket ─── */
 .credit-hero-art {
   position: relative;
-  min-height: 230px;
+  z-index: 2;
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  min-height: 300px;
+  margin: -24px -2% -24px -10%;
 }
 
-.credit-hero-art::before {
+.credit-hero-glow {
   position: absolute;
-  inset: 10% 6%;
+  inset: 8% 4%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-primary) 38%, transparent), transparent);
-  content: '';
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-primary) 42%, transparent), transparent);
 }
 
-.credit-hero-art img {
+.credit-hero-orbits {
   position: absolute;
-  inset: 6% 4% 6% 0;
-  width: 92%;
-  height: 88%;
-  object-fit: contain;
+  left: -6%;
+  right: -6%;
+  top: 46%;
+  width: 112%;
+  height: 46%;
+  overflow: visible;
+  transform: rotate(-8deg);
+}
+
+.credit-hero-orbit {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-text-accent) 55%, transparent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-primary) 80%, transparent));
+}
+
+.credit-hero-orbit--b {
+  stroke: color-mix(in srgb, var(--color-text-accent) 30%, transparent);
+}
+
+.credit-wallet {
+  position: relative;
+  width: min(58%, 250px);
+  aspect-ratio: 682 / 773;
+  margin-top: 64px;
+}
+
+.credit-wallet > img {
+  position: absolute;
+  display: block;
+}
+
+.credit-wallet-back,
+.credit-wallet-front {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The open capsule stands in the pocket: its lower half goes behind the front panel, the light at the lip. */
+.credit-wallet-capsule {
+  left: 4%;
+  bottom: 51%;
+  width: 86%;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .credit-wallet-capsule {
+    animation: credit-capsule-float 3.6s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes credit-capsule-float {
+  from { translate: 0 0; }
+  to { translate: 0 -8px; }
 }
 
 /* ─── 크레딧 활동 기록 ─── */
@@ -214,11 +360,39 @@
   margin: 0;
 }
 
+/* Three days in view (CreditsPage useDaysWindow measures where the fourth starts), the rest scrolled inside; the
+   divider stays put above it and the bottom edge fades while more days are below. */
+.credits-days-window {
+  /* The days' offsets are measured from here. */
+  position: relative;
+  margin: 20px 0 0;
+  border-top: 1px solid var(--color-divider);
+}
+
+.credits-days-window[data-scrolls] {
+  max-height: var(--credits-days-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Room for the scrollbar so it never sits on the amounts. */
+  padding-right: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-ink) 22%, transparent) transparent;
+}
+
+.credits-days-window[data-scrolls]:not([data-at-end]) {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+
+.credits-days-window:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
 /* Days on a timeline: a dot and the date, then that day's changes; one line runs through the dots. */
 .credits-days {
-  margin: 20px 0 0;
+  margin: 0;
   padding: 20px 0 0;
-  border-top: 1px solid var(--color-divider);
   list-style: none;
 }
 
@@ -263,7 +437,7 @@
   line-height: 30px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--color-ink);
+  color: var(--color-muted);
 }
 
 .credits-day-entries {
@@ -276,10 +450,10 @@
 
 .credits-entry {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
-  padding: 12px 16px 12px 12px;
+  padding: 12px 20px 12px 14px;
   border-radius: 12px;
   background: var(--credits-inset);
 }
@@ -287,10 +461,10 @@
 .credits-entry-icon {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--color-canvas) 55%, transparent);
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-canvas));
   color: var(--color-text-accent);
 }
 
@@ -323,18 +497,17 @@
   color: var(--color-ink);
 }
 
-/* What came in: credit gold on a soft gold chip (DESIGN_SYSTEM.md exception 2). */
+/* What came in: the accent violet, as the mockup (what went out stays ink). */
 .credits-entry-change[data-positive] {
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-  color: var(--color-warning);
+  color: var(--color-text-accent);
 }
 
 .credits-entry-unit {
   font-size: var(--text-caption);
   font-weight: 600;
+  color: var(--color-muted);
 }
+
 
 /* 「더 많은 활동 기록 보기」 under the list: the next server page (34 cursor). */
 .credits-activity-foot {
@@ -397,6 +570,11 @@
     grid-template-columns: 1fr;
     gap: 20px;
   }
+
+  /* The card is narrower here: the third figure goes to a second row. */
+  .credits-hero-stats {
+    grid-template-columns: repeat(2, max-content);
+  }
 }
 
 @media (max-width: 959px) {
@@ -414,17 +592,33 @@
     padding: 16px 16px 24px;
   }
 
-  .credits-hero {
+  /* Phone: the wallet on top, the card under it at full width (a gentler slant). */
+  .credits-stage {
     grid-template-columns: 1fr;
   }
 
-  .credits-hero-copy {
-    padding: 24px 22px 24px;
+  .credit-hero-art {
+    grid-column: 1;
+    grid-row: 1;
+    min-height: 220px;
+    margin: 0;
   }
 
-  .credit-hero-art {
-    order: -1;
-    min-height: 170px;
+  .credit-wallet {
+    width: min(44%, 180px);
+    margin-top: 56px;
+  }
+
+  .credits-hero {
+    grid-row: 2;
+    padding: 24px 22px 22px 28px;
+  }
+
+  /* The slant moves the top edge right by about 30px: the face ends that much short so it fits the column. */
+  .credits-hero::before {
+    inset: 0 32px 0 0;
+    border-radius: 24px;
+    transform: skewX(-4deg);
   }
 
   .credits-hero-stats {
@@ -439,6 +633,11 @@
     padding-left: 26px;
   }
 
+  /* On a phone the three days fill most of the screen: at the list's end the page goes on scrolling. */
+  .credits-days-window[data-scrolls] {
+    overscroll-behavior: auto;
+  }
+
   .credits-entry {
     grid-template-columns: 36px minmax(0, 1fr) auto;
     gap: 12px;
@@ -448,7 +647,6 @@
   .credits-entry-icon {
     width: 36px;
     height: 36px;
-    border-radius: 10px;
   }
 
   .credits-entry-unit {

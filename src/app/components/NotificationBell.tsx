@@ -14,6 +14,14 @@ import '@/features/notifications/notification-bell.css'
 
 const PAGE_SIZE = 20
 
+type Unread = { userId: number | undefined; count: number }
+/**
+ * The last unread count, kept across mounts: the header mounts again with every screen (the route Suspense is keyed by
+ * the address), and starting each from 0 dropped the dot until the entry read answered.
+ */
+let lastUnread: Unread = { userId: undefined, count: 0 }
+const unreadFor = (userId: number | undefined) => (lastUnread.userId === userId ? lastUnread.count : 0)
+
 /**
  * The header bell (43 · 44): a dot while something is unread, a drop-down list on click. Opening the list marks what it
  * shows as read (44 with their ids; 「모두 읽음」 without ids); the dots of the newly read stay for this opening. The list
@@ -29,7 +37,8 @@ export function NotificationBell() {
   const { state } = useDemo()
   const navigate = useNavigate()
   const userId = state.profile.loggedIn ? state.profile.userId : undefined
-  const [unread, setUnread] = useState<{ userId: number | undefined; count: number }>({ userId: undefined, count: 0 })
+  const [unread, setUnreadState] = useState<Unread>(() => lastUnread)
+  const setUnread = useCallback((next: Unread) => { lastUnread = next; setUnreadState(next) }, [])
   const [open, setOpen] = useState(false)
   const [list, setList] = useState<{ items: NotificationView[]; nextBefore: number | null; status: 'loading' | 'ready' | 'error'; fresh: ReadonlySet<number> }>({
     items: [], nextBefore: null, status: 'loading', fresh: new Set(),
@@ -66,7 +75,7 @@ export function NotificationBell() {
     document.addEventListener('visibilitychange', onVisible)
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') refresh() }, UNREAD_REFRESH_MS)
     return () => { alive = false; document.removeEventListener('visibilitychange', onVisible); window.clearInterval(timer) }
-  }, [status, userId, gate])
+  }, [status, userId, gate, setUnread])
 
   // ── The list ──
   const markShownRead = useCallback(async (items: readonly NotificationView[]) => {
@@ -78,7 +87,7 @@ export function NotificationBell() {
       if (typeof result?.unreadCount === 'number' && gate.accept(ticket)) setUnread({ userId, count: result.unreadCount })
       setList(current => ({ ...current, items: markRead(current.items, ids) }))
     } catch { /* They stay unread on the server; the dots stay too. */ }
-  }, [userId, gate])
+  }, [userId, gate, setUnread])
 
   const loadFirst = useCallback(async () => {
     setList({ items: [], nextBefore: null, status: 'loading', fresh: new Set() })
@@ -94,7 +103,7 @@ export function NotificationBell() {
     } finally {
       setAutoReading(false)
     }
-  }, [userId, gate, markShownRead])
+  }, [userId, gate, markShownRead, setUnread])
 
   const loadMore = useCallback(async () => {
     if (loadingMore || list.status !== 'ready' || list.nextBefore === null) return
@@ -247,6 +256,21 @@ export function NotificationBell() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+/** The bell as the route loading screen draws it (HeaderAccountPreview): the same button and the last unread dot. */
+export function NotificationBellPreview() {
+  const { state } = useDemo()
+  const userId = state.profile.loggedIn ? state.profile.userId : undefined
+  if (userId === undefined) return null
+  return (
+    <div className="notification-bell">
+      <button type="button" tabIndex={-1} className="notification-bell-button" title={NOTIFICATION_COPY.bell}>
+        <Icon name="bell" size={20} />
+        {unreadFor(userId) > 0 && <span className="notification-bell-dot" aria-hidden="true" />}
+      </button>
     </div>
   )
 }

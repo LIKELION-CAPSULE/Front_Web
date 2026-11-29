@@ -26,7 +26,7 @@ import { useDesktopShell } from '@/features/auth/login-backgrounds/desktop/deskt
 import { AnimatedCheckbox } from '@/shared/ui/AnimatedCheckbox'
 import { Button } from '@/shared/ui/Button'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
-import { Icon } from '@/shared/ui/Icon'
+import { KakaoSymbol } from '@/features/auth/components/KakaoSymbol'
 import { QuarterRingSpinner } from '@/shared/ui/QuarterRingSpinner'
 
 type Ended = 'expired' | 'invalid'
@@ -181,11 +181,11 @@ export default function KakaoTermsPage() {
         </h1>
         <FeedbackMessage tone="error" className="mt-4">
           {ended === 'expired'
-            ? '안전을 위해 약관 동의는 카카오 확인 뒤 잠시 동안만 할 수 있어요. 카카오로 다시 시작해 주세요.'
-            : '이미 사용했거나 확인할 수 없는 요청이에요. 카카오로 다시 시작해 주세요.'}
+            ? '안전을 위해 약관 동의는 카카오 확인 뒤 잠시 동안만 할 수 있어요. 카카오 로그인을 다시 해 주세요.'
+            : '이미 사용했거나 확인할 수 없는 요청이에요. 카카오 로그인을 다시 해 주세요.'}
         </FeedbackMessage>
-        <Button onClick={restart} className="kakao-button mt-7 w-full text-[#241f14]">
-          <Icon name="chat" size={18} fill="currentColor" /> 카카오로 다시 시작
+        <Button onClick={restart} className="kakao-button mt-7 w-full">
+          <KakaoSymbol /> 카카오 로그인
         </Button>
         {error && <FeedbackMessage tone="error" className="mt-3">{error}</FeedbackMessage>}
         <p className="mt-5 text-center text-body-compact">

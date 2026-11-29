@@ -3,6 +3,9 @@ import { AppFrame } from '@/app/layouts/AppFrame'
 import { AppNavigation } from '@/app/components/AppNavigation'
 import { SiteHeader } from '@/app/components/SiteHeader'
 import { SiteFooter } from '@/app/components/SiteFooter'
+import { HeaderAccountPreview } from '@/app/components/HeaderAccount'
+import { useBackend } from '@/features/backend/backend-context'
+import { useDemo } from '@/features/demo/demo-context'
 import { CreditsAppWindow } from '@/features/credits/components/CreditsAppWindow'
 import { CreditsSkeletonBody, InviteSkeletonBody } from '@/features/credits/components/CreditsSkeleton'
 import { MyMatesSkeletonBody } from '@/features/mates/components/MyMatesSkeleton'
@@ -41,12 +44,17 @@ const labels: Record<SkeletonScreen, string> = {
 }
 
 /**
- * The header's right side as it is now (HeaderAccount): the credit chip with its coin, the bell, the avatar. Built on
- * their own classes, so their size and spacing follow the header's.
+ * The header's right side (HeaderAccount). Signed in with the account in memory (moving between screens), the real chip,
+ * bell and avatar with their current values (HeaderAccountPreview), so they stay put while the next screen's code
+ * loads. Only at start-up, before the account is read, placeholders: the credit chip with its coin, the bell, the
+ * avatar, built on their own classes and the header's spacing, so their size and place follow the header's.
  */
 function Account() {
+  const { status } = useBackend()
+  const { state } = useDemo()
+  if (status === 'ready' && state.profile.loggedIn) return <HeaderAccountPreview />
   return (
-    <div className="header-account ml-auto flex shrink-0 items-center gap-2 sm:gap-3.5">
+    <div className="header-account ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
       <span className="credit-chip">
         <span className="credit-coin inline-flex"><Icon name="coin" size={17} /></span>
         <SkeletonLine className="h-4 w-11" />
