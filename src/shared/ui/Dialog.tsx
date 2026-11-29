@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef } from 'react'
 import type { MouseEvent, PointerEvent, ReactNode, RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { appZoom, cssViewport } from '@/shared/lib/app-zoom'
 import { CloseButton } from './CloseButton'
 import { PixelRoofStrip, PixelSnowfall, PixelToneIcon, type PixelTone } from './pixel/PixelFrame'
 
@@ -70,19 +71,23 @@ export function Dialog({
     if (!open || presentation === 'modal' || !dialog || !anchor) return
     function position() {
       if (!dialog || !anchor) return
-      const bounds = anchor.getBoundingClientRect()
+      // All in CSS px: the anchor's screen rect and the window are divided by the wide-window zoom (app-zoom.ts).
+      const zoom = appZoom()
+      const screen = anchor.getBoundingClientRect()
+      const bounds = { top: screen.top / zoom, right: screen.right / zoom, bottom: screen.bottom / zoom, width: screen.width / zoom, height: screen.height / zoom }
+      const viewport = cssViewport(zoom)
       const inset = 16
-      const width = Math.min(window.innerWidth - inset * 2, Math.max(280, bounds.width - (presentation === 'popover' ? 80 : 0)))
-      const left = Math.max(inset, Math.min(bounds.right - width - (presentation === 'popover' ? 20 : 0), window.innerWidth - width - inset))
-      const availableHeight = window.innerHeight - inset * 2
+      const width = Math.min(viewport.width - inset * 2, Math.max(280, bounds.width - (presentation === 'popover' ? 80 : 0)))
+      const left = Math.max(inset, Math.min(bounds.right - width - (presentation === 'popover' ? 20 : 0), viewport.width - width - inset))
+      const availableHeight = viewport.height - inset * 2
       Object.assign(dialog.style, { position: 'fixed', inset: 'auto', margin: '0', width: `${width}px`, maxWidth: 'none', left: `${left}px` })
       if (presentation === 'sheet') {
-        dialog.style.bottom = `${Math.max(inset, window.innerHeight - bounds.bottom)}px`
+        dialog.style.bottom = `${Math.max(inset, viewport.height - bounds.bottom)}px`
         dialog.style.maxHeight = `${Math.min(availableHeight, Math.max(240, bounds.height * 0.85))}px`
       } else {
-        const top = Math.max(inset, Math.min(bounds.top + 154, window.innerHeight - 256))
+        const top = Math.max(inset, Math.min(bounds.top + 154, viewport.height - 256))
         dialog.style.top = `${top}px`
-        dialog.style.maxHeight = `${Math.min(Math.max(240, bounds.height - 170), window.innerHeight - top - inset)}px`
+        dialog.style.maxHeight = `${Math.min(Math.max(240, bounds.height - 170), viewport.height - top - inset)}px`
       }
     }
     position()

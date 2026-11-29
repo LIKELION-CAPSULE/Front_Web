@@ -169,7 +169,8 @@ export function AttendancePath({ streak, checkedInToday, className }: {
     tween.current = requestAnimationFrame(frame)
   }, [apply, reduced, stopTween])
   /** The art's width on screen, for turning pointer and wheel pixels into scroll. */
-  const trackWidth = () => (root.current?.clientWidth ?? 1) / VIEW
+  /** On-screen px per path unit (pointer deltas are on screen, enlarged by the wide-window zoom with the track). */
+  const trackWidth = () => (root.current?.getBoundingClientRect().width || 1) / VIEW
 
   useLayoutEffect(() => {
     apply(scroll.current)

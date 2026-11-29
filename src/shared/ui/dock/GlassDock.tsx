@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
 import { Icon, type IconName } from '@/shared/ui/Icon'
 import { cn } from '@/shared/lib/cn'
+import { appZoom } from '@/shared/lib/app-zoom'
 import './glass-dock.css'
 
 export interface GlassDockItem {
@@ -71,7 +72,8 @@ export function GlassDock({
     const update = (width: number) => {
       if (width > 0) setCompact(width < compactThreshold)
     }
-    update(target.getBoundingClientRect().width)
+    // CSS px like the observer's contentRect (the screen rect ÷ the wide-window zoom, app-zoom.ts).
+    update(target.getBoundingClientRect().width / appZoom())
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0]
@@ -133,9 +135,10 @@ export function GlassDock({
 
   function magnify(clientX: number) {
     if (compact || moreVisible || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const reach = 120 * appZoom() // 120 CSS px, on screen
     root.current?.querySelectorAll<HTMLElement>('[data-dock-slot]').forEach((slot) => {
       const rect = slot.getBoundingClientRect()
-      const weight = Math.max(0, 1 - Math.abs(clientX - rect.left - rect.width / 2) / 120)
+      const weight = Math.max(0, 1 - Math.abs(clientX - rect.left - rect.width / 2) / reach)
       slot.style.setProperty('--dock-weight', weight.toFixed(3))
     })
   }

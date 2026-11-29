@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { BoardView } from './capsule-board/capsule-board-view'
 import { GRID_MORPH_EASING } from './grid-morph'
+import { appZoom } from '@/shared/lib/app-zoom'
 import './board-view-switch.css'
 
 /** 2D ↔ 2.5D: 400–600 ms in all (user request 2026-11-26). */
@@ -75,8 +76,10 @@ export function BoardViewSwitch({
     let animations: Animation[] = []
     let cancelled = false
     const start = () => {
-      const from = outOf.getBoundingClientRect().height
-      const to = into.getBoundingClientRect().height
+      // CSS px for the height keyframes (screen rects ÷ the wide-window zoom, app-zoom.ts).
+      const zoom = appZoom()
+      const from = outOf.getBoundingClientRect().height / zoom
+      const to = into.getBoundingClientRect().height / zoom
       const timing = { duration: VIEW_SWITCH_MS, easing: GRID_MORPH_EASING, fill: 'both' as const }
       animations = [
         stage.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: VIEW_SWITCH_MS + VIEW_SWITCH_DELAY_MS, easing: GRID_MORPH_EASING }),

@@ -100,6 +100,7 @@ non-waivable. No other permissions are granted by implication.
 
 import { gsap } from 'gsap';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { appZoom } from '@/shared/lib/app-zoom';
 
 export type CursorLabelAnimation = 'roll' | 'masked-lift' | 'fade' | 'none';
 
@@ -161,7 +162,8 @@ export function CursorLabel({
     const outgoing = element.querySelector<HTMLElement>('[data-layer="out"]');
     const previousWidth = width.current;
     gsap.set(element, { clearProps: 'width' });
-    const nextWidth = element.getBoundingClientRect().width;
+    // CSS px for gsap's width (the screen rect ÷ the wide-window zoom, app-zoom.ts).
+    const nextWidth = element.getBoundingClientRect().width / appZoom();
     width.current = nextWidth;
     const context = gsap.context(() => {
       if (!animated) return;
