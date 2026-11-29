@@ -17,6 +17,10 @@
   inset: 0;
   z-index: 0;
   overflow: hidden;
+  /* clip, not a scroll container: the room is scaled 1.06 (43 × 27px over at 1440 × 900), and a hidden-overflow box
+     can still be scrolled by scrollIntoView, find-in-page or assistive focus. That shifted the whole stage — 「다시 보기」
+     to x = 0 and the scrim's square lower edge into view after she woke (2026-11-29). */
+  overflow: clip;
 }
 
 .login-variant-bg-media {
