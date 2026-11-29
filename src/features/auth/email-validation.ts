@@ -1,9 +1,13 @@
 import { birthDateError, koreaDay } from './birth-date.ts'
 import { nicknameError } from '../profile/profile-input.ts'
+import { consentRequiredMessage } from './consent-terms.ts'
 
-export type AuthField = 'email' | 'password' | 'confirmPassword' | 'nickname' | 'birthDate' | 'agreeTerms' | 'agreePrivacy'
+/** Consent checkboxes are named by term (consent-terms.ts `consentFieldName`): agreeTerms, agreePrivacy, agree-<CODE>. */
+export type AuthField = 'email' | 'password' | 'confirmPassword' | 'nickname' | 'birthDate' | 'agreeTerms' | 'agreePrivacy' | `agree-${string}`
 export type AuthErrors = Partial<Record<AuthField, string>>
-export type EmailAuthValues = { email: string; password: string; confirmPassword: string; nickname: string; birthDate: string; agreeTerms: boolean; agreePrivacy: boolean }
+/** One consent checkbox as submitted: its field, the term's name, and whether it is required / checked. */
+export type ConsentValue = { field: AuthField; name: string; required: boolean; checked: boolean }
+export type EmailAuthValues = { email: string; password: string; confirmPassword: string; nickname: string; birthDate: string; consents: readonly ConsentValue[] }
 
 export function validateEmailAuth(values: EmailAuthValues, signup: boolean, emailValid: boolean, today = koreaDay()): AuthErrors {
   const errors: AuthErrors = {}
@@ -19,8 +23,8 @@ export function validateEmailAuth(values: EmailAuthValues, signup: boolean, emai
     if (nickname) errors.nickname = nickname
     const birthDate = birthDateError(values.birthDate, today)
     if (birthDate) errors.birthDate = birthDate
-    if (!values.agreeTerms) errors.agreeTerms = '이용약관에 동의해 주세요.'
-    if (!values.agreePrivacy) errors.agreePrivacy = '개인정보 처리방침에 동의해 주세요.'
+    // Every required term from `GET /terms` (SERVICE, PRIVACY, PRIVACY_COLLECTION, …), in screen order.
+    for (const consent of values.consents) if (consent.required && !consent.checked) errors[consent.field] = consentRequiredMessage(consent.name)
   }
   return errors
 }

@@ -3,19 +3,33 @@ import assert from 'node:assert/strict'
 import { hasLegalContent, hasRequiredLegalTerms } from '../src/features/auth/legal-content.ts'
 
 test('empty and draft API documents are not published account terms', () => {
-  for (const content of [undefined, null, '', ' \n ', '(이용약관 본문 준비 중)', '(개인정보 처리방침 본문 준비 중)', '**이용약관 본문 준비중**', '개인정보처리방침 내용 준비 중입니다.']) {
+  for (const content of [undefined, null, '', ' \n ', '(이용약관 본문 준비 중)', '(개인정보 처리방침 본문 준비 중)', '**이용약관 본문 준비중**', '개인정보처리방침 내용 준비 중입니다.', '(개인정보 수집 및 이용 동의 본문 준비 중)', '마케팅 정보 수신 동의 준비 중']) {
     assert.equal(hasLegalContent(content), false, String(content))
   }
 })
 
-test('account consent requires the two displayed published versions and never auto-agrees to unseen terms', () => {
-  const service = { termVersionId: 3, code: 'SERVICE', required: true, content: '서버 이용약관 전문' }
-  const privacy = { termVersionId: 4, code: 'PRIVACY', required: true, content: '서버 개인정보 처리방침 전문' }
+test('every required term of GET /terms must be usable: one, two or three of them, any codes (backend 2026-11-29)', () => {
+  const service = { termVersionId: 5, code: 'SERVICE', required: true, content: '서버 이용약관 전문' }
+  const privacy = { termVersionId: 6, code: 'PRIVACY', required: true, content: '서버 개인정보 처리방침 전문' }
+  const collection = { termVersionId: 7, code: 'PRIVACY_COLLECTION', required: true, content: '개인정보 수집 및 이용 동의 전문' }
+  const marketing = { termVersionId: 8, code: 'MARKETING', required: false, content: '마케팅 정보 수신 동의 전문' }
+  // Three required (today's server), two (before), one: all pass; an optional term changes nothing.
+  assert.equal(hasRequiredLegalTerms([service, privacy, collection, marketing]), true)
   assert.equal(hasRequiredLegalTerms([service, privacy]), true)
-  for (const terms of [[], [service], [service, service], [service, { ...privacy, content: '(개인정보 처리방침 본문 준비 중)' }], [service, { ...privacy, content: '' }], [service, { ...privacy, termVersionId: NaN }], [service, { ...privacy, termVersionId: -1 }], [service, { ...privacy, required: false }], [service, privacy, { termVersionId: 5, code: 'OTHER', required: true, content: '다른 필수 전문' }]]) {
-    assert.equal(hasRequiredLegalTerms(terms), false)
+  assert.equal(hasRequiredLegalTerms([service]), true)
+  assert.equal(hasRequiredLegalTerms([marketing, collection, privacy, service]), true)
+  // No required term, or any required one without a body / a usable version id / a code: fail (never auto-agree).
+  for (const terms of [
+    [], [marketing],
+    [service, privacy, { ...collection, content: '' }],
+    [service, privacy, { ...collection, content: '(개인정보 수집 및 이용 동의 본문 준비 중)' }],
+    [service, privacy, { ...collection, termVersionId: NaN }], [service, privacy, { ...collection, termVersionId: -1 }],
+    [service, privacy, { ...collection, termVersionId: undefined }], [service, privacy, { ...collection, code: ' ' }],
+  ]) {
+    assert.equal(hasRequiredLegalTerms(terms), false, JSON.stringify(terms))
   }
-  assert.equal(hasRequiredLegalTerms([service, privacy, { termVersionId: 5, code: 'MARKETING', required: false, content: '선택 전문' }]), true)
+  // An optional term without a body does not block (it is not required).
+  assert.equal(hasRequiredLegalTerms([service, privacy, collection, { ...marketing, content: '' }]), true)
 })
 
 test('published legal text remains authoritative even when an article mentions a service in preparation', () => {
@@ -24,7 +38,7 @@ test('published legal text remains authoritative even when an article mentions a
   }
 })
 
-test('local dev server only: placeholder bodies pass (warned once); empty bodies and wrong codes or ids still fail', async () => {
+test('local dev server only: placeholder bodies pass (warned once); empty bodies and missing codes or ids still fail', async () => {
   const { devLegalTermsReady } = await import('../src/features/auth/dev-legal-terms.ts')
   const { hasLegalText } = await import('../src/features/auth/legal-content.ts')
   const service = { termVersionId: 3, code: 'SERVICE', required: true, content: '(이용약관 본문 준비 중)' }
@@ -40,7 +54,7 @@ test('local dev server only: placeholder bodies pass (warned once); empty bodies
   // Empty bodies fail with the flag on or off; so do wrong codes and version ids.
   for (const terms of [
     [service, { ...privacy, content: '' }], [service, { ...privacy, content: ' \n ' }], [service, { ...privacy, content: null }],
-    [service, { ...privacy, code: 'OTHER' }], [service, { ...privacy, termVersionId: 0 }], [service, { ...privacy, termVersionId: NaN }], [service],
+    [service, { ...privacy, code: '' }], [service, { ...privacy, termVersionId: 0 }], [service, { ...privacy, termVersionId: NaN }], [],
   ]) {
     assert.equal(devLegalTermsReady(terms as never, () => {}), false, JSON.stringify(terms))
     assert.equal(hasRequiredLegalTerms(terms as never), false)

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { legalDocuments, type LegalDocumentId } from '../data/legal-documents'
+import { legalCodeForDocument, legalDocumentTitle, type LegalDocumentId } from '../data/legal-documents'
 import { useBackend } from '@/features/backend/backend-context'
 import { api } from '@/shared/api/client'
 import type { TermsResponse, TermVersion } from '@/shared/api/types'
@@ -39,10 +39,10 @@ function useServerTerms(given?: readonly TermVersion[]): { terms: readonly TermV
  */
 export function LegalDocumentBody({ document, terms: given }: { document: LegalDocumentId; terms?: readonly TermVersion[] }) {
   const { terms, loading } = useServerTerms(given)
-  const serverDocument = terms.find(
-    (term) => term.code === (document === 'terms' ? 'SERVICE' : 'PRIVACY'),
-  )
-  const content = legalDocuments[document]
+  // Any server term by its code (이용약관 SERVICE, 개인정보 처리방침 PRIVACY, 개인정보 수집 및 이용 동의 PRIVACY_COLLECTION, …).
+  const code = legalCodeForDocument(document)
+  const serverDocument = terms.find((term) => term.code === code)
+  const title = legalDocumentTitle(document, terms)
   const raw = serverDocument?.content
   const fromServer = hasLegalContent(raw)
   const blocks = useMemo(() => (fromServer ? parseLegalMarkdown(raw ?? '') : []), [fromServer, raw])
@@ -64,5 +64,5 @@ export function LegalDocumentBody({ document, terms: given }: { document: LegalD
     )
   }
 
-  return <LegalDocumentContent blocks={blocks} title={content.title} />
+  return <LegalDocumentContent blocks={blocks} title={title} />
 }

@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { AI_NOTICE } from '@/app/components/SiteFooter'
 import { LegalDocumentBody } from '@/features/auth/components/LegalDocumentBody'
-import { legalDocuments, type LegalDocumentId } from '@/features/auth/data/legal-documents'
+import { legalDocumentTitle, type LegalDocumentId } from '@/features/auth/data/legal-documents'
 import { readStoredReferralCode } from '@/features/auth/referral-code'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { Brand } from '@/shared/ui/Brand'
@@ -238,7 +238,7 @@ export default function MobileNoticeScreen() {
     <Dialog
       open={legalDoc !== null}
       onClose={() => setLegalDoc(null)}
-      title={legalDoc ? legalDocuments[legalDoc].title : ''}
+      title={legalDoc ? legalDocumentTitle(legalDoc) : ''}
       className="mg-legal-dialog"
     >
       {legalDoc && <LegalDocumentBody document={legalDoc} />}

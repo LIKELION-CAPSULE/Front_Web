@@ -7,7 +7,7 @@ import type { KakaoResponse, TermsResponse, TermVersion } from '@/shared/api/typ
 import { rememberLoginProvider } from '@/features/auth/auth-storage'
 import { postAuthDestination } from '@/features/auth/post-auth'
 import { legalTermsReady } from '@/features/auth/legal-terms-ready'
-import { legalDocuments, type LegalDocumentId } from '@/features/auth/data/legal-documents'
+import { legalDocumentTitle, type LegalDocumentId } from '@/features/auth/data/legal-documents'
 import { startKakaoLogin } from '@/features/auth/kakao-start'
 import { KAKAO_SIGNUP_PATH, kakaoSignupFailure, kakaoSignupRequest } from '@/features/auth/kakao-signup-contract'
 import {
@@ -15,6 +15,7 @@ import {
   allConsentState,
   canSubmitConsent,
   clearKakaoSignup,
+  consentFieldName,
   consentTerms,
   NO_CONSENT,
   readKakaoSignup,
@@ -217,8 +218,8 @@ export default function KakaoTermsPage() {
             <Button variant="secondary" size="md" onClick={loadTerms} className="w-full">약관 다시 불러오기</Button>
           </div>
         ) : (
-          // No outlines inside the panel (design system): 전체 동의 sits on the same soft fill as the inputs, the two
-          // required terms follow with spacing.
+          // No outlines inside the panel (design system): 전체 동의 sits on the same soft fill as the inputs, the terms
+          // follow with spacing — `GET /terms` as listed: required ones first, then optional ones (consent-terms.ts).
           <fieldset className="min-w-0" disabled={busy}>
             <legend className="sr-only">약관 동의</legend>
             <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-control bg-surface px-4 py-2">
@@ -230,27 +231,27 @@ export default function KakaoTermsPage() {
               />
               <span className="min-w-0">
                 <span className="block type-body font-semibold text-ink">전체 동의</span>
-                <span id={allHint} className="block type-caption text-subtle">필수 약관에 모두 동의해요.</span>
+                <span id={allHint} className="block type-caption text-subtle">{list.some(term => !term.required) ? '필수·선택 약관에 모두 동의해요.' : '필수 약관에 모두 동의해요.'}</span>
               </span>
             </label>
             <ul className="mt-2 px-4">
               {list.map(term => (
-                <li key={term.document} className="flex items-center justify-between gap-3">
+                <li key={term.code} className="flex items-center justify-between gap-3">
                   <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2.5 type-body-compact text-muted">
                     <AnimatedCheckbox
-                      name={term.document === 'terms' ? 'agreeTerms' : 'agreePrivacy'}
-                      checked={checks[term.document]}
+                      name={consentFieldName(term.code)}
+                      checked={checks[term.code] === true}
                       onChange={event => {
                         const value = event.currentTarget.checked
-                        setChecks(current => ({ ...current, [term.document]: value }))
+                        setChecks(current => ({ ...current, [term.code]: value }))
                         setTermsChanged(false)
                       }}
                     />
-                    <span>(필수) {term.name}</span>
+                    <span>{term.required ? '(필수)' : '(선택)'} {term.name}</span>
                   </label>
                   <button
                     type="button"
-                    aria-label={`${legalDocuments[term.document].title} 보기`}
+                    aria-label={`${legalDocumentTitle(term.document, terms)} 보기`}
                     onClick={() => setLegal(term.document)}
                     className="min-h-11 shrink-0 px-2 text-caption leading-5 text-muted underline underline-offset-4 transition-colors hover:text-ink"
                   >
