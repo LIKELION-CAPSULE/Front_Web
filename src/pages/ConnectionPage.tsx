@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { useSessionSync } from '@/features/backend/use-session-sync'
 import { StageUpLine, StageUpNotice } from '@/features/mates/components/StageUpNotice'
-import type { EndType, StageUp } from '@/shared/api/types'
+import type { EndType, MessageStreamAudioEnd, StageUp } from '@/shared/api/types'
 import { useMinorLimit } from '@/features/mates/minor-limit'
 import { ConnectionNotice } from '@/features/mates/components/ConnectionNotice'
 import { useDemo } from '@/features/demo/demo-context'
@@ -73,7 +73,7 @@ import { CreditShortNotice } from '@/features/mates/components/CreditShortNotice
 import { CREDIT_NOTICE_COPY, creditShortage, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
 import type { VoiceTurn } from '@/features/mates/voice-player'
-import { voiceMayPlayNow, voiceRequested, voiceStopsForListening, voiceStopsWhenHidden } from '@/features/mates/voice-reply'
+import { voiceMayPlayNow, voiceMissing, voiceRequested, voiceStopsForListening, voiceStopsWhenHidden } from '@/features/mates/voice-reply'
 import hangupHandset from '@/assets/connection/hangup-handset-3d.webp'
 import hangupHandsetRed from '@/assets/connection/hangup-handset-3d-red.webp'
 import { useCreditDisplay } from '@/features/attendance/use-credit-display'
@@ -544,6 +544,8 @@ export default function ConnectionPage() {
   // 고급 모드 short of credits (409 CREDIT_INSUFFICIENT): the line that did not go, to send again in 기본 모드.
   const [creditShort, setCreditShort] = useState<{ text: string; inputType: 'TEXT' | 'QUICK'; credits: number | null } | null>(null)
   const [voiceNote, setVoiceNote] = useState<'none' | 'shown' | 'done'>('none')
+  // A voiced reply (`done.voice` true) whose voice never came (voice-reply.ts `voiceMissing`): said once a call too.
+  const [voiceMissingNote, setVoiceMissingNote] = useState<'none' | 'shown' | 'done'>('none')
   const lastText = messages.at(-1)?.text
   const latestReply = messages.findLast(message => message.sender === 'character')
   useEffect(scrollLatest, [messages.length, lastText, chatOpen, scrollLatest])
@@ -617,15 +619,25 @@ export default function ConnectionPage() {
     let turn: VoiceTurn | null = null
     if (tts) turn = voice.player.begin()
     else voice.player.stop()
+    // Whether this turn's voice came at all: judged once the reply is in (`done.voice`) and the voice is over.
+    let pieces = 0
+    let voiceEnd: MessageStreamAudioEnd | null | undefined
+    let doneVoice: boolean | undefined
+    const noteMissingVoice = () => {
+      if (!mounted.current || !voiceMissing({ requestedVoice: tts, doneVoice, end: voiceEnd, pieces })) return
+      setVoiceMissingNote(current => (current === 'none' ? 'shown' : current))
+    }
     try {
       const result = await backend.sendMessage(mate.characterId, text, inputType, {
         tts,
-        onAudio: audio => turn?.push(audio),
-        onAudioEnd: end => turn?.end(end),
-        onClose: () => turn?.end(null),
+        onAudio: audio => { if (audio?.data) pieces++; turn?.push(audio) },
+        onAudioEnd: end => { voiceEnd = end; turn?.end(end); noteMissingVoice() },
+        onClose: () => { if (voiceEnd === undefined) voiceEnd = null; turn?.end(null); noteMissingVoice() },
       })
       if (!mounted.current) return false
       setCreditShort(null)
+      doneVoice = result.voice
+      noteMissingVoice()
       // Asked for voice but it came as text (credits short): said once.
       if (shouldNoteVoiceFallback({ requestedVoice: tts, voice: result.voice, noted: voiceNote !== 'none' })) setVoiceNote('shown')
       if (result.characterId) cue({ characterId: result.characterId, expression: result.expression, event: 'MESSAGE', stage: 'speech', text: result.content })
@@ -741,10 +753,17 @@ export default function ConnectionPage() {
   const floatingErrors = [sync.error, devices.camera.error, pip.error].filter(Boolean)
   // Her reply came as text because the credits ran short for 메이트 음성: over the composer, or among the stage's
   // notices while the chat is closed (the voice is used most with the chat closed).
-  const voiceFallbackNote = (
-    <p className="voice-fallback-note" role="status" onAnimationEnd={(event) => { if (event.target === event.currentTarget) setVoiceNote('done') }}>
+  // Or it was voiced but the voice never came (the server's speech failed): the same short note, its own words.
+  // One at a time; each at most once a call.
+  const voiceNoteShown = voiceNote === 'shown' ? 'fallback' : voiceMissingNote === 'shown' ? 'missing' : null
+  const voiceFallbackNote = voiceNoteShown && (
+    <p key={voiceNoteShown} className="voice-fallback-note" role="status" onAnimationEnd={(event) => {
+      if (event.target !== event.currentTarget) return
+      if (voiceNoteShown === 'fallback') setVoiceNote('done')
+      else setVoiceMissingNote('done')
+    }}>
       <Icon name="headphones" size={14} />
-      <span>{CREDIT_NOTICE_COPY.voiceFallback}</span>
+      <span>{voiceNoteShown === 'fallback' ? CREDIT_NOTICE_COPY.voiceFallback : CREDIT_NOTICE_COPY.voiceMissing}</span>
     </p>
   )
   const leaveQuote = selectLeaveQuote(backend.mateDetails[mate.id], mate)
@@ -1051,9 +1070,9 @@ export default function ConnectionPage() {
             />
           </div>
 
-          {(creditInsufficient || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNote === 'shown' && !chatOpen)) && (
+          {(creditInsufficient || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen)) && (
             <div className="connection-floating-notices" aria-live="polite">
-              {voiceNote === 'shown' && !chatOpen && voiceFallbackNote}
+              {!chatOpen && voiceFallbackNote}
               {/* 메이트 음성 is on but this browser could not prepare the audio: no voice is asked for (or paid). */}
               {voiceOn && voiceUnavailable && (
                 <div className="connection-notice-card connection-voice-unavailable" role="status">
@@ -1204,7 +1223,7 @@ export default function ConnectionPage() {
                 }}
               />
             )}
-            {voiceNote === 'shown' && voiceFallbackNote}
+            {voiceFallbackNote}
             {error && (
               <div className="connection-chat-error">
                 <FeedbackMessage tone="error">{error}</FeedbackMessage>

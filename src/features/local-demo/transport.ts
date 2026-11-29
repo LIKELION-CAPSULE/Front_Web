@@ -528,16 +528,25 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
         mode: advanced ? 'ADVANCED' : 'BASIC', charged: answer.charged, credits: store.credits(), safety: null, background: null, voice: answer.voice }
       if (operation === 'messages') return reply(result)
       // As the server: voice pieces between the replies and after `done`, then `audio_end`.
-      const pieces = answer.voice ? localVoicePieces(3) : []
+      // QA: `sessionStorage['capsule-local-stream']` replays what production sent on 2026-11-29 —
+      //   `voice-missing`: a voiced turn (`done.voice` true, charged) whose speech failed: no piece, then
+      //     `audio_end` `{ chunks: 0, complete: false }`;
+      //   `internal-format`: one `reply` mid-stream in the server's internal format (「표정: …\n지문: …\n말:」) before
+      //     the line itself comes back.
+      const quirk = qa('capsule-local-stream')
+      const pieces = answer.voice && quirk !== 'voice-missing' ? localVoicePieces(3) : []
+      const replies = quirk === 'internal-format'
+        ? [result.content.slice(0, 3), '표정: 기본\n지문: 살짝 웃으며 고개를 끄덕인다.\n말:', `표정: 기본\n지문: 살짝 웃으며 고개를 끄덕인다.\n말: ${result.content.slice(0, 6)}`, result.content]
+        : [result.content.slice(0, 3), result.content]
       const stream = new ReadableStream<Uint8Array>({ async start(controller) {
         const encoder = new TextEncoder()
         const send = (event: string, data: unknown) => controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`))
         let seq = 0
-        for (const content of [result.content.slice(0, 3), result.content]) {
+        for (const content of replies) {
           if (signal?.aborted) { controller.close(); return }
           send('reply', { content })
           if (seq < pieces.length - 1) send('audio', { seq, format: 'mp3', data: pieces[seq++] })
-          await new Promise(resolve => setTimeout(resolve, 100))
+          await new Promise(resolve => setTimeout(resolve, quirk === 'internal-format' ? 450 : 100))
         }
         send('done', result)
         for (; seq < pieces.length; seq++) {
@@ -546,6 +555,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
           send('audio', { seq, format: 'mp3', data: pieces[seq] })
         }
         if (pieces.length) send('audio_end', { chunks: pieces.length, complete: true })
+        else if (answer.voice) send('audio_end', { chunks: 0, complete: false })
         controller.close()
       } })
       return new Response(stream, { headers: { 'content-type': 'text/event-stream' } })

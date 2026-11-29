@@ -32,4 +32,6 @@ export const CREDIT_NOTICE_COPY = {
   basic: '기본 모드로 계속',
   invite: '친구 초대로 받기',
   voiceFallback: '크레딧이 모자라 이번 답장은 글로만 보여 드려요.',
+  /** Voiced (and charged) by the server, but no voice came (its speech failed): facts only, no promise of a refund. */
+  voiceMissing: '목소리를 불러오지 못해 이번 답장은 글로만 보여 드려요.',
 } as const
