@@ -5,15 +5,15 @@
  * on the home speech bubble's glass.
  */
 
-/* Glass: the home banner speech bubble's material, unchanged (docs/DESIGN_SYSTEM.md, welcome.css `.welcome-speech`):
-   `panel` 68% → `canvas` 62% at 135°, 18px backdrop blur, 140% saturation; opaque `panel` where backdrop-filter is
+/* Glass: the home banner speech bubble's glass one step lighter (docs/DESIGN_SYSTEM.md 1.0.38, welcome.css `.welcome-speech`):
+   `surface` 88% → `panel` 92% at 135°, 18px backdrop blur, 140% saturation; opaque `surface` where backdrop-filter is
    missing; no outline. The mate comment bubble (mate-comment.css) uses the same values. */
 .records-period-tabs,
 .records-nav-btn,
 .records-mate-chip,
 .records-summary-grid,
 .records-block {
-  background: var(--color-panel);
+  background: var(--color-surface);
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -24,8 +24,8 @@
   .records-block {
     background: linear-gradient(
       135deg,
-      color-mix(in srgb, var(--color-panel) 68%, transparent),
-      color-mix(in srgb, var(--color-canvas) 62%, transparent)
+      color-mix(in srgb, var(--color-surface) 88%, transparent),
+      color-mix(in srgb, var(--color-panel) 92%, transparent)
     );
     -webkit-backdrop-filter: blur(18px) saturate(140%);
     backdrop-filter: blur(18px) saturate(140%);
@@ -42,13 +42,6 @@
   /* No visible title (hideTitle): the body takes the heading's top padding. */
   padding: 20px 28px 32px;
   background: none;
-}
-
-/* Cards and panels on this screen: the faintest border step (`divider`, 1px inset ring, so the box size is kept) so
-   they stand off the page (2026-11-29 team feedback; docs/DESIGN_SYSTEM.md 1.0.35). Fill and glass are unchanged. */
-.records-block,
-.records-summary-grid {
-  box-shadow: inset 0 0 0 1px var(--color-divider);
 }
 
 /* Blocks: one padding and radius for every block (내 메이트 `.mate-game-block`). */
