@@ -8,7 +8,7 @@ import { REFERRAL_STORAGE_KEY } from '../auth/referral-code.ts'
 import { isPatternRecordId, isRecordPattern, PATTERN_ID_BASE, patternSessions, type RecordPattern } from './record-patterns.ts'
 import { attendanceSource } from '../attendance/attendance-source.ts'
 import { attendanceFromDays } from '../attendance/attendance-model.ts'
-import { DAILY_ATTENDANCE_CREDIT } from '../attendance/attendance-config.ts'
+import { CYCLE_DAYS, DAILY_ATTENDANCE_CREDIT } from '../attendance/attendance-config.ts'
 import { businessDay } from '../../shared/lib/format.ts'
 
 export {
@@ -277,19 +277,25 @@ export class LocalBetaStore {
   private attendanceDays() {
     return this.data.wallet.entries.filter(entry => entry.kind === 'attendance').map(entry => businessDay(entry.at))
   }
-  /** Proposed `GET /attendance`: today and the 7-day cycle, counted from the days attended. */
+  /** Proposed `GET /attendance`: today and the 14-day line, counted from the days attended (attendance-config.ts). */
   attendanceStatus() {
     this.expireAttendance()
     const today = businessDay(this.now())
     const days = this.attendanceDays()
     const state = attendanceFromDays(days, today, { received: true })
-    return { checkedToday: days.includes(today), cycleDay: state.cycleDay, totalDays: state.totalDays, rewardPerDay: DAILY_ATTENDANCE_CREDIT }
+    return { checkedToday: days.includes(today), cycleDay: state.cycleDay, cycleLength: CYCLE_DAYS, totalDays: state.totalDays, rewardPerDay: DAILY_ATTENDANCE_CREDIT }
   }
-  /** Proposed `POST /attendance/check-in`: grants today's 1,500 once (null: already checked in → 409). */
+  /**
+   * Proposed `POST /attendance/check-in`: grants today's 1,500 once. `'already'`: today is done (409
+   * `ALREADY_CHECKED_IN`); `'completed'`: every day of the line is filled, nothing more is granted (409
+   * `ATTENDANCE_COMPLETED`).
+   */
   checkInAttendance() {
     this.expireAttendance()
     const today = businessDay(this.now())
-    if (this.attendanceDays().includes(today)) return null
+    const days = this.attendanceDays()
+    if (days.includes(today)) return 'already' as const
+    if (attendanceFromDays(days, today).completed) return 'completed' as const
     const wallet = this.data.wallet
     wallet.attendance = DAILY_ATTENDANCE_CREDIT
     wallet.attendanceExpiresAt = nextAttendanceExpiry(this.now())

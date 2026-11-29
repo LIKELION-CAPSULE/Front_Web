@@ -359,7 +359,9 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
     if (path === '/attendance/check-in' && method === 'POST') {
       if (!store.attendanceApi) return error('NOT_FOUND', 404)
       const result = store.checkInAttendance()
-      return result ? reply(result, 201) : error('ALREADY_CHECKED_IN', 409)
+      if (result === 'already') return error('ALREADY_CHECKED_IN', 409)
+      if (result === 'completed') return error('ATTENDANCE_COMPLETED', 409)
+      return reply(result, 201)
     }
     if (path === '/referrals' && method === 'POST') {
       if (typeof body.code !== 'string' || !deviceOk) return error('INVALID_REQUEST', 400)
