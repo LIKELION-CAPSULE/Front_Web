@@ -1,7 +1,8 @@
 /*
  * Connection record (CapsuleRecordCard.tsx, SCR-21/22). The mate fills the left column straight on the page
- * background and fades into it, with hearts and sparkles around them; the result card floats centred in the
- * right column over a soft glow. Colours come from the design tokens only.
+ * background and fades into it, with hearts and sparkles around them; the glass result card floats centred in the
+ * right column over a soft glow, with capsules and coins drifting behind its right side (RecordFloaters.tsx).
+ * Colours come from the design tokens only.
  */
 .capsule-record {
   --capsule-record-glass: color-mix(in srgb, var(--color-ink) 8%, transparent);
@@ -75,9 +76,7 @@
 }
 
 /* Hearts and sparkles around the mate, kept off the face (centre top) and the closing line (bottom). */
-.capsule-record-mate-decor,
-.capsule-record-result-decor,
-.capsule-record-card-decor {
+.capsule-record-mate-decor {
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -135,13 +134,18 @@
 
 /* ─── Result column ─── */
 .capsule-record-result {
+  /* The column's side padding and the card's width, also for placing the floaters beside the card. */
+  --record-pad-left: clamp(8px, 1vw, 24px);
+  --record-pad-right: clamp(24px, 4vw, 80px);
+  --record-card-width: clamp(540px, 40vw, 720px);
   position: relative;
   display: grid;
   place-items: center;
   min-height: var(--capsule-record-height);
-  /* The vertical room follows the screen's height (the card is centred; this only counts once it fills the column),
-     so the stage-up card with its world line still ends inside a 1440 × 900 screen. */
-  padding: clamp(20px, 3vh, 72px) clamp(24px, 4vw, 80px) clamp(20px, 3vh, 72px) clamp(8px, 1vw, 24px);
+  /* The vertical room follows the screen's height (the card is centred; this only counts once it fills the column). */
+  padding: clamp(20px, 3vh, 72px) var(--record-pad-right) clamp(20px, 3vh, 72px) var(--record-pad-left);
+  /* The floaters never reach past the screen. */
+  overflow-x: clip;
 }
 
 /* A soft purple glow behind the card so it floats. */
@@ -155,62 +159,97 @@
   content: '';
 }
 
-/* The orbit line with its star, crossing the column's top-right corner, outside the card. */
-.capsule-record-orbit {
-  position: absolute;
-  top: 3%;
-  right: 2%;
-  width: clamp(150px, 14vw, 240px);
-  fill: none;
-  stroke: color-mix(in srgb, var(--color-text-accent) 34%, transparent);
-  stroke-width: 1;
+.capsule-record-stack {
+  position: relative;
+  z-index: 1;
+  width: min(100%, var(--record-card-width));
 }
 
-.capsule-record-orbit-star {
-  fill: var(--color-ink);
-  stroke: none;
-  filter: drop-shadow(0 0 4px var(--color-text-accent));
-}
-
-.capsule-record-spark--e { left: 6%; bottom: 10%; width: 10px; height: 10px; opacity: 0.85; }
-.capsule-record-spark--f { right: 5%; bottom: 22%; width: 8px; height: 8px; opacity: 0.7; }
-
+/* Glass: the same purple gradient, thinner, so the glow behind it shows through blurred. */
 .capsule-record-card {
   position: relative;
   z-index: 1;
-  width: min(100%, clamp(540px, 40vw, 720px));
+  width: 100%;
   padding: clamp(28px, 2.3vw, 44px);
   overflow: hidden;
+  border: 1px solid var(--capsule-record-glass-line);
   border-radius: 28px;
   background:
-    radial-gradient(120% 90% at 10% 0%, color-mix(in srgb, var(--color-primary) 22%, transparent), transparent 60%),
-    linear-gradient(130deg, color-mix(in srgb, var(--color-primary-soft) 88%, transparent), color-mix(in srgb, var(--color-panel) 92%, transparent) 60%);
-  box-shadow: 0 24px 60px color-mix(in srgb, var(--color-canvas) 55%, transparent);
-  backdrop-filter: blur(20px) saturate(1.15);
+    radial-gradient(120% 90% at 10% 0%, color-mix(in srgb, var(--color-primary) 18%, transparent), transparent 60%),
+    linear-gradient(130deg, color-mix(in srgb, var(--color-primary-soft) 58%, transparent), color-mix(in srgb, var(--color-panel) 48%, transparent) 60%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-ink) 10%, transparent),
+    0 24px 60px color-mix(in srgb, var(--color-canvas) 55%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
 }
 
 .capsule-record-card--levelup {
   background:
-    radial-gradient(90% 110% at 20% 30%, color-mix(in srgb, var(--color-primary) 36%, transparent), transparent 62%),
-    linear-gradient(130deg, color-mix(in srgb, var(--color-primary-soft-hover) 90%, transparent), color-mix(in srgb, var(--color-primary-soft) 92%, transparent) 60%);
+    radial-gradient(90% 110% at 20% 30%, color-mix(in srgb, var(--color-primary) 30%, transparent), transparent 62%),
+    linear-gradient(130deg, color-mix(in srgb, var(--color-primary-soft-hover) 62%, transparent), color-mix(in srgb, var(--color-primary-soft) 54%, transparent) 60%);
   box-shadow:
-    0 0 40px color-mix(in srgb, var(--color-primary) 42%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--color-ink) 12%, transparent),
+    0 0 40px color-mix(in srgb, var(--color-primary) 38%, transparent),
     0 24px 60px color-mix(in srgb, var(--color-canvas) 55%, transparent);
 }
 
-.capsule-record-card-decor,
-.capsule-record-result-decor {
+/*
+ * ─── Floaters (RecordFloaters.tsx) ───
+ * Around the card's right side, behind it but never over it: in the free strip to the screen's edge and over its
+ * top-right and bottom-right corners. Everything comes from the slot (inline, record-floater-pick.ts): `--x` in strip
+ * widths from the card's right edge, `--y` in card heights plus `--dy`, `--size`, `--depth` (parallax), `--blur`,
+ * `--tilt` and the bobbing clock (`--float-*`).
+ */
+.capsule-record-floaters {
+  /* The strip right of the card: the right padding and half the room the card leaves in its column (54vw of the
+     46 : 54 grid), no less than the padding. In px, so the card's own box can place things against the screen. */
+  --record-strip: max(var(--record-pad-right), calc((54vw + var(--record-pad-right) - var(--record-pad-left) - var(--record-card-width)) / 2));
+  --floater-scale: 1;
+  position: absolute;
+  inset: 0;
   z-index: 0;
+  pointer-events: none;
 }
 
-.capsule-record-spark--g { right: 34%; top: 16px; width: 9px; height: 9px; opacity: 0.8; }
-.capsule-record-spark--h { right: 14px; bottom: 12px; width: 10px; height: 10px; opacity: 0.7; }
-
-.capsule-record-card > :not(.capsule-record-card-decor) {
-  position: relative;
+.capsule-record-floater {
+  --floater-width: calc(var(--size) * var(--floater-scale));
+  position: absolute;
+  top: calc(var(--y) * 100% + var(--dy) - var(--floater-width) / 2);
+  left: calc(100% + var(--record-strip) * var(--x) - var(--floater-width) / 2);
+  display: block;
+  width: var(--floater-width);
+  height: var(--floater-width);
+  rotate: var(--tilt);
+  translate:
+    calc(var(--pointer-x, 0) * var(--depth) * -16px)
+    calc(var(--pointer-y, 0) * var(--depth) * -12px);
+  transition: translate 900ms cubic-bezier(.2, .7, .2, 1);
+  filter: blur(var(--blur)) drop-shadow(0 10px 18px color-mix(in srgb, var(--color-canvas) 50%, transparent));
 }
 
-/* Brand line and badge */
+/* Each picture fits its slot's square box (its longer side). */
+.capsule-record-floater-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+/* Sparkles and the orb carry their own glow. */
+.capsule-record-floater[data-kind='small'] {
+  filter: blur(var(--blur));
+}
+
+/* A narrower strip: the floaters a little smaller. */
+@media (max-width: 1365px) {
+  .capsule-record-floaters {
+    --floater-scale: 0.8;
+  }
+}
+
+/* Brand line */
 .capsule-record-brand-row {
   display: flex;
   flex-wrap: wrap;
@@ -236,38 +275,19 @@
   height: auto;
 }
 
-.capsule-record-badge {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-ink) 10%, transparent);
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--color-ink);
-  backdrop-filter: blur(8px);
-}
-
-.capsule-record-badge--levelup {
-  background: color-mix(in srgb, var(--color-primary) 26%, transparent);
-  font-weight: 600;
-}
-
 /* Purple like the rest of the stage-up (gold is kept for attendance rewards and credits, docs/DESIGN_SYSTEM.md). */
 .capsule-record-star {
   color: var(--color-text-accent-hover);
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-primary) 85%, transparent));
 }
 
-/* ① Header: the title and the mate on the left, the camera ring on the right (centred on them). */
+/* ① Header: the title on the left, the mate on the right. */
 .capsule-record-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 20px;
-  align-items: center;
-  margin-top: 18px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin-top: 16px;
 }
 
 .capsule-record-title {
@@ -275,7 +295,7 @@
   align-items: center;
   gap: 10px;
   margin: 0;
-  font-size: clamp(28px, 2.2vw, 36px);
+  font-size: clamp(26px, 2.1vw, 34px);
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -293,70 +313,37 @@
   color: var(--color-muted);
 }
 
-.capsule-record-meta {
-  display: grid;
-  justify-items: end;
-  gap: 6px;
-  text-align: right;
-}
-
 .capsule-record-meta-mate {
-  margin: 8px 0 0;
-  font-size: 14px;
+  flex: none;
+  margin: 0;
+  font-size: 15px;
   font-weight: 600;
   color: var(--color-text-accent);
 }
 
-.capsule-record-ring {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--color-muted);
-  text-align: center;
-  word-break: keep-all;
+/* ② The connection time, large, and the camera and dialogue chips */
+.capsule-record-time {
+  margin-top: 20px;
+  padding-top: 22px;
+  border-top: 1px solid var(--capsule-record-glass-line);
 }
 
-/* ② Results */
-.capsule-record-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 22px 0 0;
-  padding: 20px 0;
-  border-block: 1px solid var(--capsule-record-glass-line);
-}
-
-.capsule-record-stat {
-  min-width: 0;
-  padding: 0 clamp(14px, 1.4vw, 24px);
-}
-
-.capsule-record-stat:first-child {
-  padding-left: 0;
-}
-
-.capsule-record-stat + .capsule-record-stat {
-  border-left: 1px solid var(--capsule-record-glass-line);
-}
-
-.capsule-record-stat dt {
+.capsule-record-hero {
   display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 14px;
-  color: var(--color-muted);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin: 0;
 }
 
-.capsule-record-stat dd {
-  margin: 10px 0 0;
-}
-
-.capsule-record-stat-value {
+.capsule-record-hero-value {
   display: inline-block;
-  font-size: clamp(34px, 2.8vw, 46px);
+  /* The clipped gradient needs room under the digits. */
+  padding-bottom: 0.04em;
+  font-size: clamp(60px, 5vw, 84px);
   line-height: 1;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   background: var(--capsule-record-gradient-text);
   -webkit-background-clip: text;
@@ -364,96 +351,163 @@
   color: transparent;
 }
 
-.capsule-record-stat-value small {
-  margin-left: 3px;
-  font-size: 0.6em;
+.capsule-record-hero-value small {
+  margin-left: 4px;
+  font-size: 0.42em;
   font-weight: 700;
+  letter-spacing: 0;
 }
 
-.capsule-record-stat-note {
-  display: block;
-  padding-top: 4px;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--color-subtle);
-  word-break: keep-all;
-}
-
-/* ③ Affinity (regular record) */
-.capsule-record-affinity {
-  margin-top: 20px;
-}
-
-.capsule-record-affinity h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--color-ink);
-}
-
-.capsule-record-affinity-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 8px;
-}
-
-.capsule-record-affinity-row p {
-  margin: 0;
-}
-
-.capsule-record-stage-text {
-  font-size: 14px;
+.capsule-record-hero-text {
+  font-size: 18px;
+  font-weight: 600;
   color: var(--color-muted);
 }
 
-.capsule-record-next {
+.capsule-record-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.capsule-record-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 14px 6px 11px;
+  border: 1px solid var(--capsule-record-glass-line);
+  border-radius: 999px;
+  background: var(--capsule-record-glass);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+
+.capsule-record-chip svg {
   flex: none;
+  color: var(--color-text-accent);
+}
+
+.capsule-record-chip--off,
+.capsule-record-chip--off svg {
+  color: var(--color-muted);
+}
+
+.capsule-record-mini-ring circle {
+  fill: none;
+  stroke-width: 2.6;
+  stroke: color-mix(in srgb, var(--color-ink) 16%, transparent);
+}
+
+.capsule-record-mini-ring circle + circle {
+  stroke: var(--color-text-accent);
+  stroke-linecap: round;
+}
+
+/* ③ Affinity, one line: 친밀도 · stage · progress · time to the next stage */
+.capsule-record-affinity {
+  display: grid;
+  grid-template-columns: auto auto minmax(48px, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--capsule-record-glass-line);
+}
+
+.capsule-record-affinity p {
+  margin: 0;
+}
+
+.capsule-record-affinity-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+
+.capsule-record-stage-text {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+
+.capsule-record-next {
   margin: 0;
   font-size: 13px;
+  white-space: nowrap;
   color: var(--color-subtle);
 }
 
+/* The bar with a knob where the stage stands. */
 .capsule-record-progress {
+  position: relative;
   height: 6px;
-  margin-top: 10px;
-  overflow: hidden;
   border-radius: 999px;
   background: var(--capsule-record-glass);
 }
 
 .capsule-record-progress span {
   display: block;
+  width: var(--progress);
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--color-primary), var(--color-text-accent));
 }
 
-/* ③ Stage-up: pills, LEVEL UP!, progress and the expression that opened */
-.capsule-record-levelup-block {
-  margin-top: 22px;
+.capsule-record-progress::after {
+  position: absolute;
+  top: 50%;
+  left: clamp(6px, var(--progress), calc(100% - 6px));
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-text-accent);
+  border-radius: 50%;
+  background: var(--color-ink);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-primary) 80%, transparent);
+  translate: -50% -50%;
+  content: '';
+}
+
+/* ③ Stage-up: 친밀도 상승, the stage change large (the one accent), progress, and the world that opened */
+.capsule-record-affinity--levelup {
+  display: block;
+}
+
+.capsule-record-affinity--levelup .capsule-record-affinity-label {
+  color: var(--color-text-accent);
 }
 
 .capsule-record-stage-change {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: clamp(14px, 1.6vw, 24px);
+  gap: 12px;
+  margin-top: 12px;
 }
 
 .capsule-record-stage {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   border-radius: 999px;
   white-space: nowrap;
 }
 
 .capsule-record-stage--previous {
-  padding: 11px 24px;
+  padding: 9px 20px;
   background: color-mix(in srgb, var(--color-ink) 10%, transparent);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
   color: var(--color-muted);
 }
@@ -464,7 +518,7 @@
 }
 
 .capsule-record-stage--current {
-  padding: 11px 30px;
+  padding: 10px 26px;
   background: var(--color-primary);
   box-shadow: 0 0 26px color-mix(in srgb, var(--color-primary) 65%, transparent);
   font-size: 20px;
@@ -472,108 +526,69 @@
   color: var(--color-on-solid);
 }
 
-.capsule-record-levelup {
-  display: flex;
+.capsule-record-levelup-next {
+  display: grid;
+  grid-template-columns: minmax(48px, 1fr) auto;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  margin: 16px 0 0;
-}
-
-.capsule-record-levelup-text {
-  /* Italic glyphs lean past their box; the padding keeps the clipped gradient from cutting the "!". */
-  padding: 0 0.16em 0 0.04em;
-  font-size: clamp(30px, 2.4vw, 38px);
-  line-height: 1.1;
-  font-weight: 800;
-  font-style: italic;
-  letter-spacing: 0.01em;
-  background: linear-gradient(180deg, var(--color-ink) 0%, var(--color-text-accent-hover) 45%, var(--color-text-accent) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter:
-    drop-shadow(0 0 10px color-mix(in srgb, var(--color-text-accent) 85%, transparent))
-    drop-shadow(0 0 22px color-mix(in srgb, var(--color-primary) 55%, transparent));
-}
-
-.capsule-record-levelup-spark {
-  width: 20px;
-  height: 20px;
-  color: var(--color-ink);
-  filter: drop-shadow(0 0 6px var(--color-text-accent-hover));
-}
-
-.capsule-record-levelup-spark--left { translate: 0 6px; }
-.capsule-record-levelup-spark--right { width: 16px; height: 16px; translate: 0 8px; }
-
-.capsule-record-levelup-progress {
+  gap: 14px;
   margin-top: 16px;
-}
-
-.capsule-record-levelup-progress .capsule-record-next {
-  text-align: right;
 }
 
 .capsule-record-unlock {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-top: 16px;
-  padding: 14px 16px;
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
-}
-
-.capsule-record-unlock-icon {
-  display: grid;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  gap: 12px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 8px 14px 8px 8px;
+  border: 0;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  font: inherit;
+  text-align: left;
   color: var(--color-ink);
 }
 
-.capsule-record-unlock-copy {
-  display: grid;
-  flex: 1;
-  gap: 3px;
-  min-width: 0;
-}
-
-.capsule-record-unlock-copy strong {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text-accent);
-}
-
-.capsule-record-unlock-copy span {
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--color-muted);
-  word-break: keep-all;
-}
-
-.capsule-record-unlock-view {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 16px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-primary) 34%, transparent);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-ink);
-  text-decoration: none;
+button.capsule-record-unlock {
   cursor: pointer;
   transition: background 160ms ease;
 }
 
-.capsule-record-unlock-view:hover {
-  background: color-mix(in srgb, var(--color-primary) 48%, transparent);
+button.capsule-record-unlock:hover {
+  background: color-mix(in srgb, var(--color-primary) 26%, transparent);
+}
+
+.capsule-record-unlock-thumb {
+  display: grid;
+  flex: none;
+  width: 64px;
+  height: 40px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  color: var(--color-ink);
+}
+
+.capsule-record-unlock-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.capsule-record-unlock-line {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text-accent);
+  word-break: keep-all;
+}
+
+.capsule-record-unlock-chevron {
+  flex: none;
+  color: var(--color-muted);
 }
 
 /* ④ What the mate remembered */
@@ -627,7 +642,7 @@
 }
 
 .capsule-record-home:focus-visible,
-.capsule-record-unlock-view:focus-visible {
+.capsule-record-unlock:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 3px;
 }
@@ -656,40 +671,6 @@
 
 .capsule-record-reconnect .ui-button:active:not(:disabled) {
   background: var(--color-primary-active);
-}
-
-/*
- * Stage-up on wide screens: a tighter rhythm than the regular record, so the taller card (stage pills, LEVEL UP!,
- * progress and the world that opened) fits a 1440 × 900 screen with its actions. Shorter screens scroll the page
- * (the mate stays put).
- */
-@media (min-width: 1024px) {
-  .capsule-record-card--levelup .capsule-record-head {
-    margin-top: 14px;
-  }
-
-  .capsule-record-card--levelup .capsule-record-stats {
-    margin-top: 16px;
-    padding: 16px 0;
-  }
-
-  .capsule-record-card--levelup .capsule-record-levelup-block {
-    margin-top: 18px;
-  }
-
-  .capsule-record-card--levelup .capsule-record-levelup,
-  .capsule-record-card--levelup .capsule-record-levelup-progress,
-  .capsule-record-card--levelup .capsule-record-unlock {
-    margin-top: 12px;
-  }
-
-  .capsule-record-card--levelup .capsule-record-unlock {
-    padding-block: 12px;
-  }
-
-  .capsule-record-card--levelup .capsule-record-actions {
-    margin-top: 20px;
-  }
 }
 
 /* Loading (ConnectionRecordSkeleton.tsx) and error share the frame. */
@@ -729,60 +710,75 @@
 
   .capsule-record-result {
     min-height: 0;
-    padding: 0 16px 40px;
+    /* Room above the card for the floaters over its corner. */
+    --record-narrow-top: 64px;
+    padding: var(--record-narrow-top) 16px 40px;
   }
 
   /* The shorter mate area leaves no room low down beside the closing line. */
-  .capsule-record-result-decor,
   .capsule-record-spark--c,
   .capsule-record-heart--c {
     display: none;
   }
 
-  .capsule-record-card {
+  .capsule-record-stack {
     width: 100%;
+  }
+
+  .capsule-record-card {
     padding: 24px 20px;
+  }
+
+  /* The card fills the width: the items with a `narrow` place sit in the band above its top-right corner. */
+  .capsule-record-floater {
+    display: none;
+  }
+
+  .capsule-record-floaters > .capsule-record-floater[data-narrow] {
+    top: var(--narrow-top);
+    right: var(--narrow-right);
+    left: auto;
+    display: block;
+    width: var(--narrow-size);
+    height: var(--narrow-size);
   }
 }
 
 @media (max-width: 599px) {
-  /* The title across the card, then the mate on the left and the ring on the right (beside the ring, the title
-     would break after every word). */
   .capsule-record-head {
-    gap: 10px 14px;
+    flex-wrap: wrap;
   }
 
-  .capsule-record-head-main {
-    display: contents;
+  .capsule-record-hero-value {
+    font-size: 56px;
   }
 
-  .capsule-record-title {
+  .capsule-record-hero-text {
+    font-size: 16px;
+  }
+
+  .capsule-record-chip {
+    font-size: 13.5px;
+  }
+
+  /* 친밀도 · stage · time to the next stage on one line, the bar under them. */
+  .capsule-record-affinity {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px 12px;
+  }
+
+  .capsule-record-affinity .capsule-record-progress {
     grid-column: 1 / -1;
+    grid-row: 2;
   }
 
-  .capsule-record-meta-mate {
-    margin: 0;
-  }
-
-  .capsule-record-stat {
-    padding: 0 10px;
-  }
-
-  .capsule-record-stat dt {
-    font-size: 12.5px;
-  }
-
-  .capsule-record-stat-value {
-    font-size: 30px;
-  }
-
-  .capsule-record-affinity-row {
-    flex-direction: column;
-    gap: 4px;
+  .capsule-record-affinity--levelup .capsule-record-progress {
+    grid-column: auto;
+    grid-row: auto;
   }
 
   .capsule-record-stage--previous {
-    padding: 9px 16px;
+    padding: 8px 15px;
     font-size: 15px;
   }
 
@@ -791,20 +787,8 @@
     font-size: 17px;
   }
 
-  .capsule-record-unlock {
-    flex-wrap: wrap;
-  }
-
-  .capsule-record-unlock-view {
-    margin-left: 58px;
-  }
-
   .capsule-record-home {
     padding: 0 16px;
-  }
-
-  .capsule-record-brand-row {
-    gap: 10px;
   }
 
   .capsule-record-brand {
@@ -815,16 +799,11 @@
   .capsule-record-brand img {
     width: 18px;
   }
-
-  .capsule-record-badge {
-    padding: 6px 11px;
-    font-size: 13px;
-  }
 }
 
 /*
- * Opening: the content rises in order (brand → header → results → affinity → actions). After the hang-up the card
- * itself scales in first (connections.css), so the steps start later.
+ * Opening: the content rises in order (brand → header → time → affinity → actions); the floaters fade in and start
+ * bobbing. After the hang-up the card itself scales in first (connections.css), so the steps start later.
  */
 @media (prefers-reduced-motion: no-preference) {
   .capsule-record {
@@ -840,7 +819,20 @@
     animation-delay: calc(var(--reveal-base) + var(--reveal-step, 0) * 140ms);
   }
 
-  /* Stage-up accents once its block is in: arrow, the new stage pops with a glow, LEVEL UP! flares, sparkles twinkle. */
+  .capsule-record-floaters {
+    animation: capsule-record-floaters-in 1200ms ease both;
+    animation-delay: calc(var(--reveal-base) + 280ms);
+  }
+
+  .capsule-record-floater-art {
+    animation: capsule-record-float var(--float-duration) ease-in-out var(--float-delay) infinite alternate;
+  }
+
+  .capsule-record-floater[data-kind='small'] .capsule-record-floater-art {
+    animation-name: capsule-record-twinkle;
+  }
+
+  /* Stage-up, once its line is in: the arrow, then the new stage pops with a glow, then the world row. */
   .capsule-record-stage-arrow {
     animation: capsule-record-arrow-in 420ms cubic-bezier(.22, 1, .36, 1) both;
     animation-delay: calc(var(--reveal-base) + 3 * 140ms + 260ms);
@@ -856,23 +848,17 @@
     animation-delay: calc(var(--reveal-base) + 3 * 140ms + 420ms);
   }
 
-  .capsule-record-levelup-text {
-    animation: capsule-record-levelup-flare 1100ms cubic-bezier(.22, 1, .36, 1) both;
-    animation-delay: calc(var(--reveal-base) + 3 * 140ms + 620ms);
-  }
-
-  .capsule-record-levelup-spark {
-    animation: capsule-record-twinkle 900ms ease-in-out 2 both;
-    animation-delay: calc(var(--reveal-base) + 3 * 140ms + 720ms);
-  }
-
-  .capsule-record-levelup-spark--right {
-    animation-delay: calc(var(--reveal-base) + 3 * 140ms + 880ms);
-  }
-
   .capsule-record-unlock {
     animation: capsule-record-unlock-in 700ms cubic-bezier(.34, 1.56, .64, 1) both;
-    animation-delay: calc(var(--reveal-base) + 3 * 140ms + 900ms);
+    animation-delay: calc(var(--reveal-base) + 3 * 140ms + 800ms);
+  }
+}
+
+/* Still floaters (no bobbing, no parallax) under reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .capsule-record-floater {
+    translate: none;
+    transition: none;
   }
 }
 
@@ -885,6 +871,16 @@
     opacity: 1;
     translate: 0 0;
   }
+}
+
+@keyframes capsule-record-floaters-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes capsule-record-float {
+  from { transform: translate3d(0, -7px, 0) rotate(-3deg); }
+  to { transform: translate3d(0, 8px, 0) rotate(4deg); }
 }
 
 @keyframes capsule-record-arrow-in {
@@ -921,32 +917,14 @@
   to { opacity: 0.72; }
 }
 
-@keyframes capsule-record-levelup-flare {
-  0% {
-    opacity: 0;
-    scale: 0.86;
-  }
-  45% {
-    opacity: 1;
-    scale: 1.06;
-    filter:
-      drop-shadow(0 0 16px var(--color-text-accent-hover))
-      drop-shadow(0 0 36px var(--color-primary));
-  }
-  100% {
-    opacity: 1;
-    scale: 1;
-  }
-}
-
 @keyframes capsule-record-twinkle {
-  0%, 100% {
+  from {
     opacity: 1;
-    scale: 1;
+    transform: scale(1);
   }
-  50% {
-    opacity: 0.45;
-    scale: 0.6;
+  to {
+    opacity: 0.4;
+    transform: scale(0.6);
   }
 }
 
