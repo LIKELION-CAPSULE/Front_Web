@@ -4,6 +4,7 @@
 
 - 이전 판(2026-11-05 기준, 26개 API, `/api/sessions` · 스터디룸 · 일정)은 Git 기록에 남아 있다. 그 시점의 점검 결과는 [API_AUDIT_2026-11-05](API_AUDIT_2026-11-05.md) · [API_AUDIT_2026-11-22](API_AUDIT_2026-11-22.md) 같은 기록 문서를 본다. 기록 문서는 고치지 않았다.
 - 11-22 대비 바뀐 점: [OpenAPI 변경표](BACKEND_OPENAPI_DIFF_2026-11-25.md)
+- **2026-11-29 추가 (연결 에피소드 · 의상):** [OpenAPI 2026-11-29 스냅샷](BACKEND_OPENAPI_2026-11-29.json) (SHA-256 `8fc6000cc3fcce2f2ff18a1e7036e9841cbccd0ed3a7b9fc4aa1b3f6895929c5`, `GET /v3/api-docs`만 호출)에서 16 · 17 `episode` · `outfit`, 50 · 51을 확인해 이 문서에 반영했다([4.2](#42-연결-시작--진행--끊기) '에피소드', 스키마 [StartResponse](#startresponse) · [OutfitView](#outfitview) · [EpisodesResponse](#episodesresponse)). 같은 스냅샷의 다른 변경(카카오 가입 단계, `narration`, 38 `Recent.startedAt`)은 이 판에서 다루지 않았다.
 - 프런트가 지금 무엇을 부르고, 무엇이 깨지고, 어떤 순서로 연결할지: [프런트 연결 갭 분석](API_FRONT_GAP_2026-11-25.md)
 
 ## 1. 출처와 확인 범위
@@ -120,6 +121,8 @@
 | 18 | `POST /api/connections/{connectionId}/events` | 카메라 상태 · 말 걸기 타이머 1건 → `eventId` + 반응 표정. type은 `PRESENT` · `AWAY` · `RETURN` · `IDLE_TALK` | [EventRequest](#eventrequest) (필수) | `201`, 같은 이벤트 재전송 `200`(OpenAPI 200) → [EventResponse](#eventresponse) |
 | 21 | `POST /api/connections/{connectionId}/heartbeat` | 1분마다 생존 신호 + 누적 시간 4개 → 청소년 남은 시간 · 단계 상승 미리보기 | [HeartbeatRequest](#heartbeatrequest) (OpenAPI 선택, 서버는 필수) | `200` → [HeartbeatResponse](#heartbeatresponse) |
 | 37 | `GET /api/mates/me` | 한 번이라도 연결한 메이트: 친밀도 · 해금 · 최근 기록 | 없음 | `200` → [MyMatesResponse](#mymatesresponse) |
+| 50 | `GET /api/mates/{mateId}/episodes` | 이 메이트의 장면(에피소드) 목록 · 열렸는지(친밀도 단계) · 다음 연결에서 쓸 장면. 장면마다 배경 · 의상 · 장소 · 샘플 대사 · 연 시각 (2026-11-29) | 없음 | `200` → [EpisodesResponse](#episodesresponse) |
+| 51 | `PUT /api/mates/{mateId}/episode` | 장면이 다 열린 뒤 다음 연결의 장면 고르기. 다 열리기 전이면 409 `EPISODE_LOCKED` (2026-11-29 OpenAPI에 있음, **프런트는 아직 안 부름**) | `{ code }` (필수) | `200` → [EpisodesResponse](#episodesresponse) |
 | 38 | `GET /api/records` | 기간별(WEEK · MONTH · YEAR) 시간 · 달력 칸 · 메이트별 · 최근 연결 | query `range`(필수) · `date` · `mateId` | `200` → [RecordsResponse](#recordsresponse) |
 
 ### 3.4. 대화
@@ -201,7 +204,7 @@ PATCH /api/me { avatarId, birthDate(카카오 · 베타 전 가입자), honorifi
 ```text
 POST /api/connections { mateId }
   → 201 connectionId, mate/avatar(Figure), me, settings, firstMeet, greeting, relation, credits,
-        minorRemainingSeconds, backgrounds, background
+        minorRemainingSeconds, backgrounds, background, episode, outfit
 연결 중:
   카메라에 얼굴이 보이기 시작   → 18 { type: PRESENT }      (reaction null)
   10초 이상 안 보임            → 18 { type: AWAY, occurredAt: 안 보이기 시작한 시각 } → 19 { intensity 1 } → 1분 2 → 5분 3
@@ -219,6 +222,14 @@ POST /api/connections { mateId }
 - 준비 중 메이트는 409 `MATE_COMING_SOON`, 온보딩 전이면 403 `ONBOARDING_REQUIRED`.
 - 쉬는 시간(BREAK) 개념은 없어졌다. 17 이어하기도 BREAK · FOCUS를 넣지 않는다.
 - 카메라를 끄면 `AWAY`를 보내지 않는다. 자리 비움 10분(카메라를 끈 경우 입력 없음 10분)이면 프런트가 메이트 인사 뒤 22를 `AUTO_AWAY`로 부른다.
+
+**에피소드 (2026-11-29 백엔드 전달).** 장면은 **연결을 시작할 때 서버가 정하고 끝날 때까지 그대로**다. 16 요청은 `{ mateId }`뿐이다(고른 장면을 보내는 칸 없음).
+
+- 16 · 17 `episode`: 장면 코드(`EP01`). `background`: 그 장면 배경의 code → 같은 응답 `backgrounds[]`에서 같은 code의 `imageUrl`을 쓴다. `outfit`: `{ code, name, imageUrl }` 또는 null.
+- 채린처럼 장면에 배경이 붙은 메이트는 대화 중 배경이 바뀌지 않는다(20 · 28 `background`는 항상 null). 프런트는 20 · 28 `background`를 읽지 않는다.
+- 의상: 의상마다 모델을 따로 두지 않고 Aliving2D 모델 하나 안에서 갈아입는다(백엔드 명세 PR #265). 모델을 불러온 뒤 `player.outfits`에서 `label === outfit.code`인 의상을 찾아 `player.setOutfit(name)`(0.6초 섞임), 없거나 `outfit`이 null이면 `'default'`. 지금 채린 모델엔 의상이 없어 기본 옷이다.
+- 프런트(2026-11-29): 통화 배경 · 머리 세계관 칩 · 의상을 이 값으로 정한다(`features/backend/adapters.ts` `connectionBackground` · `connectionEpisode` · `connectionOutfitCode`). 값이 없으면(옛 서버) 전처럼 기본 방 배경과 친밀도 단계의 세계관이다. 17 이어하기 · 새로고침도 17 응답의 같은 값을 쓴다.
+- 50은 세계관 카드 · 자세히 보기의 미리 보기에 쓴다(`mate-worlds.ts` `worldContentFromEpisodes`). 51(고르기)은 아직 화면이 없다.
 
 **비정상 종료.** heartbeat가 2분 넘게 없으면 끊긴 상태로 기다린다. 8 · 11의 `activeConnection` → 이어하기 팝업 → 17. 6시간 동안 이어하지 않으면 배치가 `AUTO_CLOSED`로 마감하고 마지막 heartbeat 값으로 정산한다. 17이 409 `CONNECTION_ENDED`면 23으로 간다.
 
@@ -254,7 +265,7 @@ POST /api/connections { mateId }
 - 28은 `Accept: text/event-stream, application/json`을 보낸다. `EventSource`가 아니라 `fetch`로 부른다.
 - 첫 글자를 7초 안에 못 보내면 대체 대사(`reply` 없이 `done`만). 첫 글자를 보낸 뒤에는 끝까지 기다린다.
 - 안전: 사용자 말을 LLM 전에 검사해서 위반이면 정해진 거절 대사 + `safety: "WARNING"`. 24시간 안에 3번이면 24시간 대화 정지(20 · 28이 403 `CHAT_SUSPENDED`, `detail.until`). 탐지 기준은 확정 필요(지금은 아무것도 잡지 않음).
-- 배경: 답장 뒤 결정 모델이 배경을 바꿀 수 있다. 바뀌면 `background` 객체, 아니면 null.
+- 배경: 답장 뒤 결정 모델이 배경을 바꿀 수 있다. 바뀌면 `background` 객체, 아니면 null. 2026-11-29부터 장면에 배경이 붙은 메이트(채린)는 항상 null이고, 프런트는 이 값을 읽지 않는다([4.2](#42-연결-시작--진행--끊기) '에피소드').
 
 ### 4.5. 크레딧 규칙 (`api.md` 33, `dialogue/service/DialogueService.java:97-99`, `credit/service/CreditService.java:35`)
 
@@ -359,6 +370,7 @@ POST /api/connections { mateId }
 | 46 | 404 `MATE_NOT_FOUND` · 409 `MATE_ALREADY_OPEN` |
 | 47 | 404 `MATE_NOT_FOUND` · 409 `CONNECTION_IN_PROGRESS` |
 | 48 | 429 `TOO_MANY_REQUESTS` |
+| 51 | 409 `EPISODE_LOCKED` (장면이 다 열리기 전. 2026-11-29 OpenAPI 설명 기준) |
 
 ## 6. 현재 프런트와의 관계 (요약)
 
@@ -456,7 +468,7 @@ POST /api/connections { mateId }
 |---|---|---|---|
 | `code` | string | — | 배경 코드(16 · 17 `background` 값) |
 | `name` | string | — | 이름 |
-| `imageUrl` | string | — | 이미지 주소. 미리 받아 두고 20 · 28에서 바뀌면 교체 |
+| `imageUrl` | string | — | 이미지 주소. 16 · 17 `background`와 code가 같은 것이 통화 배경(2026-11-29: 연결 내내 그대로) |
 
 ### Bucket
 
@@ -553,6 +565,34 @@ POST /api/connections { mateId }
 |---|---|---|---|
 | `code` | string | — | 받은 초대 코드. 대소문자 무시 |
 | `deviceHash` | string | — | 기기 값 1~64자. 필수 |
+
+### EpisodeItem
+
+50 `episodes[]`. OpenAPI 이름은 `Item`(이름 충돌, [Item](#item) 참고)
+
+| 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
+|---|---|---|---|
+| `code` | string | — | 장면 코드(`EP01` …). 16 · 17 `episode`와 같은 값 |
+| `title` | string | — | 장면 이름(「노을 진 방과 후 교실」) |
+| `unlockStage` | integer (int32) | — | 열리는 친밀도 단계 |
+| `unlocked` | boolean | — | 열렸는지 |
+| `background` | [Look](#look) | — | 그 장면의 배경 |
+| `outfit` | [Look](#look) | — | 그 장면의 의상 |
+| `place` | string | — | 장소(「교실」) |
+| `summary` | string | — | 한 줄 소개 |
+| `sampleLine` | string | — | 그 장면에서 할 법한 대사 |
+| `unlockedAt` | string (date-time) | — | 열린 시각 |
+
+### EpisodesResponse
+
+50 응답 (2026-11-29). 51도 같은 모양을 돌려준다
+
+| 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
+|---|---|---|---|
+| `current` | string | — | 다음 연결에서 쓸 장면 코드(`EP03`) |
+| `selectable` | boolean | — | 장면이 다 열려 51로 고를 수 있으면 true |
+| `stage` | integer (int32) | — | 이 메이트와의 친밀도 단계 |
+| `episodes` | array<[EpisodeItem](#episodeitem)> | — | 장면 목록 |
 
 ### EventRequest
 
@@ -676,7 +716,7 @@ POST /api/connections { mateId }
 
 ### Item
 
-**OpenAPI 이름 충돌.** 같은 이름의 레코드 두 개가 하나로 합쳐져, 이 정의는 43 알림 항목 모양이다. 34 크레딧 내역 항목은 [CreditTransactionsResponse](#credittransactionsresponse) 참고
+**OpenAPI 이름 충돌.** 같은 이름의 레코드 두 개가 하나로 합쳐져, 이 정의는 43 알림 항목 모양이다(2026-11-29 스냅샷의 `Item`은 50 장면 항목 모양으로 바뀌었다: [EpisodeItem](#episodeitem). 43 응답 모양은 그대로). 34 크레딧 내역 항목은 [CreditTransactionsResponse](#credittransactionsresponse) 참고
 
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
@@ -751,6 +791,16 @@ POST /api/connections { mateId }
 | `accessToken` | string | — | 액세스 토큰(30분). 리프레시 토큰은 HttpOnly 쿠키 |
 | `userId` | integer (int64) | — | 사용자 id |
 | `onboardingRequired` | boolean | — | 가입 직후는 늘 true. 로그인은 아바타 또는 생년월일이 없으면 true |
+
+### Look
+
+50 `episodes[].background` · `outfit`
+
+| 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
+|---|---|---|---|
+| `code` | string | — | 배경 · 의상 코드 |
+| `name` | string | — | 이름 |
+| `imageUrl` | string | — | 미리 보기 이미지 |
 
 ### Mate
 
@@ -996,6 +1046,16 @@ POST /api/connections { mateId }
 | `stage` | integer (int32) | — | 친밀도 단계 1~5 |
 | `stageName` | string | — | 단계 이름 |
 
+### OutfitView
+
+16 · 17 `outfit` (2026-11-29). 장면의 의상, 없으면 null
+
+| 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
+|---|---|---|---|
+| `code` | string | — | 의상 코드. v2 모델 `outfits[].label`과 맞춰 `setOutfit`, 맞는 게 없으면 `default` |
+| `name` | string | — | 이름 |
+| `imageUrl` | string | — | 미리 보기 이미지 |
+
 ### PasswordResetRequest
 
 26 요청
@@ -1183,7 +1243,9 @@ POST /api/connections { mateId }
 | `minorRemainingSeconds` | integer (int32) | — | 청소년 남은 시간 또는 null |
 | `serverTime` | string (date-time) | — | 서버 시각 |
 | `backgrounds` | array<[BackgroundView](#backgroundview)> | — | [BackgroundView](#backgroundview) |
-| `background` | string | — | 끊기기 전 마지막 배경 코드 |
+| `background` | string | — | 끊기기 전 마지막 배경 코드(2026-11-29: 장면의 배경, 연결 내내 그대로) |
+| `episode` | string | — | 연결을 시작할 때 서버가 정한 장면 코드(`EP01`). 16과 같은 값 (2026-11-29) |
+| `outfit` | [OutfitView](#outfitview) | — | 그 장면의 의상 또는 null (2026-11-29) |
 
 ### SettingsInfo
 
@@ -1257,7 +1319,9 @@ POST /api/connections { mateId }
 | `relation` | [Now](#now) | — | [Now](#now) |
 | `credits` | [Credits](#credits) | — | [Credits](#credits) |
 | `backgrounds` | array<[BackgroundView](#backgroundview)> | — | [BackgroundView](#backgroundview). 배경 없는 메이트면 `[]` |
-| `background` | string | — | 지금 배경 코드. 없으면 null |
+| `background` | string | — | 지금 배경 코드. 없으면 null. 2026-11-29: 장면(`episode`)의 배경, 연결 내내 그대로 |
+| `episode` | string | — | 서버가 정한 이 연결의 장면 코드(`EP01`). 끝날 때까지 그대로 (2026-11-29) |
+| `outfit` | [OutfitView](#outfitview) | — | 그 장면의 의상 또는 null (2026-11-29) |
 
 ### TermVersion
 

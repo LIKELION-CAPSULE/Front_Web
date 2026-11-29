@@ -5,14 +5,16 @@ import { AFFINITY_STAGES } from './affinity-stages.ts'
  * same, and each world is a place that changes the background, the outfit and the talk's context. Five per mate, opened
  * one by one with affinity Lv.1–5. The talk's prompt is the backend's alone and never reaches the screen.
  *
- * The API is not ready, so this module is the one boundary every screen goes through:
+ * This module is the one boundary every screen goes through:
  * - The lock state of the five comes from the affinity stage alone (the server's stage in production).
  * - What the world is (its name, place, outfit, one-line introduction, background, outfit still, sample line) comes
  *   from `MateWorldContent` by episode; a world without content shows the 「준비 중」 placeholder. The name is what
- *   the screens call it (「EP.01 · 도서관에서」); without one they fall back to the place (「EP.03 · 도서관」). Production has no content source yet; development and the local
- *   mock pass the planning examples (mate-world-samples.ts, never bundled in production).
- * - When the API arrives: name its unlock type in `WORLD_UNLOCK_TYPES` and map its fields in `worldContentFromServer`.
- * - 「고른 세계관으로 만나기」 (not decided): a choice would be a `MateWorld['id']` kept per mate; nothing stores it yet.
+ *   the screens call it (「EP.01 · 도서관에서」); without one they fall back to the place (「EP.03 · 도서관」). Since
+ *   2026-11-29 the server's source is 50 `GET /mates/{id}/episodes` (`worldContentFromEpisodes`); development and the
+ *   local mock also have the planning examples (mate-world-samples.ts, never bundled in production), and 37's unlocks
+ *   stay a fallback (`worldContentFromServer`, once a type is named in `WORLD_UNLOCK_TYPES`).
+ * - Which world a call is in is the server's (16 · 17 `episode`, call-world.ts); the screens only preview the worlds.
+ *   Picking one for the next connection is 51 `PUT /mates/{id}/episode` (not used yet).
  *
  * Dependency-free (no React, no `import.meta`) so the unit tests import it directly.
  */
@@ -101,7 +103,6 @@ export const WORLD_COPY = {
   outfitWords: '의상',
   sampleLine: '이런 말을 해요',
   stageUp: '새 세계관이 열렸어요',
-  connect: '연결하기',
   lockedOpen: '해금 조건 보기',
   lockedTitle: '아직 해금되지 않은 세계관이에요!',
   lockedText: '메이트와 더 많은 시간을 보내고 친밀도를 높여 보세요. 새로운 장소와 모습을 만나 볼 수 있어요.',
@@ -206,6 +207,70 @@ export function worldContentFromServer(
 }
 
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
+
+/** 16 · 17 `episode` / 50 `code` (`EP01` … `EP05`) → 1–5; anything else is null. */
+export function episodeFromCode(code: unknown): number | null {
+  const match = typeof code === 'string' ? /^EP0*([1-9]\d*)$/i.exec(code.trim()) : null
+  const episode = match ? Number(match[1]) : NaN
+  return Number.isInteger(episode) && episode >= 1 && episode <= WORLD_COUNT ? episode : null
+}
+
+/** The raw 50 item, as loose as the wire (everything optional, anything may be null or the wrong type). */
+type ServerEpisodeItem = {
+  code?: unknown
+  title?: unknown
+  unlockStage?: unknown
+  unlocked?: unknown
+  background?: { name?: unknown; imageUrl?: unknown } | null
+  outfit?: { name?: unknown; imageUrl?: unknown } | null
+  place?: unknown
+  summary?: unknown
+  sampleLine?: unknown
+  unlockedAt?: unknown
+}
+
+/**
+ * 50 `episodes[]` → world content (2026-11-29: the server's scenes are the worlds). The episode is the item's `code`
+ * (`EP03`), else its `unlockStage`; an item with neither in 1–5 is skipped, and so is a second item for the same
+ * episode. Missing fields stay missing (the screens fall back as before): no `place` → its `title`, then the background's
+ * name, is the place; `background.imageUrl` is the picture, `outfit` its words and still, `unlockedAt` an ISO time.
+ */
+export function worldContentFromEpisodes(response: { episodes?: unknown } | null | undefined): MateWorldContent[] {
+  const items = Array.isArray(response?.episodes) ? (response.episodes as unknown[]) : []
+  const seen = new Set<number>()
+  return items.flatMap((raw) => {
+    if (!raw || typeof raw !== 'object') return []
+    const item = raw as ServerEpisodeItem
+    const stage = typeof item.unlockStage === 'number' && Number.isInteger(item.unlockStage) ? item.unlockStage : null
+    const episode = episodeFromCode(item.code) ?? (stage !== null && stage >= 1 && stage <= WORLD_COUNT ? stage : null)
+    if (episode === null || seen.has(episode)) return []
+    seen.add(episode)
+    const background = item.background && typeof item.background === 'object' ? item.background : null
+    const outfit = item.outfit && typeof item.outfit === 'object' ? item.outfit : null
+    const title = text(item.title)
+    const place = text(item.place) ?? title ?? text(background?.name)
+    const unlockedAt = typeof item.unlockedAt === 'string' ? Date.parse(item.unlockedAt) : NaN
+    const backgroundUrl = text(background?.imageUrl)
+    const outfitWords = text(outfit?.name)
+    const outfitPreviewUrl = text(outfit?.imageUrl)
+    const summary = text(item.summary)
+    const sampleLine = text(item.sampleLine)
+    return [{
+      episode,
+      ...(text(item.code) ? { id: text(item.code) } : {}),
+      ...(stage !== null && stage >= 1 ? { unlockStage: stage } : {}),
+      ...(typeof item.unlocked === 'boolean' ? { unlocked: item.unlocked } : {}),
+      ...(place ? { place } : {}),
+      ...(place && title && title !== place ? { title } : {}),
+      ...(outfitWords ? { outfit: outfitWords } : {}),
+      ...(summary ? { summary } : {}),
+      ...(sampleLine ? { sampleLine } : {}),
+      ...(backgroundUrl ? { backgroundUrl } : {}),
+      ...(outfitPreviewUrl ? { outfitPreviewUrl } : {}),
+      ...(Number.isFinite(unlockedAt) ? { unlockedAt } : {}),
+    }]
+  })
+}
 
 /** Only the fields that hold text (a missing one stays missing). */
 function optionalText<K extends string>(fields: Record<K, unknown>): Partial<Record<K, string>> {

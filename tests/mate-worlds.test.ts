@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  episodeFromCode,
   episodeLabel,
   initialWorldIndex,
   LEGACY_UNLOCK_TYPES,
@@ -8,6 +9,7 @@ import {
   WORLD_COPY,
   WORLD_COUNT,
   WORLD_UNLOCK_TYPES,
+  worldContentFromEpisodes,
   worldContentFromServer,
   worldCount,
   worldLabel,
@@ -186,4 +188,45 @@ test('세계관 examples (development only): 채린 and 서도현 follow their p
   assert.deepEqual(mateWorldsForStage(2, { content: dohyun }).map((world) => world.unlocked), [true, true, false, false, false])
   // A mate without examples gets none (「준비 중」), never another mate's worlds.
   assert.deepEqual(sampleMateWorlds('someone-else'), [])
+})
+
+test('50 episodes become world content: code → episode, the looks → pictures, missing fields stay missing', () => {
+  assert.equal(episodeFromCode('EP05'), 5)
+  assert.equal(episodeFromCode('EP0'), null)
+  assert.equal(episodeFromCode(3), null)
+  const content = worldContentFromEpisodes({
+    current: 'EP03',
+    episodes: [
+      {
+        code: 'EP01', title: '노을 진 방과 후 교실', unlockStage: 1, unlocked: true, place: '교실', summary: '처음 함께 공부하는 교실',
+        sampleLine: '창밖 좀 봐.', background: { code: 'BG_CLASS', name: '교실', imageUrl: '/bg/ep01.webp' },
+        outfit: { code: 'UNIFORM', name: '교복', imageUrl: '/outfit/uniform.png' }, unlockedAt: '2026-11-20T01:00:00Z',
+      },
+      // No place: the title is the place. Locked, no pictures.
+      { code: 'EP02', title: '야자실', unlockStage: 2, unlocked: false, background: null, outfit: null, unlockedAt: null },
+      // No code: the stage is the episode; a background name stands in for the place.
+      { unlockStage: 3, unlocked: false, background: { name: '카페' } },
+      // Same episode again, an unreadable one and junk: skipped.
+      { code: 'EP01', place: '다른 교실' },
+      { code: 'EP7' },
+      null,
+      'EP04',
+    ],
+  })
+  assert.deepEqual(content, [
+    {
+      episode: 1, id: 'EP01', unlockStage: 1, unlocked: true, place: '교실', title: '노을 진 방과 후 교실', outfit: '교복',
+      summary: '처음 함께 공부하는 교실', sampleLine: '창밖 좀 봐.', backgroundUrl: '/bg/ep01.webp', outfitPreviewUrl: '/outfit/uniform.png',
+      unlockedAt: Date.parse('2026-11-20T01:00:00Z'),
+    },
+    { episode: 2, id: 'EP02', unlockStage: 2, unlocked: false, place: '야자실' },
+    { episode: 3, unlockStage: 3, unlocked: false, place: '카페' },
+  ])
+  // The worlds use the server's lock state and content; EP.04 · EP.05 stay 「준비 중」.
+  const worlds = mateWorldsForStage(5, { content })
+  assert.deepEqual(worlds.map((world) => world.unlocked), [true, false, false, true, true])
+  assert.equal(worlds[0]!.unlockedAt, Date.parse('2026-11-20T01:00:00Z'))
+  assert.equal(worlds[3]!.placeholder, true)
+  assert.deepEqual(worldContentFromEpisodes(null), [])
+  assert.deepEqual(worldContentFromEpisodes({ episodes: 'nope' }), [])
 })

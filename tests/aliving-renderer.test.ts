@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createScriptLoader, type ScriptLike } from '../src/features/mate-render/script-loader.ts'
 import { toV2ExpressionName } from '../src/features/mate-render/expression-map.ts'
+import { outfitNameFor } from '../src/features/mate-render/outfit.ts'
 import { computePointerGaze, computeCallView, modelPointToScreen, CHAERIN_V2_LANDMARKS } from '../src/features/mate-render/aliving-view.ts'
 
 test('gaze normalization uses each resized viewport bounds, offsets and face projection', () => {
@@ -247,6 +248,103 @@ test('track forwards a pose to the player only while ready, and never after dest
     renderer.destroy()
     assert.equal(renderer.track({ ParamEyeLOpen: 1 }), false)
     assert.equal(made.player.tracked.length, 1)
+  } finally {
+    env.restore()
+  }
+})
+
+test('outfitNameFor: the outfit whose label is the server code, else default (null, unknown label, no list, junk)', () => {
+  const outfits = [{ name: 'default', label: '기본' }, { name: 'oc4ad1', label: 'NAVY_CARDIGAN' }]
+  assert.equal(outfitNameFor(outfits, 'NAVY_CARDIGAN'), 'oc4ad1')
+  assert.equal(outfitNameFor(outfits, null), 'default')
+  assert.equal(outfitNameFor(outfits, undefined), 'default')
+  assert.equal(outfitNameFor(outfits, 'SCHOOL_UNIFORM'), 'default', 'a code the model does not have')
+  assert.equal(outfitNameFor([], 'NAVY_CARDIGAN'), 'default', 'today\'s 채린 model: no outfits')
+  assert.equal(outfitNameFor(undefined, 'NAVY_CARDIGAN'), 'default')
+  assert.equal(outfitNameFor([null, 'x', { label: 'NAVY_CARDIGAN' }, { label: 'NAVY_CARDIGAN', name: '' }], 'NAVY_CARDIGAN'), 'default')
+})
+
+/** A fake player with outfits (`model.json` `outfits`, as player.js lists them) recording what it was asked to wear. */
+function withOutfits(player: Record<string, unknown>, outfits: unknown, worn: string[]) {
+  return Object.assign(player, { outfits, setOutfit(name: string) { worn.push(name); return true } })
+}
+
+test('the outfit is worn once the model is ready, follows later codes, and stays on one player through PiP', async () => {
+  const env = await setup()
+  try {
+    const made = fakePlayer(env.main)
+    const worn: string[] = []
+    withOutfits(made.player, [{ name: 'default', label: '기본' }, { name: 'oc4ad1', label: 'NAVY_CARDIGAN' }], worn)
+    let resolveCreate: (player: never) => void = () => {}
+    let creates = 0
+    const stage = new env.AlivingSessionStage(source, {
+      loadScript: async () => {}, getPlayer: () => ({ create: () => { creates++; return new Promise(resolve => { resolveCreate = resolve }) } }),
+    })
+    await settle()
+    // Asked while the model loads (the connection prepares it before the screen): kept, worn when ready.
+    stage.setOutfit('NAVY_CARDIGAN')
+    assert.deepEqual(worn, [])
+    resolveCreate(made.player as never)
+    await settle()
+    assert.equal(stage.getStatus(), 'ready')
+    assert.deepEqual(worn, ['oc4ad1'])
+    // A resume with another episode: a code the model lacks, then none.
+    stage.setOutfit('SCHOOL_UNIFORM')
+    stage.setOutfit(null)
+    assert.deepEqual(worn, ['oc4ad1', 'default', 'default'])
+    // PiP and back: the same player, nothing reloads or re-dresses.
+    const mainHost = new FakeHost(env.mainDoc), pipHost = new FakeHost(env.pipDoc)
+    stage.attach(mainHost as never)
+    stage.attach(pipHost as never)
+    stage.detach(pipHost as never)
+    assert.equal(creates, 1)
+    assert.equal(worn.length, 3)
+    stage.destroy()
+    stage.setOutfit('NAVY_CARDIGAN')
+    assert.equal(worn.length, 3, 'nothing after destroy')
+  } finally {
+    env.restore()
+  }
+})
+
+test('a player without outfits, or one whose outfit call throws, is left alone (the model still works)', async () => {
+  const env = await setup()
+  try {
+    // No `setOutfit` (players before 11-29): nothing is called, the renderer stays ready.
+    const plain = fakePlayer(env.main)
+    const renderer = new env.AlivingRenderer({ ...source, loadScript: async () => {}, getPlayer: () => ({ create: async () => plain.player as never }) })
+    renderer.setOutfit('NAVY_CARDIGAN')
+    renderer.attach(new FakeHost(env.mainDoc) as never)
+    await settle()
+    assert.equal(renderer.getStatus(), 'ready')
+    renderer.setOutfit(null)
+    renderer.destroy()
+
+    // `outfits` that throws and a `setOutfit` that throws: swallowed.
+    const broken = fakePlayer(env.main)
+    let calls = 0
+    Object.defineProperty(broken.player, 'outfits', { configurable: true, get() { throw new Error('no model json') } })
+    Object.assign(broken.player, { setOutfit() { calls++; throw new Error('bad param') } })
+    const second = new env.AlivingRenderer({ ...source, loadScript: async () => {}, getPlayer: () => ({ create: async () => broken.player as never }) })
+    second.attach(new FakeHost(env.mainDoc) as never)
+    await settle()
+    assert.doesNotThrow(() => second.setOutfit('NAVY_CARDIGAN'))
+    assert.equal(second.getStatus(), 'ready')
+    Object.defineProperty(broken.player, 'outfits', { value: [] })
+    assert.doesNotThrow(() => second.setOutfit(null))
+    assert.equal(calls, 1, 'the throwing getter stopped the first call before setOutfit')
+    assert.equal(second.getStatus(), 'ready')
+    second.destroy()
+
+    // Never asked (an older server: no `outfit` in 16 · 17): the model keeps what it wears.
+    const untouched = fakePlayer(env.main)
+    const worn: string[] = []
+    withOutfits(untouched.player, [{ name: 'oc4ad1', label: 'NAVY_CARDIGAN' }], worn)
+    const third = new env.AlivingRenderer({ ...source, loadScript: async () => {}, getPlayer: () => ({ create: async () => untouched.player as never }) })
+    third.attach(new FakeHost(env.mainDoc) as never)
+    await settle()
+    assert.deepEqual(worn, [])
+    third.destroy()
   } finally {
     env.restore()
   }

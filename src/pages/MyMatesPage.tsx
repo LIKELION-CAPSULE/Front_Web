@@ -22,7 +22,7 @@ import { affinityProgressView } from '@/features/mates/affinity-progress'
 import { normalizeAffinityStage, notMetAffinity } from '@/features/mates/affinity-stages'
 import { mateWorldsForStage, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { useMateWorldContent, WORLD_SAMPLES_ON } from '@/features/mates/use-mate-worlds'
-import { callWorldChoice } from '@/features/mates/call-world-choice'
+import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
 import type { StudySettlement } from '@/shared/api/types'
 import { capsuleVisitKey } from '@/features/mates/capsule-jar/capsule-jar-visit'
 import { useCapsuleVisit } from '@/features/mates/capsule-jar/use-capsule-visit'
@@ -136,6 +136,8 @@ export default function MyMatesPage() {
     mateImage: selectedMate?.image,
     samples: WORLD_SAMPLES_ON || Boolean(previewMate),
   })
+  // 50 (2026-11-29): the server's episodes for the selected mate (none for preview mates).
+  const episodes = useMateEpisodes({ enabled: features.world && !previewMate, mateId: selectedMate?.characterId })
 
   // The big Live2D mate: the hero still shows first; the model is fetched only after the entry pour is over (the
   // scene reports it, so it is on screen too) and the browser is idle, then MatePreview crossfades to it.
@@ -249,13 +251,13 @@ export default function MyMatesPage() {
           ? notMetAffinity()
           : null
     : null
-  // 세계관 (mate-worlds.ts): five places, opened by the stage above. What they are: the server's (none until its type
-  // is named: 「준비 중」) in api mode, the planning examples in development with the local mock and on preview mates.
-  // Never met: all locked.
+  // 세계관 (mate-worlds.ts): five places, opened by the stage above — a preview (the server picks a connection's
+  // episode). What they are: 50's episodes, else the planning examples (development with the local mock, preview
+  // mates), else 37's unlocks (「준비 중」 until the server names a type). Never met: all locked.
   const worlds = features.world && relation
     ? mateWorldsForStage(relation.stage, {
         met: previewMate ? capsules.length > 0 : (mine?.connectionCount ?? 0) > 0 || (import.meta.env.DEV && devStage >= 1),
-        content: worldSamples ?? worldContentFromServer(mine?.unlocks),
+        content: episodes ?? worldSamples ?? worldContentFromServer(mine?.unlocks),
       })
     : null
   // The one progress on the page: the affinity stage (the panel caption shows the stage, the column the rest).
@@ -369,7 +371,6 @@ export default function MyMatesPage() {
           affinity={affinity}
           worlds={worlds}
           worldKey={`${selectedId}:${relation?.stage ?? 0}`}
-          onWorldConnect={previewMate ? undefined : (world) => void meet.connect({ pickup: true, world: callWorldChoice(world) })}
           mateName={mateName}
           theme={capsuleJarTheme(selectedId, mateName)}
           onOpen={(id) => jarRef.current?.openCapsule(id)}

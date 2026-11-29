@@ -51,10 +51,10 @@ export function AffinityCard({ affinity, className, tour }: {
 /**
  * 세계관 card: the five worlds (mate-worlds.ts), one at a time — `<` / `>` (no wrap; the ends are disabled; ← → keys
  * too), five dots (the current stage's dot is longer); a world is a MateWorldTile (a locked one shows where it opens),
- * an open one opens its detail (MateWorldDialog; with `onConnect` its 「연결하기」 starts a call there), a locked one
- * what opens it (MateWorldLockedDialog). Its own card beside 친밀도 (2026-11-28), so either can be off alone.
+ * an open one opens its detail (MateWorldDialog: a preview; the call's world is the server's), a locked one what opens
+ * it (MateWorldLockedDialog). Its own card beside 친밀도 (2026-11-28), so either can be off alone.
  */
-export function WorldCard({ worlds, mateName, resetKey, className, tour, onConnect }: {
+export function WorldCard({ worlds, mateName, resetKey, className, tour }: {
   worlds: readonly MateWorld[]
   mateName: string
   /** Changing it (another mate, another stage) shows that mate's current world again. */
@@ -62,8 +62,6 @@ export function WorldCard({ worlds, mateName, resetKey, className, tour, onConne
   className?: string
   /** `data-tour` anchor (the service tour). */
   tour?: string
-  /** 「연결하기」 in an open world's detail: the detail closes first, so the pickup plays over the page. */
-  onConnect?: (world: MateWorld) => void
 }) {
   const id = useId()
   const [view, setView] = useState<View | null>(null)
@@ -146,17 +144,7 @@ export function WorldCard({ worlds, mateName, resetKey, className, tour, onConne
       <p className="sr-only" aria-live="polite">{announcement}</p>
       </div>
 
-      {detail && (
-        <MateWorldDialog
-          world={detail}
-          mateName={mateName}
-          onClose={() => setDetail(null)}
-          onConnect={onConnect && ((chosen) => {
-            setDetail(null)
-            onConnect(chosen)
-          })}
-        />
-      )}
+      {detail && <MateWorldDialog world={detail} mateName={mateName} onClose={() => setDetail(null)} />}
       {locked && <MateWorldLockedDialog world={locked} stage={stage} onClose={() => setLocked(null)} />}
     </section>
   )

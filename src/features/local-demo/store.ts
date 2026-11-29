@@ -88,7 +88,9 @@ export const LOCAL_FRIEND_NAMES = ['민지', '하준', '서연', '도윤', '지�
 export const localScenarios = ['normal', 'empty', 'loading', 'failure', 'exhausted', 'guest'] as const
 export type LocalScenario = typeof localScenarios[number]
 /** A running connection; the totals are the last heartbeat's (API 21), as the server keeps them for 17. */
-type Session = { id: number; startedAt: number; characterId?: number; studySeconds: number; presentSeconds: number; cameraOnSeconds?: number; pipSeconds?: number }
+type Session = { id: number; startedAt: number; characterId?: number; studySeconds: number; presentSeconds: number; cameraOnSeconds?: number; pipSeconds?: number
+  /** The episode the local server picked at 16 (`EP03`), kept to the end like the server's. */
+  episode?: string }
 type LocalData = {
   version: 1; authenticated: boolean; nickname: string; onboardingRequired: boolean; avatarId?: number
   details: BetaAccountDetails; scenario: LocalScenario; nextSessionId: number; active: Session | null

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { connectionBackground, emptyState, mateRoom, numericId, profile, report, session, settlement } from '../src/features/backend/adapters.ts'
+import { connectionBackground, connectionBackgroundName, connectionEpisode, connectionOutfitCode, emptyState, mateRoom, numericId, profile, report, session, settlement } from '../src/features/backend/adapters.ts'
 
 const serverTime = '2026-11-05T03:00:02Z'
 const startedAt = '2026-11-05T03:00:00Z'
@@ -84,4 +84,28 @@ test('report values and closing line come from the server; the settlement view s
 test('the connection background is the image of the current background code', () => {
   assert.equal(connectionBackground({ background: 'room', backgrounds: [{ code: 'park', imageUrl: '/p' }, { code: 'room', imageUrl: '/r' }] }), '/r')
   assert.equal(connectionBackground({ background: null, backgrounds: [] }), undefined)
+  // Unknown code, missing list, empty image: no server background (the screen keeps its room).
+  assert.equal(connectionBackground({ background: 'gone', backgrounds: [{ code: 'room', imageUrl: '/r' }] }), undefined)
+  assert.equal(connectionBackground({ background: 'room' }), undefined)
+  assert.equal(connectionBackground({ background: 'room', backgrounds: [{ code: 'room', imageUrl: ' ' }] }), undefined)
+  assert.equal(connectionBackground(null), undefined)
+  assert.equal(connectionBackgroundName({ background: 'room', backgrounds: [{ code: 'room', name: ' 노을 진 교실 ', imageUrl: '/r' }] }), '노을 진 교실')
+})
+
+test('16 · 17 episode and outfit: the scene the server picked, the outfit code or the default', () => {
+  assert.equal(connectionEpisode({ episode: 'EP01' }), 1)
+  assert.equal(connectionEpisode({ episode: 'ep03' }), 3)
+  assert.equal(connectionEpisode({ episode: 'EP09' }), null, 'only the five worlds')
+  assert.equal(connectionEpisode({ episode: 'CAFE' }), null)
+  assert.equal(connectionEpisode({ episode: null }), null)
+  assert.equal(connectionEpisode({}), null)
+  assert.equal(connectionEpisode(undefined), null)
+  // No `outfit` key (an older server, the mock before 11-29): leave the model alone.
+  assert.equal(connectionOutfitCode({}), undefined)
+  assert.equal(connectionOutfitCode(null), undefined)
+  // `outfit: null` or no usable code: the model's default.
+  assert.equal(connectionOutfitCode({ outfit: null }), null)
+  assert.equal(connectionOutfitCode({ outfit: { name: '교복' } }), null)
+  assert.equal(connectionOutfitCode({ outfit: { code: '  ' } }), null)
+  assert.equal(connectionOutfitCode({ outfit: { code: 'UNIFORM', name: '교복', imageUrl: '/u.png' } }), 'UNIFORM')
 })

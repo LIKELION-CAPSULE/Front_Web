@@ -1,7 +1,8 @@
-// Matches the backend OpenAPI 2026-11-25 (docs/BACKEND_OPENAPI_2026-11-25.json) and Backend_lab@10a67d1.
+// Matches the backend OpenAPI 2026-11-25 (docs/BACKEND_OPENAPI_2026-11-25.json) and Backend_lab@10a67d1; 16 · 17
+// `episode` · `outfit` and 50 follow the 2026-11-29 snapshot (docs/BACKEND_OPENAPI_2026-11-29.json).
 // Field meanings and required-ness follow docs/BACKEND_API.md (schema dictionary) where OpenAPI is silent.
-// OpenAPI name clashes are fixed by hand here: `Item` (34 credit item vs 43 notification), `Recent` (37 vs 38),
-// and 30's request body (`JsonNode` → `UserSettingsPatch`).
+// OpenAPI name clashes are fixed by hand here: `Item` (34 credit item vs 43 notification vs 50 episode: `EpisodeItem`),
+// `Recent` (37 vs 38), and 30's request body (`JsonNode` → `UserSettingsPatch`).
 
 /** Wire response. ApiClient returns the inner payload types below; empty completions resolve to null. */
 export type ApiResponse<T> = {
@@ -216,6 +217,31 @@ export type LoginMate = {
 }
 export type LoginMatesResponse = { mates?: LoginMate[] }
 
+/** 50 `episodes[].background` · `outfit` (OpenAPI `Look`). */
+export type EpisodeLook = { code?: string; name?: string; imageUrl?: string | null }
+/** 50 `episodes[]` (OpenAPI `Item`): one scene of the mate, for the pick / unlock previews. */
+export type EpisodeItem = {
+  /** `EP01` … */
+  code?: string
+  title?: string | null
+  unlockStage?: number | null
+  unlocked?: boolean | null
+  background?: EpisodeLook | null
+  outfit?: EpisodeLook | null
+  place?: string | null
+  summary?: string | null
+  sampleLine?: string | null
+  unlockedAt?: string | null
+}
+/** 50 `GET /mates/{mateId}/episodes`. `current`: the episode the next connection uses. */
+export type EpisodesResponse = {
+  current?: string | null
+  /** True once every episode is open (51 can pick one then). */
+  selectable?: boolean
+  stage?: number | null
+  episodes?: EpisodeItem[]
+}
+
 /** 43 `items[]` (OpenAPI `Item`). */
 export type NotificationItem = {
   id?: number
@@ -250,7 +276,13 @@ export type ReactionView = {
 }
 /** 16 `relation`. */
 export type RelationNow = { stage?: number; stageName?: string }
+/** 16 · 17 `backgrounds[]`: every background of the mate; `background` names the connection's by `code`. */
 export type BackgroundView = { code?: string; name?: string; imageUrl?: string }
+/**
+ * 16 · 17 `outfit` (OpenAPI `OutfitView`): what the mate wears in the connection's episode. `code` is matched against
+ * the v2 model's `outfits[].label` (one model, outfits inside it); null or no match → the model's `default`.
+ */
+export type OutfitView = { code?: string; name?: string; imageUrl?: string | null }
 
 export type StartResponse = {
   connectionId?: number
@@ -266,7 +298,11 @@ export type StartResponse = {
   relation?: RelationNow
   credits?: Credits
   backgrounds?: BackgroundView[]
+  /** The episode's background `code` (11-29: fixed for the whole connection; 20 · 28 `background` stays null then). */
   background?: string | null
+  /** The episode (scene) the server picked at the start, e.g. `EP01`; it stays until the connection ends. */
+  episode?: string | null
+  outfit?: OutfitView | null
 }
 
 /** 17: the same figures plus the last heartbeat totals (no startedAt · greeting · settings · relation · credits). */
@@ -282,7 +318,10 @@ export type ResumeResponse = {
   minorRemainingSeconds?: number | null
   serverTime?: string
   backgrounds?: BackgroundView[]
+  /** Same as 16: the episode the connection started with, its background and outfit. */
   background?: string | null
+  episode?: string | null
+  outfit?: OutfitView | null
 }
 
 /** 18: `PRESENT` · `AWAY` · `RETURN` · `IDLE_TALK` only; anything else is 400 `INVALID_EVENT`. */

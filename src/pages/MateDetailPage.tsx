@@ -21,8 +21,7 @@ import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { mateWorldsForStage, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { useMyMates } from '@/features/mates/use-my-mates'
-import { useConnectMate } from '@/features/mates/use-connect-mate'
-import { callWorldChoice } from '@/features/mates/call-world-choice'
+import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
 import NotFoundPage from './NotFoundPage'
 import capsuleOpen from '@/assets/capsule/capsule-open.webp'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
@@ -45,8 +44,6 @@ export default function MateDetailPage() {
 
   const mates = availableMates(home)
   const mate = mates.find((value) => value.id === mateId)
-  // 세계관 detail → 연결하기: a call in that world (the plain 연결하기 above has its own).
-  const worldConnect = useConnectMate(mate)
   const id = mate?.id
   const key = `${state.profile.userId}:${id}:${mateContentVersion}`
   const detail = id ? mateDetails[id] : undefined
@@ -54,6 +51,8 @@ export default function MateDetailPage() {
   const features = resolveMateFeatures(import.meta.env.DEV, searchParams.get('features'))
   // 세계관 examples (development with the local mock); production: the server's content or 「준비 중」 (mate-worlds.ts).
   const worldSamples = useMateWorldContent({ enabled: features.world, mateId: id, mateName: mate?.name, mateImage: mate?.image })
+  // 50 (2026-11-29): the server's episodes — place, sample line, background, outfit and when each opened.
+  const episodes = useMateEpisodes({ enabled: features.world, mateId: mate?.characterId })
 
   useEffect(() => {
     if (!id || !loadMateDetail) return
@@ -84,8 +83,9 @@ export default function MateDetailPage() {
   // sit on top of each other however long the name is. Longer names get smaller letters (mate-detail.css).
   const nameLetters = Array.from(mate.name)
 
-  // 세계관, as on 내 메이트: five places opened by the affinity stage (37 내 메이트). Signed out or never met: all five
-  // locked (「첫 연결 후 열려요」). Left out while 37 is still loading, for a mate met but sent no stage (nothing is
+  // 세계관, as on 내 메이트: five places opened by the affinity stage (37 내 메이트), a preview only (the server picks
+  // the episode a connection opens in). Content: 50's episodes, else the local examples, else 37's unlocks. Signed out
+  // or never met: all five locked (「첫 연결 후 열려요」). Left out while 37 is still loading, for a mate met but sent no stage (nothing is
   // guessed) and for a mate not open yet.
   const mine = myMates.byMate.get(mate.id)
   const signedIn = state.profile.loggedIn
@@ -93,7 +93,7 @@ export default function MateDetailPage() {
   const stage = normalizeAffinityStage(mine?.relation?.stage, mine?.relation?.stageName)?.stage ?? (met ? null : 1)
   const worlds =
     features.world && !comingSoon && stage !== null && (!signedIn || myMates.status !== 'loading' || myMates.data)
-      ? mateWorldsForStage(stage, { met, content: worldSamples ?? worldContentFromServer(mine?.unlocks) })
+      ? mateWorldsForStage(stage, { met, content: episodes ?? worldSamples ?? worldContentFromServer(mine?.unlocks) })
       : null
 
   function handleBackToHome(event: MouseEvent<HTMLAnchorElement>) {
@@ -220,14 +220,7 @@ export default function MateDetailPage() {
 
             {worlds && (
               <div className="mate-hero-world-wrap">
-                <WorldCard
-                  worlds={worlds}
-                  mateName={mate.name}
-                  resetKey={`${mate.id}:${stage}`}
-                  className="mate-hero-world"
-                  onConnect={(world) => void worldConnect.connect({ pickup: true, world: callWorldChoice(world) })}
-                />
-                {worldConnect.error && <FeedbackMessage tone="error">{worldConnect.error}</FeedbackMessage>}
+                <WorldCard worlds={worlds} mateName={mate.name} resetKey={`${mate.id}:${stage}`} className="mate-hero-world" />
               </div>
             )}
 
