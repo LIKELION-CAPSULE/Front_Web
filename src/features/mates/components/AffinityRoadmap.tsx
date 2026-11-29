@@ -1,14 +1,12 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { roadmapCardLine, roadmapCondition, takeStageUp, type AffinityRoadmap as Roadmap, type RoadmapStage } from '@/features/mates/affinity-roadmap'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { roadmapCardLine, takeStageUp, type AffinityRoadmap as Roadmap, type RoadmapStage } from '@/features/mates/affinity-roadmap'
 import { useSideScroll } from '@/features/mates/use-side-scroll'
-import { worldLabel, type MateWorld } from '@/features/mates/mate-worlds'
+import { mateWorldsForStage, WORLD_COPY, worldLabel, type MateWorld } from '@/features/mates/mate-worlds'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { cn } from '@/shared/lib/cn'
-import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
 import { BlockLabel } from './BlockLabel'
-import { MateWorldDialog } from './MateWorldTile'
-import '@/shared/ui/floating-surface.css'
+import { MateWorldDialog, MateWorldLockedDialog } from './MateWorldTile'
 import './affinity-roadmap.css'
 
 function safeLocal(): Storage | null {
@@ -70,18 +68,6 @@ function RoadmapThumb({ world, stage, locked }: { world: MateWorld | null; stage
   )
 }
 
-/** The detail's small picture; none when there is no picture or it failed to load (the text then stands alone). */
-function DetailThumb({ world }: { world: MateWorld }) {
-  const url = world.backgroundUrl
-  const [failed, setFailed] = useState<string | null>(null)
-  if (!url || failed === url) return null
-  return (
-    <span className="affinity-roadmap-detail-thumb" aria-hidden="true" data-locked={!world.unlocked || undefined}>
-      <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(url)} />
-    </span>
-  )
-}
-
 function stageMark(item: RoadmapStage) {
   if (item.state === 'done') return <Icon name="check" size={13} />
   if (item.state === 'locked') return <Icon name="lock" size={12} />
@@ -97,8 +83,10 @@ function stageMark(item: RoadmapStage) {
  * of what opens it (the current card: what is left to the next stage, in the accent colour). The stage's own figures
  * (「8시간 30분 / 10시간 · 85%」) are read on the current card (screen readers); the road shows the progress.
  *
- * A card (a button) opens its detail on click (Enter; Esc or a click outside closes): the stage, what opens it
- * (affinity-roadmap.ts `roadmapCondition`) and its world (「세계관 자세히 보기」 for an open one).
+ * A card (a button) opens its world at once (2026-11-29 user request; no detail panel in between): an open one the
+ * world's window (MateWorldDialog, as 메이트 상세's 「세계관 자세히 보기」), a locked one what opens it
+ * (MateWorldLockedDialog, as 메이트 상세). A stage without a world (the worlds feature off) opens its 「준비 중」
+ * placeholder. The window closed, focus goes back to the card.
  *
  * A stage-up since this browser last showed the mate plays once (the new stages' marks pop, the road fills on to the
  * new stage, the new worlds come out of their blur, a line says so); under reduced motion only the line.
@@ -117,11 +105,11 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
 }) {
   const id = useId()
   const reduced = useReducedMotion()
-  const section = useRef<HTMLElement>(null)
-  const [open, setOpen] = useState<{ stage: number; pinned: boolean } | null>(null)
   const list = useRef<HTMLUListElement>(null)
   const side = useSideScroll(list, roadmap.stages.length)
-  const [detail, setDetail] = useState<MateWorld | null>(null)
+  /** The window a card opened (its world, open or locked) and the card, for focus when it closes. */
+  const [detail, setDetail] = useState<{ world: MateWorld; locked: boolean } | null>(null)
+  const opener = useRef<HTMLButtonElement | null>(null)
   const up = useStageUp(userId, mateId, roadmap.current)
   const { stages, current, progress, top } = roadmap
   const ratio = top ? 1 : (progress?.ratio ?? 0)
@@ -146,43 +134,13 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
     node.scrollLeft = Math.max(0, card.offsetLeft - 56)
   }, [current, mateId, stages.length])
 
-  useEffect(() => {
-    if (!open?.pinned) return
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && section.current?.contains(event.target)) return
-      setOpen(null)
-    }
-    document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
-  }, [open?.pinned])
-
-  const shown = open ? stages.find((item) => item.stage === open.stage) ?? null : null
-  // The detail opens under the card; when the window has no room for it there but has above, it opens over the card
-  // instead. A pinned one (a click, a tap) is scrolled into view when it still runs off the window (a phone).
-  const detailRef = useRef<HTMLDivElement>(null)
-  const [above, setAbove] = useState<string | null>(null)
-  const placeKey = shown ? `${shown.stage}` : null
-  useLayoutEffect(() => {
-    const node = detailRef.current
-    const card = section.current
-    if (!node || !card || !placeKey) return
-    const height = node.getBoundingClientRect().height
-    const box = card.getBoundingClientRect()
-    const room = window.innerHeight - 8
-    const fitsBelow = box.bottom + 6 + height <= room
-    const fitsAbove = box.top - 6 - height >= 64
-    setAbove(!fitsBelow && fitsAbove ? placeKey : null)
-    if (!fitsBelow && !fitsAbove && open?.pinned) node.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [placeKey, open?.pinned])
-  const detailId = `${id}-stage`
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === 'Escape' && open) {
-      event.stopPropagation()
-      const stage = open.stage
-      setOpen(null)
-      section.current?.querySelector<HTMLButtonElement>(`[data-stage="${stage}"]`)?.focus()
-      return
-    }
+  // A stage with no world of its own (the worlds feature off): its 「준비 중」 placeholder, open or locked by the stage.
+  const fallbackWorlds = useMemo(() => mateWorldsForStage(current), [current])
+  const openStage = (item: RoadmapStage, card: HTMLButtonElement) => {
+    const world = item.world ?? fallbackWorlds.find((value) => value.episode === item.stage)
+    if (!world) return
+    opener.current = card
+    setDetail({ world, locked: !world.unlocked || item.state === 'locked' })
   }
 
   // The stage's own figures, for screen readers on the current card (what is left is on the card itself).
@@ -193,13 +151,10 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
 
   return (
     <section
-      ref={section}
       className={cn('affinity-roadmap', className)}
       aria-labelledby={`${id}-title`}
       data-tour={tour}
       data-celebrate={playing || undefined}
-      data-open={shown ? true : undefined}
-      onKeyDown={onKeyDown}
     >
       <div className="affinity-roadmap-head">
         <BlockLabel id={`${id}-title`} icon="heart">친밀도</BlockLabel>
@@ -226,9 +181,8 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
                 type="button"
                 className="affinity-roadmap-node"
                 data-stage={item.stage}
-                aria-expanded={open?.stage === item.stage}
-                aria-controls={open?.stage === item.stage ? detailId : undefined}
-                onClick={() => setOpen((value) => (value?.stage === item.stage ? null : { stage: item.stage, pinned: true }))}
+                aria-haspopup="dialog"
+                onClick={(event) => openStage(item, event.currentTarget)}
               >
                 <RoadmapThumb world={world} stage={item.stage} locked={worldLocked} />
                 <span className="affinity-roadmap-card-text">
@@ -241,6 +195,7 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
                 <span className="sr-only">
                   , {item.state === 'done' ? '달성' : item.state === 'current' ? '지금 단계' : '잠김'}
                   {item.state === 'current' && figures ? `, 이번 단계 ${figures}` : ''}
+                  , {worldLocked ? WORLD_COPY.lockedOpen : WORLD_COPY.open}
                 </span>
               </button>
             </li>
@@ -255,46 +210,9 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
         </p>
       )}
 
-      {shown && (
-        <div
-          ref={detailRef}
-          id={detailId}
-          className="affinity-roadmap-detail floating-surface"
-          role="group"
-          aria-label={`${shown.stage}단계 ${shown.name}`}
-          data-state={shown.state}
-          data-place={above === `${shown.stage}` ? 'above' : undefined}
-        >
-          <p className="affinity-roadmap-detail-title">
-            <span className="affinity-roadmap-detail-mark" aria-hidden="true">{stageMark(shown)}</span>
-            {shown.stage}단계 · {shown.name}
-          </p>
-          <p className="affinity-roadmap-detail-condition">{roadmapCondition(shown, roadmap, formatDuration)}</p>
-          {shown.world && !shown.world.placeholder ? (
-            <div className="affinity-roadmap-detail-world">
-              <DetailThumb key={shown.world.id} world={shown.world} />
-              <span className="affinity-roadmap-detail-text">
-                <span className="affinity-roadmap-detail-ep">{worldLabel(shown.world)}</span>
-                {/* A locked world: its label alone (the title and the condition above already say it opens here). */}
-                {shown.world.unlocked && (
-                  <span className="affinity-roadmap-detail-line">
-                    {shown.world.sampleLine ? `「${shown.world.sampleLine}」` : shown.world.summary ?? ''}
-                  </span>
-                )}
-              </span>
-            </div>
-          ) : (
-            <p className="affinity-roadmap-detail-line">이 단계에서 새 세계관이 열려요 (준비 중)</p>
-          )}
-          {shown.world?.unlocked && !shown.world.placeholder && (
-            <Button size="sm" variant="secondary" className="affinity-roadmap-detail-open" onClick={() => setDetail(shown.world)}>
-              세계관 자세히 보기
-            </Button>
-          )}
-        </div>
-      )}
-
-      {detail && <MateWorldDialog world={detail} mateName={mateName} onClose={() => setDetail(null)} />}
+      {detail && (detail.locked
+        ? <MateWorldLockedDialog world={detail.world} stage={current} returnFocus={opener} onClose={() => setDetail(null)} />
+        : <MateWorldDialog world={detail.world} mateName={mateName} returnFocus={opener} onClose={() => setDetail(null)} />)}
     </section>
   )
 }
