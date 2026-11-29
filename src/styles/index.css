@@ -34,6 +34,9 @@
 @media (min-width: 2880px) and (min-height: 1290px) { :root { --app-zoom: 1.5; } }
 @media (min-width: 3360px) and (min-height: 1505px) { :root { --app-zoom: 1.75; } }
 @media (min-width: 3840px) and (min-height: 1720px) { :root { --app-zoom: 2; } }
+/* The PIP window (use-document-pip.ts) is laid out for its own small size with container queries: never enlarged, even
+   when it is dragged large on a wide screen. */
+:root[data-connection-pip] { --app-zoom: 1; }
 html { zoom: var(--app-zoom); }
 
 @layer base {

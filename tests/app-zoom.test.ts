@@ -45,6 +45,8 @@ test('the zoom steps grow with the window and need the height too', () => {
     assert.ok(step.height / step.zoom >= 860, `${step.height}px / ${step.zoom}`)
   }
   assert.match(css, /html \{ zoom: var\(--app-zoom\); \}/)
+  // The PIP window keeps its own small layout: never enlarged.
+  assert.match(css, /:root\[data-connection-pip\] \{ --app-zoom: 1; \}/)
 })
 
 test('screen ↔ CSS helpers', () => {
