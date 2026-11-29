@@ -15,7 +15,7 @@ import { Button, ButtonLink } from '@/shared/ui/Button'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { MatePreview } from '@/features/mates/components/MatePreview'
 import { VoiceSampleButton } from '@/features/mates/components/VoiceSampleButton'
-import { WorldCard } from '@/features/mates/components/AffinityWorldCard'
+import { MateWorldStrip } from '@/features/mates/components/MateWorldStrip'
 import { resolveMateFeatures } from '@/features/mates/mate-features'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { mateWorldsForStage, worldContentFromServer } from '@/features/mates/mate-worlds'
@@ -185,44 +185,43 @@ export default function MateDetailPage() {
 
         <section className="mate-hero-info page-container" aria-labelledby="mate-name">
           <div className="mate-hero-copy">
-            <h1 id="mate-name" className="mate-hero-name" data-tour="mate-detail-name">
-              {mate.name}
-            </h1>
+            {/* Her name with two small chips beside it (the age rating, her voice); a long name or a narrow window puts
+                them on the line under it. */}
+            <div className="mate-hero-title">
+              <h1 id="mate-name" className="mate-hero-name" data-tour="mate-detail-name">
+                {mate.name}
+              </h1>
+              <div className="mate-hero-chips">
+                <span className="mate-hero-chip" data-tour="mate-detail-age" title="연령 등급">
+                  <AgeRatingMark rating={ageRating} />
+                  <span className="sr-only">연령 등급 </span>
+                  {ageRatingLabel(ageRating)}
+                </span>
+                <div className="mate-hero-chip-slot" data-tour="mate-detail-voice">
+                  <VoiceSampleButton
+                    className="mate-hero-voice"
+                    url={detail?.voiceSampleUrl}
+                    disabled={false}
+                    idleLabel="목소리 듣기"
+                    idleArt={<VoiceWaveIcon size={18} />}
+                    iconSize={16}
+                  />
+                </div>
+              </div>
+            </div>
             {introduction && <p className="mate-hero-tagline" data-tour="mate-detail-tagline">{introduction}</p>}
             {intro && <p className="mate-hero-situation" data-tour="mate-detail-intro">{intro}</p>}
             {mate.firstLine && <p className="mate-hero-description mate-hero-first-line">“{mate.firstLine}”</p>}
             {description && <p className="mate-hero-description">{description}</p>}
 
-            <div className="mate-hero-tiles">
-              <div className="mate-hero-tile-group" data-tour="mate-detail-age">
-                <span className="mate-hero-tile-caption">연령 등급</span>
-                <div className="mate-hero-tile">
-                  <AgeRatingMark rating={ageRating} />
-                  <strong>{ageRatingLabel(ageRating)}</strong>
-                </div>
-              </div>
-              <div className="mate-hero-tile-group" data-tour="mate-detail-voice">
-                <span className="mate-hero-tile-caption">목소리</span>
-                <VoiceSampleButton
-                  className="mate-hero-tile mate-hero-voice"
-                  url={detail?.voiceSampleUrl}
-                  disabled={false}
-                  idleLabel="목소리 듣기"
-                  idleArt={<VoiceWaveIcon size={38} />}
-                  iconSize={30}
-                />
-              </div>
-            </div>
+            {/* 세계관 in the place the info tiles had (2026-11-29 user request): EP.01–05 in one sideways row, each card the
+                place's picture, its name and a line of hers; nothing (no gap) while the feature is off, 37 is loading or
+                there is none. */}
+            {worlds && <MateWorldStrip worlds={worlds} mateName={mate.name} className="mate-hero-world" tour="mate-detail-world" />}
 
             <div className="mate-hero-actions" data-tour="mate-detail-connect">
               {comingSoon ? <MateAlertButton mate={mate} /> : <ConnectMateButton mate={withComingSoon(mate, comingSoon)} pickup />}
             </div>
-
-            {worlds && (
-              <div className="mate-hero-world-wrap">
-                <WorldCard worlds={worlds} mateName={mate.name} resetKey={`${mate.id}:${stage}`} className="mate-hero-world" />
-              </div>
-            )}
 
             {loadMateDetail && !detail && !error && (
               <p role="status" className="mate-hero-status">

@@ -170,14 +170,16 @@ function Mate() {
         <div className="mate-hero-figure"><SkeletonLine className="page-skeleton-portrait" /></div>
         <section className="mate-hero-info page-container">
           <div className="mate-hero-copy">
-            <SkeletonLine className="h-[0.9em] w-[2.4em] text-[clamp(56px,6vw,92px)]" />
+            <div className="mate-hero-title">
+              <SkeletonLine className="h-[0.9em] w-[2.4em] text-[clamp(56px,6vw,92px)]" />
+              <div className="mate-hero-chips">
+                <SkeletonLine className="page-skeleton-chip" />
+                <SkeletonLine className="page-skeleton-chip" />
+              </div>
+            </div>
             <SkeletonLine className="mt-5 h-7 w-4/5" />
             <SkeletonLine className="mt-6 h-6 w-3/5" />
             <SkeletonLine className="mt-3 h-6 w-full" />
-            <div className="mate-hero-tiles">
-              <SkeletonLine className="page-skeleton-tile" />
-              <SkeletonLine className="page-skeleton-tile" />
-            </div>
             <div className="mate-hero-actions"><SkeletonLine className="h-12 w-full" /></div>
           </div>
         </section>

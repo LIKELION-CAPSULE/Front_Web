@@ -52,20 +52,48 @@ button.mate-world-tile:focus-visible { outline: 2px solid var(--color-focus-ring
 .mate-world-tile--card .mate-world-thumb { width: 100%; aspect-ratio: 16 / 10; }
 .mate-world-tile--card .mate-world-text { padding: 10px 12px 12px; }
 
-/* ── Strip (메이트 상세) ── */
+/* ── Strip (메이트 상세): the five in one sideways row; the edge with more beyond it fades ── */
 .mate-world-strip-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; color: var(--color-ink); font-size: 15px; line-height: 22px; font-weight: 700; }
 .mate-world-strip-count { color: var(--color-subtle); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.mate-world-strip-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-@media (max-width: 959px) {
-  .mate-world-strip-list {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(148px, 42%);
-    overflow-x: auto;
-    padding-bottom: 6px;
-    scroll-snap-type: x proximity;
-  }
-  .mate-world-strip-list > li { scroll-snap-align: start; }
+.mate-world-strip-list {
+  --strip-card: 196px;
+  --strip-fade: 56px;
+  display: grid;
+  grid-auto-columns: var(--strip-card);
+  grid-auto-flow: column;
+  gap: 12px;
+  margin: 0;
+  padding: 2px 2px 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 2px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-ink) 24%, transparent) transparent;
+  list-style: none;
+  cursor: grab;
+}
+.mate-world-strip-list[data-dragging] { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+.mate-world-strip-list[data-dragging] img { pointer-events: none; }
+.mate-world-strip-list > li { min-width: 0; scroll-snap-align: start; }
+.mate-world-strip-list img { -webkit-user-drag: none; }
+.mate-world-strip-list[data-fade-after] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--strip-fade)), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--strip-fade)), transparent);
+}
+.mate-world-strip-list[data-fade-before] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--strip-fade));
+  mask-image: linear-gradient(to right, transparent, #000 var(--strip-fade));
+}
+.mate-world-strip-list[data-fade-before][data-fade-after] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--strip-fade), #000 calc(100% - var(--strip-fade)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--strip-fade), #000 calc(100% - var(--strip-fade)), transparent);
+}
+@media (max-width: 1023px) {
+  .mate-world-strip-list { --strip-card: 176px; }
+}
+@media (max-width: 820px) {
+  .mate-world-strip-list { --strip-card: 160px; --strip-fade: 40px; }
 }
 
 /* ── Detail ── */
