@@ -42,7 +42,7 @@ import { startModeToApply } from '@/features/mates/connection-start-mode'
 import { withConnectionCharacter } from '@/features/mates/connected-mate'
 import { mateVoiceOn, mateVoicePatch, PIP_WINDOW_SIZE, QUICK_REPLIES, TALK_OPTIONS, voiceIntroKey } from '@/features/mates/connection-preferences'
 import { usePushToTalk } from '@/features/mates/use-push-to-talk'
-import { PUSH_TO_TALK_TEXT } from '@/features/mates/push-to-talk'
+import { PUSH_TO_TALK_STATUS_LABEL, PUSH_TO_TALK_TEXT } from '@/features/mates/push-to-talk'
 import { AFFINITY_STAGE_COUNT, resolveMateFeatures } from '@/features/mates/mate-features'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { DevicePrivacyInfo } from '@/features/media/components/DevicePrivacyInfo'
@@ -96,9 +96,6 @@ function ConnectionHelpNote() {
     </div>
   )
 }
-
-/** The label before the heard sentence above the dock. */
-const STT_LABEL: Record<string, string> = { listening: '듣는 중', finishing: '듣는 중', confirm: '보낼게요', sending: '보내는 중', unsent: '못 보냈어요', idle: '' }
 
 /** The first-use notice of 누르고 말하기; it counts as seen once it has been on screen. */
 function SttPrivacy({ onShown }: { onShown: () => void }) {
@@ -1033,7 +1030,7 @@ export default function ConnectionPage() {
                   {pushToTalk.privacy && !pip.window && <SttPrivacy onShown={pushToTalk.privacyShown} />}
                   {pushToTalk.snapshot.status !== 'idle' && (
                     <p className="connection-stt-text">
-                      <span className="connection-stt-label">{STT_LABEL[pushToTalk.snapshot.status]}</span>
+                      <span className="connection-stt-label">{PUSH_TO_TALK_STATUS_LABEL[pushToTalk.snapshot.status]}</span>
                       {pushToTalk.snapshot.text || (pushToTalk.snapshot.status === 'listening' ? '말해 보세요…' : '')}
                     </p>
                   )}
@@ -1272,8 +1269,17 @@ export default function ConnectionPage() {
             onPrivacyShown: pushToTalk.privacyShown,
             unsent: pushToTalk.snapshot.status === 'unsent',
             retry: pushToTalk.retry,
+            status: pushToTalk.snapshot.status,
+            noticeTone: pushToTalk.snapshot.noticeTone,
+            dismiss: pushToTalk.dismiss,
           }}
           speech={showPipSpeech ? (latestReply && (latestReply.createdAt ?? 0) >= speech.at ? latestReply.text : speech.text) : undefined}
+          // The call stage's own parts, small: the same background and world, the call time, 말하는 중 / her reply on its way.
+          speaking={talking || voicePlaying}
+          waiting={showPipSpeech && sending && !ending}
+          background={callBackground}
+          world={headerWorld}
+          time={clock(sessionStudySeconds(shown, ending?.at ?? now))}
           onReturn={() => { window.focus(); pip.close() }}
         />
       )}

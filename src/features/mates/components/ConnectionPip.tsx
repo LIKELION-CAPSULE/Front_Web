@@ -1,13 +1,21 @@
-import { useEffect } from 'react'
-import type React from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { AvailableMate } from '../catalog'
 import type { SessionModelStage } from '@/features/live2d/session-model'
 import { Live2DFigure } from '@/features/live2d/components/Live2DFigure'
-import { matePortrait } from '@/features/mates/artwork'
-import { PUSH_TO_TALK_TEXT } from '@/features/mates/push-to-talk'
+import { CALL_STAGE_GRADIENT, mateCallBackground, matePortrait } from '@/features/mates/artwork'
+import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
+import { callWorldLabel, type CallWorld } from '@/features/mates/call-world'
+import { PUSH_TO_TALK_STATUS_LABEL, PUSH_TO_TALK_TEXT, type PushToTalkSnapshot } from '@/features/mates/push-to-talk'
 import { Button } from '@/shared/ui/Button'
+import { GlassDock } from '@/shared/ui/dock/GlassDock'
 import { Icon } from '@/shared/ui/Icon'
+import { CallMateTitle } from './CallMateTitle'
+import { SpeakingMark } from './CallDialogueBox'
+import { StageDialogueBox } from './StageDialogueBox'
+// The call screen's own styles (titlebar mate line, 누르고 말하기 bubble, the tap button), then the fit to a small window.
+import '@/features/auth/login-backgrounds/desktop/desktop.css'
+import '../connections.css'
 import '../connection-pip.css'
 
 /** 「누르고 말하기」 from the PIP window: the same recognizer as the call screen's dock (use-push-to-talk.ts). */
@@ -19,53 +27,176 @@ export type PipTalk = {
   disabled: boolean
   start: () => void
   end: () => void
+  /** Where the press is (the call screen's labels: 듣는 중 · 보낼게요 · 보내는 중 · 못 보냈어요). */
+  status?: PushToTalkSnapshot['status']
+  noticeTone?: PushToTalkSnapshot['noticeTone']
   /** The first-use notice is due: shown here while the PIP window is where the user talks. */
   privacy?: boolean
   onPrivacyShown?: () => void
-  /** The heard sentence could not go out: 다시 보내기. */
+  /** The heard sentence could not go out: 다시 보내기 (and 지우기 with `dismiss`). */
   unsent?: boolean
   retry?: () => void
+  dismiss?: () => void
+}
+
+/**
+ * A long line scrolls inside the box: while more of it is below, the box says so (`data-more`: the text's lower edge
+ * fades). Watched with the host window's own observer (a PIP window keeps reporting while the tab is hidden).
+ */
+function useMoreBelow(line: string) {
+  const [box, setBox] = useState<HTMLDivElement | null>(null)
+  const [more, setMore] = useState(false)
+  useEffect(() => {
+    const text = box?.querySelector<HTMLElement>('.call-dialogue-text')
+    if (!box || !text) return
+    const update = () => setMore(text.scrollTop + text.clientHeight < text.scrollHeight - 1)
+    update()
+    text.addEventListener('scroll', update, { passive: true })
+    const Observer = (box.ownerDocument.defaultView as (Window & { ResizeObserver?: typeof ResizeObserver }) | null)?.ResizeObserver
+    const observer = Observer ? new Observer(update) : null
+    observer?.observe(text)
+    return () => { text.removeEventListener('scroll', update); observer?.disconnect() }
+  }, [box, line])
+  return { ref: setBox, more: Boolean(box) && more }
 }
 
 function PipPrivacy({ onShown }: { onShown?: () => void }) {
   useEffect(() => { onShown?.() }, [onShown])
-  return <p className="connection-pip-stt connection-pip-privacy" role="note">{PUSH_TO_TALK_TEXT.privacy}</p>
+  return <p className="connection-stt-privacy">{PUSH_TO_TALK_TEXT.privacy}</p>
 }
 
-export function ConnectionPip({ target, mate, stage, speech, talk, onTapMate, onReturn }: {
-  target: Window; mate: AvailableMate; stage: SessionModelStage | null; speech?: string; talk?: PipTalk
+/**
+ * The connection in a Document Picture-in-Picture window (2026-11-29 redesign): the call screen made small, in its own
+ * language — no new styles of its own beyond the fit.
+ *
+ * - Head: the call titlebar's mate line (CallMateTitle: the green dot, her name, 「같은 반 짝꿍」), the call time and the
+ *   way back (「연결 화면으로 돌아가기」). The world chip (「EP.01 …」) sits on the stage's top edge; a narrow or short
+ *   window drops it first, then the relation line (the name, the time and the way back always stay).
+ * - Stage: the call's background (the server's episode picture, else the usual room), a little dimmer and softer
+ *   behind her; the same live model (the canvas moves here, nothing reloads), or her still when the model is missing
+ *   or broke (the stage swaps its canvas for the still by itself).
+ * - Her line: the call's dialogue box (StageDialogueBox: the stepped corners and roof the design system allows on it),
+ *   passive here: the whole line, scrolling inside the box when it is longer than the window can show; three dots
+ *   while her reply is on its way; 「말하는 중」 on the name tag while her mouth moves or her voice plays.
+ * - 「누르고 말하기」: the call dock (GlassDock) with the one button, held to talk, the same 「듣는 중」 pulse; what is
+ *   heard, the first-use notice and 다시 보내기 · 지우기 in the call screen's bubble over the box.
+ *
+ * `host`: where it is drawn (default the PIP window's body); the UI review draws it into a box of a PIP window's size.
+ */
+export function ConnectionPip({ target, host, mate, stage, speech, speaking = false, waiting = false, background, world = null, time, talk, onTapMate, onReturn }: {
+  target: Window
+  host?: Element | null
+  mate: AvailableMate
+  stage: SessionModelStage | null
+  /** Her latest line (none: no box). */
+  speech?: string
+  /** Her mouth moves or her voice plays: 「말하는 중」. */
+  speaking?: boolean
+  /** Her reply is on its way (the box with three dots). */
+  waiting?: boolean
+  /** The call stage's background picture (ConnectionPage: the server's episode picture, else the usual room). */
+  background?: string
+  world?: CallWorld | null
+  /** The call time as the call screen shows it (「00:12:34」). */
+  time?: string
+  talk?: PipTalk
   /** A tap on the mate (the same short reaction as on the call screen). */
   onTapMate?: () => void
   onReturn: () => void
 }) {
-  // A press ends with its owner letting go — and also when the focus leaves the button or the pointer is lost.
-  const hold = talk && talk.supported && !talk.disabled
-    ? {
-      onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => { if (event.button !== 0) return; event.preventDefault(); event.currentTarget.setPointerCapture?.(event.pointerId); talk.start() },
-      onPointerUp: () => talk.end(),
-      onPointerCancel: () => talk.end(),
-      onLostPointerCapture: () => talk.end(),
-      onBlur: () => talk.end(),
-      onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => { if (event.key !== ' ' && event.key !== 'Enter') return; event.preventDefault(); if (!event.repeat) talk.start() },
-      onKeyUp: (event: React.KeyboardEvent<HTMLButtonElement>) => { if (event.key !== ' ' && event.key !== 'Enter') return; event.preventDefault(); talk.end() },
-    }
-    : {}
-  return createPortal(<main className="connection-pip" aria-label={`${mate.name} 연결 중`}>
-    <header><h1>{mate.name}</h1><Button variant="ghost" size="sm" onClick={onReturn} aria-label="연결 화면으로 돌아가기"><Icon name="expand" size={18} /></Button></header>
-    <div className="connection-pip-mate" onClick={onTapMate} data-tappable={onTapMate ? true : undefined}>
-      {stage ? <Live2DFigure stage={stage} /> : <img src={matePortrait(mate.id, mate.image)} width={800} height={600} alt="" />}
-      {/* The keyboard's way to tap the mate, like the call screen's (shows on focus only). */}
-      {onTapMate && <button type="button" className="connection-mate-pet" onClick={(event) => { event.stopPropagation(); onTapMate() }}>{mate.name} 쓰다듬기</button>}
-    </div>
-    {speech && <p className="connection-pip-bubble" role="log" aria-live="polite">{speech}</p>}
-    {talk?.privacy && <PipPrivacy onShown={talk.onPrivacyShown} />}
-    {talk && (talk.listening || talk.text || talk.notice) && <p className="connection-pip-stt" role="status">{talk.notice || talk.text || '듣는 중…'}</p>}
-    {talk?.unsent && talk.retry && <p className="connection-pip-stt"><button type="button" className="connection-stt-retry" onClick={talk.retry}>다시 보내기</button></p>}
-    <footer>
-      <Button variant="secondary" disabled={!talk?.supported || talk.disabled} data-listening={talk?.listening || undefined}
-        title={talk && !talk.supported ? '이 브라우저는 음성 입력을 지원하지 않아요. Chrome이나 Edge를 써 주세요' : undefined} {...hold}>
-        <Icon name="microphone" size={20} />{talk?.listening ? '듣는 중' : '누르고 말하기'}
-      </Button>
-    </footer>
-  </main>, target.document.body)
+  const room = background ?? mateCallBackground(mate.id).landscape
+  const [failed, setFailed] = useState<string | null>(null)
+  const status = talk?.status ?? (talk?.listening ? 'listening' : talk?.unsent ? 'unsent' : talk?.text ? 'confirm' : 'idle')
+  const heard = talk && (status !== 'idle' || talk.notice || talk.privacy)
+  const line = speech?.trim() ? speech : ''
+  const canTalk = Boolean(talk?.supported && !talk.disabled)
+  const dialogue = useMoreBelow(line)
+  return createPortal(
+    <main className="connection-pip" aria-label={`${mate.name} 연결 중`} style={mateColorStyle(mate.id, mate.name) as CSSProperties}>
+      <header className="connection-pip-head">
+        <div className="connection-pip-title">
+          <CallMateTitle name={mate.name} tag={mate.callTag} world={null} dotTitle="연결 중" />
+        </div>
+        {time && <time className="connection-pip-time" aria-label="연결 시간">{time}</time>}
+        <Button variant="ghost" size="sm" className="connection-pip-return" onClick={onReturn} aria-label="연결 화면으로 돌아가기" title="연결 화면으로 돌아가기">
+          <Icon name="expand" size={18} />
+        </Button>
+      </header>
+
+      <section className="connection-pip-stage" aria-label={mate.name} style={{ background: CALL_STAGE_GRADIENT }}>
+        {room !== failed && <img className="connection-pip-bg" src={room} alt="" aria-hidden="true" draggable={false} onError={() => setFailed(room)} />}
+        <div className="connection-pip-mate" onClick={onTapMate} data-tappable={onTapMate ? true : undefined}>
+          {stage
+            ? <Live2DFigure stage={stage} />
+            : <img className="connection-pip-still" src={matePortrait(mate.id, mate.image)} width={800} height={600} alt="" draggable={false} />}
+        </div>
+        {/* The keyboard's way to tap the mate, like the call screen's (shows on focus only). */}
+        {onTapMate && <button type="button" className="connection-mate-pet" onClick={onTapMate}>{mate.name} 쓰다듬기</button>}
+        {world && (
+          <span className="connection-titlebar-world connection-pip-world" title={callWorldLabel(world)}>
+            <span className="sr-only">세계관 </span>
+            <span className="connection-titlebar-world-text">{callWorldLabel(world)}</span>
+          </span>
+        )}
+
+        <div className="connection-pip-bottom">
+          {heard && (
+            <div className="connection-stt connection-pip-stt" data-status={status} role="status" aria-live="polite">
+              {talk.privacy && <PipPrivacy onShown={talk.onPrivacyShown} />}
+              {status !== 'idle' && (
+                <p className="connection-stt-text">
+                  <span className="connection-stt-label">{PUSH_TO_TALK_STATUS_LABEL[status]}</span>
+                  {talk.text || (status === 'listening' ? '말해 보세요…' : '')}
+                </p>
+              )}
+              {talk.unsent && talk.retry && (
+                <p className="connection-stt-actions">
+                  <button type="button" className="connection-stt-retry" onClick={talk.retry}>다시 보내기</button>
+                  {talk.dismiss && <button type="button" className="connection-stt-dismiss" onClick={talk.dismiss}>지우기</button>}
+                </p>
+              )}
+              {talk.notice && <p className="connection-stt-notice" data-tone={talk.noticeTone}>{talk.notice}</p>}
+            </div>
+          )}
+          {line ? (
+            <StageDialogueBox
+              boxRef={dialogue.ref}
+              data-more={dialogue.more || undefined}
+              name={mate.name}
+              nameExtras={speaking && <SpeakingMark />}
+              passive
+              className="connection-pip-dialogue"
+              role="log"
+              aria-live="polite"
+              aria-label={`${mate.name}의 말`}
+            >
+              {line}
+            </StageDialogueBox>
+          ) : waiting ? (
+            <StageDialogueBox name={mate.name} passive className="connection-pip-dialogue" data-phase="waiting" aria-hidden="true">
+              <span className="call-dialogue-dots"><span /><span /><span /></span>
+            </StageDialogueBox>
+          ) : null}
+          {talk && (
+            <GlassDock
+              className="connection-pip-dock"
+              ariaLabel="PIP 연결 컨트롤"
+              items={[{
+                key: 'microphone',
+                label: talk.supported ? (talk.listening ? '듣는 중' : '누르고 말하기') : PUSH_TO_TALK_TEXT.unsupported,
+                tooltip: talk.supported ? (talk.listening ? '듣는 중 · 떼면 보내요' : '누르고 말하기') : PUSH_TO_TALK_TEXT.unsupported,
+                icon: 'microphone',
+                disabled: !canTalk,
+                listening: talk.listening,
+                onAction: () => {},
+                onPressStart: talk.start,
+                onPressEnd: talk.end,
+              }]}
+            />
+          )}
+        </div>
+      </section>
+    </main>,
+    host ?? target.document.body,
+  )
 }

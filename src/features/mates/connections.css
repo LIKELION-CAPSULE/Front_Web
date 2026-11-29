@@ -1287,10 +1287,12 @@
 
 /* Identity accents; action, semantic status, and dialog modal colours keep their semantic tokens. */
 .connection-page .connection-chat-head > .px-roof-strip > .px-image,
-.connection-page .call-dialogue-frame > .px-roof-strip > .px-image {
+.connection-page .call-dialogue-frame > .px-roof-strip > .px-image,
+.connection-pip .call-dialogue-frame > .px-roof-strip > .px-image {
   filter: hue-rotate(var(--mate-color-rotation, 0deg));
 }
-.connection-page .call-dialogue-name {
+.connection-page .call-dialogue-name,
+.connection-pip .call-dialogue-name {
   background: color-mix(in srgb, var(--mate-tint, var(--color-primary)) 24%, var(--color-dialog-roof));
 }
 .connection-page .connection-chat-avatar {
