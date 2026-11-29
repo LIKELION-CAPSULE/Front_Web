@@ -1,5 +1,6 @@
 import type { Application } from 'pixi.js'
 import type { Live2DModel } from 'untitled-pixi-live2d-engine/cubism'
+import { renderPixelRatio } from '../../shared/lib/app-zoom.ts'
 import { createBlinkState, stepBlink, type BlinkState } from './blink.ts'
 import { computeStagePlacement } from './call-framing.ts'
 import {
@@ -38,6 +39,9 @@ type CoreModel = {
   getParameterValueByIndex(index: number): number
   setParameterValueByIndex(index: number, value: number): void
 }
+
+/** Device-pixel cap of the stage canvas (the zoom multiplies on top, see renderPixelRatio). */
+const MAX_RESOLUTION = 2
 
 let corePromise: Promise<void> | null = null
 function loadCore(baseUrl: string) {
@@ -184,7 +188,8 @@ export class Live2DStage {
     const app = new pixi.Application()
     await app.init({
       preference: 'webgl', backgroundAlpha: 0, antialias: true, autoDensity: true,
-      resolution: Math.min(window.devicePixelRatio || 1, 2), width: 1, height: 1,
+      // Device pixels × the wide-window zoom (app-zoom.ts), so an enlarged tile stays sharp; re-read on every resize.
+      resolution: renderPixelRatio(MAX_RESOLUTION), width: 1, height: 1,
     })
     if (this.destroyed) { destroyApp(app); return }
     this.app = app
@@ -338,11 +343,12 @@ export class Live2DStage {
     const width = host.clientWidth
     const height = host.clientHeight
     if (!width || !height) return
-    if (app.renderer.width !== width || app.renderer.height !== height) {
+    const resolution = renderPixelRatio(MAX_RESOLUTION, host.ownerDocument?.defaultView ?? undefined)
+    if (app.renderer.width !== width || app.renderer.height !== height || app.renderer.resolution !== resolution) {
       clearTimeout(this.settleTimer)
       this.settleTimer = undefined
       if (settled || this.sizedHost !== host) {
-        app.renderer.resize(width, height)
+        app.renderer.resize(width, height, resolution)
         this.sizedHost = host
       } else {
         this.settleTimer = setTimeout(() => { this.settleTimer = undefined; this.place(true) }, RESIZE_SETTLE_MS)
