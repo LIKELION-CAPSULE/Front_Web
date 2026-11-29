@@ -54,7 +54,7 @@ export function AffinityCard({ affinity, className, tour }: {
  * an open one opens its detail (MateWorldDialog: a preview; the call's world is the server's), a locked one what opens
  * it (MateWorldLockedDialog). Its own card beside 친밀도 (2026-11-28), so either can be off alone.
  */
-export function WorldCard({ worlds, mateName, resetKey, className, tour }: {
+export function WorldCard({ worlds, mateName, resetKey, className, tour, layout = 'row' }: {
   worlds: readonly MateWorld[]
   mateName: string
   /** Changing it (another mate, another stage) shows that mate's current world again. */
@@ -62,6 +62,8 @@ export function WorldCard({ worlds, mateName, resetKey, className, tour }: {
   className?: string
   /** `data-tour` anchor (the service tour). */
   tour?: string
+  /** The world's tile: `row` (a small picture beside the words, 내 메이트) or `card` (the picture on top, 메이트 상세). */
+  layout?: 'row' | 'card'
 }) {
   const id = useId()
   const [view, setView] = useState<View | null>(null)
@@ -139,7 +141,7 @@ export function WorldCard({ worlds, mateName, resetKey, className, tour }: {
         data-moved={current?.moved || undefined}
         style={{ '--world-from': `${(current?.direction ?? 1) * 10}px` } as CSSProperties}
       >
-        <MateWorldTile world={world} layout="row" onOpen={setDetail} onLocked={setLocked} />
+        <MateWorldTile world={world} layout={layout} onOpen={setDetail} onLocked={setLocked} />
       </div>
       <p className="sr-only" aria-live="polite">{announcement}</p>
       </div>
