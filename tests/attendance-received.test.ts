@@ -23,13 +23,13 @@ const grantedToday = client([new Date(NOW).toISOString()])
 
 test('credits source: before leaving home today is pending (the chip holds 1,500 back); after, it is received', async () => {
   store.clear()
-  const before = await fetchAttendance(grantedToday, 7)
+  const before = await fetchAttendance(grantedToday, 7, 'credits')
   assert.equal(before.checkedToday, false)
   assert.equal(before.pendingCredit, 1500)
   assert.equal(before.pendingDay, businessDay(NOW))
 
   assert.equal(markAttendanceReceived(7, 'credits', NOW), true)
-  const after = await fetchAttendance(grantedToday, 7)
+  const after = await fetchAttendance(grantedToday, 7, 'credits')
   assert.equal(after.checkedToday, true, 'coming back home the same day shows today 「받음」')
   assert.equal(after.pendingCredit, 0, 'nothing is held back from the header again')
   assert.equal(after.cycleDay, before.cycleDay + 1)

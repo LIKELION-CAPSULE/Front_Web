@@ -142,9 +142,10 @@ test('local transport covers the real client boundary and never forwards API or 
     assert.equal(mine.link, 'http://local.test/i/LOCALCAPSULE')
     assert.equal((await request('/referrals/LOCALCAPSULE')).status, 200)
     assert.equal((await (await request('/referrals', { code: 'LOCALCAPSULE', deviceHash: 'a'.repeat(64) })).json()).code, 'REFERRAL_SELF')
-    // The proposed attendance API is not on the server as it is (attendance-source.ts `credits`).
-    assert.equal((await request('/attendance')).status, 404)
-    assert.equal((await request('/attendance/check-in', {})).status, 404)
+    // The attendance API (52, the default source since 2026-11-29) answers in the deployed shape.
+    const attendance = await request('/attendance')
+    assert.equal(attendance.status, 200)
+    assert.deepEqual(Object.keys((await attendance.json()).data).sort(), ['checkedToday', 'cycleDay', 'cycleLength', 'rewardPerDay', 'totalDays'])
     assert.equal((await request('/referrals/NOPE')).status, 404)
     assert.equal((await (await request('/referrals/friend1000')).json()).data.rewardOnFirstConnection, 1000)
     assert.equal((await request('/referrals', { code: 'FRIEND1000' })).status, 400, 'deviceHash is required')
@@ -176,15 +177,14 @@ test('local transport covers the real client boundary and never forwards API or 
   } finally { await server.close() }
 })
 
-test('local transport plays the proposed attendance API when switched to it', async () => {
+test('local transport plays the attendance API (52 · 53) as deployed', async () => {
   const server = await createServer({ configFile: false, envDir: false, logLevel: 'silent',
     server: { middlewareMode: true, hmr: false, watch: null }, resolve: { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } } })
   const session = new Map<string, string>()
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
   Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (key: string) => session.get(key) ?? null } })
   try {
-    // The QA switch is read in development only; vite's SSR modules run as development.
-    session.set('capsule-attendance-source', 'attendance-api')
+    // The default since 2026-11-29 (no QA switch set).
     const { createLocalTransport } = await server.ssrLoadModule('/src/features/local-demo/transport.ts') as typeof import('../src/features/local-demo/transport.ts')
     const { LocalBetaStore: Store } = await server.ssrLoadModule('/src/features/local-demo/store.ts') as typeof import('../src/features/local-demo/store.ts')
     const store = new Store(null)
@@ -221,15 +221,20 @@ test('local transport plays the proposed attendance API when switched to it', as
     assert.deepEqual([done.status, (await done.json()).code], [409, 'ATTENDANCE_COMPLETED'])
     assert.equal(timed.data.wallet.entries.length, entries, 'no grant once the line is filled')
 
-    // The app says so plainly, and does not ask again once it knows the line is filled.
+    // The app takes 409 ATTENDANCE_COMPLETED as the filled line (no error), and does not ask again once it knows.
     const service = await server.ssrLoadModule('/src/features/attendance/attendance-service.ts') as typeof import('../src/features/attendance/attendance-service.ts')
     const { ApiError } = await server.ssrLoadModule('/src/shared/api/client.ts') as typeof import('../src/shared/api/client.ts')
-    const { ATTENDANCE_COMPLETED_MESSAGE } = await server.ssrLoadModule('/src/features/attendance/attendance-config.ts') as typeof import('../src/features/attendance/attendance-config.ts')
-    let calls = 0
-    const rejecting = { request: async () => { calls++; throw new ApiError('', 409, 'ATTENDANCE_COMPLETED') } }
-    await assert.rejects(service.postCheckIn(rejecting as never, 1, service.attendanceFromApi({ checkedToday: false, cycleDay: 13 })), { message: ATTENDANCE_COMPLETED_MESSAGE })
-    await assert.rejects(service.postCheckIn(rejecting as never, 1, service.attendanceFromApi({ checkedToday: false, cycleDay: 14 })), { message: ATTENDANCE_COMPLETED_MESSAGE })
-    assert.equal(calls, 1)
+    let posts = 0
+    const completedServer = { request: async (path: string, options?: { method?: string }) => {
+      if (options?.method === 'POST') { posts++; throw new ApiError('', 409, 'ATTENDANCE_COMPLETED') }
+      assert.equal(path, '/attendance')
+      return { checkedToday: false, cycleDay: 14, cycleLength: 14, totalDays: 14, rewardPerDay: 1500 }
+    } }
+    const filled = await service.postCheckIn(completedServer as never, 1, service.attendanceFromApi({ checkedToday: false, cycleDay: 13 }))
+    assert.deepEqual([filled.credit, filled.state.cycleDay, filled.state.completed, filled.state.checkedToday], [0, 14, true, false])
+    const known = await service.postCheckIn(completedServer as never, 1, service.attendanceFromApi({ checkedToday: false, cycleDay: 14 }))
+    assert.deepEqual([known.credit, known.state.completed], [0, true])
+    assert.equal(posts, 1)
   } finally {
     if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous)
     else delete (globalThis as { sessionStorage?: unknown }).sessionStorage
