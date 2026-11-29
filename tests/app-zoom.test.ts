@@ -62,9 +62,17 @@ test('screen ↔ CSS helpers', () => {
   assert.deepEqual(cssViewport(2), { width: 0, height: 0 })
 })
 
-function zoomDocument(initialZoom: number, rectWidth: number) {
+/**
+ * A document whose `--app-zoom` is `zoom` and whose root has the computed `zoom` `applied()` (the same value unless a
+ * test lags it: a transition) — `applied` undefined: an engine without a computed zoom. The probe's rect is
+ * `rectWidth`, or `rect(applied)` when given (a standard engine: 100 × the zoom the root has now).
+ */
+function zoomDocument(initialZoom: number, rectWidth: number, options: { applied?: (zoom: number, frame: number) => number | undefined; rect?: (applied: number | undefined) => number } = {}) {
   let zoom = initialZoom
   let legacy = false
+  let frame = 0
+  const frames: (() => void)[] = []
+  const applied = () => (legacy ? 1 : options.applied ? options.applied(zoom, frame) : zoom)
   let reads = 0
   let removed = 0
   let attached = 0
@@ -77,7 +85,11 @@ function zoomDocument(initialZoom: number, rectWidth: number) {
   const doc = {
     documentElement: root,
     defaultView: {
-      getComputedStyle: () => ({ getPropertyValue: () => String(legacy ? 1 : zoom) }),
+      getComputedStyle: () => {
+        const value = applied()
+        return { getPropertyValue: () => String(legacy ? 1 : zoom), ...(value === undefined ? {} : { zoom: String(value) }) }
+      },
+      requestAnimationFrame: (cb: () => void) => { frames.push(cb); return frames.length },
       matchMedia: (query: string) => {
         assert.equal(query, APP_ZOOM_MEDIA)
         return {
@@ -88,7 +100,7 @@ function zoomDocument(initialZoom: number, rectWidth: number) {
     },
     createElement: () => ({
       style: { cssText: '' },
-      getBoundingClientRect: () => { reads++; return { width: rectWidth } },
+      getBoundingClientRect: () => { reads++; return { width: options.rect ? options.rect(applied()) : rectWidth } },
       remove: () => { removed++ },
     }),
   } as unknown as Document
@@ -96,6 +108,9 @@ function zoomDocument(initialZoom: number, rectWidth: number) {
     doc,
     state: () => ({ legacy, reads, removed, attached, listeners: listeners.size }),
     change: (next: number) => { zoom = next; for (const cb of listeners) cb() },
+    /** Runs the frames asked for so far (one frame passes). */
+    tick: () => { frame++; for (const cb of frames.splice(0)) cb() },
+    pending: () => frames.length,
   }
 }
 
@@ -130,4 +145,46 @@ test('zoom 1 does not measure or change the document; first enlargement checks c
   }
   const css = readFileSync(new URL('../src/styles/index.css', import.meta.url), 'utf8')
   assert.ok(css.includes(`@media ${APP_ZOOM_MEDIA}`), 'the deferred check follows the first CSS enlargement boundary')
+})
+
+test('a zoom still on its way (reduced motion used to animate it) is waited for, not taken for a legacy engine', () => {
+  // The root reaches the zoom two frames late; a standard engine's rect follows the zoom the root has.
+  const fixture = zoomDocument(1.3333, 0, {
+    applied: (zoom, frame) => (frame < 2 ? 1 : zoom),
+    rect: (applied) => 100 * (applied ?? 1),
+  })
+  installAppZoomGuard(fixture.doc)
+  assert.equal(fixture.state().reads, 0, 'not measured while the root is still at 1')
+  fixture.tick()
+  assert.equal(fixture.state().reads, 0)
+  fixture.tick()
+  assert.deepEqual(fixture.state(), { legacy: false, reads: 1, removed: 1, attached: 1, listeners: 0 })
+  assert.equal(fixture.pending(), 0)
+})
+
+test('a zoom that never settles is measured against what the root has after a bounded wait', () => {
+  const fixture = zoomDocument(1.3333, 0, { applied: () => 1, rect: (applied) => 100 * (applied ?? 1) })
+  installAppZoomGuard(fixture.doc)
+  for (let i = 0; i < 40 && fixture.pending(); i++) fixture.tick()
+  assert.equal(fixture.pending(), 0, 'the wait ends')
+  assert.equal(fixture.state().legacy, false)
+  assert.equal(fixture.state().reads, 1)
+})
+
+test('legacy WebKit (zoom applied, rects unscaled) is still found; no computed zoom: measured against --app-zoom', () => {
+  const legacy = zoomDocument(1.3333, 100)
+  installAppZoomGuard(legacy.doc)
+  assert.equal(legacy.state().legacy, true)
+  const noComputed = zoomDocument(1.3333, 100, { applied: () => undefined })
+  installAppZoomGuard(noComputed.doc)
+  assert.equal(noComputed.state().legacy, true)
+  const scaled = zoomDocument(1.3333, 133.33, { applied: () => undefined })
+  installAppZoomGuard(scaled.doc)
+  assert.equal(scaled.state().legacy, false)
+})
+
+test('<html> never transitions its zoom (the reduced-motion rule gives every property a short transition)', () => {
+  const css = readFileSync(new URL('../src/styles/index.css', import.meta.url), 'utf8')
+  assert.match(css, /html \{ transition-property: none; \}/)
+  assert.match(css, /transition-duration: 0\.01ms !important/)
 })
