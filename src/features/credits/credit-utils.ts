@@ -64,3 +64,9 @@ export function groupCreditEntriesByDate(entries: readonly BetaCreditEntry[]): C
   }
   return groups
 }
+
+/** Seconds until today's attendance credit is gone; null when there is none to count down (0 credits or no expiry). */
+export function attendanceRemainingSeconds(attendance: number, expiresAt: number | null, now: number): number | null {
+  if (!(attendance > 0) || expiresAt === null) return null
+  return Math.max(0, (expiresAt - now) / 1000)
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CreditsAppWindow } from '@/features/credits/components/CreditsAppWindow'
 import { CreditHeroArt } from '@/features/credits/components/CreditArt'
-import { CREDIT_PRICING } from '@/features/credits/credit-utils'
+import { attendanceRemainingSeconds, CREDIT_PRICING } from '@/features/credits/credit-utils'
 import { CREDIT_FILTERS, type CreditEntry, type CreditKind } from '@/features/credits/credits-data'
 import { useCreditActivity, useCreditSummary } from '@/features/credits/use-credits'
 import type { CreditTransactionFilter } from '@/shared/api/types'
@@ -75,7 +75,7 @@ export default function CreditsPage() {
 
   const wallet = summary.data
   const total = displayTotal ?? wallet.remaining
-  const remainingSeconds = wallet.attendanceExpiresAt === null ? null : Math.max(0, (wallet.attendanceExpiresAt - now) / 1000)
+  const remainingSeconds = attendanceRemainingSeconds(wallet.attendance, wallet.attendanceExpiresAt, now)
   const days = groupByDay(activity.entries)
 
   return (
@@ -101,8 +101,12 @@ export default function CreditsPage() {
                 <span className="credits-stat-icon" aria-hidden="true"><Icon name="calendar" size={20} /></span>
                 <dt>출석 크레딧</dt>
                 <dd className="credits-stat-value">{number(wallet.attendance)} 크레딧</dd>
-                {remainingSeconds !== null && <dd className="credits-stat-note">{clock(remainingSeconds)} 남음</dd>}
-                <dd className="sr-only">오전 5시에 사라져요</dd>
+                {remainingSeconds !== null && (
+                  <>
+                    <dd className="credits-stat-note">{clock(remainingSeconds)} 남음</dd>
+                    <dd className="sr-only">오전 5시에 사라져요</dd>
+                  </>
+                )}
               </div>
               <div className="credits-stat">
                 <span className="credits-stat-icon" aria-hidden="true"><Icon name="gift" size={20} /></span>
