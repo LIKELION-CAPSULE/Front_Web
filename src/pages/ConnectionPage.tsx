@@ -57,9 +57,10 @@ import { ChatLogGroups } from '@/features/mates/components/ChatLogGroups'
 import { CallDialogueBox } from '@/features/mates/components/CallDialogueBox'
 import { CallMateTitle } from '@/features/mates/components/CallMateTitle'
 import { callWorld } from '@/features/mates/call-world'
-import { recallCallWorld } from '@/features/mates/call-world-choice'
 import { serverItemsFromUnlocked, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
+import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
+import { connectionBackground, connectionBackgroundName, connectionEpisode } from '@/features/backend/adapters'
 import { callIntimacy, callIntimacyLabel, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
 import { pickStageLine } from '@/features/mates/call-dialogue'
 import { unreadArrivals } from '@/features/mates/chat-groups'
@@ -187,7 +188,10 @@ export default function ConnectionPage() {
   const [privacyOpen, setPrivacyOpen] = useState(false)
   const [privacySeen, setPrivacySeen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [bgFailed, setBgFailed] = useState(false)
+  /** Background pictures that failed to load: the next one in line shows (server's → the usual room → the gradient). */
+  const [failedBackgrounds, setFailedBackgrounds] = useState<readonly string[]>([])
+  const background = (...urls: (string | undefined)[]) => urls.find((url): url is string => Boolean(url) && !failedBackgrounds.includes(url!))
+  const backgroundFailed = (url: string) => setFailedBackgrounds(list => list.includes(url) ? list : [...list, url])
   const [isFullscreen, setIsFullscreen] = useState(() =>
     typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false,
   )
@@ -470,15 +474,29 @@ export default function ConnectionPage() {
   const relation = active ? callIntimacy(liveIntimacy, recallCallIntimacy(active.id)) : null
   const relationStage = relation?.stage ?? 0
   const relationName = relation?.stageName
-  // The titlebar's world chip (call-world.ts): the newest world that stage has opened, with 내 메이트's content (the
-  // local mock's examples in development; in api/production a 21 stageUp's `unlocked` until the server sends worlds).
+  // The connection's scene (2026-11-29): the server picks the episode at 16 and keeps it to the end; 16 · 17 send its
+  // background (a code in `backgrounds[]`). Kept for the connection on screen through the hang-up (/end clears
+  // `visuals`), so the room does not change under the ending call. None (an older server): the usual room and the
+  // stage's world, as before. 20 · 28 `background` is never read (null for a mate whose episode has one).
+  const liveScene = shown && visuals && String(visuals.connectionId) === shown.id
+    ? { id: shown.id, background: connectionBackground(visuals), place: connectionBackgroundName(visuals), episode: connectionEpisode(visuals) }
+    : null
+  const [keptScene, setKeptScene] = useState<typeof liveScene>(null)
+  if (liveScene && (keptScene?.id !== liveScene.id || keptScene.background !== liveScene.background || keptScene.place !== liveScene.place || keptScene.episode !== liveScene.episode)) {
+    setKeptScene(liveScene)
+  }
+  const scene = liveScene ?? (keptScene && keptScene.id === shown?.id ? keptScene : null)
+  // The titlebar's world chip (call-world.ts): the server's episode, named with 50's content (the local mock's examples
+  // in development); without a server episode, the newest world the stage has opened (in api/production a 21 stageUp's
+  // `unlocked` when 50 has nothing).
   const worldsOn = resolveMateFeatures(import.meta.env.DEV, null).world
   const worldSamples = useMateWorldContent({ enabled: worldsOn, mateId: mate?.id, mateName: mate?.name, mateImage: mate?.image })
-  // The world picked before 연결하기 (세계관 detail, call-world-choice.ts): the chip names it and the stage shows its
-  // background; without one the call is in the usual room.
-  const chosenWorld = worldsOn ? recallCallWorld(shown?.id) : null
+  const episodes = useMateEpisodes({ enabled: worldsOn, mateId: mate?.characterId })
   const headerWorld = worldsOn
-    ? callWorld({ selected: chosenWorld, stage: relation?.stage, content: worldSamples ?? worldContentFromServer(serverItemsFromUnlocked(sync.stageUp?.unlocked)) })
+    ? callWorld({
+        episode: scene?.episode, place: scene?.place, stage: relation?.stage,
+        content: episodes ?? worldSamples ?? worldContentFromServer(serverItemsFromUnlocked(sync.stageUp?.unlocked)),
+      })
     : null
   const activeId = active?.id
   useEffect(() => {
@@ -647,6 +665,9 @@ export default function ConnectionPage() {
     }
   }
   if (!mate) return <NotFoundPage />
+  // Before the call: the usual room. In the call: the server's episode background, else the usual room.
+  const entryBackground = background(mateCallBackground(mate.id).portrait)
+  const callBackground = background(scene?.background, mateCallBackground(mate.id).landscape)
   if (!shown) {
     const heroSrc = mateHeroPortrait(mate.id, mate.image)
     return (
@@ -668,14 +689,15 @@ export default function ConnectionPage() {
             </div>
           </header>
           <div className="connection-entry-stage" style={{ background: CALL_STAGE_GRADIENT }}>
-            {!bgFailed && (
+            {entryBackground && (
               <img
-                src={chosenWorld?.backgroundPortraitUrl ?? chosenWorld?.backgroundUrl ?? mateCallBackground(mate.id).portrait}
+                key={entryBackground}
+                src={entryBackground}
                 alt=""
                 aria-hidden="true"
                 className="desktop-mate-bg-img"
                 draggable={false}
-                onError={() => setBgFailed(true)}
+                onError={() => backgroundFailed(entryBackground)}
               />
             )}
             {heroSrc && (
@@ -945,14 +967,16 @@ export default function ConnectionPage() {
               data-speaking={talking || voicePlaying || undefined}
               style={{ background: CALL_STAGE_GRADIENT }}
             >
-              {!bgFailed && (
+              {callBackground && (
                 <img
-                  src={chosenWorld?.backgroundUrl ?? mateCallBackground(mate.id).landscape}
+                  key={callBackground}
+                  src={callBackground}
                   alt=""
                   aria-hidden="true"
                   className="connection-mate-bg-img"
                   draggable={false}
-                  onError={() => setBgFailed(true)}
+                  data-scene={scene?.background ? 'server' : undefined}
+                  onError={() => backgroundFailed(callBackground)}
                 />
               )}
               <div className="connection-mate-figure">

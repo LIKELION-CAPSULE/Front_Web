@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { callWorldChoice, recallCallWorld, rememberCallWorld } from '../src/features/mates/call-world-choice.ts'
-import { callWorld } from '../src/features/mates/call-world.ts'
 import { mateWorldsForStage } from '../src/features/mates/mate-worlds.ts'
 
 function memoryStore() {
@@ -36,8 +35,6 @@ test('the choice is kept per connection and names the call world', () => {
   assert.deepEqual(recallCallWorld('41', store), chosen)
   assert.equal(recallCallWorld('42', store), null, 'another connection starts in the usual room')
   assert.equal(recallCallWorld(null, store), null)
-  // The chosen world wins over the newest one the stage opened.
-  assert.equal(callWorld({ selected: recallCallWorld('41', store), stage: 5, content })?.episode, 3)
 })
 
 test('unreadable or broken values are ignored', () => {
