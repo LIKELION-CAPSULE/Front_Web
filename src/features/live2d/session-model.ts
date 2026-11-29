@@ -23,6 +23,11 @@ export type SessionModelStage = Pick<Live2DStage, 'subscribe' | 'getStatus' | 'a
   nudge?(): void
   /** v2 only: plays a backend trigger from the model's reaction table (`reactionsUrl`). False when it has none. */
   react?(trigger: string, intensity?: number): boolean
+  /**
+   * v2 only: wears the server's outfit (16 · 17 `outfit.code`, matched to the model's `outfits[].label`); null → the
+   * model's default. Ignored by a model without outfits.
+   */
+  setOutfit?(code: string | null): void
 }
 /** Legacy stage (Cubism `.model3.json`, or the review workbench's image stage). */
 export type SessionModelFactory = (url: string, layout: Live2DLayout) => SessionModelStage

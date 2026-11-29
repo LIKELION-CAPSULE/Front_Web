@@ -567,6 +567,10 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
         if (modelEntry.current === entry) releaseModel()
         throw new ApiError('연결이 취소됐어요.', 409)
       }
+      // The episode's outfit (16 · 17 `outfit`, 2026-11-29), before the call screen shows the model. Absent (an older
+      // server): the model keeps what it wears. The same stage moves into PiP, so it wears the same there.
+      const outfit = adapt.connectionOutfitCode(dto)
+      if (outfit !== undefined) stage?.setOutfit?.(outfit)
       setLive2dStage(stage)
       pendingSession.current = null
       const previousMode = connectionModeRef.current

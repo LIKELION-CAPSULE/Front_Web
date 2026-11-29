@@ -1,6 +1,7 @@
 import type { AlivingView } from './aliving-view'
 import type { MateRenderStatus, MateRenderer } from './types'
 import { loadScriptOnce } from './script-loader.ts'
+import { outfitNameFor } from './outfit.ts'
 
 interface CapsuleV2ModelLike {
   background: [number, number, number, number]
@@ -29,6 +30,10 @@ export interface CapsuleV2PlayerLike {
   track?(params: TrackPose): void
   /** Reaction table lookup (`reactions.default.json`): expression + hold + talk for a backend trigger. */
   react?(trigger: string, intensity?: number): unknown
+  /** The model's outfits (`model.json` `outfits`): `name` to wear, `label` the server's outfit code. Players before 11-29 have none. */
+  readonly outfits?: readonly { name?: string; label?: string }[]
+  /** Wears an outfit by `name` (`'default'`: the picture's own), cross-faded (0.6 s); false for an unknown name. */
+  setOutfit?(name: string, ms?: number): boolean
   lookAt(x: number, y: number): void
   setView(zoom: number, cx: number, cy: number): void
   destroy(): void
@@ -88,6 +93,8 @@ export class AlivingRenderer implements MateRenderer {
   private destroyed = false
   private booting = false
   private pendingExpression: string | null | undefined = undefined
+  /** The server outfit code to wear (null: the default); undefined: never asked, the model keeps its own. */
+  private pendingOutfit: string | null | undefined = undefined
   private pendingLook: { x: number; y: number } | null = null
   private onVisibilityChange: (() => void) | null = null
   private visibilityDocument: Document | null = null
@@ -270,6 +277,7 @@ export class AlivingRenderer implements MateRenderer {
       if (this.pendingExpression !== undefined) {
         player.setExpression(this.pendingExpression ?? 'neutral')
       }
+      this.applyOutfit(player)
       if (this.pendingLook) {
         player.lookAt(this.pendingLook.x, this.pendingLook.y)
       }
@@ -436,6 +444,28 @@ export class AlivingRenderer implements MateRenderer {
 
   talk(ms: number): void {
     if (ms > 0) this.player?.talk(ms)
+  }
+
+  /**
+   * What the mate wears (2026-11-29): the server's outfit code (16 · 17 `outfit.code`), matched to the model's
+   * `outfits[].label`; null or no match wears `default`. Kept for a player still loading and worn once it is ready; the
+   * same player moves between hosts (PiP), so the outfit goes with it. A player without outfits, or one that throws,
+   * is left as it is.
+   */
+  setOutfit(code: string | null): void {
+    if (this.destroyed) return
+    this.pendingOutfit = code
+    if (this.player) this.applyOutfit(this.player)
+  }
+
+  private applyOutfit(player: CapsuleV2PlayerLike) {
+    if (this.pendingOutfit === undefined) return
+    try {
+      if (typeof player.setOutfit !== 'function') return
+      player.setOutfit(outfitNameFor(player.outfits, this.pendingOutfit))
+    } catch {
+      // An engine without working outfits: the model keeps what it wears.
+    }
   }
 
   /**
