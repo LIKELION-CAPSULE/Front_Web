@@ -1,5 +1,7 @@
 /**
- * Kakao first sign-up, proposed contract a′ (2026-11-26, asked of the backend — not final yet).
+ * Kakao first sign-up, contract a′ (asked of the backend 2026-11-26; 백엔드 a′ 배포됨 — 2026-11-29 확인, production OpenAPI:
+ * `POST /auth/social/KAKAO` answers a first-time user with 403 KAKAO_SIGNUP_REQUIRED + a sign-up token, and 49
+ * `POST /auth/social/KAKAO/signup` makes the account with the token and the agreed terms).
  *
  * This file is the ONE place that knows the shape of the two calls. If the backend settles on other paths, codes or
  * field names, change them here only; the callback page and the consent screen use what these functions return.
@@ -16,15 +18,15 @@
  */
 
 /**
- * Whether the backend runs contract a′ yet (switch to `true` when it ships).
- * - `false` (now): the server still makes a new Kakao account on step 1 (200, `isNewUser`), so the welcome screen keeps the
- *   notice under the Kakao button (「시작하면 [이용약관]과 [개인정보 처리방침]에 동의해요.」) and Kakao start still needs
- *   readable terms, as before.
- * - `true`: no notice; a new user reads and agrees on the consent screen (/login/kakao-terms).
- * Either way the callback always handles 403 `KAKAO_SIGNUP_REQUIRED`, so the backend may ship first.
- * Local mock and UI review show the `true` path (kakao-consent-mode.ts).
+ * Whether the backend runs contract a′: `true` — 백엔드 a′ 배포됨 (2026-11-29 확인).
+ * - `true` (now): no notice under the Kakao button; a new user reads and agrees on the consent screen
+ *   (/login/kakao-terms), which loads `GET /terms` itself and refuses to continue without readable terms.
+ * - `false` (before a′, kept as a one-line rollback): the server made a new Kakao account on step 1 (200, `isNewUser`),
+ *   so the welcome screen showed the notice (「시작하면 [이용약관], [개인정보 처리방침], …에 동의해요.」, every required
+ *   term) and Kakao start needed readable terms. The UI review keeps it as `welcome-kakao-notice`.
+ * Either way the callback always handles 403 `KAKAO_SIGNUP_REQUIRED`.
  */
-export const KAKAO_SIGNUP_CONSENT_SCREEN = false
+export const KAKAO_SIGNUP_CONSENT_SCREEN = true
 
 export const KAKAO_LOGIN_PATH = '/auth/social/KAKAO'
 export const KAKAO_SIGNUP_PATH = '/auth/social/KAKAO/signup'

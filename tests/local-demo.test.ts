@@ -202,3 +202,19 @@ test('switching record patterns keeps locally finished connections and the empty
   assert.equal(store.data.recordPattern, 'none')
   assert.equal(new LocalBetaStore(disk, now).data.records.length, 0)
 })
+test('22 CANCELLED (a cancelled pickup) leaves no record and pays no first-connection reward in the mock', () => {
+  const store = new LocalBetaStore(storage(), now)
+  store.reset('empty')
+  assert.equal(store.enterReferral('friend1000'), null)
+  const before = store.data.records.length, invitation = store.data.wallet.invitation
+  store.start()
+  const report = store.finish(totals(0, 0), 'CANCELLED')
+  assert.equal(report.endType, 'CANCELLED')
+  assert.equal(store.data.records.length, before)
+  assert.equal(store.data.active, null)
+  assert.equal(store.data.wallet.invitation, invitation)
+  // The next real connection is recorded and rewarded as before.
+  store.start(); store.finish(totals(60, 50))
+  assert.equal(store.data.records.length, before + 1)
+  assert.equal(store.data.wallet.invitation, invitation + 1000)
+})

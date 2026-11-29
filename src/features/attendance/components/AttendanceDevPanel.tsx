@@ -1,7 +1,14 @@
-import { CYCLE_DAYS } from '../attendance-config'
+import { CYCLE_DAYS, MILESTONE_DAYS } from '../attendance-config'
 import '../attendance-dev.css'
 
-/** Development only: jump to any day and replay a check-in. Render it behind `import.meta.env.DEV`. */
+/** The middle reward day (7). */
+const MID_DAY = MILESTONE_DAYS[0] ?? Math.ceil(CYCLE_DAYS / 2)
+
+/**
+ * Development only: jump to any day (a day button: that many days filled, today open; 「오늘 출석 토글」 flips today) and
+ * replay the check-ins worth seeing — the first step off the start, each reward day. Render it behind
+ * `import.meta.env.DEV`.
+ */
 export function AttendanceDevPanel({ disabled, cycleDay, checkedToday, onSet, className }: {
   disabled: boolean
   cycleDay: number
@@ -19,9 +26,9 @@ export function AttendanceDevPanel({ disabled, cycleDay, checkedToday, onSet, cl
         ))}
       </div>
       <div>
-        <button type="button" disabled={disabled} onClick={() => void onSet(1, false)}>1→2</button>
-        <button type="button" disabled={disabled} onClick={() => void onSet(3, false)}>3→4</button>
-        <button type="button" disabled={disabled} onClick={() => void onSet(CYCLE_DAYS - 1, false)}>{CYCLE_DAYS - 1}→{CYCLE_DAYS}</button>
+        {[0, MID_DAY - 1, CYCLE_DAYS - 1].map((day) => (
+          <button key={day} type="button" disabled={disabled} onClick={() => void onSet(day, false)}>{day}→{day + 1}</button>
+        ))}
         <button type="button" disabled={disabled} onClick={() => void onSet(cycleDay, !checkedToday)}>오늘 출석 토글</button>
       </div>
     </details>

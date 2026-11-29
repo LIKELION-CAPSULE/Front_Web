@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import { ConnectionPip, type PipTalk } from '@/features/mates/components/ConnectionPip'
+import { launchMates, type AvailableMate } from '@/features/mates/catalog'
+import { sampleMateWorlds } from '@/features/mates/mate-world-samples'
+import { PUSH_TO_TALK_TEXT } from '@/features/mates/push-to-talk'
+import './showcase.css'
+
+/**
+ * The PIP window preview (`pip-preview`, review only): the real ConnectionPip drawn into boxes of a PIP window's size,
+ * one per state, because a Document Picture-in-Picture window cannot be captured automatically. Her still stands in
+ * for the live model (the same as a model that failed). `?pipSize=360x554` sets the box (default 360 × 554);
+ * `?pipState=listening` shows one state alone.
+ */
+const mate: AvailableMate = { ...launchMates[0]!, roomId: '990101', characterId: '990101' }
+const ep01 = sampleMateWorlds('chaerin')[0]!
+const world = { episode: 1, place: ep01.place!, title: ep01.title, placeholder: false }
+
+const noop = () => {}
+const talk = (patch: Partial<PipTalk> = {}): PipTalk => ({
+  supported: true, listening: false, text: '', notice: '', disabled: false, start: noop, end: noop, status: 'idle', ...patch,
+})
+const LONG = '그래서 내가 말했잖아, 오늘은 진짜 수학 문제집 세 장만 하고 쉬자고. 근데 너 아까부터 한 장도 안 넘긴 거 알아? '
+  + '…뭐, 나도 사실 영어 단어 외우다가 딴생각했으니까 할 말은 없지만. 그러니까 지금부터 딱 30분만 같이 집중하자. '
+  + '끝나면 편의점 가서 딸기우유 사 줄게. 진짜야, 이번엔 약속 지킨다.'
+
+type State = { key: string; label: string; props: Partial<Parameters<typeof ConnectionPip>[0]> }
+const STATES: readonly State[] = [
+  { key: 'default', label: '기본', props: { speech: '응, 천천히 해. 나 여기 있을게.', talk: talk() } },
+  { key: 'speaking', label: '말하는 중', props: { speech: '창밖 좀 봐. …노을 지네. 뭐, 그렇다고.', speaking: true, talk: talk() } },
+  { key: 'listening', label: '듣는 중', props: { speech: '응, 천천히 해. 나 여기 있을게.', talk: talk({ listening: true, status: 'listening', text: '오늘 수학 숙제 같이' }) } },
+  { key: 'long', label: '긴 대사', props: { speech: LONG, speaking: true, talk: talk() } },
+  { key: 'privacy', label: '첫 사용 안내', props: { speech: '응, 천천히 해. 나 여기 있을게.', talk: talk({ listening: true, status: 'listening', privacy: true }) } },
+  { key: 'unsent', label: '다시 보내기', props: { speech: '응, 천천히 해. 나 여기 있을게.', talk: talk({ status: 'unsent', unsent: true, text: '오늘 수학 숙제 같이 하자', notice: PUSH_TO_TALK_TEXT.busyHeld, noticeTone: 'error', retry: noop, dismiss: noop }) } },
+  { key: 'waiting', label: '답장 기다리는 중', props: { waiting: true, talk: talk() } },
+  { key: 'still', label: '정지 그림 · 배경 없음', props: { speech: '응, 천천히 해. 나 여기 있을게.', background: '/review-missing-background.webp', world: null, talk: talk({ supported: false }) } },
+]
+
+function size(value: string | null) {
+  const match = value?.match(/^(\d{3,4})x(\d{3,4})$/)
+  return match ? { width: Number(match[1]), height: Number(match[2]) } : { width: 360, height: 554 }
+}
+
+function PipFrame({ state, width, height }: { state: State; width: number; height: number }) {
+  // ConnectionPip portals into its host: this box of the window's size, once it is mounted.
+  const [host, setHost] = useState<HTMLDivElement | null>(null)
+  return (
+    <figure className="review-pip-figure" data-pip-state={state.key}>
+      <figcaption className="type-caption text-muted">{state.label}</figcaption>
+      <div ref={setHost} className="review-pip-window" style={{ width, height }}>
+        {host && (
+          <ConnectionPip
+            target={window}
+            host={host}
+            mate={mate}
+            stage={null}
+            background={ep01.backgroundUrl}
+            world={world}
+            time="00:12:34"
+            onReturn={noop}
+            onTapMate={noop}
+            {...state.props}
+          />
+        )}
+      </div>
+    </figure>
+  )
+}
+
+export function PipShowcase() {
+  const params = new URLSearchParams(location.search)
+  const { width, height } = size(params.get('pipSize'))
+  const only = STATES.filter(state => state.key === params.get('pipState'))
+  const states = only.length ? only : STATES
+  return (
+    <main className="review-showcase review-pip">
+      <header>
+        <h1 className="type-page-title">PIP 창 미리보기</h1>
+        <p className="type-body text-muted">실제 <code>ConnectionPip</code>을 PIP 창 크기({width}×{height}) 상자에 그렸어요. 메이트는 정지 그림(모델을 못 불러온 경우와 같음)이에요.</p>
+      </header>
+      <div className="review-pip-grid">
+        {states.map(state => <PipFrame key={state.key} state={state} width={width} height={height} />)}
+      </div>
+    </main>
+  )
+}

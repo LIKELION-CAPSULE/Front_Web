@@ -388,7 +388,9 @@ export type HeartbeatResponse = {
   stageUp?: StageUp | null
 }
 
-export type EndType = 'NORMAL' | 'AUTO_AWAY' | 'MINOR_LIMIT'
+/** 22. `CANCELLED` (backend #253, 2026-11-28): the user cancelled during the pickup; the server leaves that connection out of
+ * every count and time (home, 37 내 메이트, 38 내 기록). */
+export type EndType = 'NORMAL' | 'AUTO_AWAY' | 'MINOR_LIMIT' | 'CANCELLED'
 export type EndRequest = ConnectionTotals & { endType?: EndType }
 
 export type AffinityChange = {
@@ -462,7 +464,7 @@ export type ReportResponse = {
   connectionId?: number
   startedAt?: string
   endedAt?: string
-  endType?: 'NORMAL' | 'AUTO_CLOSED' | 'AUTO_AWAY' | 'MINOR_LIMIT' | (string & {})
+  endType?: 'NORMAL' | 'AUTO_CLOSED' | 'AUTO_AWAY' | 'MINOR_LIMIT' | 'CANCELLED' | (string & {})
   connectedSeconds?: number
   presentSeconds?: number
   awaySeconds?: number
@@ -574,14 +576,20 @@ export type EnterReferralRequest = { code: string; deviceHash: string }
  */
 export type AttendanceStatusResponse = {
   checkedToday?: boolean
-  /** Days attended in the current 7-day cycle, 0–7. */
+  /** Days filled in the line, 0 (none yet) to `cycleLength`. */
   cycleDay?: number
+  /** Days in the line, the server's setting (14 for the beta); absent → the app's `CYCLE_DAYS`. */
+  cycleLength?: number
   totalDays?: number
   rewardPerDay?: number
 }
-/** PROPOSED: `POST /attendance/check-in` (201). 409 `ALREADY_CHECKED_IN` when today is done. */
+/**
+ * PROPOSED: `POST /attendance/check-in` (201). 409 `ALREADY_CHECKED_IN` when today is done, `ATTENDANCE_COMPLETED`
+ * once every day of the line is filled (nothing more is granted).
+ */
 export type AttendanceCheckInResponse = {
   granted?: number
+  /** Days filled after this check-in. */
   cycleDay?: number
   credits?: CreditSummaryResponse
 }

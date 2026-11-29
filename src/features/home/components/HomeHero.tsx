@@ -13,15 +13,17 @@ import { HOME_COPY } from '../home-copy'
 const INVITE_PATH = '/credits/invite'
 
 /**
- * The home hero: copy and the attendance CTA on the left, the attendance path (채린 walking this week's pads) on the
- * right, over the room. Once today's check-in is done the CTA turns into 친구 초대. Until the attendance is read the
+ * The home hero: copy and the attendance CTA on the left, the attendance path (채린 walking the 14 days' pads) on the
+ * right, over the room. Once today's check-in is done, or every day is filled, the CTA turns into 친구 초대. Until the attendance is read the
  * line and the CTA are placeholders, so the page never shows 「출석하고 크레딧 받기」 to an account already checked in.
  */
 export function HomeHero({ mate }: { mate: AvailableMate | null }) {
   const { state, busy, isLoading, start, devSet } = useAttendanceController()
   const [error, setError] = useState<string | null>(null)
   const title = HOME_COPY.heroTitle
-  const done = state.checkedToday && !busy
+  // Checked in today, or every day of the line filled (nothing more to check in): the CTA invites instead.
+  const done = (state.checkedToday || state.completed) && !busy
+  const finished = done && !state.checkedToday
 
   async function checkIn() {
     setError(null)
@@ -56,7 +58,8 @@ export function HomeHero({ mate }: { mate: AvailableMate | null }) {
               turns into 「출석 완료」 a moment later read as a glitch. The right one fades in once. */}
           <p className="home-hero-sub" aria-live="polite" aria-busy={isLoading || undefined}>
             <span data-active={(!isLoading && !done) || undefined} aria-hidden={isLoading || done}>{HOME_COPY.heroSub}</span>
-            <span data-active={(!isLoading && done) || undefined} aria-hidden={isLoading || !done}>{HOME_COPY.heroSubDone}</span>
+            <span data-active={(!isLoading && done && !finished) || undefined} aria-hidden={isLoading || !done || finished}>{HOME_COPY.heroSubDone}</span>
+            <span data-active={(!isLoading && finished) || undefined} aria-hidden={isLoading || !finished}>{HOME_COPY.heroSubCompleted}</span>
             <span className="home-hero-sub-pending" data-active={isLoading || undefined} aria-hidden="true"><span className="skeleton-line" /></span>
           </p>
           {isLoading ? (

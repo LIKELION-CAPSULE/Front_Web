@@ -47,6 +47,18 @@ export function formatNicknameGreeting(rawNickname: string): string {
   return `${name}, 반가워!`
 }
 
+/**
+ * For a captured code that must stay in this page only: the UI review and the local mock (dev entry, main.tsx). Nothing
+ * is written to the browser's real localStorage — a review address like `/?ref=CAP-7K2Q` would otherwise leave a fake
+ * code there for 7 days, and the same localhost in api mode would then fill it in and send it to the real backend. The
+ * code is kept in memory (`memoryReferral`) and mirrored into the mock's / review's own scoped storage when read.
+ */
+export const REFERRAL_MEMORY_ONLY: StorageLike = {
+  getItem: () => null,
+  setItem: () => { throw new Error('memory only') },
+  removeItem: () => {},
+}
+
 function defaultStorage(): StorageLike | null {
   if (typeof window === 'undefined') return null
   try {
@@ -76,8 +88,14 @@ export function saveStoredReferralCode(
     ...(inviterNickname ? { inviterNickname } : {}),
     expiresAt: now + REFERRAL_TTL_MS,
   }
-  if (storage === defaultStorage()) {
+  if (storage === defaultStorage() || storage === REFERRAL_MEMORY_ONLY) {
     memoryReferral = payload
+  }
+  if (storage === REFERRAL_MEMORY_ONLY) {
+    for (const listener of referralListeners) {
+      try { listener({ code, ...(inviterNickname ? { inviterNickname } : {}) }) } catch { /* Never break caller */ }
+    }
+    return true
   }
   let saved = false
   if (storage) {

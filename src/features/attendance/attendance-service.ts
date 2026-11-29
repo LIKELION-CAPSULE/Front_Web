@@ -1,5 +1,5 @@
 import { applyCheckIn, attendanceFromDays, resolveAttendance, rewardsOf, type AttendanceState, type StoredAttendance } from './attendance-model.ts'
-import { CYCLE_DAYS, DAILY_ATTENDANCE_CREDIT } from './attendance-config.ts'
+import { ATTENDANCE_COMPLETED_MESSAGE, CYCLE_DAYS, DAILY_ATTENDANCE_CREDIT } from './attendance-config.ts'
 import { attendanceSource, type AttendanceSource } from './attendance-source.ts'
 import { checkInAttendance, getAttendance, getCreditTransactions, getCredits } from '../backend/server-api.ts'
 import { attendanceGrantFor, serverCreditsWriter, takeAttendanceGrant } from '../backend/server-credits.ts'
@@ -13,12 +13,13 @@ import { businessDay } from '../../shared/lib/format.ts'
  *
  * `credits` — the server as it is (docs/BACKEND_API.md 4.5): no attendance API; the day's 1,500 is granted on the day's
  *   first credit read. Days attended = business days (from 05:00 KST) of 34 `filter=ATTENDANCE` items; today also
- *   counts when a response said `attendanceGrantedNow`. The cycle counts days attended, not days in a row (the mock
- *   rule: missing a day changes nothing, a finished 7-day cycle starts again the next day). Today stays 「not yet」
+ *   counts when a response said `attendanceGrantedNow`. The line counts days attended, not days in a row (missing a day
+ *   changes nothing; a filled 14-day line stops, attendance-config.ts). Today stays 「not yet」
  *   until the button is pressed: it plays receiving the 1,500 already in the balance (`pendingCredit`), remembered
  *   for the day in this browser. Credits are not read again for it.
- * `attendance-api` — the proposed contract: `GET /attendance`, `POST /attendance/check-in` (201
- *   `{ granted, cycleDay, credits }`; 409 `ALREADY_CHECKED_IN`). The check-in's credit summary refreshes the chips.
+ * `attendance-api` — the proposed contract: `GET /attendance` (`cycleLength`, the server's setting, wins over
+ *   `CYCLE_DAYS`), `POST /attendance/check-in` (201 `{ granted, cycleDay, credits }`; 409 `ALREADY_CHECKED_IN`, or
+ *   `ATTENDANCE_COMPLETED` once every day is filled). The check-in's credit summary refreshes the chips.
  */
 type Client = Pick<ApiClient, 'request'>
 export type CheckInResult = { state: AttendanceState; credit: number }
@@ -66,6 +67,7 @@ const creditsAdapter: Adapter = {
   },
   async checkIn(client, userId, today, current) {
     if (current.checkedToday) throw new Error('오늘은 이미 출석했어요.')
+    if (current.completed) throw new Error(ATTENDANCE_COMPLETED_MESSAGE)
     let credit = current.pendingDay && current.pendingDay !== today ? 0 : (current.pendingCredit ?? 0)
     if (!credit) {
       // Today was never granted (the page stayed open past 05:00): only a credit read grants it (4.5).
@@ -74,6 +76,7 @@ const creditsAdapter: Adapter = {
       const state = await creditsAdapter.fetch(client, userId, today)
       credit = state.pendingCredit ?? 0
       if (state.checkedToday) return { state, credit: 0 }
+      if (state.completed) throw new Error(ATTENDANCE_COMPLETED_MESSAGE)
       if (!credit) throw new Error('출석을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.')
     }
     writeReceived(userId, today)
@@ -85,29 +88,41 @@ const creditsAdapter: Adapter = {
 
 // ── attendance-api: the proposed contract ──
 
-/** `GET /attendance` → the cycle. Throws without `checkedToday` and `cycleDay`. */
+/** `GET /attendance` → the line. Throws without `checkedToday` and `cycleDay`; `cycleLength` defaults to `CYCLE_DAYS`. */
 export function attendanceFromApi(dto: AttendanceStatusResponse | null | undefined): AttendanceState {
   if (!dto || typeof dto.checkedToday !== 'boolean' || typeof dto.cycleDay !== 'number' || !Number.isFinite(dto.cycleDay)) {
     throw new CreditDataError('출석 정보를 확인하지 못했어요.')
   }
-  const cycleDay = Math.min(CYCLE_DAYS, Math.max(0, Math.trunc(dto.cycleDay)))
+  const cycleLength = typeof dto.cycleLength === 'number' && Number.isFinite(dto.cycleLength) && dto.cycleLength >= 1 ? Math.trunc(dto.cycleLength) : CYCLE_DAYS
+  const cycleDay = Math.min(cycleLength, Math.max(0, Math.trunc(dto.cycleDay)))
   const credit = typeof dto.rewardPerDay === 'number' && dto.rewardPerDay > 0 ? dto.rewardPerDay : DAILY_ATTENDANCE_CREDIT
   const totalDays = typeof dto.totalDays === 'number' && dto.totalDays >= 0 ? Math.max(cycleDay, Math.trunc(dto.totalDays)) : cycleDay
-  return { cycleDay, checkedToday: dto.checkedToday, totalDays, rewards: rewardsOf(credit), pendingCredit: 0 }
+  return {
+    cycleDay,
+    checkedToday: dto.checkedToday,
+    cycleLength,
+    completed: cycleDay >= cycleLength,
+    totalDays,
+    rewards: rewardsOf(credit, cycleLength),
+    pendingCredit: 0,
+  }
 }
 
 const apiAdapter: Adapter = {
   fetch: async (client) => attendanceFromApi(await getAttendance(client)),
   async checkIn(client, userId, _today, current) {
+    if (current.completed && !current.checkedToday) throw new Error(ATTENDANCE_COMPLETED_MESSAGE)
     try {
       const noteCredits = serverCreditsWriter()
       const result = await checkInAttendance(client)
       noteCredits(result.credits, userId)
       const credit = typeof result.granted === 'number' && result.granted > 0 ? result.granted : current.rewards[0]?.credit ?? DAILY_ATTENDANCE_CREDIT
-      const cycleDay = typeof result.cycleDay === 'number' ? Math.min(CYCLE_DAYS, Math.max(1, Math.trunc(result.cycleDay))) : Math.min(CYCLE_DAYS, current.cycleDay + 1)
-      return { state: { ...current, cycleDay, checkedToday: true, totalDays: current.totalDays + 1, pendingCredit: 0 }, credit }
+      const length = current.cycleLength
+      const cycleDay = typeof result.cycleDay === 'number' ? Math.min(length, Math.max(1, Math.trunc(result.cycleDay))) : Math.min(length, current.cycleDay + 1)
+      return { state: { ...current, cycleDay, checkedToday: true, completed: cycleDay >= length, totalDays: current.totalDays + 1, pendingCredit: 0 }, credit }
     } catch (error) {
       if (error instanceof ApiError && error.code === 'ALREADY_CHECKED_IN') throw new Error('오늘은 이미 출석했어요.', { cause: error })
+      if (error instanceof ApiError && error.code === 'ATTENDANCE_COMPLETED') throw new Error(ATTENDANCE_COMPLETED_MESSAGE, { cause: error })
       throw error
     }
   },
@@ -115,7 +130,7 @@ const apiAdapter: Adapter = {
 
 const ADAPTERS: Record<AttendanceSource, Adapter> = { credits: creditsAdapter, 'attendance-api': apiAdapter }
 
-// ── Development override (AttendanceDevPanel): any point of the cycle, nothing sent ──
+// ── Development override (AttendanceDevPanel): any day of the line, nothing sent ──
 const devOverride = new Map<number, StoredAttendance>()
 
 /**
@@ -206,7 +221,7 @@ export async function postCheckIn(client: Client, userId: number, current: Atten
   return ADAPTERS[attendanceSource()].checkIn(client, userId, today, current)
 }
 
-/** Development only: jump to any point of the cycle to replay a check-in (the view only; nothing is sent). */
+/** Development only: jump to any day of the line to replay a check-in (the view only; nothing is sent). */
 export function setMockAttendance(userId: number, cycleDay: number, checkedToday: boolean) {
   devOverride.set(userId, { cycleDay, lastCheckedOn: checkedToday ? businessDay() : null, totalDays: cycleDay })
 }

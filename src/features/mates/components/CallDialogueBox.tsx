@@ -89,7 +89,8 @@ export function CallDialogueBox({ name, line, waiting = false, speaking, linger 
   )
 }
 
-function SpeakingMark() {
+/** 「말하는 중」 on the name tag (also the PIP window's dialogue box). */
+export function SpeakingMark() {
   return <span className="call-dialogue-speaking"><span className="call-dialogue-sep" /><span className="call-dialogue-bars"><span /><span /><span /></span>말하는 중</span>
 }
 

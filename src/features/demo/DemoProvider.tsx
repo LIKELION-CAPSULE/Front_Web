@@ -710,18 +710,25 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       const finished = active?.id === current.id ? active : current
       record.tier = finished.tier
       record.cameraFocus = normalizeFocusTotals(finished.focus)
-      try {
-        localStorage.setItem(`capsule-session:${stateRef.current.profile.userId}:${current.id}`, JSON.stringify({
-          roomId: current.roomId, startedAt: current.startedAt, focus: record.cameraFocus, mateId: current.mateId,
-        }))
-      } catch { /* The current report retains its camera measurement in memory. */ }
+      // Cancelled during the pickup (22 CANCELLED): not a connection the user had — no record here, in the connection
+      // cache or the latest-record pointer (the server leaves it out of every list and count too).
+      const cancelled = (options.endType ?? 'NORMAL') === 'CANCELLED'
+      if (!cancelled) {
+        try {
+          localStorage.setItem(`capsule-session:${stateRef.current.profile.userId}:${current.id}`, JSON.stringify({
+            roomId: current.roomId, startedAt: current.startedAt, focus: record.cameraFocus, mateId: current.mateId,
+          }))
+        } catch { /* The current report retains its camera measurement in memory. */ }
+      }
       invalidateSessionQueries()
       const cached = pendingSession.current
       if (String(cached?.connectionId) === current.id) pendingSession.current = null
       patch({
         ...(active?.id === current.id ? { activeSession: null } : {}),
         messages: stateRef.current.messages.filter(message => message.sessionId !== current.id || message.delivery !== 'pending'),
-        records: [record, ...stateRef.current.records.filter(value => value.id !== record.id)], latestRecordId: record.id,
+        ...(cancelled
+          ? { records: stateRef.current.records.filter(value => value.id !== record.id) }
+          : { records: [record, ...stateRef.current.records.filter(value => value.id !== record.id)], latestRecordId: record.id }),
       })
       // The user may have left this connection and prepared another while /end was pending.
       if ((!active || active.id === current.id) && (!cached || String(cached.connectionId) === current.id)) {

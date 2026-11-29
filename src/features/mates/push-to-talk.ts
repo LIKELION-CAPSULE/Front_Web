@@ -45,6 +45,11 @@ export const PUSH_TO_TALK_TEXT = {
   privacy: '음성은 브라우저의 음성 인식 서비스로 보내져 글자로 바뀌어요. CAPSULE은 녹음을 저장하지 않아요.',
 } as const
 
+/** The label before the heard sentence (the call screen's and the PIP window's 「누르고 말하기」 bubble). */
+export const PUSH_TO_TALK_STATUS_LABEL: Record<PushToTalkSnapshot['status'], string> = {
+  listening: '듣는 중', finishing: '듣는 중', confirm: '보낼게요', sending: '보내는 중', unsent: '못 보냈어요', idle: '',
+}
+
 /** What the user reads for a recognition error (null: say nothing, e.g. our own abort). */
 export function recognitionErrorText(code: string): string | null {
   switch (code) {
