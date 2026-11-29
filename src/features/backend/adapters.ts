@@ -3,6 +3,7 @@ import type { MateRoom } from '../mates/mate-rooms.ts'
 import type { IntimacyView, MateCard, MateRelation, MeResponse, ReportResponse, ResumeResponse, StartResponse, StudySettlement } from '../../shared/api/types.ts'
 import { ApiError } from '../../shared/api/client.ts'
 import { mateProfileByName } from '../mates/catalog.ts'
+import { episodeFromCode } from '../mates/mate-worlds.ts'
 
 export function id(value: unknown): string {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) throw new ApiError('서버 식별자를 확인하지 못했어요.', 502)
@@ -119,10 +120,42 @@ export function report(dto: ReportResponse): StudyRecord {
   }
 }
 
-/** The current background image of a connection (16 · 17 `background` code among `backgrounds`). */
-export function connectionBackground(dto: StartResponse | ResumeResponse | null | undefined) {
-  if (!dto?.background) return undefined
-  return dto.backgrounds?.find(value => value.code === dto.background)?.imageUrl
+type ConnectionVisuals = Pick<StartResponse, 'background' | 'backgrounds' | 'episode' | 'outfit'> | null | undefined
+
+/**
+ * The connection's background image: 16 · 17 `background` (a code) found among `backgrounds[]`. Since 11-29 it is the
+ * episode's and stays for the whole connection (20 · 28 `background` is null for such a mate and is not read). None:
+ * no code, no match or no usable image (an older server, the mock without one) — the screen keeps its usual room.
+ */
+export function connectionBackground(dto: ConnectionVisuals) {
+  const code = typeof dto?.background === 'string' ? dto.background : ''
+  if (!code || !Array.isArray(dto?.backgrounds)) return undefined
+  const url = dto.backgrounds.find(value => value?.code === code)?.imageUrl
+  return typeof url === 'string' && url.trim() ? url.trim() : undefined
+}
+
+/** The background's own name (`backgrounds[].name`), e.g. for a world chip without 50's content. */
+export function connectionBackgroundName(dto: ConnectionVisuals) {
+  const code = typeof dto?.background === 'string' ? dto.background : ''
+  if (!code || !Array.isArray(dto?.backgrounds)) return undefined
+  const name = dto.backgrounds.find(value => value?.code === code)?.name
+  return typeof name === 'string' && name.trim() ? name.trim() : undefined
+}
+
+/** The episode the server picked for this connection (16 · 17 `episode`, `EP01` → 1); null when absent or unreadable. */
+export function connectionEpisode(dto: ConnectionVisuals): number | null {
+  return episodeFromCode(dto?.episode)
+}
+
+/**
+ * What the mate wears in this connection (16 · 17 `outfit.code`), for the v2 model's `setOutfit`: a code, `null` for the
+ * model's default (`outfit: null`, or no usable code), or `undefined` when the response has no `outfit` at all (an
+ * older server or the mock: leave the model as it is).
+ */
+export function connectionOutfitCode(dto: ConnectionVisuals): string | null | undefined {
+  if (!dto || !('outfit' in dto) || dto.outfit === undefined) return undefined
+  const code = dto.outfit && typeof dto.outfit === 'object' ? dto.outfit.code : undefined
+  return typeof code === 'string' && code.trim() ? code.trim() : null
 }
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)

@@ -347,6 +347,11 @@ export class AlivingSessionStage implements SessionModelStage {
     return this.renderer.react(trigger, intensity)
   }
 
+  /** The server's outfit code for this connection (null: the default); see AlivingRenderer `setOutfit`. */
+  setOutfit(code: string | null) {
+    this.renderer.setOutfit(code)
+  }
+
   destroy() {
     if (this.destroyed) return
     this.destroyed = true

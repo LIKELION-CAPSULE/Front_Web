@@ -1,5 +1,5 @@
 import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
 import { useBackend } from '@/features/backend/backend-context'
 import { useDemo } from '@/features/demo/demo-context'
@@ -15,6 +15,13 @@ import { Button, ButtonLink } from '@/shared/ui/Button'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { MatePreview } from '@/features/mates/components/MatePreview'
 import { VoiceSampleButton } from '@/features/mates/components/VoiceSampleButton'
+import { WorldCard } from '@/features/mates/components/AffinityWorldCard'
+import { resolveMateFeatures } from '@/features/mates/mate-features'
+import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
+import { mateWorldsForStage, worldContentFromServer } from '@/features/mates/mate-worlds'
+import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
+import { useMyMates } from '@/features/mates/use-my-mates'
+import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
 import NotFoundPage from './NotFoundPage'
 import capsuleOpen from '@/assets/capsule/capsule-open.webp'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
@@ -30,6 +37,8 @@ export default function MateDetailPage() {
   const navigate = useNavigate()
   const { home, mateDetails, loadMateDetail, mateContentVersion } = useBackend()
   const { state } = useDemo()
+  const [searchParams] = useSearchParams()
+  const myMates = useMyMates()
   const [attempt, setAttempt] = useState(0)
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null)
 
@@ -39,6 +48,11 @@ export default function MateDetailPage() {
   const key = `${state.profile.userId}:${id}:${mateContentVersion}`
   const detail = id ? mateDetails[id] : undefined
   const error = failure?.key === key ? failure.message : ''
+  const features = resolveMateFeatures(import.meta.env.DEV, searchParams.get('features'))
+  // 세계관 examples (development with the local mock); production: the server's content or 「준비 중」 (mate-worlds.ts).
+  const worldSamples = useMateWorldContent({ enabled: features.world, mateId: id, mateName: mate?.name, mateImage: mate?.image })
+  // 50 (2026-11-29): the server's episodes — place, sample line, background, outfit and when each opened.
+  const episodes = useMateEpisodes({ enabled: features.world, mateId: mate?.characterId })
 
   useEffect(() => {
     if (!id || !loadMateDetail) return
@@ -68,6 +82,19 @@ export default function MateDetailPage() {
   // The outline name behind the hero: one letter per step down a diagonal (채 / 린, 서 / 도 / 현), so letters never
   // sit on top of each other however long the name is. Longer names get smaller letters (mate-detail.css).
   const nameLetters = Array.from(mate.name)
+
+  // 세계관, as on 내 메이트: five places opened by the affinity stage (37 내 메이트), a preview only (the server picks
+  // the episode a connection opens in). Content: 50's episodes, else the local examples, else 37's unlocks. Signed out
+  // or never met: all five locked (「첫 연결 후 열려요」). Left out while 37 is still loading, for a mate met but sent no stage (nothing is
+  // guessed) and for a mate not open yet.
+  const mine = myMates.byMate.get(mate.id)
+  const signedIn = state.profile.loggedIn
+  const met = (mine?.connectionCount ?? 0) > 0
+  const stage = normalizeAffinityStage(mine?.relation?.stage, mine?.relation?.stageName)?.stage ?? (met ? null : 1)
+  const worlds =
+    features.world && !comingSoon && stage !== null && (!signedIn || myMates.status !== 'loading' || myMates.data)
+      ? mateWorldsForStage(stage, { met, content: episodes ?? worldSamples ?? worldContentFromServer(mine?.unlocks) })
+      : null
 
   function handleBackToHome(event: MouseEvent<HTMLAnchorElement>) {
     if (
@@ -190,6 +217,12 @@ export default function MateDetailPage() {
             <div className="mate-hero-actions" data-tour="mate-detail-connect">
               {comingSoon ? <MateAlertButton mate={mate} /> : <ConnectMateButton mate={withComingSoon(mate, comingSoon)} pickup />}
             </div>
+
+            {worlds && (
+              <div className="mate-hero-world-wrap">
+                <WorldCard worlds={worlds} mateName={mate.name} resetKey={`${mate.id}:${stage}`} className="mate-hero-world" />
+              </div>
+            )}
 
             {loadMateDetail && !detail && !error && (
               <p role="status" className="mate-hero-status">

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { WORLD_COPY, worldLabel, worldLockedCaption, type MateWorld } from '@/features/mates/mate-worlds'
 import { cn } from '@/shared/lib/cn'
+import { Button } from '@/shared/ui/Button'
 import { Dialog } from '@/shared/ui/Dialog'
 import { Icon } from '@/shared/ui/Icon'
 import './mate-world.css'
@@ -22,11 +23,16 @@ function WorldBackdrop({ world, className }: { world: MateWorld; className?: str
 /**
  * One world: the background thumbnail, 「EP.01 · 도서관에서」 (its name, or 「EP.03 · 도서관」 by its place) and, open, the sample line (locked: a lock and 「Lv.4에서
  * 열려요」 — the place stays visible so there is something to look forward to). An open world is a button that opens
- * its detail (`onOpen`); a locked one is not interactive. `layout`: `row` (the affinity card) or `card` (the strip).
+ * its detail (`onOpen`); a locked one opens 「아직 해금되지 않은 세계관이에요!」 (`onLocked`), or is not interactive without it. `layout`: `row` (the affinity card) or `card` (the strip).
  * Reuse: the worlds from `useMateWorlds` (use-mate-worlds.ts), each as `<MateWorldTile world={w} layout="card"
  * onOpen={setDetail} />`, and `{detail && <MateWorldDialog world={detail} mateName={name} onClose={…} />}` (MateWorldStrip does both).
  */
-export function MateWorldTile({ world, layout, onOpen }: { world: MateWorld; layout: 'row' | 'card'; onOpen?: (world: MateWorld) => void }) {
+export function MateWorldTile({ world, layout, onOpen, onLocked }: {
+  world: MateWorld
+  layout: 'row' | 'card'
+  onOpen?: (world: MateWorld) => void
+  onLocked?: (world: MateWorld) => void
+}) {
   const body = (
     <>
       <WorldBackdrop world={world} className="mate-world-thumb" />
@@ -43,6 +49,14 @@ export function MateWorldTile({ world, layout, onOpen }: { world: MateWorld; lay
     </>
   )
   const className = cn('mate-world-tile', `mate-world-tile--${layout}`, !world.unlocked && 'mate-world-tile--locked')
+  if (!world.unlocked && onLocked) {
+    return (
+      <button type="button" className={className} data-episode={world.episode} aria-haspopup="dialog" onClick={() => onLocked(world)}>
+        {body}
+        <span className="sr-only">{WORLD_COPY.lockedOpen}</span>
+      </button>
+    )
+  }
   if (!world.unlocked || !onOpen) {
     return <div className={className} data-episode={world.episode}>{body}</div>
   }
@@ -55,10 +69,16 @@ export function MateWorldTile({ world, layout, onOpen }: { world: MateWorld; lay
 }
 
 /**
- * A world's detail: 「EP.01 · 도서관에서」 as its title, the background large, the outfit still (when there is one),
- * its one-line introduction, then the place, the outfit and the sample line (each when known).
+ * A world's detail, a preview: 「EP.01 · 도서관에서」 as its title, the background large, the outfit still (when there
+ * is one), its one-line introduction, then the place, the outfit and the sample line (each when known). No 「연결하기」
+ * (2026-11-29): the server picks the episode of a connection, so a button here would promise a place it may not open
+ * in; the screen's own 연결하기 sits right beside the card.
  */
-export function MateWorldDialog({ world, mateName, onClose }: { world: MateWorld; mateName: string; onClose: () => void }) {
+export function MateWorldDialog({ world, mateName, onClose }: {
+  world: MateWorld
+  mateName: string
+  onClose: () => void
+}) {
   return (
     <Dialog open onClose={onClose} title={worldLabel(world)} tone="celebrate" className="mate-world-dialog">
       <div className="mate-world-scene">
@@ -92,6 +112,32 @@ export function MateWorldDialog({ world, mateName, onClose }: { world: MateWorld
           </dl>
         </>
       )}
+    </Dialog>
+  )
+}
+
+/**
+ * A locked world (2026-11-29 planning request): the lock, 「아직 해금되지 않은 세계관이에요!」, what opens it and where the
+ * user is — 「현재 친밀도 1단계 → 해금 필요 친밀도 3단계」 (the first world: opened by the first connection) — and 확인.
+ * `stage`: the user's affinity stage with this mate (1 until the first connection).
+ */
+export function MateWorldLockedDialog({ world, stage, onClose }: { world: MateWorld; stage: number; onClose: () => void }) {
+  const first = world.unlockStage <= 1
+  return (
+    <Dialog open onClose={onClose} title={WORLD_COPY.lockedTitle} showHeader={false} className="mate-world-locked">
+      <div className="mate-world-locked-body">
+        <span className="mate-world-locked-icon" aria-hidden="true">
+          <Icon name="lock" size={30} />
+        </span>
+        <p className="mate-world-locked-title type-dialog-title" aria-hidden="true">{WORLD_COPY.lockedTitle}</p>
+        <p className="mate-world-locked-text">{first ? WORLD_COPY.lockedFirst : WORLD_COPY.lockedText}</p>
+        <p className="mate-world-locked-stages">
+          <span>현재 친밀도 {stage}단계</span>
+          <Icon name="arrow" size={16} />
+          <span className="mate-world-locked-need">{first ? '첫 연결 후 해금' : `해금 필요 친밀도 ${world.unlockStage}단계`}</span>
+        </p>
+        <Button className="w-full" onClick={onClose}>확인</Button>
+      </div>
     </Dialog>
   )
 }
