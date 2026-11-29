@@ -21,6 +21,7 @@ import { capsuleJarTheme } from '@/features/mates/capsule-jar/capsule-jar-theme'
 import { affinityProgressView } from '@/features/mates/affinity-progress'
 import { normalizeAffinityStage, notMetAffinity } from '@/features/mates/affinity-stages'
 import { mateWorldsForStage, worldContentFromServer } from '@/features/mates/mate-worlds'
+import { affinityRoadmap } from '@/features/mates/affinity-roadmap'
 import { useMateWorldContent, WORLD_SAMPLES_ON } from '@/features/mates/use-mate-worlds'
 import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
 import type { StudySettlement } from '@/shared/api/types'
@@ -262,6 +263,17 @@ export default function MyMatesPage() {
     : null
   // The one progress on the page: the affinity stage (the panel caption shows the stage, the column the rest).
   const affinity = relation ? affinityProgressView(relation, AFFINITY_STAGE_COUNT, formatTogether) : null
+  // 친밀도 로드맵 (2026-11-29 team feedback): the five stages and the worlds they open in one card. The current and next
+  // stage are the server's; the other names and hours the table's (affinity-roadmap.ts).
+  const roadmap = relation
+    ? {
+        roadmap: affinityRoadmap(relation, worlds ?? []),
+        mateId: selectedId,
+        // Preview mates never remember a stage (nothing to play).
+        userId: previewMate ? null : state.profile.userId,
+        formatDuration: formatTogether,
+      }
+    : null
 
   const switcherMates: MateSwitcherItem[] = [
     ...mates.map((mate) => ({ id: mate.id, name: mate.name, image: cardArtFor(mate) })),
@@ -369,8 +381,7 @@ export default function MyMatesPage() {
           capsuleCount={capsuleCount}
           newIds={visit.dropIds}
           affinity={affinity}
-          worlds={worlds}
-          worldKey={`${selectedId}:${relation?.stage ?? 0}`}
+          roadmap={roadmap}
           mateName={mateName}
           theme={capsuleJarTheme(selectedId, mateName)}
           onOpen={(id) => jarRef.current?.openCapsule(id)}

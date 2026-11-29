@@ -5,11 +5,11 @@ import type { CapsuleJarTheme, CapsuleRecord } from '@/features/mates/capsule-ja
 import { capsuleBandTheme } from '@/features/mates/capsule-jar/capsule-jar-theme'
 import { capsuleBand, capsuleKeepsakes } from '@/features/mates/capsule-jar/capsule-moments'
 import type { AffinityProgressView } from '@/features/mates/affinity-progress'
-import type { MateWorld } from '@/features/mates/mate-worlds'
 import { NumberCounter } from '@/shared/ui/number-counter/NumberCounter'
 import { AnimatedDuration } from '@/shared/ui/number-counter/AnimatedDuration'
 import { CapsuleEmptyState } from '@/shared/ui/CapsuleEmptyState'
-import { AffinityCard, WorldCard } from './AffinityWorldCard'
+import type { AffinityRoadmap as AffinityRoadmapModel } from '@/features/mates/affinity-roadmap'
+import { AffinityRoadmap } from './AffinityRoadmap'
 import { BlockLabel } from './BlockLabel'
 import { fitRecentRows } from './recent-rows'
 import { CapsuleGlyph } from './game-glyphs'
@@ -54,8 +54,8 @@ function useFittingRows(fallback: number) {
 
 /**
  * 「함께한 시간」 column beside the mate panel. Plain blocks on the report panel's glass (my-mates.css), one title style
- * (small icon + title): the total with one line of counts, the 친밀도 card (the stage, one progress bar, what is left)
- * and the 세계관 card (the five worlds), each when its feature is on (AffinityWorldCard.tsx), the latest connections
+ * (small icon + title): the total with one line of counts, the 친밀도 로드맵 (the five stages and the worlds they open,
+ * AffinityRoadmap.tsx; 2026-11-29 it replaced the separate 친밀도 and 세계관 cards), the latest connections
  * (each opens its record card and lights its capsules in the scene; its title row holds 「목록으로 보기」) and the main
  * action.
  * No badges, ribbons or stickers.
@@ -67,8 +67,7 @@ export function MateTimeColumn({
   capsuleCount,
   newIds,
   affinity,
-  worlds = null,
-  worldKey,
+  roadmap = null,
   mateName,
   theme,
   onOpen,
@@ -87,11 +86,9 @@ export function MateTimeColumn({
   newIds: readonly string[]
   /** Null: no affinity data (feature off) — the block is left out. */
   affinity: AffinityProgressView | null
-  /** The five worlds (feature on): their own card; null: no 세계관 card. */
-  worlds?: readonly MateWorld[] | null
+  /** 친밀도 로드맵 (2026-11-29): the stages and the worlds they open, in one card. Null: no stage (left out). */
+  roadmap?: { roadmap: AffinityRoadmapModel; mateId: string; userId?: string | number | null; formatDuration: (seconds: number) => string } | null
   mateName: string
-  /** The card shows the current world again when this changes (the mate and its stage). */
-  worldKey: string
   /** Mate colours of the scene's capsules. */
   theme: CapsuleJarTheme
   onOpen: (id: string) => void
@@ -134,10 +131,17 @@ export function MateTimeColumn({
         </p>
       </section>
 
-      {affinity && <AffinityCard className="mate-game-block mate-game-affinity" affinity={affinity} tour="my-mates-affinity" />}
-
-      {worlds && worlds.length > 0 && (
-        <WorldCard className="mate-game-block mate-game-world" worlds={worlds} mateName={mateName} resetKey={worldKey} tour="my-mates-world" />
+      {roadmap && (
+        <AffinityRoadmap
+          className="mate-game-block mate-game-affinity"
+          roadmap={roadmap.roadmap}
+          mateName={mateName}
+          mateId={roadmap.mateId}
+          userId={roadmap.userId}
+          formatDuration={roadmap.formatDuration}
+          tour="my-mates-affinity"
+          worldTour="my-mates-world"
+        />
       )}
 
       <section className="mate-game-block mate-game-recent" data-tour="my-mates-recent" aria-labelledby="my-mates-recent-label">
