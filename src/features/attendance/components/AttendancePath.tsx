@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import roadArt from '@/assets/attendance/path/attendance-path-road.webp'
 import capsuleArt from '@/assets/attendance/path/reward-capsule.webp'
 import idleArt from '@/assets/attendance/path/chaerin-idle.webp'
@@ -225,13 +225,18 @@ export function AttendancePath({ streak, checkedInToday, className }: {
     scrollTo(target, SCROLL_MS * 0.6)
   }
   const page = (direction: -1 | 1) => scrollTo(scroll.current + direction * VIEW * 0.6)
-  // An arrow turns off at its end: if it had focus, the other one takes it (focus never drops to the page).
+  // An arrow turns off at its end and the browser drops its focus: the other one takes it instead of the page.
   const prev = useRef<HTMLButtonElement>(null)
   const next = useRef<HTMLButtonElement>(null)
+  const focusedNav = useRef<HTMLButtonElement | null>(null)
+  const onNavFocus = (event: FocusEvent<HTMLButtonElement>) => { focusedNav.current = event.currentTarget }
+  // Losing focus by being turned off keeps the record, so the effect below can hand focus over.
+  const onNavBlur = (event: FocusEvent<HTMLButtonElement>) => { if (!event.currentTarget.disabled) focusedNav.current = null }
   useEffect(() => {
-    const active = document.activeElement
-    if (ends.start && active === prev.current) next.current?.focus()
-    else if (ends.end && active === next.current) prev.current?.focus()
+    const had = focusedNav.current
+    const lost = (button: HTMLButtonElement | null) => !!button && had === button && document.activeElement !== button
+    if (ends.start && lost(prev.current)) next.current?.focus()
+    else if (ends.end && lost(next.current)) prev.current?.focus()
   }, [ends])
 
   // ── 채린 ──
@@ -495,10 +500,10 @@ export function AttendancePath({ streak, checkedInToday, className }: {
         </div>
       </div>
 
-      <button ref={prev} type="button" className="attendance-path-nav" data-side="prev" aria-label="앞쪽 길 보기" disabled={ends.start} onClick={() => page(-1)}>
+      <button ref={prev} type="button" className="attendance-path-nav" data-side="prev" aria-label="앞쪽 길 보기" disabled={ends.start} onClick={() => page(-1)} onFocus={onNavFocus} onBlur={onNavBlur}>
         <Icon name="chevron" size={18} />
       </button>
-      <button ref={next} type="button" className="attendance-path-nav" data-side="next" aria-label="뒤쪽 길 보기" disabled={ends.end} onClick={() => page(1)}>
+      <button ref={next} type="button" className="attendance-path-nav" data-side="next" aria-label="뒤쪽 길 보기" disabled={ends.end} onClick={() => page(1)} onFocus={onNavFocus} onBlur={onNavBlur}>
         <Icon name="chevron" size={18} />
       </button>
 
