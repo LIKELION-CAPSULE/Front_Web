@@ -22,6 +22,7 @@ import { affinityProgressView } from '@/features/mates/affinity-progress'
 import { normalizeAffinityStage, notMetAffinity } from '@/features/mates/affinity-stages'
 import { mateWorldsForStage, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { useMateWorldContent, WORLD_SAMPLES_ON } from '@/features/mates/use-mate-worlds'
+import { callWorldChoice } from '@/features/mates/call-world-choice'
 import type { StudySettlement } from '@/shared/api/types'
 import { capsuleVisitKey } from '@/features/mates/capsule-jar/capsule-jar-visit'
 import { useCapsuleVisit } from '@/features/mates/capsule-jar/use-capsule-visit'
@@ -368,6 +369,7 @@ export default function MyMatesPage() {
           affinity={affinity}
           worlds={worlds}
           worldKey={`${selectedId}:${relation?.stage ?? 0}`}
+          onWorldConnect={previewMate ? undefined : (world) => void meet.connect({ pickup: true, world: callWorldChoice(world) })}
           mateName={mateName}
           theme={capsuleJarTheme(selectedId, mateName)}
           onOpen={(id) => jarRef.current?.openCapsule(id)}

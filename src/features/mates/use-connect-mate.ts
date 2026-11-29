@@ -5,6 +5,7 @@ import { EndedConnectionError } from '@/features/backend/ended-connection'
 import { useDemo } from '@/features/demo/demo-context'
 import type { ActiveSession } from '@/features/demo/types'
 import { availableMates, connectBlockedMessage, type AvailableMate } from './catalog'
+import { rememberCallWorld, type CallWorldChoice } from './call-world-choice'
 import { showPickupCancel } from './pickup-cancel'
 import { playPickup } from './pickup-sequence'
 
@@ -22,6 +23,9 @@ import { playPickup } from './pickup-sequence'
  *   (no resume entry there) yet block every other mate (「…와 연결 중이에요」) until the server timed it out;
  * - a connection that was already running (this tab, another tab or device) is left as it was: cancelling the ring
  *   must not end a real call.
+ *
+ * `{ world }` (세계관 detail → 연결하기): the call opens in that world (call-world-choice.ts), kept for this connection
+ * only when it is this mate's.
  */
 export function useConnectMate(mate: AvailableMate | null | undefined) {
   const { connectMate, finishSession, home, activeSummary } = useBackend()
@@ -40,7 +44,7 @@ export function useConnectMate(mate: AvailableMate | null | undefined) {
     if (target.isConnected) target.focus({ preventScroll: true })
   }, [busy])
 
-  const connect = useCallback(async (options: { pickup?: boolean } = {}) => {
+  const connect = useCallback(async (options: { pickup?: boolean; world?: CallWorldChoice | null } = {}) => {
     if (busy || !mate) return
     // A coming-soon mate cannot be connected (16 answers 409 MATE_COMING_SOON): its page offers the alert instead.
     // Said, not silently ignored (the same words as the server's refusal).
@@ -89,6 +93,7 @@ export function useConnectMate(mate: AvailableMate | null | undefined) {
       }
       // Past the ring: from here the call page takes the sequence over, so there is nothing left to cancel.
       cancelControl?.remove()
+      if (options.world && target === mate.id) rememberCallWorld(connection.id, options.world)
       if (mounted.current) navigate(`/connect/${target}`)
       else pickup?.cancel()
     } catch (reason) {

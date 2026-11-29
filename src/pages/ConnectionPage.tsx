@@ -57,6 +57,7 @@ import { ChatLogGroups } from '@/features/mates/components/ChatLogGroups'
 import { CallDialogueBox } from '@/features/mates/components/CallDialogueBox'
 import { CallMateTitle } from '@/features/mates/components/CallMateTitle'
 import { callWorld } from '@/features/mates/call-world'
+import { recallCallWorld } from '@/features/mates/call-world-choice'
 import { serverItemsFromUnlocked, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { callIntimacy, callIntimacyLabel, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
@@ -473,8 +474,11 @@ export default function ConnectionPage() {
   // local mock's examples in development; in api/production a 21 stageUp's `unlocked` until the server sends worlds).
   const worldsOn = resolveMateFeatures(import.meta.env.DEV, null).world
   const worldSamples = useMateWorldContent({ enabled: worldsOn, mateId: mate?.id, mateName: mate?.name, mateImage: mate?.image })
+  // The world picked before 연결하기 (세계관 detail, call-world-choice.ts): the chip names it and the stage shows its
+  // background; without one the call is in the usual room.
+  const chosenWorld = worldsOn ? recallCallWorld(shown?.id) : null
   const headerWorld = worldsOn
-    ? callWorld({ stage: relation?.stage, content: worldSamples ?? worldContentFromServer(serverItemsFromUnlocked(sync.stageUp?.unlocked)) })
+    ? callWorld({ selected: chosenWorld, stage: relation?.stage, content: worldSamples ?? worldContentFromServer(serverItemsFromUnlocked(sync.stageUp?.unlocked)) })
     : null
   const activeId = active?.id
   useEffect(() => {
@@ -666,7 +670,7 @@ export default function ConnectionPage() {
           <div className="connection-entry-stage" style={{ background: CALL_STAGE_GRADIENT }}>
             {!bgFailed && (
               <img
-                src={mateCallBackground(mate.id).portrait}
+                src={chosenWorld?.backgroundPortraitUrl ?? chosenWorld?.backgroundUrl ?? mateCallBackground(mate.id).portrait}
                 alt=""
                 aria-hidden="true"
                 className="desktop-mate-bg-img"
@@ -943,7 +947,7 @@ export default function ConnectionPage() {
             >
               {!bgFailed && (
                 <img
-                  src={mateCallBackground(mate.id).landscape}
+                  src={chosenWorld?.backgroundUrl ?? mateCallBackground(mate.id).landscape}
                   alt=""
                   aria-hidden="true"
                   className="connection-mate-bg-img"
