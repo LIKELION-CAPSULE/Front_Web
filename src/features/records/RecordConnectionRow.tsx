@@ -4,7 +4,7 @@ import type { StudyRecord } from '@/features/demo/types'
 import { focusDetectedSeconds } from '@/features/session/focus'
 import { Icon } from '@/shared/ui/Icon'
 import { duration } from '@/shared/lib/format'
-import { capsuleDaySummary, type SelectedCapsuleDay } from './capsule-calendar'
+import { capsuleDaySummary, capsuleKeepsakeLabel, type SelectedCapsuleDay } from './capsule-calendar'
 
 const timeFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false })
 
@@ -73,8 +73,57 @@ export function DayRemainderRow({ record, mateName, alone = false }: { record: S
   )
 }
 
+const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'] as const
+
 /**
- * Selected day: summary line + that day's records. The record renderer is replaceable so the my-mates
+ * The selected day's head (user feedback 2026-11-29: the one grey line did not read as that day's summary): the date
+ * as a title with a small cell that repeats the selected day in the grid (its shade, the same ink ring), 「오늘」, and the
+ * day's numbers as a smaller row of the summary cards' stats (icon, label, number). Changing the day plays a short
+ * entrance (none under reduced motion). Visual only: screen readers hear the summary line (`aria-live`) instead.
+ */
+function DayHead({ day }: { day: SelectedCapsuleDay['day'] }) {
+  const cameraSeconds = day.cameraSeconds
+  return (
+    <div className="records-day-head" aria-hidden="true" data-empty={day.sessions === 0 || undefined}>
+      <p className="records-day-head-title">
+        <span className="records-day-head-mark" data-level={day.level} />
+        <span className="records-day-head-date">
+          {day.fullLabel} <span className="records-day-head-weekday">({WEEKDAYS[day.weekday] ?? ''})</span>
+        </span>
+        {day.isToday && <span className="records-day-head-today">오늘</span>}
+      </p>
+      {day.sessions === 0 ? (
+        <p className="records-day-head-empty">이날은 기록이 없어요.</p>
+      ) : (
+        <div className="records-day-stats">
+          <span className="records-day-stat">
+            <span className="records-day-stat-label"><Icon name="clock" size={13} />함께한 시간</span>
+            <span className="records-day-stat-value">{duration(day.connectionSeconds)}</span>
+          </span>
+          <span className="records-day-stat">
+            <span className="records-day-stat-label"><Icon name="video" size={13} />연결</span>
+            <span className="records-day-stat-value">{day.sessions}회</span>
+          </span>
+          {cameraSeconds > 0 && (
+            <span className="records-day-stat">
+              <span className="records-day-stat-label"><Icon name="camera" size={13} />카메라로 함께한 시간</span>
+              <span className="records-day-stat-value">{duration(cameraSeconds)}</span>
+            </span>
+          )}
+          {day.keepsakeHours && (
+            <span className="records-day-stat records-day-stat--keepsake">
+              <span className="records-day-stat-label"><Icon name="sparkle" size={13} />기념</span>
+              <span className="records-day-stat-value">{capsuleKeepsakeLabel(day.keepsakeHours)}</span>
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Selected day: its head + that day's records. The record renderer is replaceable so the my-mates
  * "캡슐 기록 카드" can be plugged in later without touching the calendar.
  */
 export function CapsuleDayDetail({
@@ -89,7 +138,9 @@ export function CapsuleDayDetail({
   const { day, records } = selection
   return (
     <div className="records-day-detail" data-selected-day={day.key}>
-      <p className="records-day-summary" aria-live="polite" data-selected-day-summary>
+      {/* Keyed by the day, so a new day plays the head's entrance. */}
+      <DayHead key={day.key} day={day} />
+      <p className="sr-only" aria-live="polite" data-selected-day-summary>
         {capsuleDaySummary(day)}
       </p>
       {records.length > 0 && (

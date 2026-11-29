@@ -92,7 +92,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
    * `capsule-local-kakao-signup` = `expired` | `invalid` | `terms` makes the Kakao sign-up step answer 401
    * `SIGNUP_TOKEN_EXPIRED` (and its ticket last 1 s) | 401 `SIGNUP_TOKEN_INVALID` | 400 `TERMS_NOT_AGREED`;
    * `capsule-local-notifications` = `empty` | `error` empties 43 or makes it fail; `capsule-local-chat-delay` (ms) slows
-   * 32 and `capsule-local-chat-fail` (N) fails its next N reads.
+   * 32 and `capsule-local-chat-fail` (N) fails its next N reads; `capsule-local-records-delay` (ms) slows 38.
    */
   const qa = (key: string) => { try { return globalThis.sessionStorage?.getItem(key) ?? null } catch { return null } }
   const comingSoon = (mate: LocalMate) => qa('capsule-local-coming-soon') === mate.mateId
@@ -373,6 +373,9 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       const range = url.searchParams.get('range')
       if (!range || !['WEEK', 'MONTH', 'YEAR'].includes(range)) return error('INVALID_REQUEST', 400)
       const mateId = url.searchParams.get('mateId')
+      // QA: `capsule-local-records-delay` = ms (a slow 38, for the records page's period switches).
+      const slow = Number(qa('capsule-local-records-delay'))
+      if (slow > 0) await new Promise(resolve => setTimeout(resolve, Math.min(slow, 15_000)))
       return reply(records(range, url.searchParams.get('date'), mateId ? Number(mateId) : null))
     }
     // 43 · 44. QA: `sessionStorage['capsule-local-notifications']` = `empty` (none) or `error` (43 answers 503).
