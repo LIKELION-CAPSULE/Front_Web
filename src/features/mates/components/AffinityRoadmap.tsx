@@ -165,9 +165,8 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
     >
       <div className="affinity-roadmap-head">
         <BlockLabel id={`${id}-title`} icon="heart">친밀도</BlockLabel>
-        <p className="affinity-roadmap-current">
-          {current}단계 · {currentName}
-        </p>
+        {/* Not shown (user decision 2026-11-29: the rail's numbered dots and the current card say it); read out. */}
+        <p className="sr-only">친밀도 {current}단계 · {currentName}</p>
       </div>
 
       <ul ref={list} className="mate-world-strip-list affinity-roadmap-list" aria-label="친밀도 단계와 열리는 세계관" data-tour={worldTour} {...side.props}>
