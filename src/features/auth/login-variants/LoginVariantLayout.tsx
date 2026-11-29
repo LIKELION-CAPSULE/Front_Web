@@ -14,6 +14,7 @@ import { BackendContext } from '@/features/backend/backend-context'
 import { api } from '@/shared/api/client'
 import { REACTION_PRIORITY, getDefaultLineForState } from '@/features/auth/login-backgrounds/desktop/mate-reactions'
 import { Dialog } from '@/shared/ui/Dialog'
+import { Icon } from '@/shared/ui/Icon'
 import { ScrollMoreHint } from '@/shared/ui/ScrollMoreHint'
 import { chaerinArtwork } from '@/features/mates/artwork'
 import DozeMateStage from './doze/DozeMateStage'
@@ -135,6 +136,9 @@ function useMateReactions() {
 }
 
 /** `/login` layout: the dozing mate stage ("채린 깨우기", doze/) on the left, the login form panel on the right. */
+/** The service introduction (landing page). */
+const LANDING_URL = 'https://landing.capsule.ai.kr'
+
 export default function LoginVariantLayout() {
   // The legal modal's title uses the server's term names (a consent screen's own list first).
   const backendTerms = useContext(BackendContext)?.terms
@@ -271,6 +275,14 @@ export default function LoginVariantLayout() {
             <ScrollMoreHint target={formRef} />
           </section>
         </main>
+
+        {/* 「서비스 소개」 (the landing page, a new tab): outside the panel, the screen's bottom-right corner on every login
+            screen (2026-11-29 user decision; it was a line under the email links). Below the form when the page stacks. */}
+        <a className="login-variant-service-link text-caption" href={LANDING_URL} target="_blank" rel="noopener noreferrer">
+          서비스 소개
+          <Icon name="arrow" size={12} className="-rotate-45" aria-hidden="true" />
+          <span className="sr-only"> (새 탭)</span>
+        </a>
 
         <Dialog
           open={legal !== null}
