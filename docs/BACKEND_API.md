@@ -555,7 +555,7 @@ POST /api/connections { mateId }
 | `presentSeconds` | integer (int32) | — | 카메라가 켜져 있고 얼굴이 보인 시간. 필수 |
 | `cameraOnSeconds` | integer (int32) | — | 카메라를 켠 시간. 필수 |
 | `pipSeconds` | integer (int32) | — | PIP로 띄운 시간. 필수 |
-| `endType` | string | — | `NORMAL`(기본) · `AUTO_AWAY`(자리 비움 · 입력 없음 10분) · `MINOR_LIMIT`(청소년 3시간). 모르는 값 400 `INVALID_REQUEST` |
+| `endType` | string | — | `NORMAL`(기본) · `AUTO_AWAY`(자리 비움 · 입력 없음 10분) · `MINOR_LIMIT`(청소년 3시간) · `CANCELLED`(전화 받기 연출 중 사용자 취소, 백엔드 #253 · 2026-11-28 배포: 그 연결은 홈 시간·37 내 메이트·38 내 기록의 모든 값에서 빠지고 시간 값은 받은 그대로, 보통 0. 프론트는 `use-connect-mate.ts`가 이번 클릭으로 시작한 연결만 0 누적값과 함께 보냄). 모르는 값 400 `INVALID_REQUEST` |
 
 ### EnterReferralRequest
 
@@ -1213,7 +1213,7 @@ POST /api/connections { mateId }
 | `connectionId` | integer (int64) | — | 연결 id |
 | `startedAt` | string (date-time) | — | 시작 |
 | `endedAt` | string (date-time) | — | 끝 |
-| `endType` | string | — | `NORMAL` · `AUTO_CLOSED` · `AUTO_AWAY` · `MINOR_LIMIT` |
+| `endType` | string | — | `NORMAL` · `AUTO_CLOSED` · `AUTO_AWAY` · `MINOR_LIMIT` · `CANCELLED`(목록·합계에는 나오지 않음) |
 | `connectedSeconds` | integer (int32) | — | 연결 시간 |
 | `presentSeconds` | integer (int32) | — | 함께한 시간 |
 | `awaySeconds` | integer (int32) | — | 자리 비움(서버가 이벤트로 계산) |

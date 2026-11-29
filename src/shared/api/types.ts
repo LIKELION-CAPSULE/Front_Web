@@ -388,7 +388,9 @@ export type HeartbeatResponse = {
   stageUp?: StageUp | null
 }
 
-export type EndType = 'NORMAL' | 'AUTO_AWAY' | 'MINOR_LIMIT'
+/** 22. `CANCELLED` (backend #253, 2026-11-28): the user cancelled during the pickup; the server leaves that connection out of
+ * every count and time (home, 37 내 메이트, 38 내 기록). */
+export type EndType = 'NORMAL' | 'AUTO_AWAY' | 'MINOR_LIMIT' | 'CANCELLED'
 export type EndRequest = ConnectionTotals & { endType?: EndType }
 
 export type AffinityChange = {
@@ -462,7 +464,7 @@ export type ReportResponse = {
   connectionId?: number
   startedAt?: string
   endedAt?: string
-  endType?: 'NORMAL' | 'AUTO_CLOSED' | 'AUTO_AWAY' | 'MINOR_LIMIT' | (string & {})
+  endType?: 'NORMAL' | 'AUTO_CLOSED' | 'AUTO_AWAY' | 'MINOR_LIMIT' | 'CANCELLED' | (string & {})
   connectedSeconds?: number
   presentSeconds?: number
   awaySeconds?: number
