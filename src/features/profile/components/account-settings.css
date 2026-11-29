@@ -548,12 +548,14 @@
 .settings-slider input[type='range']:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 4px; border-radius: 999px; }
 .settings-slider-value { min-width: 4.5ch; color: var(--color-ink); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 
+/* Chip and hint are the same 18px line height, so centring puts their text on one baseline; when they don't fit side by side the hint drops to the next line as a whole. */
+.settings-hint-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; }
+
 /* 「메이트 음성」's cost, shown whether it is on or off (UX review 7-1): a small chip with the credit gold coin. */
 .settings-credit-cost {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-right: 4px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-canvas) 70%, transparent);
   padding: 0 8px 0 6px;

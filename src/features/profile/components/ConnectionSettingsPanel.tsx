@@ -193,10 +193,10 @@ export function ConnectionSettingsPanel() {
               The rows say only 「사용」 「볼륨」 「속도」 under the section's 「메이트 음성」 (user decision 2026-11-29); the
               controls are still named in full for screen readers (the section title + the row). */}
           <Row id={`${id}-voice`} label="사용"
-            hint={<>
-              <span className="settings-credit-cost"><Icon name="coin" size={13} className="credit-coin" />답장마다 음성 {CREDIT_PRICING.voice} 크레딧</span>{' '}
-              {voiceOn ? '크레딧이 모자라면 글로만 답해요' : <span id={`${id}-voice-off`}>{VOICE_OFF_HINT}</span>}
-            </>}>
+            hint={<span className="settings-hint-line">
+              <span className="settings-credit-cost"><Icon name="coin" size={13} className="credit-coin" /><span>답장마다 음성 {CREDIT_PRICING.voice} 크레딧</span></span>
+              <span>{voiceOn ? '크레딧이 모자라면 글로만 답해요' : <span id={`${id}-voice-off`}>{VOICE_OFF_HINT}</span>}</span>
+            </span>}>
             <Switch labelledBy={`${id}-section-voice ${id}-voice`} describedBy={`${id}-voice-hint`} checked={voiceOn} onChange={(on) => updateSettings(mateVoicePatch(on))} />
           </Row>
           {/* T-3 · T-4 only matter while the voice is on: off, they read (and are) disabled and keep their values; the
