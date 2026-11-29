@@ -89,7 +89,7 @@ test('month and day smart auto-padding and auto-advance rules', () => {
 })
 
 test('signup checks the required birth date and login keeps accepting existing credentials', () => {
-  const values = { email: 'review@example.invalid', password: 'old', confirmPassword: '', nickname: '', birthDate: '', agreeTerms: false, agreePrivacy: false }
+  const values = { email: 'review@example.invalid', password: 'old', confirmPassword: '', nickname: '', birthDate: '', consents: [] }
   assert.deepEqual(validateEmailAuth(values, false, true, '2026-11-22'), {})
   assert.equal(validateEmailAuth(values, true, true, '2026-11-22').birthDate, '생년월일을 입력해 주세요.')
   assert.equal(validateEmailAuth({ ...values, birthDate: '2020-01-01' }, true, true, '2026-11-22').birthDate, '만 14세 이상부터 가입할 수 있어요')

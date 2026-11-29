@@ -1,5 +1,3 @@
-import type { TermVersion } from '../../shared/api/types.ts'
-import type { LegalDocumentId } from './data/legal-documents.ts'
 import type { KakaoSignupTicket } from './kakao-signup-contract.ts'
 
 /** The consent screen, inside the login layout (채린's stage stays on the left). */
@@ -56,43 +54,8 @@ export function clearKakaoSignup(storage: StorageAccess = tabStorage) {
 }
 
 // ── Consent ──
-
-/** One required term on the consent screen: the legal modal document it opens and the server version id it sends. */
-export type ConsentTerm = { document: LegalDocumentId; termVersionId: number; name: string }
-export type ConsentChecks = Record<LegalDocumentId, boolean>
-
-export const NO_CONSENT: ConsentChecks = { terms: false, privacy: false }
-
-/** The two required documents in screen order (이용약관, then 개인정보 처리방침), from `GET /terms`. */
-export function consentTerms(terms: readonly TermVersion[]): ConsentTerm[] {
-  const pick = (document: LegalDocumentId, code: string, fallback: string): ConsentTerm[] => {
-    const term = terms.find(value => value.required && value.code === code)
-    const id = term?.termVersionId
-    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) return []
-    return [{ document, termVersionId: id, name: term?.name?.trim() || fallback }]
-  }
-  return [...pick('terms', 'SERVICE', '이용약관'), ...pick('privacy', 'PRIVACY', '개인정보 처리방침')]
-}
-
-/** 「전체 동의」: on only when every required term is checked; `mixed` when some are. */
-export function allConsentState(checks: ConsentChecks, terms: readonly ConsentTerm[]): boolean | 'mixed' {
-  const count = terms.filter(term => checks[term.document]).length
-  if (terms.length > 0 && count === terms.length) return true
-  return count === 0 ? false : 'mixed'
-}
-
-/** 「전체 동의」 toggled: turns every required term on, or (when all were on) off. */
-export function toggleAllConsent(checks: ConsentChecks, terms: readonly ConsentTerm[]): ConsentChecks {
-  const next = allConsentState(checks, terms) !== true
-  return { ...checks, ...Object.fromEntries(terms.map(term => [term.document, next])) }
-}
-
-/** 「동의하고 시작하기」 is enabled only with readable terms, both required terms checked, and nothing in flight. */
-export function canSubmitConsent(input: { checks: ConsentChecks; terms: readonly ConsentTerm[]; termsReady: boolean; busy: boolean }): boolean {
-  return input.termsReady && !input.busy && input.terms.length === 2 && input.terms.every(term => input.checks[term.document])
-}
-
-/** The version ids the person actually checked, in screen order. */
-export function agreedTermVersionIds(checks: ConsentChecks, terms: readonly ConsentTerm[]): number[] {
-  return terms.filter(term => checks[term.document]).map(term => term.termVersionId)
-}
+// The consent model is shared with the email sign-up (consent-terms.ts).
+export {
+  agreedTermVersionIds, allConsentState, canSubmitConsent, consentFieldName, consentTerms, NO_CONSENT, requiredConsentGiven, toggleAllConsent,
+  type ConsentChecks, type ConsentTerm,
+} from './consent-terms.ts'

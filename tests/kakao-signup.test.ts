@@ -8,9 +8,10 @@ import {
 } from '../src/features/auth/kakao-signup-contract.ts'
 import {
   agreedTermVersionIds, allConsentState, canSubmitConsent, clearKakaoSignup, consentTerms, isLoginLayoutPath,
-  KAKAO_TERMS_PATH, NO_CONSENT, readKakaoSignup, saveKakaoSignup, toggleAllConsent,
+  KAKAO_TERMS_PATH, NO_CONSENT, readKakaoSignup, saveKakaoSignup, toggleAllConsent, consentFieldName,
 } from '../src/features/auth/kakao-signup.ts'
 import { LocalBetaStore } from '../src/features/local-demo/store.ts'
+import { consentLabel, consentRequiredMessage } from '../src/features/auth/consent-terms.ts'
 import type { TermVersion } from '../src/shared/api/types.ts'
 
 const NOW = 1_800_000_000_000
@@ -58,6 +59,7 @@ test('each sign-up failure has its own branch; anything unknown keeps the ticket
   assert.equal(kakaoSignupFailure(new ApiError('x', 401, 'SIGNUP_TOKEN_EXPIRED')), 'expired')
   assert.equal(kakaoSignupFailure(new ApiError('x', 401, 'SIGNUP_TOKEN_INVALID')), 'invalid')
   assert.equal(kakaoSignupFailure(new ApiError('x', 400, 'TERMS_NOT_AGREED')), 'terms')
+  assert.equal(kakaoSignupFailure(new ApiError('x', 400, 'TERMS_REQUIRED')), 'terms')
   assert.equal(kakaoSignupFailure(new ApiError('x', 403, 'BETA_FULL')), 'beta-full')
   for (const error of [new ApiError('x', 500), new ApiError('x', 0), new Error('x'), undefined]) assert.equal(kakaoSignupFailure(error), 'failed')
 })
@@ -93,43 +95,74 @@ test('a missing, malformed or blocked ticket reads as none (the screen goes back
 // ── Consent ──
 
 const term = (code: string, termVersionId: number, name: string, required = true): TermVersion => ({ code, termVersionId, name, required, content: '본문' })
-const SERVER_TERMS = [term('PRIVACY', 12, '개인정보 처리방침'), term('MARKETING', 13, '마케팅', false), term('SERVICE', 11, '이용약관')]
+// Today's server (2026-11-29): three required terms and one optional, in its own order.
+const SERVER_TERMS = [
+  term('SERVICE', 5, '이용약관'), term('PRIVACY', 6, '개인정보 처리방침'), term('MARKETING', 8, '마케팅 정보 수신 동의', false),
+  term('PRIVACY_COLLECTION', 7, '개인정보 수집 및 이용 동의'),
+]
+const ALL = { SERVICE: true, PRIVACY: true, PRIVACY_COLLECTION: true, MARKETING: true }
+const REQUIRED = { SERVICE: true, PRIVACY: true, PRIVACY_COLLECTION: true }
 
-test('the two required terms come in screen order with their server version ids', () => {
+test('the consent list is GET /terms as is: required terms first (server order), then optional ones', () => {
   assert.deepEqual(consentTerms(SERVER_TERMS), [
-    { document: 'terms', termVersionId: 11, name: '이용약관' },
-    { document: 'privacy', termVersionId: 12, name: '개인정보 처리방침' },
+    { document: 'terms', code: 'SERVICE', termVersionId: 5, name: '이용약관', required: true },
+    { document: 'privacy', code: 'PRIVACY', termVersionId: 6, name: '개인정보 처리방침', required: true },
+    { document: 'term:PRIVACY_COLLECTION', code: 'PRIVACY_COLLECTION', termVersionId: 7, name: '개인정보 수집 및 이용 동의', required: true },
+    { document: 'term:MARKETING', code: 'MARKETING', termVersionId: 8, name: '마케팅 정보 수신 동의', required: false },
   ])
-  // A term without a usable version id is not offered (so the button cannot be enabled).
-  assert.deepEqual(consentTerms([term('SERVICE', 0, '이용약관'), term('PRIVACY', 12, '개인정보 처리방침')]).map(value => value.document), ['privacy'])
-  assert.deepEqual(consentTerms([term('SERVICE', 11, '이용약관', false)]), [])
+  // A term without a usable version id or code is not offered; a missing name takes a known one.
+  assert.deepEqual(consentTerms([term('SERVICE', 0, '이용약관'), term('PRIVACY', 12, '개인정보 처리방침')]).map(value => value.code), ['PRIVACY'])
+  assert.deepEqual(consentTerms([{ termVersionId: 7, code: 'PRIVACY_COLLECTION', required: true, content: '본문' }])[0]!.name, '개인정보 수집 및 이용 동의')
+  assert.deepEqual(consentTerms([{ termVersionId: 9, required: true, content: '본문' }]), [])
 })
 
-test('전체 동의 and the two terms stay in step', () => {
+test('the checkbox names keep 이용약관·개인정보 처리방침 and add one per new term', () => {
+  assert.deepEqual(consentTerms(SERVER_TERMS).map(value => consentFieldName(value.code)), ['agreeTerms', 'agreePrivacy', 'agree-PRIVACY_COLLECTION', 'agree-MARKETING'])
+})
+
+test('전체 동의 covers every listed term, the optional one too', () => {
   const list = consentTerms(SERVER_TERMS)
   assert.equal(allConsentState(NO_CONSENT, list), false)
   const all = toggleAllConsent(NO_CONSENT, list)
-  assert.deepEqual(all, { terms: true, privacy: true })
+  assert.deepEqual(all, ALL)
   assert.equal(allConsentState(all, list), true)
-  const one = { terms: true, privacy: false }
-  assert.equal(allConsentState(one, list), 'mixed')
+  assert.equal(allConsentState(REQUIRED, list), 'mixed')
   // From mixed, 전체 동의 turns everything on; from all on, everything off.
-  assert.deepEqual(toggleAllConsent(one, list), { terms: true, privacy: true })
-  assert.deepEqual(toggleAllConsent(all, list), { terms: false, privacy: false })
+  assert.deepEqual(toggleAllConsent(REQUIRED, list), ALL)
+  assert.deepEqual(toggleAllConsent(all, list), { SERVICE: false, PRIVACY: false, PRIVACY_COLLECTION: false, MARKETING: false })
   assert.equal(allConsentState(NO_CONSENT, []), false)
 })
 
-test('「동의하고 시작하기」 needs readable terms, both checks and nothing in flight', () => {
+test('「동의하고 시작하기」 needs readable terms, every required check (the optional one is not needed) and nothing in flight', () => {
   const terms = consentTerms(SERVER_TERMS)
-  const checks = { terms: true, privacy: true }
-  assert.equal(canSubmitConsent({ checks, terms, termsReady: true, busy: false }), true)
-  assert.equal(canSubmitConsent({ checks: { terms: true, privacy: false }, terms, termsReady: true, busy: false }), false)
+  assert.equal(canSubmitConsent({ checks: REQUIRED, terms, termsReady: true, busy: false }), true)
+  assert.equal(canSubmitConsent({ checks: ALL, terms, termsReady: true, busy: false }), true)
+  assert.equal(canSubmitConsent({ checks: { SERVICE: true, PRIVACY: true }, terms, termsReady: true, busy: false }), false)
   assert.equal(canSubmitConsent({ checks: NO_CONSENT, terms, termsReady: true, busy: false }), false)
-  assert.equal(canSubmitConsent({ checks, terms, termsReady: false, busy: false }), false)
-  assert.equal(canSubmitConsent({ checks, terms, termsReady: true, busy: true }), false)
-  assert.equal(canSubmitConsent({ checks, terms: terms.slice(0, 1), termsReady: true, busy: false }), false)
-  assert.deepEqual(agreedTermVersionIds(checks, terms), [11, 12])
-  assert.deepEqual(agreedTermVersionIds({ terms: false, privacy: true }, terms), [12])
+  assert.equal(canSubmitConsent({ checks: REQUIRED, terms, termsReady: false, busy: false }), false)
+  assert.equal(canSubmitConsent({ checks: REQUIRED, terms, termsReady: true, busy: true }), false)
+  assert.equal(canSubmitConsent({ checks: REQUIRED, terms: [], termsReady: true, busy: false }), false)
+  // One or two required terms (older servers) work the same way.
+  const two = consentTerms(SERVER_TERMS.slice(0, 2))
+  assert.equal(canSubmitConsent({ checks: { SERVICE: true, PRIVACY: true }, terms: two, termsReady: true, busy: false }), true)
+  const one = consentTerms(SERVER_TERMS.slice(0, 1))
+  assert.equal(canSubmitConsent({ checks: { SERVICE: true }, terms: one, termsReady: true, busy: false }), true)
+})
+
+test('agreedTermVersionIds carries every checked term: the three required ids, plus the optional one when checked', () => {
+  const terms = consentTerms(SERVER_TERMS)
+  assert.deepEqual(agreedTermVersionIds(REQUIRED, terms), [5, 6, 7])
+  assert.deepEqual(agreedTermVersionIds(ALL, terms), [5, 6, 7, 8])
+  assert.deepEqual(agreedTermVersionIds({ PRIVACY: true }, terms), [6])
+  // The Kakao step 2 body keeps them all.
+  assert.deepEqual(kakaoSignupRequest({ signupToken: 't', agreedTermVersionIds: agreedTermVersionIds(REQUIRED, terms), deviceHash: 'd' }).agreedTermVersionIds, [5, 6, 7])
+})
+
+test('consent text never says 「동의 동의」', () => {
+  assert.equal(consentLabel('이용약관'), '이용약관 동의')
+  assert.equal(consentLabel('개인정보 수집 및 이용 동의'), '개인정보 수집 및 이용 동의')
+  assert.equal(consentRequiredMessage('개인정보 처리방침'), '개인정보 처리방침에 동의해 주세요.')
+  assert.equal(consentRequiredMessage('개인정보 수집 및 이용 동의'), '개인정보 수집 및 이용에 동의해 주세요.')
 })
 
 test('the consent screen is drawn by the login layout', () => {
@@ -156,7 +189,7 @@ test('local mock: a first-time Kakao user gets a ticket, signs up once, and the 
       return { status: response.status, json: await response.json() }
     }
     const kakao = (code: string) => post('/auth/social/KAKAO', { code, redirectUri: 'http://local.test/oauth/kakao', deviceHash: 'device' })
-    const signup = (signupToken: string, agreedTermVersionIds = [990501, 990502]) => post('/auth/social/KAKAO/signup', { signupToken, agreedTermVersionIds, deviceHash: 'device' })
+    const signup = (signupToken: string, agreedTermVersionIds = [990501, 990502, 990503]) => post('/auth/social/KAKAO/signup', { signupToken, agreedTermVersionIds, deviceHash: 'device' })
 
     // An existing Kakao user signs in as before.
     const existing = await kakao('review-code')
@@ -170,7 +203,10 @@ test('local mock: a first-time Kakao user gets a ticket, signs up once, and the 
     const ticket = readKakaoSignupRequired({ code: first.json.code, detail: first.json.detail }, Date.now())
     assert.ok(ticket)
     assert.equal(store.data.authenticated, false)
-    assert.equal((await signup(ticket.signupToken, [990501])).json.code, 'TERMS_NOT_AGREED')
+    // Every required term (SERVICE, PRIVACY, PRIVACY_COLLECTION) must be agreed: two of three is 400 TERMS_REQUIRED.
+    assert.equal((await signup(ticket.signupToken, [990501])).json.code, 'TERMS_REQUIRED')
+    assert.equal((await signup(ticket.signupToken, [990501, 990502])).json.code, 'TERMS_REQUIRED')
+    assert.equal((await signup(ticket.signupToken, [990501, 990502, 990504])).json.code, 'TERMS_REQUIRED')
     const done = await signup(ticket.signupToken)
     assert.equal(done.status, 200)
     assert.equal(done.json.data.isNewUser, true)
@@ -191,6 +227,15 @@ test('local mock: a first-time Kakao user gets a ticket, signs up once, and the 
     qa.set('capsule-local-beta-full', '1')
     assert.equal((await kakao('new-full')).json.code, 'BETA_FULL')
     assert.equal((await signup(fresh)).json.code, 'BETA_FULL')
+    qa.clear()
+
+    // The local GET /terms lists three required terms and one optional, and the email sign-up (4) needs the three ids.
+    const listed = await (await fetch('http://local.test/api/backend/terms')).json()
+    assert.deepEqual(listed.data.terms.map((value: TermVersion) => [value.code, value.required]), [['SERVICE', true], ['PRIVACY', true], ['PRIVACY_COLLECTION', true], ['MARKETING', false]])
+    const email = (agreedTermVersionIds: number[]) => post('/auth/email/signup', { verificationToken: 'v', password: 'not-a-real-password', nickname: '가입', birthDate: '2000-01-01', agreedTermVersionIds, deviceHash: 'device' })
+    assert.equal((await email([990501, 990502])).json.code, 'TERMS_REQUIRED')
+    assert.equal((await email([990501, 990502, 990503])).status, 201)
+    assert.equal((await email([990501, 990502, 990503, 990504])).status, 201)
   } finally {
     if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous)
     else delete (globalThis as { sessionStorage?: unknown }).sessionStorage

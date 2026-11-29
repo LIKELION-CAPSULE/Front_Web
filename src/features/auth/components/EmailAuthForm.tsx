@@ -16,6 +16,7 @@ import {
   subscribeStoredReferralCode,
 } from '../referral-code'
 import { legalTermsReady } from '../legal-terms-ready'
+import { agreedTermVersionIds, consentFieldName, consentTerms } from '../consent-terms'
 import { NICKNAME_MAX_INPUT_UNITS } from '@/shared/api/constraints'
 
 export type EmailAuthMode = 'login' | 'signup'
@@ -33,6 +34,8 @@ export function EmailAuthForm({
     nickname: string
     birthDate: string
     referralCode?: string
+    /** Every checked term's version id (required and optional), `GET /terms` order: the sign-up's agreedTermVersionIds. */
+    agreedTermVersionIds: number[]
   }) => Promise<void>
   onOpenDocument: (document: LegalDocumentId) => void
   onReferralValid?: () => void
@@ -40,6 +43,7 @@ export function EmailAuthForm({
   const signup = mode === 'signup'
   const { terms, validateReferralCode } = useBackend()
   const termsReady = legalTermsReady(terms)
+  const consentList = consentTerms(terms)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const id = useId()
@@ -164,8 +168,12 @@ export function EmailAuthForm({
             confirmPassword: String(data.get('confirmPassword') ?? ''),
             nickname: String(data.get('nickname') ?? ''),
             birthDate: String(data.get('birthDate') ?? ''),
-            agreeTerms: data.has('agreeTerms'),
-            agreePrivacy: data.has('agreePrivacy'),
+            consents: consentList.map(term => ({
+              field: consentFieldName(term.code) as AuthField,
+              name: term.name,
+              required: term.required,
+              checked: data.has(consentFieldName(term.code)),
+            })),
           },
           signup,
           email.validity.valid,
@@ -198,6 +206,10 @@ export function EmailAuthForm({
             nickname: String(data.get('nickname') ?? '').trim(),
             birthDate: String(data.get('birthDate') ?? ''),
             ...(normalizedRef ? { referralCode: normalizedRef } : {}),
+            agreedTermVersionIds: agreedTermVersionIds(
+              Object.fromEntries(consentList.map(term => [term.code, data.has(consentFieldName(term.code))])),
+              consentList,
+            ),
           })
         } catch (reason) {
           setError(reason instanceof Error ? reason.message : '요청을 처리하지 못했어요.')
@@ -299,7 +311,7 @@ export function EmailAuthForm({
           }}
         />
       )}
-      {signup && <TermsConsent onOpenDocument={onOpenDocument} errors={errors} onChange={clearError} />}
+      {signup && <TermsConsent terms={consentList} onOpenDocument={onOpenDocument} errors={errors} onChange={clearError} />}
       {signup && !termsReady && (
         <FeedbackMessage tone="error">
           약관을 불러오지 못했어요. 페이지를 새로고침해 다시 시도해 주세요.
