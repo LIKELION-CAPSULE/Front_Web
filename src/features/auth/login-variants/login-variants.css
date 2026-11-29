@@ -251,7 +251,7 @@
 
 /* ---------- Half screen (container width) ---------- */
 @container login-variant (max-width: 959px) {
-  /* The stage on top is kept short enough that the form's main action (카카오로 시작 · 동의하고 시작하기) shows in the
+  /* The stage on top is kept short enough that the form's main action (카카오 로그인 · 동의하고 시작하기) shows in the
    * first screen at 900×800, 768 and 390 wide (UX review 1-2); the mate still reads at this size. The dialogue box
    * reserve includes the C1 frame and its raised name tag. (Descendants, since a container query cannot style the container itself.) */
   .login-variant-root > * {

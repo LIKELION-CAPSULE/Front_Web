@@ -59,7 +59,7 @@ export function LocalControls({ store, stages }: { store: LocalBetaStore; stages
     return () => clearInterval(timer)
   }, [store])
   useEffect(() => {
-    // 「카카오로 시작」 without leaving for Kakao: the callback runs as after a real authorize, with a first-time user's code,
+    // 「카카오 로그인」 without leaving for Kakao: the callback runs as after a real authorize, with a first-time user's code,
     // so the mock answers KAKAO_SIGNUP_REQUIRED and the consent screen (/login/kakao-terms) follows.
     const kakao = () => {
       const state = crypto.randomUUID()
