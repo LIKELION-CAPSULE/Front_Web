@@ -1,6 +1,6 @@
 import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useParams, useSearchParams } from 'react-router'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { useBackend } from '@/features/backend/backend-context'
 import { useDemo } from '@/features/demo/demo-context'
 import { ageRatingLabel, availableMates, withComingSoon } from '@/features/mates/catalog'
@@ -8,9 +8,9 @@ import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton
 import { AgeRatingMark, VoiceWaveIcon } from '@/features/mates/components/MateDetailMarks'
 import { MateAlertButton } from '@/features/mates/components/MateAlertButton'
 import { matePortrait } from '@/features/mates/artwork'
+import { AppNavigation } from '@/app/components/AppNavigation'
 import { HeaderAccount } from '@/app/components/HeaderAccount'
 import { SiteHeader } from '@/app/components/SiteHeader'
-import { Icon } from '@/shared/ui/Icon'
 import { Button, ButtonLink } from '@/shared/ui/Button'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { MatePreview } from '@/features/mates/components/MatePreview'
@@ -28,13 +28,8 @@ import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
 import '@/features/mates/mate-detail.css'
 
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (callback: () => void) => { finished: Promise<void> }
-}
-
 export default function MateDetailPage() {
   const { mateId } = useParams()
-  const navigate = useNavigate()
   const { home, mateDetails, loadMateDetail, mateContentVersion } = useBackend()
   const { state } = useDemo()
   const [searchParams] = useSearchParams()
@@ -96,42 +91,11 @@ export default function MateDetailPage() {
       ? mateWorldsForStage(stage, { met, content: episodes ?? worldSamples ?? worldContentFromServer(mine?.unlocks) })
       : null
 
-  function handleBackToHome(event: MouseEvent<HTMLAnchorElement>) {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return
-    }
-    const reduced =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const doc = document as ViewTransitionDocument
-    if (reduced || typeof doc.startViewTransition !== 'function') return
-    event.preventDefault()
-    doc.startViewTransition(() => {
-      navigate('/')
-    })
-  }
-
   return (
     <>
       <SiteHeader
         sticky
-        navigation={
-          <nav aria-label="현재 위치" className="detail-breadcrumb">
-            <Link to="/" onClick={handleBackToHome}>
-              홈
-            </Link>
-            <Icon name="chevron" size={14} />
-            <span aria-current="page">{mate.name}</span>
-          </nav>
-        }
+        navigation={<AppNavigation />}
         account={
           state.profile.loggedIn ? (
             <HeaderAccount />
