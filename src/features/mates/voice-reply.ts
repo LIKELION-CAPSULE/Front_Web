@@ -38,6 +38,16 @@ export function voiceStopsForListening(status: string) {
   return status === 'listening' || status === 'finishing'
 }
 
+/**
+ * A voice reply that never came: the turn asked for voice (`tts: true`), `done.voice` said it was voiced (and charged),
+ * yet the stream is over (`audio_end`, or closed without it: `end` null) with no piece at all — the server's speech
+ * failed (seen 2026-11-29: `audio_end` `{ chunks: 0, complete: false }`). A voice cut partway (some pieces) plays what
+ * came and is not this. `end` undefined: the voice is not over yet.
+ */
+export function voiceMissing(input: { requestedVoice: boolean; doneVoice: boolean | undefined; end: MessageStreamAudioEnd | null | undefined; pieces: number }) {
+  return input.requestedVoice && input.doneVoice === true && input.end !== undefined && input.pieces === 0
+}
+
 /** `data` (base64) → bytes; null for anything that is not base64. */
 export function decodeVoiceData(data: unknown): Uint8Array | null {
   if (typeof data !== 'string' || !data) return null

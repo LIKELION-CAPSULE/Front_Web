@@ -11,9 +11,7 @@ export function CreditsSkeletonBody() {
     <>
       <div className="credits-top" aria-hidden="true">
         <div className="credits-intro">
-          <SkeletonLine className="h-10 w-36" />
-          <SkeletonLine className="mt-3 h-5 w-full max-w-[220px]" />
-          <SkeletonLine className="mt-2 h-5 w-28" />
+          <SkeletonLine className="h-11 w-44" />
         </div>
         <SkeletonLine className="credits-skeleton-balance" />
       </div>

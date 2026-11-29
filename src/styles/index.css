@@ -40,6 +40,10 @@
 /* Legacy zoom rects cannot share screen coordinates: disable enlargement and viewport compensation together. */
 :root[data-zoom-legacy] { --app-zoom: 1; }
 html { zoom: var(--app-zoom); }
+/* The zoom is never animated: the reduced-motion rule below gives every property of every element a 0.01ms transition
+   (transition-property is `all` by default), which made <html> ease into its zoom and the guard (app-zoom.ts) read the
+   old size. No transition is set on <html> itself. */
+html { transition-property: none; }
 
 @layer base {
   html {

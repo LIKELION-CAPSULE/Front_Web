@@ -149,10 +149,10 @@ export const TOUR_STEPS: readonly TourStep[] = [
     marks: [
       // The recent list sits at the bottom of the side column, controls all round: the arrow takes its left edge.
       { targets: ['[data-tour="my-mates-recent"]'], at: { x: 0.03, y: 0.5 }, action: 'hover' },
-      // The separate world card: point at 「다음 세계관」 while lighting the whole card.
-      { targets: ['[data-tour="my-mates-world"] .world-card-arrow:not(.world-card-arrow--prev)', '[data-tour="my-mates-world"]'], lit: '[data-tour="my-mates-world"]', at: CORNER, action: 'hover', feature: 'world' },
+      // The 친밀도 로드맵's row of stages: point at the next locked stage's card while lighting the whole row.
+      { targets: ['[data-tour="my-mates-world"] > li[data-state="locked"] .affinity-roadmap-node', '[data-tour="my-mates-world"]'], lit: '[data-tour="my-mates-world"]', at: CORNER, action: 'hover', feature: 'world' },
     ],
-    say: '최근 캡슐에서 연결별 기록 카드를 열고, 더 보려면 목록 보기를 눌러. 친밀도가 오르면 새 세계관이 열리니까 화살표로 넘겨 봐.',
+    say: '최근 캡슐에서 연결별 기록 카드를 열고, 더 보려면 목록 보기를 눌러. 친밀도가 오르면 단계마다 새 세계관이 열리니까 옆으로 넘겨 봐.',
     sayWithout: '최근 캡슐에서 연결별 기록 카드를 열어 봐. 더 보려면 목록 보기를 누르면 돼.',
   },
   // 내 기록

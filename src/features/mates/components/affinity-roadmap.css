@@ -1,0 +1,195 @@
+/*
+ * 친밀도 로드맵 (AffinityRoadmap.tsx). Base rules (docs/DESIGN_SYSTEM.md): no outlines on cards, no gold; violet marks
+ * the progress (the road so far and the current stage), reached stages keep a soft violet, locked ones stay neutral.
+ * The surface comes from the caller (내 메이트: the column's glass block).
+ */
+.affinity-roadmap { position: relative; }
+/* A stage's detail open: the card (and its detail) over the blocks below it. */
+.affinity-roadmap[data-open] { z-index: 6; }
+.affinity-roadmap-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.affinity-roadmap-head > .mate-game-label { margin: 0; }
+
+/* The row: one card per stage, sideways (mate-world.css `.mate-world-strip-list`: scroll, fade, drag), about two at a
+   time. */
+.affinity-roadmap-list.mate-world-strip-list {
+  /* About one and a half cards in the column (about 1.2 on a phone). */
+  --strip-card: 224px;
+  --strip-fade: 40px;
+  position: relative;
+  gap: 0;
+  margin-top: 10px;
+  padding: 2px 0 8px;
+}
+.affinity-roadmap-list > li { display: flex; flex-direction: column; gap: 8px; padding-right: 12px; }
+.affinity-roadmap-list > li:last-child { padding-right: 2px; }
+
+/* The road over the cards: each card's mark, and the stretch from it to the next card's (violet as far as the user has
+   come; into the current stage by its progress). */
+.affinity-roadmap-rail { position: relative; display: flex; height: 24px; align-items: center; }
+.affinity-roadmap-seg {
+  position: absolute;
+  top: 11px;
+  right: -12px;
+  left: 28px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+}
+.affinity-roadmap-seg-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--fill, 0) * 100%);
+  border-radius: inherit;
+  background: var(--color-primary);
+  transition: width 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The stage's mark: ✓ reached, its number now (violet, a soft ring), 🔒 still locked. */
+.affinity-roadmap-dot {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-panel) 92%, transparent);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  color: var(--color-subtle);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+[data-state='done'] > .affinity-roadmap-rail .affinity-roadmap-dot {
+  background: color-mix(in srgb, var(--color-primary) 34%, var(--color-panel));
+  box-shadow: none;
+  color: var(--color-ink);
+}
+[data-state='current'] > .affinity-roadmap-rail .affinity-roadmap-dot {
+  background: var(--color-primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-primary) 28%, transparent);
+  color: var(--color-on-solid);
+}
+
+/* The card: the world large, then the stage, the world's name and what opens it. */
+.affinity-roadmap-node {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.affinity-roadmap-node:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.affinity-roadmap-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 8;
+  overflow: hidden;
+  border-radius: 10px;
+  background:
+    radial-gradient(80% 90% at 30% 20%, hsl(var(--world-hue, 260) 45% 34% / 0.55), transparent 70%),
+    linear-gradient(160deg, hsl(var(--world-hue, 260) 28% 20%), hsl(var(--world-hue, 260) 24% 12%));
+  transition: box-shadow 160ms ease;
+}
+.affinity-roadmap-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter 700ms ease, transform 700ms ease; }
+[data-world-locked] .affinity-roadmap-thumb img { filter: blur(3px) saturate(0.4) brightness(0.55); transform: scale(1.08); }
+.affinity-roadmap-lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(10 9 18 / 0.3);
+  color: rgb(255 255 255 / 0.82);
+}
+[data-state='current'] .affinity-roadmap-thumb { box-shadow: 0 0 0 2px var(--color-primary); }
+.affinity-roadmap-node:hover .affinity-roadmap-thumb,
+.affinity-roadmap-node[aria-expanded='true'] .affinity-roadmap-thumb { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-ink) 40%, transparent); }
+[data-state='current'] > .affinity-roadmap-node:hover .affinity-roadmap-thumb,
+[data-state='current'] > .affinity-roadmap-node[aria-expanded='true'] .affinity-roadmap-thumb { box-shadow: 0 0 0 2px var(--color-primary); }
+.affinity-roadmap-card-text { display: grid; gap: 1px; min-width: 0; }
+.affinity-roadmap-card-name { color: var(--color-ink); font-size: 14px; line-height: 20px; font-weight: 700; }
+[data-state='locked'] .affinity-roadmap-card-name { color: var(--color-muted); }
+.affinity-roadmap-card-ep,
+.affinity-roadmap-card-line { overflow: hidden; font-size: 12.5px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.affinity-roadmap-card-ep { color: var(--color-muted); }
+.affinity-roadmap-card-line { color: var(--color-subtle); }
+[data-state='current'] .affinity-roadmap-card-line { color: var(--color-text-accent); font-weight: 600; }
+
+.affinity-roadmap-up { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0; color: var(--color-text-accent); font-size: 12.5px; line-height: 18px; font-weight: 700; }
+
+/* A stage's detail: over the blocks below, as wide as the card. */
+.affinity-roadmap-detail {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-radius: 14px;
+}
+.affinity-roadmap-detail[data-place='above'] { top: auto; bottom: calc(100% + 6px); }
+.affinity-roadmap-detail-title { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-ink); font-size: 14px; line-height: 20px; font-weight: 700; }
+.affinity-roadmap-detail-mark { display: grid; width: 20px; height: 20px; place-items: center; border-radius: 999px; background: rgb(255 255 255 / 0.08); color: var(--color-subtle); font-size: 11px; }
+.affinity-roadmap-detail[data-state='done'] .affinity-roadmap-detail-mark { background: color-mix(in srgb, var(--color-primary) 34%, var(--color-panel)); color: var(--color-ink); }
+.affinity-roadmap-detail[data-state='current'] .affinity-roadmap-detail-mark { background: var(--color-primary); color: var(--color-on-solid); }
+.affinity-roadmap-detail-condition { margin: 0; color: var(--color-muted); font-size: 13px; line-height: 18px; }
+.affinity-roadmap-detail[data-state='current'] .affinity-roadmap-detail-condition { color: var(--color-text-accent); font-weight: 600; }
+.affinity-roadmap-detail-world { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.affinity-roadmap-detail-thumb { position: relative; flex: none; width: 72px; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 8px; background: rgb(255 255 255 / 0.06); }
+.affinity-roadmap-detail-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.affinity-roadmap-detail-thumb[data-locked] img { filter: blur(3px) saturate(0.4) brightness(0.55); transform: scale(1.08); }
+.affinity-roadmap-detail-text { display: grid; gap: 2px; min-width: 0; }
+.affinity-roadmap-detail-ep { overflow: hidden; color: var(--color-ink); font-size: 13.5px; line-height: 19px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.affinity-roadmap-detail-line { display: -webkit-box; margin: 0; overflow: hidden; color: var(--color-muted); font-size: 12.5px; line-height: 17px; word-break: keep-all; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.affinity-roadmap-detail-open { justify-self: start; }
+
+/* The stage-up of this visit: the new marks pop in steps, their worlds come out of the blur (the road's width eases). */
+@media (prefers-reduced-motion: no-preference) {
+  .affinity-roadmap[data-celebrate] [data-new] .affinity-roadmap-dot { animation: affinity-roadmap-pop 720ms cubic-bezier(0.3, 1.6, 0.5, 1) 520ms both; }
+  .affinity-roadmap[data-celebrate] [data-new] .affinity-roadmap-thumb img { animation: affinity-roadmap-reveal 1100ms ease 400ms both; }
+  .affinity-roadmap[data-celebrate] .affinity-roadmap-up { animation: affinity-roadmap-note 420ms ease 900ms both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .affinity-roadmap-seg-fill,
+  .affinity-roadmap-thumb img { transition: none; }
+}
+@keyframes affinity-roadmap-pop {
+  0% { transform: scale(0.4); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 60%, transparent); }
+  60% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+@keyframes affinity-roadmap-reveal {
+  from { filter: blur(3px) saturate(0.4) brightness(0.55); transform: scale(1.08); }
+  to { filter: none; transform: none; }
+}
+@keyframes affinity-roadmap-note {
+  from { opacity: 0; translate: 0 4px; }
+}
+
+/* Short windows (1280×720 and the like): smaller pictures, so 최근 캡슐 keeps a row (the column never scrolls). */
+@media (min-width: 960px) and (max-height: 800px) {
+  .affinity-roadmap-list.mate-world-strip-list { margin-top: 6px; padding-bottom: 6px; }
+  .affinity-roadmap-list > li { gap: 6px; }
+  .affinity-roadmap-node { gap: 6px; }
+  .affinity-roadmap-thumb { aspect-ratio: 16 / 7; }
+}
+@media (min-width: 960px) and (max-height: 760px) {
+  .affinity-roadmap-list.mate-world-strip-list { margin-top: 4px; padding-bottom: 4px; }
+  .affinity-roadmap-list > li,
+  .affinity-roadmap-node { gap: 4px; }
+  .affinity-roadmap-thumb { aspect-ratio: 16 / 3.5; }
+  .affinity-roadmap-card-ep { display: none; }
+}
+@media (max-width: 820px) {
+  .affinity-roadmap-list.mate-world-strip-list { --strip-card: 232px; }
+}

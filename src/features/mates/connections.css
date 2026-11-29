@@ -419,6 +419,11 @@
   z-index: 15;
   width: clamp(160px, 21%, 220px);
   height: var(--connection-self-h);
+  /* The shared window surface (`.app-surface .desktop-window`, border 0) left this tile edgeless against the room and
+     the mate; a light 1px border, a dark hairline just outside it (shows on bright rooms) and a soft shadow set it
+     apart. Neutral only: the camera state stays in the title bar (green dot), never on the edge. */
+  border: 1px solid color-mix(in srgb, var(--color-ink) 28%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-canvas) 60%, transparent), 0 8px 24px color-mix(in srgb, var(--color-canvas) 45%, transparent);
 }
 
 .connection-avatar {

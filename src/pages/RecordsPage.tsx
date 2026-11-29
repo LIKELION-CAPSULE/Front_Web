@@ -6,7 +6,8 @@ import { useBackend } from '@/features/backend/backend-context'
 import type { StudyRecord } from '@/features/demo/types'
 import { availableMates, launchMateId } from '@/features/mates/catalog'
 import { useMyMates } from '@/features/mates/use-my-mates'
-import { useRecordsData } from '@/features/records/use-records-data'
+import { usePrefetchRecords, useRecordsData } from '@/features/records/use-records-data'
+import { RecordsPeriodTabs } from '@/features/records/RecordsPeriodTabs'
 import { isDayRecord, recordsSummary, type RecordsMate } from '@/features/records/records-source'
 import { mateAvatar } from '@/features/mates/artwork'
 import { MateCommentBubble } from '@/features/records/MateCommentBubble'
@@ -162,6 +163,16 @@ export default function RecordsPage() {
     status === 'loading' || (myMates.status === 'loading' && !myMates.data) || (data.status === 'loading' && !data.data) ||
     isReviewRecordsLoading()
   const failed = myMates.status === 'error' && !myMates.data ? myMates : data.status === 'error' && !data.data ? data : null
+  // Once this view shows, the ones most likely next are read ahead while idle (use-records-data.ts): the period before,
+  // and the other periods around the same days (as `switchPeriod` would open them).
+  const prefetchRanges = useMemo(() => {
+    const anchor = range.today >= range.startDay && range.today <= range.endDay ? range.today : range.startDay
+    const others = recordPeriods
+      .filter((item) => item.id !== period)
+      .map((item) => getRecordRange(item.id, now - DAY_START_MS, Math.min(0, offsetContaining(item.id, anchor, range.today))))
+    return canShiftPrev ? [prevRange, ...others] : others
+  }, [canShiftPrev, now, period, prevRange, range])
+  usePrefetchRecords(prefetchRanges, connectedMates, activeMate, data.status === 'ready' && data.current)
   // The data on screen is another range or filter's (the next one is loading, or failed): its screen stays, dimmed and
   // inert, without its sums, under 「불러오는 중」 or 「불러오지 못했어요 · 다시 시도」 (use-records-data.ts `current`).
   const stale = Boolean(data.data) && !data.current
@@ -383,21 +394,8 @@ export default function RecordsPage() {
   return (
     <RecordsWindowFrame>
       <div className="records-toolbar">
-        {/* One board, three views of it: a group of toggle buttons (as the shared Tabs), not ARIA tabs without panels. */}
-        <div className="records-period-tabs" role="group" aria-label="기록 기간" data-tour="records-periods">
-          {recordPeriods.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="records-period-tab"
-              aria-pressed={period === item.id}
-              data-period-tab={item.id}
-              onClick={() => (item.id === period ? undefined : switchPeriod(item.id))}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        {/* One board, three views of it; the selection pill slides between them (RecordsPeriodTabs). */}
+        <RecordsPeriodTabs period={period} onSelect={switchPeriod} />
 
         <div className="records-date-nav">
           <button
@@ -459,25 +457,26 @@ export default function RecordsPage() {
         </nav>
       )}
 
-      {stale && (
-        <div
-          className="records-block records-stale-status"
-          role={staleFailed ? 'alert' : 'status'}
-          data-records-stale-status={staleFailed ? 'error' : 'loading'}
-        >
-          <p>{staleFailed ? '이 기록을 불러오지 못했어요.' : '기록을 불러오고 있어요.'}</p>
-          {staleFailed && (
-            <Button variant="secondary" size="sm" onClick={data.retry}>
-              다시 시도
-            </Button>
-          )}
+      {/* Another view loading: no line on screen (user request 2026-11-29) — the previous view stays, a little dimmed,
+          until the new one replaces it; screen readers hear it (status, and `aria-busy` on the dimmed blocks). */}
+      {stale && !staleFailed && (
+        <p className="sr-only" role="status" data-records-stale-status="loading">
+          기록을 불러오고 있어요.
+        </p>
+      )}
+      {staleFailed && (
+        <div className="records-block records-stale-status" role="alert" data-records-stale-status="error">
+          <p>이 기록을 불러오지 못했어요.</p>
+          <Button variant="secondary" size="sm" onClick={data.retry}>
+            다시 시도
+          </Button>
         </div>
       )}
 
       {summary.sessions === 0 ? (
         <>
           {mateCommentView}
-          <div className="records-block records-empty-box" data-records-stale={stale || undefined} inert={stale}>
+          <div className="records-block records-empty-box" data-records-stale={stale || undefined} aria-busy={(stale && !staleFailed) || undefined} inert={stale}>
             <p className="records-empty-title">이 기간에는 함께한 기록이 없어요.</p>
             <ButtonLink to="/">메이트 만나러 가기</ButtonLink>
           </div>
@@ -485,7 +484,7 @@ export default function RecordsPage() {
       ) : (
         <>
           {/* The comment and the numbers share one row so the board starts on the first screen (1280×720). */}
-          <div className="records-overview" data-has-comment={Boolean(mateCommentView) || undefined} data-records-stale={stale || undefined} inert={stale}>
+          <div className="records-overview" data-has-comment={Boolean(mateCommentView) || undefined} data-records-stale={stale || undefined} aria-busy={(stale && !staleFailed) || undefined} inert={stale}>
           {mateCommentView}
           <div className="records-summary-grid" data-tour="records-summary" data-cols={showMateCard ? '4' : '3'}>
             <section className="records-stat-card records-stat-card--primary">
@@ -519,6 +518,7 @@ export default function RecordsPage() {
             aria-labelledby="records-board-title"
             data-records-board
             data-records-stale={stale || undefined}
+            aria-busy={(stale && !staleFailed) || undefined}
             inert={stale}
           >
             <div className="records-card-head">

@@ -20,7 +20,6 @@ export function MyMatesSkeletonBody() {
       <div className="my-mates-info my-mates-skeleton-info">
         <SkeletonLine className="my-mates-skeleton-block my-mates-skeleton-total" />
         <SkeletonLine className="my-mates-skeleton-block my-mates-skeleton-affinity" />
-        <SkeletonLine className="my-mates-skeleton-block my-mates-skeleton-world" />
         {/* 최근 캡슐 takes what is left of the column, as the real card does (its rows share that room). */}
         <SkeletonLine className="my-mates-skeleton-block my-mates-skeleton-recent" />
         <div className="my-mates-skeleton-actions">
