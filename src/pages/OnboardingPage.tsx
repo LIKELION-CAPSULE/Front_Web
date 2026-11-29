@@ -526,7 +526,6 @@ export default function OnboardingPage() {
             <h1 ref={headingMounted} data-step="1" id={`${fieldId}-title`} tabIndex={-1} className="onboarding-title type-page-title">
               프로필 만들기
             </h1>
-            <p className="onboarding-lead">함께할 모습과 이름을 정해요.</p>
 
             <FormField label="닉네임" error={errors.nickname} errorId={`${fieldId}-nickname`}>
               <input
@@ -593,8 +592,8 @@ export default function OnboardingPage() {
             <div className="onboarding-benefit">
               <Icon name="gift" size={22} className="onboarding-benefit-icon" />
               <div>
-                <p className="onboarding-benefit-title">초대 코드를 넣으면 나와 친구 모두 크레딧 1,000</p>
-                <p className="onboarding-benefit-text">코드를 넣은 뒤 첫 연결을 마치면 둘 다 받아요.</p>
+                <p className="onboarding-benefit-title">나와 친구 모두 크레딧 1,000</p>
+                <p className="onboarding-benefit-text">첫 연결을 마치면 지급돼요.</p>
               </div>
             </div>
             <ReferralCodeField

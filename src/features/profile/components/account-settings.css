@@ -329,17 +329,11 @@
 .profile-editor-panel .form-input { min-height: 48px; padding: 11px 16px; }
 
 .profile-editor-title {
-  margin: 0;
+  margin: 0 0 20px;
   color: var(--color-ink);
   font-size: 26px;
   line-height: 34px;
   font-weight: 700;
-}
-.profile-editor-lead {
-  margin: 4px 0 20px;
-  color: var(--color-subtle);
-  font-size: 14px;
-  line-height: 22px;
 }
 
 .account-settings-dialog .profile-editor-panel .field-label {
@@ -394,8 +388,7 @@
 .profile-editor[data-rail='row'] .profile-editor-side { padding: 52px 28px 20px 0; }
 /* …and a tighter panel, so the save button stays in view without scrolling. */
 .profile-editor[data-rail='row'] .profile-editor-panel-scroll { padding: 20px 24px 22px; }
-.profile-editor[data-rail='row'] .profile-editor-title { font-size: 22px; line-height: 30px; }
-.profile-editor[data-rail='row'] .profile-editor-lead { margin-bottom: 12px; }
+.profile-editor[data-rail='row'] .profile-editor-title { margin-bottom: 12px; font-size: 22px; line-height: 30px; }
 .profile-editor[data-rail='row'] .profile-editor-panel .form-input { min-height: 44px; padding-block: 9px; }
 .profile-editor[data-rail='row'] .profile-editor-extra { margin-top: 10px; }
 .profile-editor[data-rail='row'] .profile-editor-save.ui-button { min-height: 46px; margin-top: 16px; }
@@ -497,6 +490,8 @@
   line-height: 18px;
   word-break: keep-all;
 }
+/* A second line in a hint (the voice switch's 「켜면 볼륨과 속도를 바꿀 수 있어요」 while it is off). */
+.settings-row-hint-line { display: block; margin-top: 2px; }
 .settings-row-control { display: flex; justify-content: flex-end; min-width: 0; }
 .settings-row-feedback { display: grid; gap: 8px; padding: 0 4px; }
 

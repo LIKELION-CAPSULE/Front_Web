@@ -275,9 +275,12 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
               <DetailThumb key={shown.world.id} world={shown.world} />
               <span className="affinity-roadmap-detail-text">
                 <span className="affinity-roadmap-detail-ep">{worldLabel(shown.world)}</span>
-                <span className="affinity-roadmap-detail-line">
-                  {shown.world.unlocked ? (shown.world.sampleLine ? `「${shown.world.sampleLine}」` : shown.world.summary ?? '') : '이 단계에서 열리는 세계관이에요'}
-                </span>
+                {/* A locked world: its label alone (the title and the condition above already say it opens here). */}
+                {shown.world.unlocked && (
+                  <span className="affinity-roadmap-detail-line">
+                    {shown.world.sampleLine ? `「${shown.world.sampleLine}」` : shown.world.summary ?? ''}
+                  </span>
+                )}
               </span>
             </div>
           ) : (

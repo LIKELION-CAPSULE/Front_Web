@@ -750,6 +750,8 @@ export default function ConnectionPage() {
     advanced: isAdvanced,
     balance: backend.wallet ? backend.wallet.attendance + backend.wallet.invitation : null,
   })
+  // The stage's short-credits warning, unless the chat's own card (CreditShortNotice) is up and already says it.
+  const stageCreditWarning = creditInsufficient && !(creditShort && chatOpen)
   const floatingErrors = [sync.error, devices.camera.error, pip.error].filter(Boolean)
   // Her reply came as text because the credits ran short for 메이트 음성: over the composer, or among the stage's
   // notices while the chat is closed (the voice is used most with the chat closed).
@@ -1070,7 +1072,7 @@ export default function ConnectionPage() {
             />
           </div>
 
-          {(creditInsufficient || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen)) && (
+          {(stageCreditWarning || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen)) && (
             <div className="connection-floating-notices" aria-live="polite">
               {!chatOpen && voiceFallbackNote}
               {/* 메이트 음성 is on but this browser could not prepare the audio: no voice is asked for (or paid). */}
@@ -1095,7 +1097,7 @@ export default function ConnectionPage() {
               )}
               {/* With the chat open, the log's stage-up line says it (the card would repeat it next to the panel). */}
               {showAffinity && <StageUpNotice stageUp={sync.stageUp} world={mateFeatures.world} mateId={mate.id} mateName={mate.name} inLog={chatOpen} />}
-              {creditInsufficient && (
+              {stageCreditWarning && (
                 <div className="connection-notice-card">
                   <FeedbackMessage tone="warning">크레딧이 부족해요. 기본 대화로 계속할 수 있어요.</FeedbackMessage>
                 </div>

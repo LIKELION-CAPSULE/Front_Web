@@ -32,7 +32,7 @@ export default function NotFoundPage() {
       <div className="not-found-page__copy">
         <p className="sr-only">404 오류</p>
         <h1 className="type-page-title text-ink">이 페이지를 찾을 수 없어요</h1>
-        <p className="type-body text-muted">주소가 바뀌었거나 사라진 페이지예요. 주소를 다시 확인하거나 홈에서 시작해 주세요.</p>
+        <p className="type-body text-muted">주소가 바뀌었거나 사라진 페이지예요.</p>
         <div className="not-found-page__actions" aria-busy={!known || undefined}>
           {known && (state.profile.loggedIn
             ? <ButtonLink to="/" replace>홈으로</ButtonLink>

@@ -127,7 +127,8 @@ export function roadmapCondition(item: RoadmapStage, roadmap: AffinityRoadmap, f
 
 /**
  * One short line under a stage's card: 「달성」 / now 「친한 친구까지 1시간 30분」 (the server's time) / the next one
- * 「1시간 30분 더 함께하면」 / later 「함께한 시간 약 15시간」 (the table's, so 「약」).
+ * 「친한 친구에서 열려요」 (the time left is on the current card beside it, user decision 2026-11-29) / later
+ * 「함께한 시간 약 15시간」 (the table's, so 「약」).
  */
 export function roadmapCardLine(item: RoadmapStage, roadmap: AffinityRoadmap, formatDuration: (seconds: number) => string): string {
   const left = roadmap.progress?.leftSeconds
@@ -138,7 +139,7 @@ export function roadmapCardLine(item: RoadmapStage, roadmap: AffinityRoadmap, fo
     const next = roadmap.stages.find((value) => value.stage === item.stage + 1)
     return hasLeft ? `${next ? `${next.name}까지` : '다음 단계까지'} ${formatDuration(left!)}` : item.stage === 1 ? '처음 만남' : '지금 단계'
   }
-  if (item.stage === roadmap.current + 1 && hasLeft) return `${formatDuration(left!)} 더 함께하면`
+  if (item.stage === roadmap.current + 1) return `${item.name}에서 열려요`
   return item.hours !== null ? `함께한 시간 약 ${item.hours}시간` : '친밀도가 오르면'
 }
 

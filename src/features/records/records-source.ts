@@ -174,12 +174,10 @@ export async function loadRecordsScope(
 }
 
 /** The summary row of the records page from 38's sums. */
-export function recordsSummary(totals: RecordsView, range: RecordRange, isCurrentPeriod: boolean, mates: number) {
-  const periodPrefix = isCurrentPeriod
-    ? range.period === 'week' ? '이번 주' : range.period === 'month' ? '이번 달' : '올해'
-    : range.dateLabel
+export function recordsSummary(totals: RecordsView, mates: number) {
   return {
-    primaryLabel: `${periodPrefix} 함께한 시간`,
+    // No period in front (user decision 2026-11-29): the toolbar right above shows the period and its dates.
+    primaryLabel: '함께한 시간',
     primarySeconds: totals.totalConnectedSeconds,
     cameraSeconds: totals.totalPresentSeconds,
     activeDays: totals.connectedDays,

@@ -41,10 +41,8 @@ export function SiteFooter() {
             ))}
           </nav>
         </div>
-        <div className="app-footer-end">
-          <span>오늘도, CAPSULE과 함께하세요 ♡</span>
-        </div>
-        {/* The AI disclosure (PM decision 2026-11-26): here once for the app screens, instead of a tag on every mate. */}
+        {/* The AI disclosure (PM decision 2026-11-26): here once for the app screens, instead of a tag on every mate.
+            It sits on the right of the footer row; on a narrow screen the row stacks and it falls under the links. */}
         <p className="app-footer-notice">{AI_NOTICE}</p>
       </footer>
       {/* Outside the footer so the dialog does not inherit its small, dimmed text. */}

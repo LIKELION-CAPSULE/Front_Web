@@ -3,16 +3,9 @@ import type { ReactNode } from 'react'
 /** Every piece of connection-record copy in one place. */
 export const CAPSULE_RECORD_COPY = {
   title: '오늘도 함께했어요',
-  subtitle: '오늘의 만남이 새로운 추억이 되었어요.',
   levelUpTitle: '우리, 조금 더 가까워졌어요!',
-  levelUpSubtitle: '함께한 시간이 쌓여, 새로운 단계에 도달했어요.',
   levelUpBadge: '친밀도 상승',
   levelUp: 'LEVEL UP!',
-  // 「23분 동안 같이 있었어요.」 — the amount in between. Not 「함께했어요」 again under the title, and no 「오늘」 (the
-  // record may be read on a later day).
-  summaryBefore: '',
-  summaryAfter: ' 동안 같이 있었어요.',
-  completed: '완료',
   together: '함께한 시간',
   togetherRing: '카메라로 함께한 비율',
   togetherOff: '이번엔 캠 없이 함께했어요',
@@ -99,16 +92,12 @@ export function recordModeLabel(mode: string | undefined) {
   return undefined
 }
 
-/** "2026. 11. 25" in Korea time. */
-export function recordCardDate(timestamp: number) {
-  return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' })
-    .format(timestamp)
-    .replace(/\.$/, '')
-}
-
-/** "11. 25. 00:47" in Korea time. */
-export function recordEndedLabel(timestamp: number) {
+/**
+ * "2026. 11. 25. 00:47" in Korea time: when the connection ended, on the card's brand line (user decision 2026-11-29:
+ * the date and the time once, instead of the date there and 「11. 25. 00:47 완료」 again under it).
+ */
+export function recordEndedStamp(timestamp: number) {
   return new Intl.DateTimeFormat('ko-KR', {
-    timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
   }).format(timestamp)
 }

@@ -105,8 +105,8 @@ export const WORLD_COPY = {
   stageUp: '새 세계관이 열렸어요',
   lockedOpen: '해금 조건 보기',
   lockedTitle: '아직 해금되지 않은 세계관이에요!',
-  lockedText: '메이트와 더 많은 시간을 보내고 친밀도를 높여 보세요. 새로운 장소와 모습을 만나 볼 수 있어요.',
-  lockedFirst: '메이트와 처음 연결하면 첫 세계관이 열려요. 새로운 장소와 모습을 만나 볼 수 있어요.',
+  lockedText: '친밀도가 오르면 새로운 장소와 모습이 열려요.',
+  lockedFirst: '처음 연결하면 첫 세계관이 열려요.',
 } as const
 
 /** 「EP.03」 */

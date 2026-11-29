@@ -12,7 +12,7 @@ import { isDayRecord, recordsSummary, type RecordsMate } from '@/features/record
 import { mateAvatar } from '@/features/mates/artwork'
 import { MateCommentBubble } from '@/features/records/MateCommentBubble'
 import { collectRecordsFacts, mateCommentFromFacts, voiceFor } from '@/features/records/mate-comment'
-import { CapsuleDayDetail, DayRemainderRow, RecordConnectionRow } from '@/features/records/RecordConnectionRow'
+import { CameraLabel, CapsuleDayDetail, DayRemainderRow, RecordConnectionRow } from '@/features/records/RecordConnectionRow'
 import { defaultCapsuleDay, selectCapsuleDay } from '@/features/records/capsule-calendar'
 import { connectionDayKey } from '@/features/records/connection-day'
 import { CapsuleBoard } from '@/features/records/capsule-board/CapsuleBoard'
@@ -214,7 +214,7 @@ export default function RecordsPage() {
   const keepsakes = NO_KEEPSAKES
 
   const isCurrentPeriod = offset === 0
-  const summary = data.data ? recordsSummary(data.data.totals, range, isCurrentPeriod, data.data.matesInRange) : null
+  const summary = data.data ? recordsSummary(data.data.totals, data.data.matesInRange) : null
   /** A number of the summary — only for the data of this range and filter. */
   const stat = (text: string) => (stale ? '—' : text)
 
@@ -492,7 +492,7 @@ export default function RecordsPage() {
               <p className="records-stat-value">{stat(duration(summary.primarySeconds))}</p>
               {!stale && summary.cameraSeconds > 0 && (
                 <p className="records-stat-sub">
-                  카메라로 함께한 시간 <span className="records-stat-sub-value">{duration(summary.cameraSeconds)}</span>
+                  <CameraLabel /><span className="records-stat-sub-value">{duration(summary.cameraSeconds)}</span>
                 </p>
               )}
             </section>
