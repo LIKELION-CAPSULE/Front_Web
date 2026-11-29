@@ -11,7 +11,7 @@ Writes, into the output folder (default src/assets/records/floaters next to this
   heart.webp / @256              glossy lavender glass heart with bright rims
   hearts.webp / @256             three small glass hearts in a bunch (level up)
   headset.webp / @256            over-ear glass headset, frosted ear cushions (the call)
-  laptop.webp / @256             small glass laptop, lid part way open, a soft violet screen (time at the laptop)
+  laptop.webp / @256             small glass laptop, three-quarter view, lid up, keys, a soft violet screen
   hourglass.webp / @256          glass hourglass between violet caps, glowing sand (the time together)
   moon.webp / @256               plump glass crescent with one small sparkle (a night together)
   sparkle.webp / @256            four-point sparkle, white to lavender light
@@ -494,7 +494,7 @@ def rounded_box(scene, name, size, radius, segments=5):
 def hourglass_radius(z, inner=False):
     """The hourglass glass: two round bulbs, a narrow neck at z = 0, ends at z = ±1 under the caps."""
     s = min(abs(z), 1.0)
-    r = 0.075 + 0.47 * math.sin(math.pi * 0.78 * s) ** 0.85
+    r = 0.08 + 0.58 * math.sin(math.pi * 0.78 * s) ** 0.85
     return max(0.035, r - 0.03) if inner else r
 
 
@@ -839,23 +839,72 @@ def build(scene, name):
             glow.parent = root
         root.rotation_euler = Euler((math.radians(14), math.radians(-6), math.radians(-32)))
     elif name == 'laptop':
-        # A small glass laptop, its lid opened part way; the screen gives a soft violet light that falls on the base.
+        # A small glass laptop seen three-quarters from the side and a little above: a body with real thickness,
+        # frosted keys and trackpad, a hinge bar, and the lid stood up past upright with a bezel round a soft violet
+        # screen.
         studio(scene, key=800)
         body = principled('laptop body', VIOLET_300, roughness=0.12, transmission=1.0, ior=1.45, coat=1.0,
                           coat_roughness=0.03)
         fresnel_glow(body, TINT_HALF, 0.7, power=2.6)
+        keys_mat, _ = capsule_materials(frost=0.5)
+        hinge_mat = principled('hinge', VIOLET_400, roughness=0.16, transmission=1.0, ior=1.45, coat=1.0,
+                               coat_roughness=0.03)
+        fresnel_glow(hinge_mat, TINT_HALF, 0.6)
+        bezel_mat = principled('bezel', VIOLET_950, roughness=0.08, coat=1.0, coat_roughness=0.02)
+        width, depth, thick = 1.7, 1.15, 0.11
         root = link(scene, 'Laptop', None)
-        base = rounded_box(scene, 'Base', (1.7, 1.15, 0.09), 0.04)
+        base = rounded_box(scene, 'Base', (width, depth, thick), 0.045)
         base.data.materials.append(body)
         base.parent = root
+        # Keys: a 12 x 4 grid and a space bar, then the trackpad, all frosted glass just proud of the deck.
+        bm = bmesh.new()
+        top = thick / 2
+        cols, rows, pitch_x, pitch_y = 12, 4, 0.112, 0.105
+        key_w, key_d, key_h = 0.09, 0.083, 0.024
+
+        def key(cx, cy, w, d):
+            made = bmesh.ops.create_cube(bm, size=1.0)
+            for v in made['verts']:
+                v.co = Vector((cx + v.co.x * w, cy + v.co.y * d, top + key_h / 2 + v.co.z * key_h))
+
+        x0 = -(cols - 1) * pitch_x / 2
+        for r in range(rows):
+            for c in range(cols):
+                key(x0 + c * pitch_x, 0.40 - r * pitch_y, key_w, key_d)
+        key(0, 0.40 - rows * pitch_y, pitch_x * 5 + key_w, key_d)
+        key(0, -0.36, 0.56, 0.26)   # trackpad
+        keys = link(scene, 'Keys', to_mesh(bm, 'keys'))
+        bevel = keys.modifiers.new('Round', 'BEVEL')
+        bevel.width = 0.008
+        bevel.segments = 2
+        keys.data.materials.append(keys_mat)
+        keys.parent = root
+        hinge_bar = link(scene, 'Hinge bar', disc_mesh('hinge bar', 0.05, width * 0.72))
+        hinge_bar.data.materials.append(hinge_mat)
+        hinge_bar.rotation_euler = (0, math.radians(90), 0)
+        hinge_bar.location = (0, depth / 2 - 0.01, top + 0.01)
+        hinge_bar.parent = root
         hinge = link(scene, 'Hinge', None)
-        hinge.location = (0, 0.55, 0.045)
+        hinge.location = (0, depth / 2 - 0.01, top + 0.01)
         hinge.parent = root
-        lid = rounded_box(scene, 'Lid', (1.7, 1.12, 0.06), 0.03)
+        lid = rounded_box(scene, 'Lid', (width, depth - 0.03, 0.06), 0.03)
         lid.data.materials.append(body)
-        lid.location = (0, -0.56, 0.03)
+        lid.location = (0, -(depth - 0.03) / 2, 0.035)
         lid.parent = hinge
-        screen_mat = principled('screen', VIOLET_950, roughness=0.3, emission=GLOW, strength=0.75)
+
+        def panel(name, w, d, z, mat):
+            bm = bmesh.new()
+            bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=0.5)
+            for v in bm.verts:
+                v.co = Vector((v.co.x * w, v.co.y * d, 0))
+            obj = link(scene, name, to_mesh(bm, name.lower()))
+            obj.data.materials.append(mat)
+            obj.location = (0, -(depth - 0.03) / 2, z)
+            obj.rotation_euler = (math.radians(180), 0, 0)
+            obj.parent = hinge
+            return obj
+
+        screen_mat = principled('screen', VIOLET_950, roughness=0.3, emission=GLOW, strength=0.9)
         nodes, links = screen_mat.node_tree.nodes, screen_mat.node_tree.links
         bsdf = next(n for n in nodes if n.type == 'BSDF_PRINCIPLED')
         coords = nodes.new('ShaderNodeTexCoord')
@@ -864,22 +913,16 @@ def build(scene, name):
         ramp = nodes.new('ShaderNodeValToRGB')
         ramp.color_ramp.elements[0].position = 0.0
         ramp.color_ramp.elements[0].color = (*TINT_HALF, 1)
-        ramp.color_ramp.elements[1].position = 0.8
-        ramp.color_ramp.elements[1].color = (*VIOLET_950, 1)
+        ramp.color_ramp.elements[1].position = 0.85
+        ramp.color_ramp.elements[1].color = (*VIOLET_400, 1)
         links.new(coords.outputs['Object'], length.inputs[0])
         links.new(length.outputs['Value'], ramp.inputs['Fac'])
         links.new(ramp.outputs['Color'], bsdf.inputs['Emission Color'])
-        bm = bmesh.new()
-        bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=0.5)
-        for v in bm.verts:
-            v.co = Vector((v.co.x * 1.46, v.co.y * 0.9, 0))
-        screen = link(scene, 'Screen', to_mesh(bm, 'screen'))
-        screen.data.materials.append(screen_mat)
-        screen.location = (0, -0.58, -0.002)
-        screen.rotation_euler = (math.radians(180), 0, 0)
-        screen.parent = hinge
-        hinge.rotation_euler = (math.radians(-52), 0, 0)
-        root.rotation_euler = Euler((math.radians(22), 0, math.radians(-28)))
+        panel('Bezel', width - 0.08, depth - 0.11, 0.0035, bezel_mat)
+        panel('Screen', width - 0.22, depth - 0.25, 0.0015, screen_mat)
+        hinge.rotation_euler = (math.radians(-106), 0, 0)
+        root.rotation_euler = Euler((math.radians(24), 0, math.radians(-38)))
+        root.location = (0, 0, -0.3)
     elif name == 'hourglass':
         # Clear glass bulbs between two violet glass caps; the sand is light itself.
         studio(scene)
@@ -896,25 +939,25 @@ def build(scene, name):
         body.data.materials.append(glass)
         parts = [body]
         for sign in (1, -1):
-            c = link(scene, f'Cap {sign}', disc_mesh(f'cap {sign}', 0.58, 0.18))
+            c = link(scene, f'Cap {sign}', disc_mesh(f'cap {sign}', 0.70, 0.20))
             c.data.materials.append(cap)
-            c.location = (0, 0, sign * 1.08)
+            c.location = (0, 0, sign * 1.09)
             parts.append(c)
         lower = link(scene, 'Sand low', sand_mesh('sand low', upper=False))
         lower.data.materials.append(sand)
         upper = link(scene, 'Sand high', sand_mesh('sand high', upper=True))
         upper.data.materials.append(sand)
-        stream = link(scene, 'Stream', disc_mesh('stream', 0.014, 0.44))
+        stream = link(scene, 'Stream', disc_mesh('stream', 0.016, 0.44))
         stream.data.materials.append(sand_hot)
         stream.location = (0, 0, -0.18)
         parts += [lower, upper, stream]
         for part in parts:
             part.parent = root
-        glow = glow_ball(scene, 'Sand glow', 0.5, GLOW, 3.0, 1.8)
+        glow = glow_ball(scene, 'Sand glow', 0.6, GLOW, 3.0, 1.8)
         glow.location = (0, 0, -0.62)
         glow.parent = root
         # A faint light in the upper bulb too, so its glass reads up to the cap instead of vanishing on the dark card.
-        upper_glow = glow_ball(scene, 'Upper glow', 0.42, GLOW, 1.6, 1.6)
+        upper_glow = glow_ball(scene, 'Upper glow', 0.5, GLOW, 1.6, 1.6)
         upper_glow.location = (0, 0, 0.62)
         upper_glow.parent = root
         root.scale = (1.18, 1.18, 1.18)
