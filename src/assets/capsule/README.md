@@ -1,6 +1,6 @@
 # 캡슐 정지 렌더
 
-서비스의 모든 3D 캡슐은 한 모델을 쓴다. 정본은 `src/shared/three/capsule-model.ts`로, 내 메이트 유리병의 lathe 기하(로고 v2 비율·이음매)와 두 톤 유리 셰이더·안쪽 빛·후광이다. 색은 `src/shared/three/capsule-shape.ts`의 `BRAND_CAPSULE_COLORS`(채린 유리병 색과 같음).
+서비스의 모든 3D 캡슐은 한 모델을 쓴다. 정본은 `src/shared/three/capsule-model.ts`로, 내 메이트 유리병의 lathe 기하(로고 v2 굵기 비율, 두 반쪽 1:1로 이음매가 정확히 가운데 — 2026-11-29 사용자 결정: 로고는 사선 원근이라 반쪽이 달라 보일 뿐)와 두 톤 유리 셰이더·안쪽 빛·후광이다. 색은 `src/shared/three/capsule-shape.ts`의 `BRAND_CAPSULE_COLORS`(채린 유리병 색과 같음).
 
 실시간 장면(내 메이트 유리병, 내 기록 보드, 내 기록 빈 상태, 친구 초대 돔)은 이 모듈을 직접 그리고, 그림만 필요한 화면은 아래 정지 렌더를 쓴다. 화면마다 조명(`glow`)·각도·채도(`sat`)·크기를 조금씩 맞췄다.
 
@@ -10,7 +10,8 @@
 | `capsule-empty.webp` (224×224) | 빈 칸: 어두운 유리 | 친구 초대 진행 줄, 아직 빈 칸 |
 | `capsule-upright.webp` (320×320) | 채움, 세워 둠 | 내 기록 빈 상태 장면의 WebGL 폴백 |
 | `capsule-open.webp` (500×500) | 열림: 반쪽이 떠 있음 | 메이트 상세 히어로, 메이트 옆 캡슐 |
-| `../attendance/path/reward-capsule.webp` (416×488) | 보상: 안에 별 | 홈 출석 길 7일차 보상 (출석 길 그림과 같은 틀 208×244의 2배) |
+| `../not-found/broken-capsule.webp`·`@2x` (1760×540·3520×1080) | 깨진 캡슐 | 404 장면의 정지 이미지. 랜딩의 `scripts/build-404-still.mjs`와 같은 방법(`NotFoundScene`의 `capture` 모드 캔버스를 880×400 창, 배율 1·2로 읽음)으로 만든다 |
+| `../attendance/path/reward-capsule.webp` (208×244) | 보상 | 홈 출석 길 보상. 지금은 출석 길 원본에서 분리한 그림이라 이 모델의 렌더가 아님(`../attendance/path/README.md`) |
 
 `capsule-render.html`이 원본이다. 렌더러 출력을 검은 배경과 흰 배경에 한 번씩 그려 비교해 투명도를 구하므로(빛은 가장 밝은 채널만큼, 연기 유리는 가린 만큼) 어두운 화면에서도 밝은 화면에서도 가장자리가 깨끗하다. 외부 이미지나 생성 서비스를 쓰지 않는다. 굴절·코스틱은 재현하지 않고 프레넬 테두리와 스튜디오 하이라이트로 근사한다.
 
