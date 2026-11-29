@@ -349,3 +349,38 @@
     transition: none;
   }
 }
+
+/* ---------- 「서비스 소개」 (2026-11-29) ---------- */
+/* Outside the panel, in the screen's bottom-right corner, lined up with the panel's right edge and below it: the panel
+   keeps 32px below itself, this link is 24px tall at 6px from the bottom, so they never touch. Quiet: caption type,
+   subtle colour, no outline; underline on hover. When the page stacks (< 960px) it sits at the end of the page, in the
+   panel wrap's bottom padding. */
+.login-variant-service-link {
+  position: absolute;
+  z-index: 3;
+  right: var(--login-panel-gutter);
+  bottom: 6px;
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  border-radius: 6px;
+  color: var(--color-subtle);
+  text-underline-offset: 4px;
+  transition: color 150ms ease;
+}
+.login-variant-service-link:hover {
+  color: var(--color-muted);
+  text-decoration: underline;
+}
+.login-variant-service-link:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+@container login-variant (max-width: 959px) {
+  .login-variant-service-link {
+    right: 20px;
+    bottom: 8px;
+  }
+}

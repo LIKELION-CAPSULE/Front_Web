@@ -1,12 +1,16 @@
-.review-launcher { position: fixed; right: 18px; bottom: 18px; z-index: 9999; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid #a489ff80; border-radius: 100px; background: #201932ed; color: #f4efff; box-shadow: 0 4px 24px #0004; font: 600 13px/1.4 sans-serif; text-decoration: none; }
+/* Bottom-left (2026-11-29): the bottom-right corner belongs to the login screen's 「서비스 소개」 link. */
+.review-launcher { position: fixed; left: 18px; bottom: 18px; z-index: 9999; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid #a489ff80; border-radius: 100px; background: #201932ed; color: #f4efff; box-shadow: 0 4px 24px #0004; font: 600 13px/1.4 sans-serif; text-decoration: none; }
 .review-launcher small { color: #bca6ff; font-size: 10px; }
 .review-launcher:hover { background: #36245b; }
 .review-launcher:focus-visible { outline: 3px solid #bca6ff; outline-offset: 3px; }
-/* The call screen: a small faded handle in the very corner, clear of the chat's send button and input hint; it opens up
-   on hover or keyboard focus. */
-body:has(.connection-page) .review-launcher { right: 6px; bottom: 6px; padding: 4px 8px; gap: 6px; opacity: .6; font-size: 12px; }
+/* The call screen: a small faded handle in the very corner (clear of the dock and the chat panel); it opens up on hover
+   or keyboard focus. */
+body:has(.connection-page) .review-launcher { left: 6px; bottom: 6px; padding: 4px 8px; gap: 6px; opacity: .6; font-size: 12px; }
 body:has(.connection-page) .review-launcher-label { display: none; }
 body:has(.connection-page) .review-launcher:hover, body:has(.connection-page) .review-launcher:focus-visible { opacity: 1; }
 body:has(.connection-page) .review-launcher:hover .review-launcher-label, body:has(.connection-page) .review-launcher:focus-visible .review-launcher-label { display: inline; }
 /* The phone-only access notice keeps its own fixed dock (as the local demo controls do). */
 body[data-mobile-notice='true'] .review-launcher { display: none; }
+/* The login stage keeps its 「다시 보기」 button in the same corner (doze.css, its top about 10% of the height from the bottom) on wide screens:
+   the launcher waits above it there. */
+@media (min-width: 960px) { body:has(.login-variant-root) .review-launcher { bottom: max(100px, calc(11dvh + 16px)); } }
