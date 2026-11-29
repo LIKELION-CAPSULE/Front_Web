@@ -91,9 +91,6 @@ button.mate-world-tile:focus-visible { outline: 2px solid var(--color-focus-ring
 .mate-world-quote { font-weight: 500; }
 .mate-world-dialog-note { margin: 0; color: var(--color-muted); font-size: 15px; line-height: 1.6; }
 
-/* 「연결하기」 at the foot of an open world's detail: the shared Button, full width. */
-.mate-world-dialog-actions { margin-top: 20px; }
-
 /* ── Locked (MateWorldLockedDialog): the lock, the title, why, where the user is → what opens it, 확인 ── */
 .mate-world-locked { max-width: 420px; }
 .mate-world-locked-body { display: grid; justify-items: center; text-align: center; }

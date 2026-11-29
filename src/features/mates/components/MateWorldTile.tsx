@@ -69,15 +69,15 @@ export function MateWorldTile({ world, layout, onOpen, onLocked }: {
 }
 
 /**
- * A world's detail: 「EP.01 · 도서관에서」 as its title, the background large, the outfit still (when there is one),
- * its one-line introduction, then the place, the outfit and the sample line (each when known). With `onConnect`,
- * 「연결하기」 at the foot starts a call in this world (call-world-choice.ts).
+ * A world's detail, a preview: 「EP.01 · 도서관에서」 as its title, the background large, the outfit still (when there
+ * is one), its one-line introduction, then the place, the outfit and the sample line (each when known). No 「연결하기」
+ * (2026-11-29): the server picks the episode of a connection, so a button here would promise a place it may not open
+ * in; the screen's own 연결하기 sits right beside the card.
  */
-export function MateWorldDialog({ world, mateName, onClose, onConnect }: {
+export function MateWorldDialog({ world, mateName, onClose }: {
   world: MateWorld
   mateName: string
   onClose: () => void
-  onConnect?: (world: MateWorld) => void
 }) {
   return (
     <Dialog open onClose={onClose} title={worldLabel(world)} tone="celebrate" className="mate-world-dialog">
@@ -111,14 +111,6 @@ export function MateWorldDialog({ world, mateName, onClose, onConnect }: {
             )}
           </dl>
         </>
-      )}
-      {onConnect && world.unlocked && !world.placeholder && (
-        <div className="mate-world-dialog-actions">
-          <Button className="w-full" onClick={() => onConnect(world)}>
-            <Icon name="play" size={18} />
-            {WORLD_COPY.connect}
-          </Button>
-        </div>
       )}
     </Dialog>
   )
