@@ -47,7 +47,11 @@
     /* Set a little low so 채린's line still fits over her head on day 7, at the top of the path. */
     translate: 0 calc(var(--hero-path-raise) * -100%);
   }
-  .home-hero-figure .attendance-path { animation: home-figure-in 0.4s ease both; }
+  .home-hero-figure .attendance-path {
+    /* The window hangs past the column by the old art's clear right margin: keep its 「next」 arrow on this side. */
+    --path-nav-end: calc(12.25% - 20px);
+    animation: home-figure-in 0.4s ease both;
+  }
   @keyframes home-figure-in { from { opacity: 0; } }
   .home-hero-inner {
     display: grid;

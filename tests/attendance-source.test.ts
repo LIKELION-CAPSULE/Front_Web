@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AFTER_LAST_DAY, ATTENDANCE_COMPLETED_MESSAGE, ATTENDANCE_COUNTING, CYCLE_DAYS, DAILY_ATTENDANCE_CREDIT, DEFAULT_REWARDS } from '../src/features/attendance/attendance-config.ts'
+import { AFTER_LAST_DAY, ATTENDANCE_COUNTING, CYCLE_DAYS, DAILY_ATTENDANCE_CREDIT, DEFAULT_REWARDS } from '../src/features/attendance/attendance-config.ts'
 import { attendanceFromDays, countedDays, previousDay } from '../src/features/attendance/attendance-model.ts'
 import { attendanceFromApi } from '../src/features/attendance/attendance-service.ts'
 import { ATTENDANCE_SOURCE } from '../src/features/attendance/attendance-source.ts'
