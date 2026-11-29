@@ -18,7 +18,11 @@ import { Icon } from '@/shared/ui/Icon'
 
 type Option<T extends string> = { value: T; label: string }
 
-const VOICE_OFF_HINT = '메이트 음성을 켜면 바꿀 수 있어요'
+/**
+ * Under the voice switch while it is off, one line (user decision 2026-11-29): what turning it on does, and that it
+ * opens the two rows it greys out (not said again under each of them).
+ */
+const VOICE_OFF_HINT = '켜면 메이트가 목소리로 답하고, 볼륨과 속도도 바꿀 수 있어요'
 
 function Segment<T extends string>({ label, value, options, onChange, disabled = false, describedBy }: { label: string; value: T; options: readonly Option<T>[]; onChange: (value: T) => void; disabled?: boolean; describedBy?: string }) {
   return (
@@ -185,16 +189,19 @@ export function ConnectionSettingsPanel() {
           reply; text only when credits are short). The volume is played here; the speed is the server's TTS speed. */}
       {section('voice', '메이트 음성', (
         <ul className="settings-rows">
-          {/* T-2: the cost shows before turning it on too (UX review 7-1), with the credit coin (gold, exception 2). */}
-          <Row id={`${id}-voice`} label="메이트 음성"
-            hint={<>
-              <span className="settings-credit-cost"><Icon name="coin" size={13} className="credit-coin" />답장마다 음성 {CREDIT_PRICING.voice} 크레딧</span>{' '}
-              {voiceOn ? '크레딧이 모자라면 글로만 답해요' : '켜면 메이트가 목소리로 답해요'}
-            </>}>
-            <Switch labelledBy={`${id}-voice`} describedBy={`${id}-voice-hint`} checked={voiceOn} onChange={(on) => updateSettings(mateVoicePatch(on))} />
+          {/* T-2: the cost shows before turning it on too (UX review 7-1), with the credit coin (gold, exception 2).
+              The rows say only 「사용」 「볼륨」 「속도」 under the section's 「메이트 음성」 (user decision 2026-11-29); the
+              controls are still named in full for screen readers (the section title + the row). */}
+          <Row id={`${id}-voice`} label="사용"
+            hint={<span className="settings-hint-line">
+              <span className="settings-credit-cost"><Icon name="coin" size={13} className="credit-coin" /><span>답장마다 음성 {CREDIT_PRICING.voice} 크레딧</span></span>
+              <span>{voiceOn ? '크레딧이 모자라면 글로만 답해요' : <span id={`${id}-voice-off`}>{VOICE_OFF_HINT}</span>}</span>
+            </span>}>
+            <Switch labelledBy={`${id}-section-voice ${id}-voice`} describedBy={`${id}-voice-hint`} checked={voiceOn} onChange={(on) => updateSettings(mateVoicePatch(on))} />
           </Row>
-          {/* T-3 · T-4 only matter while the voice is on: off, they read (and are) disabled and keep their values. */}
-          <Row id={`${id}-volume`} label="음성 볼륨" disabled={!voiceOn} hint={voiceOn ? undefined : VOICE_OFF_HINT}>
+          {/* T-3 · T-4 only matter while the voice is on: off, they read (and are) disabled and keep their values; the
+              switch's hint says why, once. Greyed only: nothing lies over them. */}
+          <Row id={`${id}-volume`} label="볼륨" disabled={!voiceOn}>
             <div className="settings-slider">
               <input
                 type="range"
@@ -203,8 +210,8 @@ export function ConnectionSettingsPanel() {
                 step={1}
                 value={settings.volume}
                 disabled={!voiceOn}
-                aria-labelledby={`${id}-volume`}
-                aria-describedby={voiceOn ? undefined : `${id}-volume-hint`}
+                aria-labelledby={`${id}-section-voice ${id}-volume`}
+                aria-describedby={voiceOn ? undefined : `${id}-voice-off`}
                 aria-valuetext={`${settings.volume}%`}
                 style={{ '--value': `${settings.volume}%` } as CSSProperties}
                 onChange={(event) => updateSettings({ volume: Number(event.target.value) })}
@@ -212,9 +219,9 @@ export function ConnectionSettingsPanel() {
               <output className="settings-slider-value" aria-hidden="true">{settings.volume}%</output>
             </div>
           </Row>
-          <Row id={`${id}-speed`} label="음성 속도" disabled={!voiceOn} hint={voiceOn ? undefined : VOICE_OFF_HINT}>
+          <Row id={`${id}-speed`} label="속도" disabled={!voiceOn}>
             <Segment label="음성 속도" value={settings.speed} onChange={(speed) => updateSettings({ speed })} disabled={!voiceOn}
-              describedBy={voiceOn ? undefined : `${id}-speed-hint`}
+              describedBy={voiceOn ? undefined : `${id}-voice-off`}
               options={[{ value: 'slow', label: '느리게' }, { value: 'normal', label: '보통' }, { value: 'fast', label: '빠르게' }]} />
           </Row>
         </ul>
@@ -244,7 +251,7 @@ export function ConnectionSettingsPanel() {
           <Row
             id={`${id}-hold`}
             label="스페이스 누른 채 말하기"
-            hint={speechSupported ? '연결 화면이나 PIP 창에서 스페이스를 누르고 있는 동안 말해요' : '이 브라우저는 음성 입력을 지원하지 않아요. Chrome이나 Edge를 써 주세요'}
+            hint={speechSupported ? '연결 화면 · PIP 창에서 사용해요' : '이 브라우저는 음성 입력을 지원하지 않아요. Chrome이나 Edge를 써 주세요'}
           >
             <Switch labelledBy={`${id}-hold`} describedBy={`${id}-hold-hint`} checked={settings.holdToTalk} onChange={(holdToTalk) => updateSettings({ holdToTalk })} />
           </Row>
@@ -252,12 +259,12 @@ export function ConnectionSettingsPanel() {
       ))}
       {section('pip', 'PIP', (
         <ul className="settings-rows">
-          {/* T-6 */}
-          <Row id={`${id}-pip-speech`} label="PIP 말풍선">
-            <Switch labelledBy={`${id}-pip-speech`} checked={showPipSpeech} onChange={setShowPipSpeech} />
+          {/* T-6 · T-9: 「말풍선」 「창 크기」 under the section's 「PIP」 (user decision 2026-11-29), named in full for
+              screen readers. */}
+          <Row id={`${id}-pip-speech`} label="말풍선">
+            <Switch labelledBy={`${id}-section-pip ${id}-pip-speech`} checked={showPipSpeech} onChange={setShowPipSpeech} />
           </Row>
-          {/* T-9 */}
-          <Row id={`${id}-pip-size`} label="PIP 창 크기">
+          <Row id={`${id}-pip-size`} label="창 크기">
             <Segment label="PIP 창 크기" value={settings.pipSize} onChange={(pipSize) => updateSettings({ pipSize })}
               options={[{ value: 'small', label: '작게' }, { value: 'normal', label: '보통' }, { value: 'large', label: '크게' }]} />
           </Row>

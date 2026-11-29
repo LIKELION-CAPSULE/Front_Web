@@ -300,7 +300,7 @@ export default function InvitePage() {
         ) : (
           <p className="invite-panel-note">초대 코드를 준비하고 있어요.</p>
         )}
-        <p className="invite-panel-note">친구가 첫 연결을 마치면 들어와요. 초대 크레딧은 사라지지 않아요.</p>
+        <p className="invite-panel-note">친구가 첫 연결을 마치면 들어와요.</p>
       </section>
 
       {/* ③-2 Friends who used my code (35 `friends`, newest first). */}
@@ -330,7 +330,7 @@ export default function InvitePage() {
           <p>
             {alreadyRegistered
               ? redeemed > 0 ? '등록된 초대 코드가 있어요. 첫 연결을 마치면 크레딧이 들어와요.' : '초대 코드를 이미 입력했거나, 입력할 수 있는 기간(가입 후 7일)이 지났어요.'
-              : `친구가 공유한 초대 코드를 입력하고 크레딧을 받아보세요! 가입 후 7일 안에 1번만 입력할 수 있어요.${invitation.codeInputDeadline !== null ? ` (${deadlineLabel(invitation.codeInputDeadline)})` : ''}`}
+              : `가입 후 7일 안에 1번만 입력할 수 있어요.${invitation.codeInputDeadline !== null ? ` (${deadlineLabel(invitation.codeInputDeadline)})` : ''}`}
           </p>
         </div>
         {!alreadyRegistered && (

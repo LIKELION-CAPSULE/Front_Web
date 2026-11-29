@@ -11,7 +11,7 @@ import type { AvailableMate } from '../catalog'
 export const MATE_ALERT_COPY = {
   request: '공개 알림 받기',
   requested: '공개되면 알려 드릴게요',
-  note: '아직 준비 중인 메이트예요. 공개되면 알림으로 알려 드려요.',
+  note: '아직 준비 중인 메이트예요.',
   alreadyOpen: '이제 만날 수 있어요. 잠시 뒤 다시 열어 주세요.',
   failed: '알림을 신청하지 못했어요. 다시 시도해 주세요.',
 } as const

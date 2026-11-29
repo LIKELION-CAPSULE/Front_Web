@@ -100,7 +100,6 @@
 
   .onboarding-title { margin: 0; color: var(--color-ink); }
   .onboarding-title:focus { outline: none; }
-  .onboarding-lead { margin: -8px 0 4px; color: var(--color-subtle); font-size: var(--text-body); line-height: var(--text-body--line-height); }
   .onboarding-primary { width: 100%; min-height: 54px; }
 
   .onboarding-steps { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--color-subtle); font-size: var(--text-caption); line-height: var(--text-caption--line-height); font-variant-numeric: tabular-nums; }

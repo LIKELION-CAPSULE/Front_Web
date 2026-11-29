@@ -7,8 +7,7 @@ import { StageDialogueBox } from '@/features/mates/components/StageDialogueBox'
 import {
   CAPSULE_RECORD_COPY as COPY,
   recordAmount,
-  recordCardDate,
-  recordEndedLabel,
+  recordEndedStamp,
   recordStageLine,
   type CapsuleRecordCardProps,
   type CapsuleRecordStats,
@@ -47,17 +46,13 @@ export function CapsuleRecordCard(props: CapsuleRecordCardProps) {
         <div className="capsule-record-brand-row" {...reveal(0)}>
           <span className="capsule-record-brand">
             <img src={capsuleLogo.symbol.color} width={22} height={21} alt="" />
-            <span>CAPSULE · {recordCardDate(props.endedAt)}</span>
+            <span>CAPSULE · <time dateTime={new Date(props.endedAt).toISOString()}>{recordEndedStamp(props.endedAt)}</time></span>
           </span>
-          {levelUp ? (
+          {/* Only a stage-up has a badge: the current stage is in the affinity part below (user decision 2026-11-29). */}
+          {levelUp && (
             <span className="capsule-record-badge capsule-record-badge--levelup">
               <StarGlyph />
               {COPY.levelUpBadge}
-            </span>
-          ) : props.stage.current && (
-            <span className="capsule-record-badge">
-              <Icon name="user" size={16} />
-              {props.stage.current}
             </span>
           )}
         </div>
@@ -92,8 +87,11 @@ export function CapsuleRecordLayout({ mate, children }: { mate: ReactNode; child
   )
 }
 
-function RecordHeader({ titleId, mateName, modeLabel, endedAt, levelUp, stats }: CapsuleRecordCardProps) {
-  const summary = recordAmount(stats.togetherSeconds ?? stats.connectionSeconds)
+/**
+ * The title with the mate (and the mode) under it, and the camera ring beside them. No subtitle and no 「23분 동안 같이
+ * 있었어요.」 (user decision 2026-11-29): the title says it, and the stats below give the minutes.
+ */
+function RecordHeader({ titleId, mateName, modeLabel, levelUp, stats }: CapsuleRecordCardProps) {
   const ratio = stats.togetherSeconds !== null && stats.connectionSeconds > 0
     ? Math.min(100, (stats.togetherSeconds / stats.connectionSeconds) * 100)
     : null
@@ -104,29 +102,16 @@ function RecordHeader({ titleId, mateName, modeLabel, endedAt, levelUp, stats }:
           {levelUp ? COPY.levelUpTitle : COPY.title}
           {!levelUp && <Icon name="heart" size={26} className="capsule-record-title-heart" />}
         </h1>
-        <p className="capsule-record-subtitle">{levelUp ? COPY.levelUpSubtitle : COPY.subtitle}</p>
-        {!levelUp && (
-          <p className="capsule-record-summary">
-            {COPY.summaryBefore}
-            <strong>{summary.value}<small>{summary.unit}</small></strong>
-            {COPY.summaryAfter}
-          </p>
-        )}
-      </div>
-      <div className="capsule-record-meta">
-        {/* The AI tag goes with the mate's line (CapsuleRecordCard); without a line, with the name here. */}
         <p className="capsule-record-meta-mate">{modeLabel ? `${mateName} · ${modeLabel}` : mateName}</p>
-        <p className="capsule-record-meta-time">
-          <Icon name="clock" size={14} />
-          <time dateTime={new Date(endedAt).toISOString()}>{recordEndedLabel(endedAt)} {COPY.completed}</time>
-        </p>
-        {ratio !== null && (
+      </div>
+      {ratio !== null && (
+        <div className="capsule-record-meta">
           <div className="capsule-record-ring">
             <ProgressRing value={ratio} label={COPY.togetherRing} size={64} />
             <span>{COPY.togetherRing}</span>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </header>
   )
 }

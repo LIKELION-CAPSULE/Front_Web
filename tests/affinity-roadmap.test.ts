@@ -59,7 +59,7 @@ test('what opens each stage, in words: the server\'s time for the next, 「약�
   assert.equal(roadmapCondition(fourth!, roadmap, fmt), '1시간 30분 더 함께하면 열려요')
   assert.equal(roadmapCondition(fifth!, roadmap, fmt), '함께한 시간 약 40시간이 되면 열려요')
   assert.deepEqual(roadmap.stages.map((item) => roadmapCardLine(item, roadmap, fmt)), [
-    '달성', '달성', '친한 친구까지 1시간 30분', '1시간 30분 더 함께하면', '함께한 시간 약 40시간',
+    '달성', '달성', '친한 친구까지 1시간 30분', '친한 친구에서 열려요', '함께한 시간 약 40시간',
   ])
   const top = affinityRoadmap({ stage: 5, stageName: '단짝' })
   assert.equal(roadmapCardLine(top.stages[4]!, top, fmt), '가장 가까운 사이')

@@ -166,7 +166,7 @@ export function MateTimeColumn({
             <CapsuleEmptyState
               size="sm"
               className="mate-game-empty-state"
-              message="연결을 마치면 캡슐이 여기에 쌓여요."
+              message="아직 캡슐이 없어요."
               action={emptyAction}
             />
           ) : (
