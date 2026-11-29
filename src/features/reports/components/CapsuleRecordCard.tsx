@@ -7,8 +7,7 @@ import { StageDialogueBox } from '@/features/mates/components/StageDialogueBox'
 import {
   CAPSULE_RECORD_COPY as COPY,
   recordAmount,
-  recordCardDate,
-  recordEndedLabel,
+  recordEndedStamp,
   recordStageLine,
   type CapsuleRecordCardProps,
   type CapsuleRecordStats,
@@ -47,17 +46,13 @@ export function CapsuleRecordCard(props: CapsuleRecordCardProps) {
         <div className="capsule-record-brand-row" {...reveal(0)}>
           <span className="capsule-record-brand">
             <img src={capsuleLogo.symbol.color} width={22} height={21} alt="" />
-            <span>CAPSULE · {recordCardDate(props.endedAt)}</span>
+            <span>CAPSULE · <time dateTime={new Date(props.endedAt).toISOString()}>{recordEndedStamp(props.endedAt)}</time></span>
           </span>
-          {levelUp ? (
+          {/* Only a stage-up has a badge: the current stage is in the affinity part below (user decision 2026-11-29). */}
+          {levelUp && (
             <span className="capsule-record-badge capsule-record-badge--levelup">
-              <StarGlyph />
+              <Icon name="sparkle" size={16} className="capsule-record-star" />
               {COPY.levelUpBadge}
-            </span>
-          ) : props.stage.current && (
-            <span className="capsule-record-badge">
-              <Icon name="user" size={16} />
-              {props.stage.current}
             </span>
           )}
         </div>
@@ -92,8 +87,11 @@ export function CapsuleRecordLayout({ mate, children }: { mate: ReactNode; child
   )
 }
 
-function RecordHeader({ titleId, mateName, modeLabel, endedAt, levelUp, stats }: CapsuleRecordCardProps) {
-  const summary = recordAmount(stats.togetherSeconds ?? stats.connectionSeconds)
+/**
+ * The title with the mate (and the mode) under it, and the camera ring beside them. No subtitle and no 「23분 동안 같이
+ * 있었어요.」 (user decision 2026-11-29): the title says it, and the stats below give the minutes.
+ */
+function RecordHeader({ titleId, mateName, modeLabel, levelUp, stats }: CapsuleRecordCardProps) {
   const ratio = stats.togetherSeconds !== null && stats.connectionSeconds > 0
     ? Math.min(100, (stats.togetherSeconds / stats.connectionSeconds) * 100)
     : null
@@ -104,29 +102,16 @@ function RecordHeader({ titleId, mateName, modeLabel, endedAt, levelUp, stats }:
           {levelUp ? COPY.levelUpTitle : COPY.title}
           {!levelUp && <Icon name="heart" size={26} className="capsule-record-title-heart" />}
         </h1>
-        <p className="capsule-record-subtitle">{levelUp ? COPY.levelUpSubtitle : COPY.subtitle}</p>
-        {!levelUp && (
-          <p className="capsule-record-summary">
-            {COPY.summaryBefore}
-            <strong>{summary.value}<small>{summary.unit}</small></strong>
-            {COPY.summaryAfter}
-          </p>
-        )}
-      </div>
-      <div className="capsule-record-meta">
-        {/* The AI tag goes with the mate's line (CapsuleRecordCard); without a line, with the name here. */}
         <p className="capsule-record-meta-mate">{modeLabel ? `${mateName} · ${modeLabel}` : mateName}</p>
-        <p className="capsule-record-meta-time">
-          <Icon name="clock" size={14} />
-          <time dateTime={new Date(endedAt).toISOString()}>{recordEndedLabel(endedAt)} {COPY.completed}</time>
-        </p>
-        {ratio !== null && (
+      </div>
+      {ratio !== null && (
+        <div className="capsule-record-meta">
           <div className="capsule-record-ring">
             <ProgressRing value={ratio} label={COPY.togetherRing} size={64} />
             <span>{COPY.togetherRing}</span>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </header>
   )
 }
@@ -145,7 +130,7 @@ function RecordStats({ stats }: { stats: CapsuleRecordStats }) {
   return (
     <dl className="capsule-record-stats" {...reveal(2)}>
       <Stat icon="clock" label={COPY.together}>{together}</Stat>
-      <Stat icon="chat" label={COPY.connection}><StatValue {...recordAmount(stats.connectionSeconds)} /></Stat>
+      <Stat icon="phone" label={COPY.connection}><StatValue {...recordAmount(stats.connectionSeconds)} /></Stat>
       <Stat icon="chat" label={COPY.dialogue}>{dialogue}</Stat>
     </dl>
   )
@@ -213,7 +198,6 @@ function LevelUpBlock({ mateName, stage, nextStageCaption, stageProgress, unlock
           </span>
           {unlock.to && (
             <Link to={unlock.to} className="capsule-record-unlock-view">
-              <Icon name="book" size={14} />
               {COPY.view}
             </Link>
           )}
@@ -232,7 +216,7 @@ function StageProgress({ value }: { value?: number }) {
   )
 }
 
-function Stat({ icon, label, children }: { icon: 'clock' | 'chat'; label: string; children: ReactNode }) {
+function Stat({ icon, label, children }: { icon: 'clock' | 'phone' | 'chat'; label: string; children: ReactNode }) {
   return (
     <div className="capsule-record-stat">
       <dt><Icon name={icon} size={18} />{label}</dt>
@@ -305,14 +289,6 @@ function Sparkle({ className }: { className: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
       <path fill="currentColor" d="M12 1.5c.5 5.6 4.9 10 10.5 10.5-5.6.5-10 4.9-10.5 10.5C11.5 16.9 7.1 12.5 1.5 12 7.1 11.5 11.5 7.1 12 1.5z" />
-    </svg>
-  )
-}
-
-function StarGlyph() {
-  return (
-    <svg className="capsule-record-star" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-      <path fill="currentColor" d="m12 2.6 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z" />
     </svg>
   )
 }

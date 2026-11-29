@@ -18,12 +18,12 @@ import {
  useRef,
  type HTMLAttributes,
 } from "react";
-export interface PlayIconHandle {
+export interface LinkIconHandle {
  startAnimation: () => void;
  stopAnimation: () => void;
 }
 
-interface PlayIconProps extends Omit<
+interface LinkIconProps extends Omit<
  HTMLAttributes<HTMLSpanElement>,
  | "color"
  | "onDrag"
@@ -39,7 +39,7 @@ interface PlayIconProps extends Omit<
  color?: string;
 }
 
-const PlayIcon = forwardRef<PlayIconHandle, PlayIconProps>(
+const LinkIcon = forwardRef<LinkIconHandle, LinkIconProps>(
  (
   {
    onMouseEnter,
@@ -53,45 +53,71 @@ const PlayIcon = forwardRef<PlayIconHandle, PlayIconProps>(
   },
   ref,
  ) => {
-  const controls = useAnimation();
+  const leftPartControls = useAnimation();
+  const rightPartControls = useAnimation();
   const reduced = useReducedMotion();
   const isControlled = useRef(false);
 
   useImperativeHandle(ref, () => {
    isControlled.current = true;
    return {
-    startAnimation: () =>
-     reduced ? controls.start("normal") : controls.start("animate"),
-    stopAnimation: () => controls.start("normal"),
+    startAnimation: () => {
+     if (reduced) {
+      leftPartControls.start("normal");
+      rightPartControls.start("normal");
+     } else {
+      leftPartControls.start("animate");
+      rightPartControls.start("animate");
+     }
+    },
+    stopAnimation: () => {
+     leftPartControls.start("normal");
+     rightPartControls.start("normal");
+    },
    };
   });
 
   const handleEnter = useCallback(
    (e: React.MouseEvent<HTMLSpanElement>) => {
     if (!isAnimated || reduced) return;
-    if (!isControlled.current) controls.start("animate");
-    else onMouseEnter?.(e);
+    if (!isControlled.current) {
+     leftPartControls.start("animate");
+     rightPartControls.start("animate");
+    } else onMouseEnter?.(e);
    },
-   [controls, reduced, isAnimated, onMouseEnter],
+   [leftPartControls, rightPartControls, reduced, onMouseEnter, isAnimated],
   );
 
   const handleLeave = useCallback(
    (e: React.MouseEvent<HTMLSpanElement>) => {
-    if (!isControlled.current) controls.start("normal");
-    else onMouseLeave?.(e);
+    if (!isControlled.current) {
+     leftPartControls.start("normal");
+     rightPartControls.start("normal");
+    } else onMouseLeave?.(e);
    },
-   [controls, onMouseLeave],
+   [leftPartControls, rightPartControls, onMouseLeave],
   );
 
-  const playVariants: Variants = {
-   normal: { x: 0, scale: 1 },
+  const linkVariantsLeft: Variants = {
+   normal: { scale: 1, rotate: 0, x: 0 },
    animate: {
-    x: [0, 3, -0.6, 0],
-    scale: [1, 1.1, 1, 1],
+    x: [0, -2, 0],
+    rotate: [0, -3, 0],
     transition: {
-     duration: 0.6 * duration,
+     duration: 0.9 * duration,
      ease: "easeInOut",
-     times: [0, 0.4, 0.75, 1],
+    },
+   },
+  };
+
+  const linkVariantsRight: Variants = {
+   normal: { scale: 1, rotate: 0, x: 0 },
+   animate: {
+    x: [0, 2, 0],
+    rotate: [0, 3, 0],
+    transition: {
+     duration: 0.9 * duration,
+     ease: "easeInOut",
     },
    },
   };
@@ -105,7 +131,7 @@ const PlayIcon = forwardRef<PlayIconHandle, PlayIconProps>(
      {...props}
      style={{ color, ...props.style }}
     >
-     <m.svg
+     <svg
       xmlns="http://www.w3.org/2000/svg"
       width={size}
       height={size}
@@ -115,20 +141,25 @@ const PlayIcon = forwardRef<PlayIconHandle, PlayIconProps>(
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      animate={controls}
-      initial="normal"
      >
       <m.path
-       d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
-       variants={playVariants}
-       style={{ transformBox: "view-box", originX: "12px", originY: "12px" }}
+       d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"
+       variants={linkVariantsRight}
+       initial="normal"
+       animate={rightPartControls}
       />
-     </m.svg>
+      <m.path
+       d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
+       variants={linkVariantsLeft}
+       initial="normal"
+       animate={leftPartControls}
+      />
+     </svg>
     </m.span>
    </LazyMotion>
   );
  },
 );
 
-PlayIcon.displayName = "PlayIcon";
-export { PlayIcon };
+LinkIcon.displayName = "LinkIcon";
+export { LinkIcon };

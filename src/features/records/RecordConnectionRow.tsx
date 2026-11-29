@@ -6,19 +6,29 @@ import { Icon } from '@/shared/ui/Icon'
 import { duration } from '@/shared/lib/format'
 import { capsuleDaySummary, capsuleKeepsakeLabel, type SelectedCapsuleDay } from './capsule-calendar'
 
+/** A row's time labels: 「함께한 시간」 is left to screen readers, the camera's is 「카메라」 on screen. */
+function TogetherLabel() {
+  return <span className="sr-only">함께한 시간 </span>
+}
+
+export function CameraLabel() {
+  return <>카메라<span className="sr-only">로 함께한 시간</span> </>
+}
+
 const timeFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false })
 
 /**
  * One connection of the selected day on /records: its start–end time, the mate, "함께한 시간" (the connection time) and
  * the camera time only when measured. (The 「최근 연결」 list that showed dates was removed 2026-11-26.)
+ * Shown short as 「40분 · 카메라 25분」 (user decision 2026-11-29); screen readers still hear the full names.
  */
 export function RecordConnectionRow({ record, mateName }: { record: StudyRecord; mateName?: string }) {
   const cameraSeconds = record.cameraFocus ? focusDetectedSeconds(record) : 0
   const leveledUp = Boolean(record.serverReport?.relation?.stageUp)
   const parts: ReactNode[] = []
   if (mateName) parts.push(<span key="mate">{mateName}</span>)
-  parts.push(<span key="together" className="records-row-together">함께한 시간 {duration(record.studySeconds)}</span>)
-  if (cameraSeconds > 0) parts.push(<span key="camera" className="records-row-camera">카메라로 함께한 시간 {duration(cameraSeconds)}</span>)
+  parts.push(<span key="together" className="records-row-together"><TogetherLabel />{duration(record.studySeconds)}</span>)
+  if (cameraSeconds > 0) parts.push(<span key="camera" className="records-row-camera"><CameraLabel />{duration(cameraSeconds)}</span>)
 
   return (
     <Link to={`/connections/${record.id}`} className="records-row">
@@ -60,12 +70,12 @@ export function DayRemainderRow({ record, mateName, alone = false }: { record: S
         )}
         <span className="records-row-part">
           <span className="records-row-sep" aria-hidden="true">·</span>
-          <span className="records-row-together">함께한 시간 {duration(record.studySeconds)}</span>
+          <span className="records-row-together"><TogetherLabel />{duration(record.studySeconds)}</span>
         </span>
         {cameraSeconds > 0 && (
           <span className="records-row-part">
             <span className="records-row-sep" aria-hidden="true">·</span>
-            <span className="records-row-camera">카메라로 함께한 시간 {duration(cameraSeconds)}</span>
+            <span className="records-row-camera"><CameraLabel />{duration(cameraSeconds)}</span>
           </span>
         )}
       </span>
@@ -78,7 +88,7 @@ const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'] as const
 /**
  * The selected day's head (user feedback 2026-11-29: the one grey line did not read as that day's summary): the date
  * as a title with a small cell that repeats the selected day in the grid (its shade, the same ink ring), 「오늘」, and the
- * day's numbers as a smaller row of the summary cards' stats (icon, label, number). Changing the day plays a short
+ * day's numbers as a smaller row of the summary cards' stats (label and number; only 「기념」 keeps its sparkle, icon audit #22). Changing the day plays a short
  * entrance (none under reduced motion). Visual only: screen readers hear the summary line (`aria-live`) instead.
  */
 function DayHead({ day }: { day: SelectedCapsuleDay['day'] }) {
@@ -97,16 +107,16 @@ function DayHead({ day }: { day: SelectedCapsuleDay['day'] }) {
       ) : (
         <div className="records-day-stats">
           <span className="records-day-stat">
-            <span className="records-day-stat-label"><Icon name="clock" size={13} />함께한 시간</span>
+            <span className="records-day-stat-label">함께한 시간</span>
             <span className="records-day-stat-value">{duration(day.connectionSeconds)}</span>
           </span>
           <span className="records-day-stat">
-            <span className="records-day-stat-label"><Icon name="video" size={13} />연결</span>
+            <span className="records-day-stat-label">연결</span>
             <span className="records-day-stat-value">{day.sessions}회</span>
           </span>
           {cameraSeconds > 0 && (
             <span className="records-day-stat">
-              <span className="records-day-stat-label"><Icon name="camera" size={13} />카메라로 함께한 시간</span>
+              <span className="records-day-stat-label">카메라</span>
               <span className="records-day-stat-value">{duration(cameraSeconds)}</span>
             </span>
           )}

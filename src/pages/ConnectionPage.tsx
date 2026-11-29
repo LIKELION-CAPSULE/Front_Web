@@ -750,6 +750,8 @@ export default function ConnectionPage() {
     advanced: isAdvanced,
     balance: backend.wallet ? backend.wallet.attendance + backend.wallet.invitation : null,
   })
+  // The stage's short-credits warning, unless the chat's own card (CreditShortNotice) is up and already says it.
+  const stageCreditWarning = creditInsufficient && !(creditShort && chatOpen)
   const floatingErrors = [sync.error, devices.camera.error, pip.error].filter(Boolean)
   // Her reply came as text because the credits ran short for 메이트 음성: over the composer, or among the stage's
   // notices while the chat is closed (the voice is used most with the chat closed).
@@ -762,7 +764,7 @@ export default function ConnectionPage() {
       if (voiceNoteShown === 'fallback') setVoiceNote('done')
       else setVoiceMissingNote('done')
     }}>
-      <Icon name="headphones" size={14} />
+      <Icon name="volumeOff" size={14} />
       <span>{voiceNoteShown === 'fallback' ? CREDIT_NOTICE_COPY.voiceFallback : CREDIT_NOTICE_COPY.voiceMissing}</span>
     </p>
   )
@@ -776,7 +778,7 @@ export default function ConnectionPage() {
       key: 'microphone',
       label: pushToTalk.supported ? (pushToTalk.snapshot.status === 'listening' ? '듣는 중' : '누르고 말하기') : PUSH_TO_TALK_TEXT.unsupported,
       tooltip: pushToTalk.supported ? (pushToTalk.snapshot.status === 'listening' ? '듣는 중 · 떼면 보내요' : '누르고 말하기 · 스페이스') : PUSH_TO_TALK_TEXT.unsupported,
-      icon: 'microphone',
+      icon: pushToTalk.supported ? 'microphone' : 'microphoneOff',
       disabled: !pushToTalk.supported || finishing,
       listening: pushToTalk.snapshot.status === 'listening',
       onAction: () => {},
@@ -801,7 +803,7 @@ export default function ConnectionPage() {
       key: 'voice',
       label: voiceOn ? '메이트 음성 끄기' : '메이트 음성 켜기',
       tooltip: voiceUnavailable ? VOICE_UNAVAILABLE : voiceOn ? `메이트 음성 끄기 · 답장마다 ${CREDIT_PRICING.voice} 크레딧` : '메이트 음성 켜기',
-      icon: 'headphones',
+      icon: voiceOn ? 'volume' : 'volumeOff',
       pressed: voiceOn,
       disabled: voiceUnavailable || finishing,
       onAction: toggleVoice,
@@ -837,7 +839,7 @@ export default function ConnectionPage() {
       key: 'fullscreen',
       label: isFullscreen ? '전체화면 종료' : '전체화면 전환',
       tooltip: isFullscreen ? '전체화면 종료' : '전체화면',
-      icon: 'expand',
+      icon: isFullscreen ? 'shrink' : 'expand',
       pressed: isFullscreen,
       secondary: true,
       onAction: toggleFullscreen,
@@ -1019,7 +1021,7 @@ export default function ConnectionPage() {
                   aria-hidden="true"
                 >
                   <span className="connection-self-camera-dot" />
-                  <Icon name="camera" size={12} />
+                  <Icon name={camera ? 'video' : 'videoOff'} size={12} />
                 </span>
               </div>
               <div className="connection-self-body">
@@ -1070,32 +1072,32 @@ export default function ConnectionPage() {
             />
           </div>
 
-          {(creditInsufficient || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen)) && (
+          {(stageCreditWarning || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen)) && (
             <div className="connection-floating-notices" aria-live="polite">
               {!chatOpen && voiceFallbackNote}
               {/* 메이트 음성 is on but this browser could not prepare the audio: no voice is asked for (or paid). */}
               {voiceOn && voiceUnavailable && (
                 <div className="connection-notice-card connection-voice-unavailable" role="status">
-                  <Icon name="headphones" size={16} />
+                  <Icon name="volumeOff" size={16} />
                   {VOICE_UNAVAILABLE}
                 </div>
               )}
               {voiceIntro && (
                 <div className="connection-notice-card connection-voice-intro" role="status">
-                  <Icon name="headphones" size={16} />
+                  <Icon name="volume" size={16} />
                   메이트 목소리로 답해요 · 답장마다 {CREDIT_PRICING.voice} 크레딧
                 </div>
               )}
               {/* The browser held her voice until a click or key press (autoplay rule); any press allows it, this too. */}
               {voice.status === 'blocked' && (
                 <button type="button" className="connection-notice-card connection-voice-unlock" onClick={voice.player.unlock}>
-                  <Icon name="headphones" size={16} />
+                  <Icon name="volume" size={16} />
                   소리 켜기
                 </button>
               )}
               {/* With the chat open, the log's stage-up line says it (the card would repeat it next to the panel). */}
               {showAffinity && <StageUpNotice stageUp={sync.stageUp} world={mateFeatures.world} mateId={mate.id} mateName={mate.name} inLog={chatOpen} />}
-              {creditInsufficient && (
+              {stageCreditWarning && (
                 <div className="connection-notice-card">
                   <FeedbackMessage tone="warning">크레딧이 부족해요. 기본 대화로 계속할 수 있어요.</FeedbackMessage>
                 </div>

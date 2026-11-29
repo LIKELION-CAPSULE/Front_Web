@@ -147,7 +147,6 @@ export function MateTimeColumn({
       <section className="mate-game-block mate-game-recent" data-tour="my-mates-recent" aria-labelledby="my-mates-recent-label">
         <BlockLabel
           id="my-mates-recent-label"
-          icon="sparkle"
           // The count right after the title (every listed connection, not only the rows shown); the toggle alone at the far right.
           count={listed > 0 ? listed : undefined}
           countLabel={`전체 ${listed}개`}
@@ -166,7 +165,7 @@ export function MateTimeColumn({
             <CapsuleEmptyState
               size="sm"
               className="mate-game-empty-state"
-              message="연결을 마치면 캡슐이 여기에 쌓여요."
+              message="아직 캡슐이 없어요."
               action={emptyAction}
             />
           ) : (

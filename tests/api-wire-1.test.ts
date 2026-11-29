@@ -220,8 +220,8 @@ test('38 → board: day records for older time, the newest connections real, day
   assert.equal(isDayRecord(board[0]!), true)
   assert.equal(isDayRecord(board[1]!), false)
   assert.equal(board[1]!.serverReport?.connectionId, 201)
-  const summary = recordsSummary(records(recordsExample), getRecordRange('week', Date.parse('2026-11-25T12:00:00+09:00')), true, 1)
-  assert.deepEqual([summary.primaryLabel, summary.primarySeconds, summary.cameraSeconds, summary.activeDays, summary.sessions], ['이번 주 함께한 시간', 7200, 2400, 2, 3])
+  const summary = recordsSummary(records(recordsExample), 1)
+  assert.deepEqual([summary.primaryLabel, summary.primarySeconds, summary.cameraSeconds, summary.activeDays, summary.sessions], ['함께한 시간', 7200, 2400, 2, 3])
 })
 
 test('38 scope: 「전체」 reads only launch mates by mateId and excludes non-launch server mates', async () => {

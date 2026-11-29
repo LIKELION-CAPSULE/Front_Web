@@ -103,7 +103,8 @@ export function ChatComposer({ name, text, onChange, onSend, sendDisabled, waiti
             talk.onPressEnd()
           }}
         >
-          <Icon name="microphone" size={18} />
+          {/* No speech input in this browser: the crossed-out mic (icon audit #18). */}
+          <Icon name={talk.supported ? 'microphone' : 'microphoneOff'} size={18} />
         </button>
       )}
       <textarea
@@ -125,6 +126,7 @@ export function ChatComposer({ name, text, onChange, onSend, sendDisabled, waiti
           className="session-chat-send"
           data-state={sendState}
           aria-label="메시지 보내기"
+          title="메시지 보내기"
           aria-busy={waiting || undefined}
           aria-describedby={hint ? hintId : undefined}
           disabled={sendState !== 'ready'}

@@ -328,8 +328,8 @@ export default function MyMatesPage() {
           {meet.error && <FeedbackMessage tone="error">{meet.error}</FeedbackMessage>}
           {resetDone === selectedMate.id && <FeedbackMessage tone="success">대화를 초기화했어요.</FeedbackMessage>}
           <Button className="my-mates-meet" loading={meet.busy} onClick={() => void meet.connect({ pickup: true })}>
+            <Icon name="phone" size={16} />
             {`${mateName} 만나러 가기`}
-            <Icon name="chevron" size={16} />
           </Button>
           <div className="my-mates-profile-row">
             <Link to={`/mates/${selectedMate.id}`} className="my-mates-profile-link">프로필 보기</Link>

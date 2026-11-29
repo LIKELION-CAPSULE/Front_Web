@@ -12,7 +12,7 @@ import { isDayRecord, recordsSummary, type RecordsMate } from '@/features/record
 import { mateAvatar } from '@/features/mates/artwork'
 import { MateCommentBubble } from '@/features/records/MateCommentBubble'
 import { collectRecordsFacts, mateCommentFromFacts, voiceFor } from '@/features/records/mate-comment'
-import { CapsuleDayDetail, DayRemainderRow, RecordConnectionRow } from '@/features/records/RecordConnectionRow'
+import { CameraLabel, CapsuleDayDetail, DayRemainderRow, RecordConnectionRow } from '@/features/records/RecordConnectionRow'
 import { defaultCapsuleDay, selectCapsuleDay } from '@/features/records/capsule-calendar'
 import { connectionDayKey } from '@/features/records/connection-day'
 import { CapsuleBoard } from '@/features/records/capsule-board/CapsuleBoard'
@@ -214,7 +214,7 @@ export default function RecordsPage() {
   const keepsakes = NO_KEEPSAKES
 
   const isCurrentPeriod = offset === 0
-  const summary = data.data ? recordsSummary(data.data.totals, range, isCurrentPeriod, data.data.matesInRange) : null
+  const summary = data.data ? recordsSummary(data.data.totals, data.data.matesInRange) : null
   /** A number of the summary — only for the data of this range and filter. */
   const stat = (text: string) => (stale ? '—' : text)
 
@@ -404,9 +404,10 @@ export default function RecordsPage() {
             aria-label="이전 기간"
             disabled={!canShiftPrev}
             data-period-prev
+            title="이전 기간"
             onClick={() => updateParams({ offset: offset - 1 })}
           >
-            ‹
+            <Icon name="chevron" size={16} className="rotate-180" />
           </button>
           <span className="records-date-range">{range.dateLabel}</span>
           <button
@@ -415,9 +416,10 @@ export default function RecordsPage() {
             aria-label="다음 기간"
             disabled={!canShiftNext}
             data-period-next
+            title="다음 기간"
             onClick={() => updateParams({ offset: offset + 1 })}
           >
-            ›
+            <Icon name="chevron" size={16} />
           </button>
           {!isCurrentPeriod && (
             <button
@@ -492,16 +494,16 @@ export default function RecordsPage() {
               <p className="records-stat-value">{stat(duration(summary.primarySeconds))}</p>
               {!stale && summary.cameraSeconds > 0 && (
                 <p className="records-stat-sub">
-                  카메라로 함께한 시간 <span className="records-stat-sub-value">{duration(summary.cameraSeconds)}</span>
+                  <CameraLabel /><span className="records-stat-sub-value">{duration(summary.cameraSeconds)}</span>
                 </p>
               )}
             </section>
             <section className="records-stat-card">
-              <BlockTitle icon="check">함께한 날</BlockTitle>
+              <BlockTitle icon="calendar">함께한 날</BlockTitle>
               <p className="records-stat-value">{stat(`${summary.activeDays}일`)}</p>
             </section>
             <section className="records-stat-card">
-              <BlockTitle icon="video">연결 횟수</BlockTitle>
+              <BlockTitle icon="phone">연결 횟수</BlockTitle>
               <p className="records-stat-value">{stat(`${summary.sessions}회`)}</p>
             </section>
             {showMateCard && (
@@ -522,7 +524,7 @@ export default function RecordsPage() {
             inert={stale}
           >
             <div className="records-card-head">
-              <BlockTitle id="records-board-title" icon="sparkle">
+              <BlockTitle id="records-board-title" icon="chart">
                 함께 쌓은 시간
               </BlockTitle>
               <div className="records-board-tools">

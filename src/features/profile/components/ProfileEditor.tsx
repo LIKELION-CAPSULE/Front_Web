@@ -151,7 +151,6 @@ export function ProfileEditor({
                 <h2 id={headingId} className="profile-editor-title">
                   프로필
                 </h2>
-                <p className="profile-editor-lead">함께할 모습과 이름을 정해요.</p>
                 <FormField label="닉네임" error={nameError} errorId={`${headingId}-nickname-error`}>
                   <input
                     className="form-input"

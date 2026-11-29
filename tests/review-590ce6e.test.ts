@@ -9,7 +9,7 @@ import { isCurrentServerData, resolveServerData } from '../src/features/backend/
 import { VoicePlayer, type VoiceContext } from '../src/features/mates/voice-player.ts'
 import { voiceMayPlayNow, voiceRequested } from '../src/features/mates/voice-reply.ts'
 import { ENGINE_SOURCES, parseEngineSources } from '../src/features/mate-render/mate-source.ts'
-import { CAPSULE_RECORD_COPY, recordAmount, recordStageLine } from '../src/features/reports/capsule-record.ts'
+import { recordEndedStamp, recordStageLine } from '../src/features/reports/capsule-record.ts'
 
 // Review of main 590ce6e (Codex Major 1–3, Minor 4–5; UX [4-3]). Each test first reproduced the defect.
 
@@ -179,13 +179,11 @@ test('Minor 5: VITE_ENGINE_ALLOWLIST refuses dot segments in the written path, b
   assert.deepEqual(parseEngineSources('https://cdn.example/.well/'), [{ origin: 'https://cdn.example', pathPrefix: '/.well/' }])
 })
 
-test('UX [4-3]: the record summary is one plain sentence; the stage shows an arrow only when it changed', () => {
-  const amount = recordAmount(23 * 60)
-  const line = `${CAPSULE_RECORD_COPY.summaryBefore}${amount.value}${amount.unit}${CAPSULE_RECORD_COPY.summaryAfter}`
-  assert.equal(line, '23분 동안 같이 있었어요.')
-  assert.ok(!line.includes(CAPSULE_RECORD_COPY.title.slice(-5)), 'not the title\'s 「함께했어요」 again')
+test('UX [4-3]: the record stage shows an arrow only when it changed', () => {
   assert.deepEqual(recordStageLine({ current: '친구' }), { previous: null, current: '친구' })
   assert.deepEqual(recordStageLine({ previous: '친구', current: '친구' }), { previous: null, current: '친구' })
   assert.deepEqual(recordStageLine({ previous: '아는 사이', current: '친구' }), { previous: '아는 사이', current: '친구' })
   assert.equal(recordStageLine({ previous: '친구' }), null)
+  // The brand line's date and time, once (user decision 2026-11-29).
+  assert.equal(recordEndedStamp(Date.parse('2026-11-28T21:15:00+09:00')), '2026. 11. 28. 21:15')
 })

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { affinityRoadmap, AFFINITY_SEEN_PREFIX, roadmapCardLine, roadmapCondition, takeStageUp } from '../src/features/mates/affinity-roadmap.ts'
+import { affinityRoadmap, AFFINITY_SEEN_PREFIX, roadmapCardLine, takeStageUp } from '../src/features/mates/affinity-roadmap.ts'
 import { mateWorldsForStage } from '../src/features/mates/mate-worlds.ts'
 
 const fmt = (seconds: number) => {
@@ -50,20 +50,13 @@ test('the top stage is full; out-of-range stages are clamped', () => {
   assert.equal(affinityRoadmap({ stage: 0, stageName: '?' }).current, 1)
 })
 
-test('what opens each stage, in words: the server\'s time for the next, 「약」 the table\'s for the rest', () => {
+test('one line under each card: the server\'s time on the current one, 「약」 the table\'s for the later ones', () => {
   const roadmap = affinityRoadmap({ stage: 3, stageName: '친구', nextStageName: '친한 친구', nextLevelSeconds: 5400, stageProgress: 0.85 })
-  const [first, second, third, fourth, fifth] = roadmap.stages
-  assert.equal(roadmapCondition(first!, roadmap, fmt), '처음 연결하면 시작해요')
-  assert.equal(roadmapCondition(second!, roadmap, fmt), '달성했어요')
-  assert.equal(roadmapCondition(third!, roadmap, fmt), '지금 단계 · 다음 단계까지 1시간 30분')
-  assert.equal(roadmapCondition(fourth!, roadmap, fmt), '1시간 30분 더 함께하면 열려요')
-  assert.equal(roadmapCondition(fifth!, roadmap, fmt), '함께한 시간 약 40시간이 되면 열려요')
   assert.deepEqual(roadmap.stages.map((item) => roadmapCardLine(item, roadmap, fmt)), [
-    '달성', '달성', '친한 친구까지 1시간 30분', '1시간 30분 더 함께하면', '함께한 시간 약 40시간',
+    '달성', '달성', '친한 친구까지 1시간 30분', '친한 친구에서 열려요', '함께한 시간 약 40시간',
   ])
   const top = affinityRoadmap({ stage: 5, stageName: '단짝' })
   assert.equal(roadmapCardLine(top.stages[4]!, top, fmt), '가장 가까운 사이')
-  assert.equal(roadmapCondition(top.stages[4]!, top, fmt), '가장 가까운 사이가 됐어요')
 })
 
 function memory() {

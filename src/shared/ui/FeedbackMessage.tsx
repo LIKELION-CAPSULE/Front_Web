@@ -7,7 +7,7 @@ export type FeedbackTone = 'success' | 'warning' | 'error' | 'info'
 const tones: Record<FeedbackTone, { color: string; icon: IconName }> = {
   success: { color: 'text-success', icon: 'check' },
   warning: { color: 'text-warning', icon: 'warning' },
-  error: { color: 'text-danger', icon: 'close' },
+  error: { color: 'text-danger', icon: 'error' },
   info: { color: 'text-info', icon: 'info' },
 }
 

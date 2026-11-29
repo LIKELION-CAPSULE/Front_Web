@@ -75,7 +75,6 @@ export function HomeHero({ mate }: { mate: AvailableMate | null }) {
           ) : (
             <Button className="home-hero-cta min-h-14 px-8" onClick={() => void checkIn()} loading={busy}>
               {HOME_COPY.ctaCheckIn}
-              <Icon name="chevron" size={18} />
             </Button>
           )}
           {error && <FeedbackMessage tone="error" className="mt-3">{error}</FeedbackMessage>}

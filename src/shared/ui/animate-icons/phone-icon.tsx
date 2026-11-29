@@ -18,12 +18,12 @@ import {
  useRef,
  type HTMLAttributes,
 } from "react";
-export interface BookOpenIconHandle {
+export interface PhoneIconHandle {
  startAnimation: () => void;
  stopAnimation: () => void;
 }
 
-interface BookOpenIconProps extends Omit<
+interface PhoneIconProps extends Omit<
  HTMLAttributes<HTMLSpanElement>,
  | "color"
  | "onDrag"
@@ -39,7 +39,7 @@ interface BookOpenIconProps extends Omit<
  color?: string;
 }
 
-const BookOpenIcon = forwardRef<BookOpenIconHandle, BookOpenIconProps>(
+const PhoneIcon = forwardRef<PhoneIconHandle, PhoneIconProps>(
  (
   {
    onMouseEnter,
@@ -83,14 +83,24 @@ const BookOpenIcon = forwardRef<BookOpenIconHandle, BookOpenIconProps>(
    [controls, onMouseLeave],
   );
 
-  const bookVariants: Variants = {
-   normal: { scaleX: 1 },
+  const phoneVariants: Variants = {
+   normal: { rotate: 0 },
    animate: {
-    scaleX: [1, 0.8, 1.05, 1],
+    rotate: [0, -8, 8, -6, 0],
     transition: {
-     duration: 0.8 * duration,
+     duration: 0.9 * duration,
      ease: "easeInOut",
-     times: [0, 0.3, 0.72, 1],
+    },
+   },
+  };
+
+  const pulseVariants: Variants = {
+   normal: { opacity: 0, scale: 0.3 },
+   animate: {
+    scale: [0.3, 1.5],
+    transition: {
+     duration: 0.9 * duration,
+     ease: "easeOut",
     },
    },
   };
@@ -114,14 +124,25 @@ const BookOpenIcon = forwardRef<BookOpenIconHandle, BookOpenIconProps>(
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      animate={controls}
-      initial="normal"
      >
-      <path d="M12 5v16" />
+      <m.circle
+       cx="12"
+       cy="12"
+       r="10"
+       fill="none"
+       variants={pulseVariants}
+       initial="normal"
+       animate={controls}
+      />
       <m.path
-       d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"
-       variants={bookVariants}
-       style={{ transformBox: "view-box", originX: "12px", originY: "12px" }}
+       d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"
+       variants={phoneVariants}
+       initial="normal"
+       animate={controls}
+       style={{
+        transformBox: "fill-box",
+        transformOrigin: "center",
+       }}
       />
      </m.svg>
     </m.span>
@@ -130,5 +151,5 @@ const BookOpenIcon = forwardRef<BookOpenIconHandle, BookOpenIconProps>(
  },
 );
 
-BookOpenIcon.displayName = "BookOpenIcon";
-export { BookOpenIcon };
+PhoneIcon.displayName = "PhoneIcon";
+export { PhoneIcon };

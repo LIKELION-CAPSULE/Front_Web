@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, RefObject } from 'react'
 import { WORLD_COPY, worldLabel, worldLockedCaption, type MateWorld } from '@/features/mates/mate-worlds'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -74,13 +74,15 @@ export function MateWorldTile({ world, layout, onOpen, onLocked }: {
  * (2026-11-29): the server picks the episode of a connection, so a button here would promise a place it may not open
  * in; the screen's own 연결하기 sits right beside the card.
  */
-export function MateWorldDialog({ world, mateName, onClose }: {
+export function MateWorldDialog({ world, mateName, onClose, returnFocus }: {
   world: MateWorld
   mateName: string
   onClose: () => void
+  /** Where focus goes when it closes (Dialog `returnFocus`; by default what had focus when it opened). */
+  returnFocus?: RefObject<HTMLElement | null>
 }) {
   return (
-    <Dialog open onClose={onClose} title={worldLabel(world)} tone="celebrate" className="mate-world-dialog">
+    <Dialog open onClose={onClose} title={worldLabel(world)} tone="celebrate" className="mate-world-dialog" returnFocus={returnFocus}>
       <div className="mate-world-scene">
         <WorldBackdrop world={world} className="mate-world-scene-backdrop" />
         {world.outfitPreviewUrl && (
@@ -121,10 +123,16 @@ export function MateWorldDialog({ world, mateName, onClose }: {
  * user is — 「현재 친밀도 1단계 → 해금 필요 친밀도 3단계」 (the first world: opened by the first connection) — and 확인.
  * `stage`: the user's affinity stage with this mate (1 until the first connection).
  */
-export function MateWorldLockedDialog({ world, stage, onClose }: { world: MateWorld; stage: number; onClose: () => void }) {
+export function MateWorldLockedDialog({ world, stage, onClose, returnFocus }: {
+  world: MateWorld
+  stage: number
+  onClose: () => void
+  /** Where focus goes when it closes (Dialog `returnFocus`). */
+  returnFocus?: RefObject<HTMLElement | null>
+}) {
   const first = world.unlockStage <= 1
   return (
-    <Dialog open onClose={onClose} title={WORLD_COPY.lockedTitle} showHeader={false} className="mate-world-locked">
+    <Dialog open onClose={onClose} title={WORLD_COPY.lockedTitle} showHeader={false} className="mate-world-locked" returnFocus={returnFocus}>
       <div className="mate-world-locked-body">
         <span className="mate-world-locked-icon" aria-hidden="true">
           <Icon name="lock" size={30} />

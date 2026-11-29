@@ -18,12 +18,12 @@ import {
  useRef,
  type HTMLAttributes,
 } from "react";
-export interface CameraIconHandle {
+export interface BellIconHandle {
  startAnimation: () => void;
  stopAnimation: () => void;
 }
 
-interface CameraIconProps extends Omit<
+interface BellIconProps extends Omit<
  HTMLAttributes<HTMLSpanElement>,
  | "color"
  | "onDrag"
@@ -39,7 +39,7 @@ interface CameraIconProps extends Omit<
  color?: string;
 }
 
-const CameraIcon = forwardRef<CameraIconHandle, CameraIconProps>(
+const BellIcon = forwardRef<BellIconHandle, BellIconProps>(
  (
   {
    onMouseEnter,
@@ -77,36 +77,35 @@ const CameraIcon = forwardRef<CameraIconHandle, CameraIconProps>(
 
   const handleLeave = useCallback(
    (e: React.MouseEvent<HTMLSpanElement>) => {
-    if (!isControlled.current) controls.start("normal");
-    else onMouseLeave?.(e);
+    if (!isControlled.current) {
+     controls.start("normal");
+    } else {
+     onMouseLeave?.(e);
+    }
    },
    [controls, onMouseLeave],
   );
 
-  const lensVariants: Variants = {
-   normal: { scale: 1 },
+  const bellVariants: Variants = {
+   normal: { rotate: 0 },
    animate: {
-    scale: [1, 0.6, 1.15, 1],
-    transition: {
-     duration: 0.7 * duration,
-     ease: "easeInOut",
-     times: [0, 0.35, 0.7, 1],
-    },
+    rotate: [0, -12, 10.2, -6, 3, 0],
+    transition: { duration: 1.1 * duration, ease: "easeInOut" },
    },
   };
 
-  const bodyVariants: Variants = {
-   normal: { scaleY: 1 },
+  const clapperVariants: Variants = {
+   normal: { x: 0 },
    animate: {
-    scaleY: [1, 0.97, 1],
-    transition: { duration: 0.35 * duration, ease: "easeInOut" },
+    x: [0, 1.7, -1.4, 0.8, -0.4, 0],
+    transition: { duration: 1.1 * duration, ease: "easeInOut" },
    },
   };
 
   return (
    <LazyMotion features={domMin} strict>
     <m.span
-     className={cn("inline-flex items-center justify-center", className)}
+     className={cn("relative inline-flex", className)}
      onMouseEnter={handleEnter}
      onMouseLeave={handleLeave}
      {...props}
@@ -124,19 +123,11 @@ const CameraIcon = forwardRef<CameraIconHandle, CameraIconProps>(
       strokeLinejoin="round"
       animate={controls}
       initial="normal"
+      variants={bellVariants}
+      style={{ transformOrigin: "top center" }}
      >
-      <m.path
-       d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"
-       variants={bodyVariants}
-       style={{ transformBox: "view-box", originX: "12px", originY: "13px" }}
-      />
-      <m.circle
-       cx="12"
-       cy="13"
-       r="3"
-       variants={lensVariants}
-       style={{ transformBox: "view-box", originX: "12px", originY: "13px" }}
-      />
+      <m.path d="M10.268 21a2 2 0 0 0 3.464 0" variants={clapperVariants} />
+      <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
      </m.svg>
     </m.span>
    </LazyMotion>
@@ -144,5 +135,5 @@ const CameraIcon = forwardRef<CameraIconHandle, CameraIconProps>(
  },
 );
 
-CameraIcon.displayName = "CameraIcon";
-export { CameraIcon };
+BellIcon.displayName = "BellIcon";
+export { BellIcon };

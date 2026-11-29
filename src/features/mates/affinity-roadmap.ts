@@ -109,25 +109,9 @@ export function affinityRoadmap(relation: RoadmapRelation, worlds: readonly Mate
 }
 
 /**
- * What opens a stage, in words: reached / where the user is / 「N시간 M분 더 함께하면」 for the next one (the server's
- * time) / 「함께한 시간 약 15시간」 for the ones after it (the table's, so 「약」).
- */
-export function roadmapCondition(item: RoadmapStage, roadmap: AffinityRoadmap, formatDuration: (seconds: number) => string): string {
-  if (item.stage === 1) return '처음 연결하면 시작해요'
-  if (item.state === 'done') return '달성했어요'
-  if (item.state === 'current') {
-    if (roadmap.top) return '가장 가까운 사이가 됐어요'
-    const left = roadmap.progress?.leftSeconds
-    return left !== null && left !== undefined && left > 0 ? `지금 단계 · 다음 단계까지 ${formatDuration(left)}` : '지금 단계'
-  }
-  const left = roadmap.progress?.leftSeconds
-  if (item.stage === roadmap.current + 1 && left !== null && left !== undefined && left > 0) return `${formatDuration(left)} 더 함께하면 열려요`
-  return item.hours !== null ? `함께한 시간 약 ${item.hours}시간이 되면 열려요` : '친밀도가 오르면 열려요'
-}
-
-/**
  * One short line under a stage's card: 「달성」 / now 「친한 친구까지 1시간 30분」 (the server's time) / the next one
- * 「1시간 30분 더 함께하면」 / later 「함께한 시간 약 15시간」 (the table's, so 「약」).
+ * 「친한 친구에서 열려요」 (the time left is on the current card beside it, user decision 2026-11-29) / later
+ * 「함께한 시간 약 15시간」 (the table's, so 「약」).
  */
 export function roadmapCardLine(item: RoadmapStage, roadmap: AffinityRoadmap, formatDuration: (seconds: number) => string): string {
   const left = roadmap.progress?.leftSeconds
@@ -138,13 +122,8 @@ export function roadmapCardLine(item: RoadmapStage, roadmap: AffinityRoadmap, fo
     const next = roadmap.stages.find((value) => value.stage === item.stage + 1)
     return hasLeft ? `${next ? `${next.name}까지` : '다음 단계까지'} ${formatDuration(left!)}` : item.stage === 1 ? '처음 만남' : '지금 단계'
   }
-  if (item.stage === roadmap.current + 1 && hasLeft) return `${formatDuration(left!)} 더 함께하면`
+  if (item.stage === roadmap.current + 1) return `${item.name}에서 열려요`
   return item.hours !== null ? `함께한 시간 약 ${item.hours}시간` : '친밀도가 오르면'
-}
-
-/** The roadmap stage a world belongs to (for the detail's 「이 단계에서 열려요」). */
-export function roadmapStageOf(roadmap: AffinityRoadmap, stage: number): RoadmapStage | null {
-  return roadmap.stages.find((item) => item.stage === stage) ?? null
 }
 
 /** `capsule-affinity-seen:<user>:<mate>`: the stage this browser last showed for that mate (the stage-up plays once). */

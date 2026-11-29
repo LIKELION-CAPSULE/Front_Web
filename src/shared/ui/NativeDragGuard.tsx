@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 const visualControls = [
-  '.site-header-brand', '.app-navigation', '.detail-breadcrumb', '.ui-button',
+  '.site-header-brand', '.app-navigation', '.ui-button',
   '[data-no-native-drag]',
 ].join(', ')
 

@@ -12,7 +12,9 @@
     "Shared adapter supports data-icon-trigger input groups and group clicks; SVG overflow stays visible for translated paths.",
     "Use the shared live reduced-motion subscription so icons mounted with reduced motion can animate after the preference is switched off.",
     "Heart artwork optionally auto-repeats its original heartbeat (0.8s motion + 0.7s delay). The current-affection Icon opts in and skips interaction triggers; reduced motion sets the normal pose.",
-    "X (close) artwork does not move on hover/focus: its 90° rotation (2026-11-27) and its scale pulse (2026-11-28) are removed, so its unused duration prop is dropped."
+    "X (close) artwork does not move on hover/focus: its 90° rotation (2026-11-27) and its scale pulse (2026-11-28) are removed, so its unused duration prop is dropped.",
+    "2026-11-29 icon cleanup: added phone, bell, volume-2, volume-x, circle-alert, link and users with the same local changes as the others (span root, typed events, local cn and live reduced motion; no other edits). Removed book-open, play, headphones and camera, which no screen used any more.",
+    "2026-11-29 pipExit: copy of picture-in-picture with the arrow reversed (chevron M8 4H2v6, hover nudge toward the upper left); rects unchanged."
   ],
   "icons": [
     {
@@ -64,12 +66,6 @@
       "originalSha256": "08ba4f21eb5ce10304514047010841e674f08ab56b430e73c8f01b38a76ac9be"
     },
     {
-      "name": "book",
-      "icon": "book-open",
-      "path": "icons/lucide/book-open-icon.tsx",
-      "originalSha256": "1f2a1c52bf5b5e428d6f1a203db55e8d59ad3f445a7edbe25276e53447d82543"
-    },
-    {
       "name": "clock",
       "icon": "clock",
       "path": "icons/lucide/clock-icon.tsx",
@@ -92,12 +88,6 @@
       "icon": "coins",
       "path": "icons/lucide/coins-icon.tsx",
       "originalSha256": "a117b641879e16dc92896d11d39baccbeb0c69e47dbca168b6d0f0b38a95c307"
-    },
-    {
-      "name": "play",
-      "icon": "play",
-      "path": "icons/lucide/play-icon.tsx",
-      "originalSha256": "417f03cf78bd2fcf1c4d6e4f205204715236170830b7fb74e34638190e8bfdad"
     },
     {
       "name": "pause",
@@ -130,12 +120,6 @@
       "originalSha256": "597aa11a0536dc1bf89c8a59eda50438b4df97819ad9465ace916974472f9569"
     },
     {
-      "name": "headphones",
-      "icon": "headphones",
-      "path": "icons/lucide/headphones-icon.tsx",
-      "originalSha256": "ced5848e648f7656f24d7bda40d85dd2ddf9d6efd99b02dd59e658c8da214573"
-    },
-    {
       "name": "check",
       "icon": "check",
       "path": "icons/lucide/check-icon.tsx",
@@ -164,12 +148,6 @@
       "icon": "circle-question-mark",
       "path": "icons/lucide/circle-question-mark-icon.tsx",
       "originalSha256": "619df4e8b5d69d4bf95d2fb36fec87eb4d4b7cb8f0bf3051c748f1609f34d28c"
-    },
-    {
-      "name": "camera",
-      "icon": "camera",
-      "path": "icons/lucide/camera-icon.tsx",
-      "originalSha256": "9e0eee18a92102b43b17241517d9627bb58c00d8e7d0025ff51812962e0cf81f"
     },
     {
       "name": "video",
@@ -226,6 +204,13 @@
       "originalSha256": "37fd8f3acbab4d06a77f7508f9a29e745fb480b58d93bd3a1ae8f25604579084"
     },
     {
+      "name": "pipExit",
+      "icon": "picture-in-picture",
+      "path": "icons/lucide/picture-in-picture-icon.tsx",
+      "originalSha256": "37fd8f3acbab4d06a77f7508f9a29e745fb480b58d93bd3a1ae8f25604579084",
+      "modified": "arrow reversed (exit variant)"
+    },
+    {
       "name": "moon",
       "icon": "moon",
       "path": "icons/lucide/moon-icon.tsx",
@@ -272,6 +257,48 @@
       "icon": "copy",
       "path": "icons/lucide/copy-icon.tsx",
       "originalSha256": "ed71ad3aa2346ff4ca08b3125f4f03ab5781ee24e4ec8cb9af705bdc9d61212c"
+    },
+    {
+      "name": "phone",
+      "icon": "phone",
+      "path": "icons/lucide/phone-icon.tsx",
+      "originalSha256": "d79c8c54facde67dcb0c8167971115991041304a2609d6f6ede404168fbe2a63"
+    },
+    {
+      "name": "bell",
+      "icon": "bell",
+      "path": "icons/lucide/bell-icon.tsx",
+      "originalSha256": "7789d938aaef1033f2d9e7e6f29eb8a696ad61ece70fcf5358d309ffd66bae09"
+    },
+    {
+      "name": "volume",
+      "icon": "volume-2",
+      "path": "icons/lucide/volume-2-icon.tsx",
+      "originalSha256": "a9c430da364fe299c0ead891e35f342e89c537c2a7995a78599573a7e416460c"
+    },
+    {
+      "name": "volumeOff",
+      "icon": "volume-x",
+      "path": "icons/lucide/volume-x-icon.tsx",
+      "originalSha256": "eb9ad099e71b42387225d6a434e95a0ba79eb3677129aa3c3655e437e1774cc8"
+    },
+    {
+      "name": "error",
+      "icon": "circle-alert",
+      "path": "icons/lucide/circle-alert-icon.tsx",
+      "originalSha256": "21e6abcaca23c36b9ea9e9fe30e21ddc7927bab37cbb7c902acf1f33993ef430"
+    },
+    {
+      "name": "link",
+      "icon": "link",
+      "path": "icons/lucide/link-icon.tsx",
+      "originalSha256": "74e0f45274d48d5b20833a4351fed2ed17b2d069764eabbf4f22135a9005e424"
+    },
+    {
+      "name": "users",
+      "icon": "users",
+      "path": "icons/lucide/users-icon.tsx",
+      "originalSha256": "4f82651cadd4ff98c33c918575733de4dc3ead1407866530fc44b981fdfeddb0"
     }
   ]
 }

@@ -256,7 +256,6 @@
     font-size: var(--text-caption);
     font-weight: 600;
   }
-  .home-mate-tag svg { color: currentColor; }
   .home-mate-card-copy > p:first-of-type {
     margin: 8px 0 0;
     min-height: 3em;
