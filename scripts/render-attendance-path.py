@@ -5,13 +5,14 @@ Writes, into the output folder:
   - attendance-path-road.webp  the road, transparent background, height 1000
   - pads.json                  where each spot's top face centre lands in the image (% of width/height), from the
                                camera projection, plus the pad ellipse width (% of width)
-  - attendance-path-road.png   the raw render before the glow pass (for checking)
+  - attendance-path-road.png   the raw render before the glow pass (for checking; not committed)
 
 Run it either way:
   blender -b -P scripts/render-attendance-path.py -- <output folder>
   (in a running Blender) exec(compile(open(p).read(), p, 'exec'), {'__file__': p, '__name__': '__main__'})
 The output folder defaults to src/assets/attendance/path next to this script, or $ATTENDANCE_PATH_OUT.
-Set $ATTENDANCE_PATH_SAMPLES for a quick low-sample preview.
+Set $ATTENDANCE_PATH_SAMPLES for a quick low-sample preview, $ATTENDANCE_PATH_LAYOUT_ONLY=1 to write pads.json only,
+and $ATTENDANCE_PATH_VARIANT=B for the road deepening from day 1 to day 14 (not used: the user chose A, 2026-11-29).
 
 Never runs in the application. The look follows the 7-day art it replaces (2026-11): glossy lavender road with a
 raised lip on both edges, white coin pads with a glowing inlaid ring and a faint star, small light dots between pads,
@@ -29,6 +30,9 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Euler, Vector
 
 SCENE = 'AttendancePath14'
+# The road's colour: 'A' one lavender with a thin light line along both top edges; 'B' the same line, and the road
+# deepening a little from day 1 towards day 14 (lighter lavender to a deeper violet). No other new colours.
+VARIANT = os.environ.get('ATTENDANCE_PATH_VARIANT', 'A').upper()
 
 # ── Layout (1 Blender unit = 100 px in the image) ──
 PX_PER_BU = 100
@@ -38,14 +42,14 @@ MID = 7                # the middle reward: the top of the first hill
 ELEVATION = 35.0       # camera looks down 35°: pads read as 1.75:1 ellipses like the old art
 SIN_ELEVATION = math.sin(math.radians(ELEVATION))
 STEP = 2.15            # spot to spot along the road (215 px on the level, as the 7-day art's first pads)
-DESCENT_ANGLE = 64     # the way down from day 7 to day 8 (degrees below level, on the ground)
-TURN_RADIUS = 1.6      # the crest and the foot: wider than half the road, so it never folds
+DESCENT_ANGLE = 58     # the short dip from day 7 down to day 8 (degrees below level, on the ground)
+TURN_RADIUS = 1.4      # the crest and the foot: wider than half the road, so it never folds
 # Where each spot's top sits, from the top of the image: two hills climbing from lower left to upper right like the
-# 7-day art (its days 1–7 ran from 75% up to 31%), each easing in (flat first, steeper towards the top).
+# 7-day art (its days 1–7 ran from 75% up to 31%). Each climb steepens on the way up and rounds off at its top, so the
+# road can dip gently to the next hill.
 LOW_FIRST = 0.78       # day 0
-LOW_SECOND = 0.75      # day 8
-TOP = 0.36             # days 7 and 14: room above for the reward capsule
-CLIMB = 1.5
+LOW_SECOND = 0.60      # day 8: a short dip after day 7, not back to the bottom
+TOP = 0.35             # days 7 and 14: room above for the reward capsule
 LEFT_MARGIN = 3.0      # image left edge to the start spot
 RIGHT_MARGIN = 3.2     # day 14 to the image right edge (its larger pad, the road's end)
 
@@ -63,10 +67,14 @@ START_R = 0.56
 START_H = 0.07
 
 
+def ease(t):
+    return 0.5 * t ** 1.5 + 0.5 * t * t * (3 - 2 * t)
+
+
 def designed_v(day):
     if day <= MID:
-        return LOW_FIRST - (LOW_FIRST - TOP) * (day / MID) ** CLIMB
-    return LOW_SECOND - (LOW_SECOND - TOP) * ((day - MID - 1) / (DAYS - MID - 1)) ** CLIMB
+        return LOW_FIRST - (LOW_FIRST - TOP) * ease(day / MID)
+    return LOW_SECOND - (LOW_SECOND - TOP) * ease((day - MID - 1) / (DAYS - MID - 1))
 
 
 def climb(first_day, last_day):
@@ -104,7 +112,7 @@ def arc(start, from_heading, to_heading, radius, step=0.02):
 
 
 def descent(top, top_heading, foot_heading, drop):
-    """From the hilltop down to the next foot: over a crest, a straight slope, into the foot. Never tighter than
+    """From the hilltop down to the next foot: over the crest, a short slope, into the foot. Never tighter than
     TURN_RADIUS, so the road never folds over itself."""
     slope = -math.radians(DESCENT_ANGLE)
     crest = arc(top, top_heading, slope, TURN_RADIUS)
@@ -230,9 +238,33 @@ def principled(name, color, roughness=0.35, metallic=0.0, coat=0.0, coat_roughne
     return mat
 
 
+def progress_colour(mat, start, end):
+    """Base colour from `start` at day 0 to `end` at day 14, by the road's x (it only ever runs to the right)."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = next(n for n in nodes if n.type == 'BSDF_PRINCIPLED')
+    geometry = nodes.new('ShaderNodeNewGeometry')
+    split = nodes.new('ShaderNodeSeparateXYZ')
+    remap = nodes.new('ShaderNodeMapRange')
+    remap.inputs['From Min'].default_value = SPOTS[0][0]
+    remap.inputs['From Max'].default_value = SPOTS[-1][0]
+    mix = nodes.new('ShaderNodeMix')
+    mix.data_type = 'RGBA'
+    mix.inputs['A'].default_value = (*start, 1)
+    mix.inputs['B'].default_value = (*end, 1)
+    links.new(geometry.outputs['Position'], split.inputs['Vector'])
+    links.new(split.outputs['X'], remap.inputs['Value'])
+    links.new(remap.outputs['Result'], mix.inputs['Factor'])
+    links.new(mix.outputs['Result'], bsdf.inputs['Base Color'])
+    return mat
+
+
 def materials():
+    road = principled('road', (0.40, 0.37, 0.80), roughness=0.32, coat=0.55, coat_roughness=0.06, subsurface=0.12)
+    if VARIANT == 'B':
+        progress_colour(road, (0.47, 0.44, 0.85), (0.32, 0.27, 0.79))
     return {
-        'road': principled('road', (0.40, 0.37, 0.80), roughness=0.32, coat=0.55, coat_roughness=0.06, subsurface=0.12),
+        'road': road,
+        'edge': principled('edge', (0.95, 0.94, 1.0), roughness=0.3, emission=(0.86, 0.84, 1.0), strength=1.4),
         'pad': principled('pad', (0.78, 0.77, 0.86), roughness=0.38, coat=0.35, coat_roughness=0.1),
         'start': principled('start', (0.62, 0.58, 0.93), roughness=0.36, coat=0.4, coat_roughness=0.08),
         'glow': principled('glow', (1, 1, 1), roughness=0.3, emission=(0.93, 0.93, 1.0), strength=9.0),
@@ -306,6 +338,33 @@ def road_mesh():
     return to_mesh(bm, 'road')
 
 
+def edge_lines_mesh(radius=0.02, sides=10):
+    """A thin tube along the top of each raised edge: the light line on the road's rims."""
+    half = ROAD_WIDTH / 2
+    lip = ROAD_THICK + LIP_HEIGHT
+    line = centre_line()
+    bm = bmesh.new()
+    for side in (-1, 1):
+        u = side * (half - LIP_WIDTH * 0.55)
+        rings = []
+        for index, point in enumerate(line):
+            ahead = line[min(index + 1, len(line) - 1)] - line[max(index - 1, 0)]
+            tangent = Vector((ahead.x, ahead.y, 0)).normalized()
+            across = Vector((-tangent.y, tangent.x, 0))
+            centre = Vector((point.x, point.y, lip - radius * 0.35)) + across * u
+            rings.append([
+                bm.verts.new(centre + across * (radius * math.cos(a)) + Vector((0, 0, radius * math.sin(a))))
+                for a in (2 * math.pi * j / sides for j in range(sides))
+            ])
+        for a, b in zip(rings, rings[1:]):
+            for j in range(sides):
+                bm.faces.new((a[j], a[(j + 1) % sides], b[(j + 1) % sides], b[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for face in bm.faces:
+        face.smooth = True
+    return to_mesh(bm, 'edge lines')
+
+
 def coin_mesh(radius, height, bevel):
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=128, radius1=radius, radius2=radius, depth=height)
@@ -367,6 +426,8 @@ def sphere_mesh(radius):
 def build(scene, mats):
     road = link(scene, 'Road', road_mesh())
     road.data.materials.append(mats['road'])
+    edges = link(scene, 'Road edges', edge_lines_mesh())
+    edges.data.materials.append(mats['edge'])
     top = ROAD_THICK
     tops = []
 
@@ -513,16 +574,33 @@ def setup_render(scene, samples):
 
 
 def pad_positions(scene, cam, tops):
+    """Each spot's top centre and pad width in % of the image; `via`: where the walk to a spot passes on the road
+    when it is longer than a step (the dip after day 7), so 채린 follows the road instead of floating over it."""
     def project(point):
         v = world_to_camera_view(scene, cam, point)
         return v.x * 100, (1 - v.y) * 100
 
+    line = centre_line()
+    marks = [arc_position(line, spot) for spot in SPOTS]
     spots = []
-    for t in tops:
+    for index, t in enumerate(tops):
         x, y = project(t['centre'])
         left, _ = project(t['centre'] - Vector((t['radius'], 0, 0)))
         right, _ = project(t['centre'] + Vector((t['radius'], 0, 0)))
-        spots.append({'day': t['day'], 'x': round(x, 3), 'y': round(y, 3), 'w': round(right - left, 3)})
+        spot = {'day': t['day'], 'x': round(x, 3), 'y': round(y, 3), 'w': round(right - left, 3)}
+        if index:
+            a, b = marks[index - 1], marks[index]
+            length = (b - a) * 0.04
+            if length > 1.5 * STEP:
+                count = max(2, round(length / (STEP / 2)))
+                surface = ROAD_THICK + 0.02
+                via = []
+                for n in range(1, count):
+                    point = line[round(a + (b - a) * n / count)]
+                    vx, vy = project(Vector((point.x, point.y, surface)))
+                    via.append({'x': round(vx, 3), 'y': round(vy, 3)})
+                spot['via'] = via
+        spots.append(spot)
     return {
         'width': WIDTH_PX,
         'height': HEIGHT_PX,
@@ -611,6 +689,9 @@ def main():
     with open(os.path.join(out, 'pads.json'), 'w') as handle:
         json.dump(data, handle, indent=2)
         handle.write('\n')
+    if os.environ.get('ATTENDANCE_PATH_LAYOUT_ONLY'):
+        print(f'Wrote pads.json ({WIDTH_PX}×{HEIGHT_PX}) into {out}')
+        return data
     png = os.path.join(out, 'attendance-path-road.png')
     scene.render.filepath = png
     if bpy.context.window:
