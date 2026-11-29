@@ -56,14 +56,19 @@ button.mate-world-tile:focus-visible { outline: 2px solid var(--color-focus-ring
 .mate-world-strip-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; color: var(--color-ink); font-size: 15px; line-height: 22px; font-weight: 700; }
 .mate-world-strip-count { color: var(--color-subtle); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .mate-world-strip-list {
-  --strip-card: 196px;
+  /* About 1.7 cards across the row (2026-11-29 user request: larger pictures; a phone about 1.2, below). */
+  --strip-card: calc((100% - 12px) / 1.7);
   --strip-fade: 56px;
+  /* Room inside the scroll box for what reaches past a card (a focus ring, a selected card's ring, the roadmap's
+     marks): the box clips it otherwise. The negative margin keeps the cards where they were (in line with the heading). */
+  --strip-inset: 6px;
   display: grid;
   grid-auto-columns: var(--strip-card);
   grid-auto-flow: column;
   gap: 12px;
-  margin: 0;
-  padding: 2px 2px 10px;
+  margin: calc(var(--strip-inset) * -1 + 2px) calc(var(--strip-inset) * -1) 0;
+  padding: var(--strip-inset) var(--strip-inset) 10px;
+  scroll-padding-inline: var(--strip-inset);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   /* Keep small trackpad/wheel deltas: proximity snap pulls each step back to the same card. */
@@ -88,11 +93,8 @@ button.mate-world-tile:focus-visible { outline: 2px solid var(--color-focus-ring
   -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--strip-fade), #000 calc(100% - var(--strip-fade)), transparent);
   mask-image: linear-gradient(to right, transparent, #000 var(--strip-fade), #000 calc(100% - var(--strip-fade)), transparent);
 }
-@media (max-width: 1023px) {
-  .mate-world-strip-list { --strip-card: 176px; }
-}
 @media (max-width: 820px) {
-  .mate-world-strip-list { --strip-card: 160px; --strip-fade: 40px; }
+  .mate-world-strip-list { --strip-card: calc((100% - 12px) / 1.2); --strip-fade: 40px; }
 }
 
 /* ── Detail ── */

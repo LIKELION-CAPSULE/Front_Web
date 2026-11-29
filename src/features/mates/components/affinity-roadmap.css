@@ -15,10 +15,14 @@
   /* About one and a half cards in the column (about 1.2 on a phone). */
   --strip-card: 224px;
   --strip-fade: 40px;
+  /* The current mark's ring (4px) and the current card's ring (2px) and focus ring (4px) stay inside the scroll box
+     (mate-world.css `--strip-inset`: padding inside, the same margin outside, so the cards stay in line with the
+     heading); the first card no longer loses its left edge. */
+  --strip-inset: 8px;
   position: relative;
   gap: 0;
-  margin-top: 10px;
-  padding: 2px 0 8px;
+  margin: 4px calc(var(--strip-inset) * -1) 0;
+  padding: var(--strip-inset) var(--strip-inset) 8px;
 }
 .affinity-roadmap-list > li { display: flex; flex-direction: column; gap: 8px; padding-right: 12px; }
 .affinity-roadmap-list > li:last-child { padding-right: 2px; }
@@ -100,6 +104,32 @@
   transition: box-shadow 160ms ease;
 }
 .affinity-roadmap-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter 700ms ease, transform 700ms ease; }
+/* No picture (none sent, or it failed to load): the place's name on the quiet gradient, a faint picture mark above it. */
+.affinity-roadmap-thumb-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 12px;
+  color: var(--color-subtle);
+  text-align: center;
+}
+.affinity-roadmap-thumb-place {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Locked: the lock sits in the middle, the place's name under it (dimmed). */
+[data-world-locked] .affinity-roadmap-thumb-empty { justify-content: flex-end; padding-bottom: 10px; }
+[data-world-locked] .affinity-roadmap-thumb-place { color: var(--color-subtle); font-weight: 600; }
 [data-world-locked] .affinity-roadmap-thumb img { filter: blur(3px) saturate(0.4) brightness(0.55); transform: scale(1.08); }
 .affinity-roadmap-lock {
   position: absolute;
@@ -178,17 +208,21 @@
 
 /* Short windows (1280×720 and the like): smaller pictures, so 최근 캡슐 keeps a row (the column never scrolls). */
 @media (min-width: 960px) and (max-height: 800px) {
-  .affinity-roadmap-list.mate-world-strip-list { margin-top: 6px; padding-bottom: 6px; }
+  .affinity-roadmap-list.mate-world-strip-list { margin-top: 0; padding-bottom: 6px; }
   .affinity-roadmap-list > li { gap: 6px; }
   .affinity-roadmap-node { gap: 6px; }
   .affinity-roadmap-thumb { aspect-ratio: 16 / 7; }
 }
 @media (min-width: 960px) and (max-height: 760px) {
-  .affinity-roadmap-list.mate-world-strip-list { margin-top: 4px; padding-bottom: 4px; }
+  .affinity-roadmap-list.mate-world-strip-list { margin-top: -2px; padding-bottom: 4px; }
   .affinity-roadmap-list > li,
   .affinity-roadmap-node { gap: 4px; }
   .affinity-roadmap-thumb { aspect-ratio: 16 / 3.5; }
   .affinity-roadmap-card-ep { display: none; }
+  /* The picture is a strip here: the placeholder keeps only the place's name (a locked one only its lock). */
+  .affinity-roadmap-thumb-empty > :not(.affinity-roadmap-thumb-place),
+  [data-world-locked] .affinity-roadmap-thumb-place { display: none; }
+  .affinity-roadmap-thumb-empty { padding-block: 4px; }
 }
 @media (max-width: 820px) {
   .affinity-roadmap-list.mate-world-strip-list { --strip-card: 232px; }

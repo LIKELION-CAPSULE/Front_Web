@@ -44,6 +44,44 @@ function useStageUp(user: string | number | null | undefined, mate: string, stag
   return state && state.key === key ? state : null
 }
 
+/**
+ * The world's picture on a card, or — no picture (50 sent no `background.imageUrl`) or it failed to load (2026-11-29
+ * production showed only the gradient) — a placeholder that names the place (a faint picture icon and 「교실」) instead
+ * of an empty gradient. A locked one keeps its lock over either.
+ */
+function RoadmapThumb({ world, stage, locked }: { world: MateWorld | null; stage: number; locked: boolean }) {
+  const url = world?.backgroundUrl
+  const [failed, setFailed] = useState<string | null>(null)
+  const picture = url && failed !== url ? url : null
+  // The place (「교실」); the card's text below already names the world.
+  const place = world && !world.placeholder ? world.place : null
+  return (
+    <span className="affinity-roadmap-thumb" aria-hidden="true" style={{ '--world-hue': 250 + stage * 14 } as CSSProperties}>
+      {picture ? (
+        <img src={picture} alt="" decoding="async" draggable={false} onError={() => setFailed(picture)} />
+      ) : (
+        <span className="affinity-roadmap-thumb-empty">
+          {!locked && <Icon name="image" size={18} />}
+          {place && <span className="affinity-roadmap-thumb-place">{place}</span>}
+        </span>
+      )}
+      {locked && <span className="affinity-roadmap-lock"><Icon name="lock" size={16} /></span>}
+    </span>
+  )
+}
+
+/** The detail's small picture; none when there is no picture or it failed to load (the text then stands alone). */
+function DetailThumb({ world }: { world: MateWorld }) {
+  const url = world.backgroundUrl
+  const [failed, setFailed] = useState<string | null>(null)
+  if (!url || failed === url) return null
+  return (
+    <span className="affinity-roadmap-detail-thumb" aria-hidden="true" data-locked={!world.unlocked || undefined}>
+      <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(url)} />
+    </span>
+  )
+}
+
 function stageMark(item: RoadmapStage) {
   if (item.state === 'done') return <Icon name="check" size={13} />
   if (item.state === 'locked') return <Icon name="lock" size={12} />
@@ -192,10 +230,7 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
                 aria-controls={open?.stage === item.stage ? detailId : undefined}
                 onClick={() => setOpen((value) => (value?.stage === item.stage ? null : { stage: item.stage, pinned: true }))}
               >
-                <span className="affinity-roadmap-thumb" aria-hidden="true" style={{ '--world-hue': 250 + item.stage * 14 } as CSSProperties}>
-                  {world?.backgroundUrl && <img src={world.backgroundUrl} alt="" decoding="async" draggable={false} />}
-                  {worldLocked && <span className="affinity-roadmap-lock"><Icon name="lock" size={16} /></span>}
-                </span>
+                <RoadmapThumb world={world} stage={item.stage} locked={worldLocked} />
                 <span className="affinity-roadmap-card-text">
                   <span className="affinity-roadmap-card-name">{item.stage}단계 · {item.name}</span>
                   <span className="affinity-roadmap-card-ep">
@@ -237,9 +272,7 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
           <p className="affinity-roadmap-detail-condition">{roadmapCondition(shown, roadmap, formatDuration)}</p>
           {shown.world && !shown.world.placeholder ? (
             <div className="affinity-roadmap-detail-world">
-              <span className="affinity-roadmap-detail-thumb" aria-hidden="true" data-locked={!shown.world.unlocked || undefined}>
-                {shown.world.backgroundUrl && <img src={shown.world.backgroundUrl} alt="" loading="lazy" decoding="async" />}
-              </span>
+              <DetailThumb key={shown.world.id} world={shown.world} />
               <span className="affinity-roadmap-detail-text">
                 <span className="affinity-roadmap-detail-ep">{worldLabel(shown.world)}</span>
                 <span className="affinity-roadmap-detail-line">
