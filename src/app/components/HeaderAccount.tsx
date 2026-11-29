@@ -12,7 +12,7 @@ import { useCreditDisplay, useServerCreditsRefresh } from '@/features/attendance
 import { useBackend } from '@/features/backend/backend-context'
 import { useDemo } from '@/features/demo/demo-context'
 import { canPrefetchModels, prefetchModels } from '@/features/live2d/model-prefetch'
-import { NotificationBell } from './NotificationBell'
+import { NotificationBell, NotificationBellPreview } from './NotificationBell'
 import '@/features/profile/components/account-settings.css'
 
 const AccountSettingsDialog = lazy(() => import('@/features/profile/components/AccountSettingsDialog'))
@@ -34,7 +34,7 @@ function AccountSettingsLoading({ onClose, locked, returnFocus }: { onClose: () 
  * Its name carries the balance, so a screen reader hears the number and not only "크레딧". An attendance reward
  * landing here counts the number up and bounces the icon.
  */
-function CreditChip({ value, landing, pending }: ReturnType<typeof useCreditDisplay>) {
+function CreditChip({ value, landing, pending, preview = false }: ReturnType<typeof useCreditDisplay> & { preview?: boolean }) {
   const icon = useRef<HTMLSpanElement>(null)
   const reduced = useReducedMotion()
   const bounced = useRef(landing?.id)
@@ -46,8 +46,8 @@ function CreditChip({ value, landing, pending }: ReturnType<typeof useCreditDisp
   }, [landing, reduced])
   // While the home page still reads whether today's grant is held back, a placeholder the width of the number (no
   // full balance that then drops by 1,500).
-  return <Link to="/credits" className="credit-chip" aria-label={pending ? '남은 크레딧 불러오는 중' : `남은 크레딧 ${number(value ?? 0)}`} aria-busy={pending || undefined} title="남은 크레딧" data-tour="credits">
-    <span ref={icon} data-credit-target className="credit-coin inline-flex"><Icon name="coin" size={17} /></span>
+  return <Link to="/credits" className="credit-chip" aria-label={pending ? '남은 크레딧 불러오는 중' : `남은 크레딧 ${number(value ?? 0)}`} aria-busy={pending || undefined} title="남은 크레딧" data-tour={preview ? undefined : 'credits'}>
+    <span ref={icon} data-credit-target={preview ? undefined : ''} className="credit-coin inline-flex"><Icon name="coin" size={17} /></span>
     {pending
       ? <span className="skeleton-line inline-block h-4 w-10 rounded-control" data-credit-pending aria-hidden="true" />
       : <span className="font-sans tabular-nums text-label font-semibold text-ink">{number(value ?? 0)}</span>}
@@ -79,6 +79,21 @@ function useAvatarWarmUp() {
     setWanted(true)
     if (!avatars.length) void ensureAvatars().catch(() => { /* The settings load them again when opened. */ })
   }
+}
+
+/**
+ * The header's right side drawn by the route loading screen (PageSkeleton) once the account is in memory: the same
+ * chip, bell and avatar with the values the header shows now, so moving between screens keeps them in place instead of
+ * turning them grey for the moment the next screen's code loads. Display only (the loading screen is inert): no refresh,
+ * no dialog, no tour or reward-flight targets — the real header mounts with the screen and takes over.
+ */
+export function HeaderAccountPreview() {
+  const credits = useCreditDisplay()
+  return <div className="header-account ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+    {credits.value !== null && <CreditChip {...credits} preview />}
+    <NotificationBellPreview />
+    <button type="button" tabIndex={-1} className="header-avatar-btn flex items-center justify-center rounded-full"><Avatar size="sm" /></button>
+  </div>
 }
 
 export function HeaderAccount() {
