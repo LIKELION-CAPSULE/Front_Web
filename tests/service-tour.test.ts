@@ -110,7 +110,7 @@ test('every line is one or two sentences in 채린’s 반말, read long enough,
     'call-talk': ['채팅', '음성', '카메라', '기본 모드', '고급 모드', '크레딧'],
     'call-end': ['PIP', '끝낼', '연결 기록'],
     'mates-capsules': ['캡슐', '함께한 시간', '친밀도'],
-    'mates-recent': ['최근 캡슐', '기록 카드', '친밀도', '세계관', '화살표'],
+    'mates-recent': ['최근 캡슐', '기록 카드', '친밀도', '세계관', '넘겨'],
     records: ['기간', '보드', '날짜'],
     account: ['프로필', '설정', '메이트 음성', 'PIP', '보안'],
   }
