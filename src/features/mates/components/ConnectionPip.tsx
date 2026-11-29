@@ -75,11 +75,15 @@ function PipPrivacy({ onShown }: { onShown?: () => void }) {
  * - Stage: the call's background (the server's episode picture, else the usual room), a little dimmer and softer
  *   behind her; the same live model (the canvas moves here, nothing reloads), or her still when the model is missing
  *   or broke (the stage swaps its canvas for the still by itself).
+ * - Stage and panel apart (2026-11-29 feedback: the face was covered): the stage holds only her and the world chip,
+ *   framed so her eyes sit at about 38% of its height; everything else is in the panel under it (beside it in a wide
+ *   window), so no state ever covers her eyes or mouth.
  * - Her line: the call's dialogue box (StageDialogueBox: the stepped corners and roof the design system allows on it),
- *   passive here: the whole line, scrolling inside the box when it is longer than the window can show; three dots
- *   while her reply is on its way; 「말하는 중」 on the name tag while her mouth moves or her voice plays.
- * - 「누르고 말하기」: the call dock (GlassDock) with the one button, held to talk, the same 「듣는 중」 pulse; what is
- *   heard, the first-use notice and 다시 보내기 · 지우기 in the call screen's bubble over the box.
+ *   passive here: two lines show (one in a very low window, more beside her in a wide one), a longer line scrolls
+ *   inside the box and its lower edge fades; three dots while her reply is on its way; 「말하는 중」 on the name tag.
+ * - 「누르고 말하기」: the call dock (GlassDock) with the one button beside the box, held to talk, the same 「듣는 중」
+ *   pulse; what is heard, the first-use notice and 다시 보내기 · 지우기 (the call screen's bubbles) take the box's place
+ *   while they show.
  *
  * `host`: where it is drawn (default the PIP window's body); the UI review draws it into a box of a PIP window's size.
  */
@@ -123,6 +127,7 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
         </Button>
       </header>
 
+      <div className="connection-pip-body">
       <section className="connection-pip-stage" aria-label={mate.name} style={{ background: CALL_STAGE_GRADIENT }}>
         {room !== failed && <img className="connection-pip-bg" src={room} alt="" aria-hidden="true" draggable={false} onError={() => setFailed(room)} />}
         <div className="connection-pip-mate" onClick={onTapMate} data-tappable={onTapMate ? true : undefined}>
@@ -138,9 +143,13 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
             <span className="connection-titlebar-world-text">{callWorldLabel(world)}</span>
           </span>
         )}
+      </section>
 
-        <div className="connection-pip-bottom">
-          {heard && (
+      {/* The panel under her (beside her in a wide window): what is heard, or her line, and the dock. Nothing of it lies
+          on the stage, so her eyes and mouth stay clear in every state. */}
+      <div className="connection-pip-panel">
+        <div className="connection-pip-talk">
+          {heard ? (
             <div className="connection-stt connection-pip-stt" data-status={status} role="status" aria-live="polite">
               {talk.privacy && <PipPrivacy onShown={talk.onPrivacyShown} />}
               {status !== 'idle' && (
@@ -157,8 +166,7 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
               )}
               {talk.notice && <p className="connection-stt-notice" data-tone={talk.noticeTone}>{talk.notice}</p>}
             </div>
-          )}
-          {line ? (
+          ) : line ? (
             <StageDialogueBox
               boxRef={dialogue.ref}
               data-more={dialogue.more || undefined}
@@ -177,7 +185,8 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
               <span className="call-dialogue-dots"><span /><span /><span /></span>
             </StageDialogueBox>
           ) : null}
-          {talk && (
+        </div>
+        {talk && (
             <GlassDock
               className="connection-pip-dock"
               ariaLabel="PIP 연결 컨트롤"
@@ -194,8 +203,8 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
               }]}
             />
           )}
-        </div>
-      </section>
+      </div>
+      </div>
     </main>,
     host ?? target.document.body,
   )
