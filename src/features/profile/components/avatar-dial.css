@@ -63,7 +63,8 @@
   }
   .avatar-picker-model { position: absolute; inset: 0; }
   .avatar-picker-model .live2d-host { background: transparent; }
-  .avatar-picker-model .live2d-host[data-status='ready'] { transform-origin: 50% 45%; animation: avatar-model-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  /* The model fades in over the still in its place (opacity only: same size and position, nothing jumps). */
+  .avatar-picker-model .live2d-host[data-status='ready'] { animation: avatar-model-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
   /* A slow model: the light behind the stage breathes a little faster (the only loading sign; AvatarDial). */
   .avatar-picker-stage[data-waiting] .avatar-picker-halo { animation: avatar-halo-wait 1.2s ease-in-out infinite alternate; }
   /* The previous model leaves quickly before the next one mounts (AVATAR_LEAVE_MS): never two avatars at once. */
@@ -94,10 +95,21 @@
   .avatar-picker-retry:hover { background: var(--color-primary-soft); }
   .avatar-picker-retry:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 
-  /* Still (reduced motion, hidden tab, no model): the thumbnail as a bust, centred at the face height. */
-  .avatar-picker-still { position: absolute; inset: 0; display: grid; justify-items: center; align-content: start; padding-top: 9%; }
+  /*
+   * Still (while the model loads, reduced motion, hidden tab, no model, failed): the thumbnail exactly where it was cut
+   * from this 4:5 stage (docs/MY_PAGE.md, scripts/capture-avatar-thumbnails.mjs: a square 68% of the width, centred at
+   * 38% of the height), so the model drawn later has the same face size and place.
+   */
+  .avatar-picker-still { position: absolute; inset: 0; }
   .avatar-picker-still > .avatar-picker-image,
-  .avatar-picker-still > .avatar-picker-fallback { display: block; width: 78%; aspect-ratio: 1; object-fit: cover; }
+  .avatar-picker-still > .avatar-picker-fallback { position: absolute; top: 10.8%; left: 16%; display: block; width: 68%; aspect-ratio: 1; object-fit: cover; }
+  /*
+   * The stand-in while the model loads (AvatarDial): in at once (a quick fade), and once the model is drawn it stays
+   * until the model is fully in, then goes — never two avatars at half strength.
+   */
+  /* `backwards` only: a kept end state would override the exit transition and drop the still at once. */
+  .avatar-picker-still[data-standin] { animation: avatar-still-in 150ms ease-out backwards; transition: opacity 200ms ease 260ms; }
+  .avatar-picker-still[data-standin][data-out] { opacity: 0; }
   /* The square still ends above the stage's waist fade: give its own bottom edge the same soft fade. */
   .avatar-picker-still > .avatar-picker-image {
     -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
@@ -414,8 +426,11 @@
   to { opacity: 0.78; }
 }
 @keyframes avatar-model-in {
-  from { opacity: 0; transform: scale(0.985); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes avatar-still-in {
+  from { opacity: 0; }
 }
 @keyframes avatar-halo-wait {
   from { opacity: 1; }
@@ -424,4 +439,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .avatar-picker-model[data-leaving] { animation: none; transition: none; }
+  .avatar-picker-still[data-standin] { animation: none; transition: none; }
 }

@@ -16,6 +16,8 @@ import { callWorld } from '@/features/mates/call-world'
 import { ChatComposer } from '@/features/session/components/ChatComposer'
 import { GlassDock, type GlassDockItem } from '@/shared/ui/dock/GlassDock'
 import { AnimatedClock } from '@/shared/ui/AnimatedClock'
+import { AvatarImage } from '@/shared/ui/AvatarImage'
+import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
 import { Icon } from '@/shared/ui/Icon'
 import { Brand } from '@/shared/ui/Brand'
 import { QUICK_REPLIES, TALK_OPTIONS } from '@/features/mates/connection-preferences'
@@ -135,7 +137,7 @@ export default function TourCallPage() {
                 </div>
                 <div className="connection-self-body">
                   <div className="connection-avatar">
-                    {state.profile.profileImage ? <img src={state.profile.profileImage} alt="내 아바타" /> : <Icon name="user" size={32} />}
+                    {state.profile.profileImage ? <AvatarImage src={state.profile.profileImage} alt="내 아바타" placeholder={<AvatarIllustration settings={state.profile.avatar} />} /> : <Icon name="user" size={32} />}
                   </div>
                 </div>
               </section>

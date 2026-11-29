@@ -1,6 +1,7 @@
 import { cn } from '@/shared/lib/cn'
 import { useDemo } from '@/features/demo/demo-context'
 import { AvatarIllustration } from './AvatarIllustration'
+import { AvatarImage } from './AvatarImage'
 import type { AvatarSettings } from '@/features/demo/types'
 import type { ReactNode } from 'react'
 
@@ -22,14 +23,15 @@ export function Avatar({ src, size = 'sm', settings, className, children }: Avat
     <span
       aria-hidden="true"
       className={cn(
-        'profile-avatar inline-block shrink-0 overflow-hidden rounded-full bg-surface',
+        'profile-avatar relative inline-block shrink-0 overflow-hidden rounded-full bg-surface',
         sizes[size],
         className,
       )}
     >
       {children ??
         (image ? (
-          <img src={image} alt="" className="size-full object-cover object-[50%_35%]" />
+          // The default illustration until the thumbnail is in (a slow first load showed an empty circle).
+          <AvatarImage src={image} className="size-full object-cover object-[50%_35%]" placeholder={<AvatarIllustration settings={settings ?? state.profile.avatar} />} />
         ) : (
           <AvatarIllustration settings={settings ?? state.profile.avatar} />
         ))}
