@@ -571,8 +571,8 @@ export type ReferralStatus = {
 export type EnterReferralRequest = { code: string; deviceHash: string }
 
 /**
- * PROPOSED, not on the server yet (requested 2026-11-27): `GET /attendance`. Until it exists the app reads attendance
- * from 34 `ATTENDANCE` items and the `attendanceGrantedNow` flag (attendance-source.ts).
+ * 52 `GET /api/attendance` (deployed 2026-11-29; OpenAPI `AttendanceResponse`). Before it the app read attendance from
+ * 34 `ATTENDANCE` items and the `attendanceGrantedNow` flag (attendance-source.ts `credits`, kept to switch back).
  */
 export type AttendanceStatusResponse = {
   checkedToday?: boolean
@@ -584,8 +584,8 @@ export type AttendanceStatusResponse = {
   rewardPerDay?: number
 }
 /**
- * PROPOSED: `POST /attendance/check-in` (201). 409 `ALREADY_CHECKED_IN` when today is done, `ATTENDANCE_COMPLETED`
- * once every day of the line is filled (nothing more is granted).
+ * 53 `POST /api/attendance/check-in` (201; OpenAPI `CheckInResponse`). 409 `ALREADY_CHECKED_IN` when today is done,
+ * `ATTENDANCE_COMPLETED` once every day of the line is filled (nothing more is granted).
  */
 export type AttendanceCheckInResponse = {
   granted?: number

@@ -1,8 +1,9 @@
 import { applyCheckIn, attendanceFromDays, resolveAttendance, rewardsOf, type AttendanceState, type StoredAttendance } from './attendance-model.ts'
-import { ATTENDANCE_COMPLETED_MESSAGE, CYCLE_DAYS, DAILY_ATTENDANCE_CREDIT } from './attendance-config.ts'
+import { CYCLE_DAYS, DAILY_ATTENDANCE_CREDIT } from './attendance-config.ts'
 import { attendanceSource, type AttendanceSource } from './attendance-source.ts'
 import { checkInAttendance, getAttendance, getCreditTransactions, getCredits } from '../backend/server-api.ts'
 import { attendanceGrantFor, serverCreditsWriter, takeAttendanceGrant } from '../backend/server-credits.ts'
+import { forgetServerData } from '../backend/server-data-cache.ts'
 import { creditPage, CreditDataError } from '../credits/credits-data.ts'
 import { ApiError, type ApiClient } from '../../shared/api/client.ts'
 import type { AttendanceStatusResponse } from '../../shared/api/types.ts'
@@ -11,15 +12,17 @@ import { businessDay } from '../../shared/lib/format.ts'
 /**
  * The only place that talks to the server about attendance. Two adapters, picked by attendance-source.ts:
  *
- * `credits` — the server as it is (docs/BACKEND_API.md 4.5): no attendance API; the day's 1,500 is granted on the day's
- *   first credit read. Days attended = business days (from 05:00 KST) of 34 `filter=ATTENDANCE` items; today also
+ * `credits` — the server before the attendance API (docs/BACKEND_API.md 4.5; kept to switch back): the day's 1,500 is
+ *   granted on the day's first credit read. Days attended = business days (from 05:00 KST) of 34 `filter=ATTENDANCE` items; today also
  *   counts when a response said `attendanceGrantedNow`. The line counts days attended, not days in a row (missing a day
  *   changes nothing; a filled 14-day line stops, attendance-config.ts). Today stays 「not yet」
  *   until the button is pressed: it plays receiving the 1,500 already in the balance (`pendingCredit`), remembered
  *   for the day in this browser. Credits are not read again for it.
- * `attendance-api` — the proposed contract: `GET /attendance` (`cycleLength`, the server's setting, wins over
- *   `CYCLE_DAYS`), `POST /attendance/check-in` (201 `{ granted, cycleDay, credits }`; 409 `ALREADY_CHECKED_IN`, or
- *   `ATTENDANCE_COMPLETED` once every day is filled). The check-in's credit summary refreshes the chips.
+ * `attendance-api` — now (52 · 53, deployed 2026-11-29): `GET /attendance` (`cycleLength`, the server's setting, wins
+ *   over `CYCLE_DAYS`), `POST /attendance/check-in` (201 `{ granted, cycleDay, credits }`). The check-in's credit
+ *   summary refreshes the chips at once. 409 `ALREADY_CHECKED_IN` (today already in, e.g. still granted on the day's
+ *   first credit read) and `ATTENDANCE_COMPLETED` (every day filled) are not errors: the line is read again and shown
+ *   as today done / complete.
  */
 type Client = Pick<ApiClient, 'request'>
 export type CheckInResult = { state: AttendanceState; credit: number }
@@ -67,7 +70,8 @@ const creditsAdapter: Adapter = {
   },
   async checkIn(client, userId, today, current) {
     if (current.checkedToday) throw new Error('오늘은 이미 출석했어요.')
-    if (current.completed) throw new Error(ATTENDANCE_COMPLETED_MESSAGE)
+    // Every day filled: nothing to receive; the line simply stays filled.
+    if (current.completed) return { state: { ...current, pendingCredit: 0 }, credit: 0 }
     let credit = current.pendingDay && current.pendingDay !== today ? 0 : (current.pendingCredit ?? 0)
     if (!credit) {
       // Today was never granted (the page stayed open past 05:00): only a credit read grants it (4.5).
@@ -76,7 +80,7 @@ const creditsAdapter: Adapter = {
       const state = await creditsAdapter.fetch(client, userId, today)
       credit = state.pendingCredit ?? 0
       if (state.checkedToday) return { state, credit: 0 }
-      if (state.completed) throw new Error(ATTENDANCE_COMPLETED_MESSAGE)
+      if (state.completed) return { state, credit: 0 }
       if (!credit) throw new Error('출석을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.')
     }
     writeReceived(userId, today)
@@ -86,7 +90,7 @@ const creditsAdapter: Adapter = {
   },
 }
 
-// ── attendance-api: the proposed contract ──
+// ── attendance-api: 52 · 53 (deployed 2026-11-29) ──
 
 /** `GET /attendance` → the line. Throws without `checkedToday` and `cycleDay`; `cycleLength` defaults to `CYCLE_DAYS`. */
 export function attendanceFromApi(dto: AttendanceStatusResponse | null | undefined): AttendanceState {
@@ -111,7 +115,8 @@ export function attendanceFromApi(dto: AttendanceStatusResponse | null | undefin
 const apiAdapter: Adapter = {
   fetch: async (client) => attendanceFromApi(await getAttendance(client)),
   async checkIn(client, userId, _today, current) {
-    if (current.completed && !current.checkedToday) throw new Error(ATTENDANCE_COMPLETED_MESSAGE)
+    // Every day filled: nothing to send (the hero offers 친구 초대 instead); the line simply stays filled.
+    if (current.completed && !current.checkedToday) return { state: { ...current, pendingCredit: 0 }, credit: 0 }
     try {
       const noteCredits = serverCreditsWriter()
       const result = await checkInAttendance(client)
@@ -121,9 +126,16 @@ const apiAdapter: Adapter = {
       const cycleDay = typeof result.cycleDay === 'number' ? Math.min(length, Math.max(1, Math.trunc(result.cycleDay))) : Math.min(length, current.cycleDay + 1)
       return { state: { ...current, cycleDay, checkedToday: true, completed: cycleDay >= length, totalDays: current.totalDays + 1, pendingCredit: 0 }, credit }
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'ALREADY_CHECKED_IN') throw new Error('오늘은 이미 출석했어요.', { cause: error })
-      if (error instanceof ApiError && error.code === 'ATTENDANCE_COMPLETED') throw new Error(ATTENDANCE_COMPLETED_MESSAGE, { cause: error })
-      throw error
+      if (!(error instanceof ApiError) || (error.code !== 'ALREADY_CHECKED_IN' && error.code !== 'ATTENDANCE_COMPLETED')) throw error
+      // Not a failure to show: today is already in (the server may still grant the day on its first credit read, 33
+      // `attendanceGrantedNow`, before any check-in) or every day is filled. The line is read again and shown as it is
+      // — today done, or the line complete — with no amount played (it is already in the balance).
+      const read = await getAttendance(client).then(attendanceFromApi).catch(() => null)
+      const base = read ?? current
+      const state: AttendanceState = error.code === 'ALREADY_CHECKED_IN'
+        ? { ...base, checkedToday: true, pendingCredit: 0 }
+        : { ...base, cycleDay: Math.max(base.cycleDay, base.cycleLength), completed: true, pendingCredit: 0 }
+      return { state, credit: 0 }
     }
   },
 }
@@ -203,14 +215,14 @@ export function balanceShownAwayFromHome(pathname: string, touring: boolean, cre
   return businessDay(now - creditsAgeMs) === businessDay(now)
 }
 
-export async function fetchAttendance(client: Client, userId: number): Promise<AttendanceState> {
+export async function fetchAttendance(client: Client, userId: number, source: AttendanceSource = attendanceSource()): Promise<AttendanceState> {
   const today = businessDay()
   const override = devOverride.get(userId)
   if (override) return { ...resolveAttendance(override, today), pendingCredit: 0 }
-  return ADAPTERS[attendanceSource()].fetch(client, userId, today)
+  return ADAPTERS[source].fetch(client, userId, today)
 }
 
-export async function postCheckIn(client: Client, userId: number, current: AttendanceState): Promise<CheckInResult> {
+export async function postCheckIn(client: Client, userId: number, current: AttendanceState, source: AttendanceSource = attendanceSource()): Promise<CheckInResult> {
   const today = businessDay()
   const override = devOverride.get(userId)
   if (override) {
@@ -218,7 +230,11 @@ export async function postCheckIn(client: Client, userId: number, current: Atten
     devOverride.set(userId, result.stored)
     return { state: { ...result.state, pendingCredit: 0 }, credit: result.reward.credit }
   }
-  return ADAPTERS[attendanceSource()].checkIn(client, userId, today, current)
+  const result = await ADAPTERS[source].checkIn(client, userId, today, current)
+  // The balance and the ledger changed on the server: 내 크레딧 reads them again next time instead of showing the kept
+  // ones (server-data-cache.ts `credits:` · `credits-activity:`). The header chip already has the check-in's summary.
+  forgetServerData(String(userId), 'credits')
+  return result
 }
 
 /** Development only: jump to any day of the line to replay a check-in (the view only; nothing is sent). */

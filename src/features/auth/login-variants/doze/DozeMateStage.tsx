@@ -5,6 +5,7 @@ import {
   type MateReactionState,
 } from '@/features/auth/login-backgrounds/desktop/desktop-config'
 import { emitLoginDesktopEvent } from '@/features/auth/login-backgrounds/desktop/login-analytics'
+import { appZoom } from '@/shared/lib/app-zoom'
 import type { LoginMateProfile } from '@/features/auth/login-backgrounds/desktop/login-mate-source'
 import { resolveGazeForState } from '@/features/auth/login-backgrounds/desktop/mate-reactions'
 import { AlivingRenderer } from '@/features/mate-render/AlivingRenderer'
@@ -175,9 +176,11 @@ export default function DozeMateStage({
     // Half screen (the login layout's container breakpoint): the stage sits above the form.
     const layoutRoot = el.closest('.login-variant-root')
     const update = () => {
+      // CSS px: the scene is laid out with style px, and rects are on screen (× the wide-window zoom, app-zoom.ts).
+      const zoom = appZoom()
       const rect = el.getBoundingClientRect()
-      const compact = (layoutRoot?.getBoundingClientRect().width ?? window.innerWidth) <= 959
-      if (rect.width > 0 && rect.height > 0) setSize({ w: rect.width, h: rect.height, compact })
+      const compact = (layoutRoot?.getBoundingClientRect().width ?? window.innerWidth) / zoom <= 959
+      if (rect.width > 0 && rect.height > 0) setSize({ w: rect.width / zoom, h: rect.height / zoom, compact })
     }
     update()
     const observer = new ResizeObserver(update)
@@ -318,11 +321,13 @@ export default function DozeMateStage({
     (pointer: { x: number; y: number }): { x: number; y: number } => {
       const rect = rootRef.current?.getBoundingClientRect()
       if (!rect || !scene) return { x: 0.22, y: 0 }
+      // The face is in CSS px; the rect and the cursor are on screen.
+      const zoom = appZoom()
       return computePointerGaze({
         pointerX: pointer.x,
         pointerY: pointer.y,
-        faceX: rect.left + scene.face.x,
-        faceY: rect.top + scene.face.y,
+        faceX: rect.left + scene.face.x * zoom,
+        faceY: rect.top + scene.face.y * zoom,
         stageWidth: rect.width,
         stageHeight: rect.height,
       })
@@ -446,8 +451,9 @@ export default function DozeMateStage({
       if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
       const rect = rootRef.current?.getBoundingClientRect()
       if (!rect) return
+      const zoom = appZoom()
       const near = isPointerNearFace(
-        { x: event.clientX - rect.left, y: event.clientY - rect.top },
+        { x: (event.clientX - rect.left) / zoom, y: (event.clientY - rect.top) / zoom },
         scene.face,
         radius,
       )

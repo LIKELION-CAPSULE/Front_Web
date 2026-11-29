@@ -10,6 +10,7 @@ import { remoteVisionModelsPlugin } from './server/remote-vision-models.ts'
 import { handleInvitePage, isInvitePageRequest } from './server/og-meta.ts'
 import { loginStillPreload } from './server/login-still-preload.ts'
 import { siteVerification } from './server/site-verification.ts'
+import { viewportZoomPostcss } from './server/viewport-zoom.ts'
 
 /** Local API gateway. Production uses api/router.ts on Vercel or server/worker.ts on Cloudflare. */
 function backendApi(env: BackendEnv): Plugin {
@@ -75,6 +76,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss(), loginStillPreload(), siteVerification(env), reviewCopyPlugin(), localAssetsPlugin(), remoteVisionModelsPlugin(), backendApi({ BACKEND_API_ORIGIN: env.BACKEND_API_ORIGIN }), invitePreview({ BACKEND_API_ORIGIN: env.BACKEND_API_ORIGIN })],
     server: { port: 3000, strictPort: true, headers: { 'Referrer-Policy': 'no-referrer' } },
     preview: { port: 3000, strictPort: true, headers: { 'Referrer-Policy': 'no-referrer' } },
+    // Wide-window scale: viewport lengths are divided by the <html> zoom (server/viewport-zoom.ts).
+    css: { postcss: { plugins: [viewportZoomPostcss()] } },
     worker: { format: 'es' },
     build: {
       // The lazily loaded `live2d` chunk (PixiJS + Live2D engine, ~1.1 MB, study page only) is the only one above 500 kB.

@@ -3,10 +3,11 @@
  *
  * 1. A new choice sends the model on screen out: it fades out quickly (`AVATAR_LEAVE_MS`) and is then released
  *    (`previewReleased`). A model passed over before it was drawn is simply dropped.
- * 2. Only when nothing is leaving is the chosen model mounted. Until it is drawn, the stage keeps only its light — no
- *    still flashes in (user decision 2026-11-26: a still then the model looked busy). A wait past
- *    `AVATAR_WAIT_PULSE_MS` lets the light pulse softly; past `AVATAR_STILL_FALLBACK_MS` the model is given up and the
- *    avatar's still is fixed for that opening (`waitingPhase`; 2026-11-28: what was shown is never swapped for the model).
+ * 2. Only when nothing is leaving is the chosen model mounted, and its still shows at once in the model's place (user
+ *    decision 2026-11-29, replacing 2026-11-26 「only the light」 and 2026-11-28 「what was shown is never swapped」: the
+ *    still now sits where its thumbnail was cut from the stage, so the model fades in over it without a jump). A wait
+ *    past `AVATAR_WAIT_PULSE_MS` lets the light pulse softly; past `AVATAR_STILL_FALLBACK_MS` the model is given up and
+ *    the still is fixed for that opening (`waitingPhase`).
  * 3. Drawn (`previewShown`) or failed (`previewFailed`, its own still and 「다시 시도」 take over): the waiting ends.
  *
  * At most two models exist at once (one fading out, one loading), and never two visible.
@@ -24,12 +25,12 @@ export type PreviewView<E extends PreviewEntry> = {
 
 /** How long the previous model takes to fade out before it is released (avatar-dial.css). */
 export const AVATAR_LEAVE_MS = 150
-/** A model still loading after this long: the stage's light pulses softly (the only loading sign). */
+/** A model still loading after this long: the stage's light pulses softly behind the still. */
 export const AVATAR_WAIT_PULSE_MS = 600
-/** A model still loading after this long is given up: the avatar's still is shown and stays (never swapped back). */
+/** A model still loading after this long is given up: the avatar's still stays for that opening. */
 export const AVATAR_STILL_FALLBACK_MS = 10_000
 
-/** What a wait of `elapsedMs` for the chosen model shows: nothing but the light, a pulse, or the still as well. */
+/** A wait of `elapsedMs` for the chosen model: quiet, the light pulsing, or the model given up (the still stays). */
 export function waitingPhase(elapsedMs: number): 'quiet' | 'pulse' | 'still' {
   return elapsedMs >= AVATAR_STILL_FALLBACK_MS ? 'still' : elapsedMs >= AVATAR_WAIT_PULSE_MS ? 'pulse' : 'quiet'
 }

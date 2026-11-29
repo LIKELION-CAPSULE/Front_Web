@@ -58,8 +58,11 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
 }
 .connection-pip-return { flex: none; width: 32px; min-width: 32px; padding: 0; }
 
-/* Stage: the call's room behind her, a little dimmer and softer so she and the box stay in front. */
-.connection-pip-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+/* Body: the stage over the panel (side by side in a wide window, below). */
+.connection-pip-body { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; }
+
+/* Stage: her face alone (and the world chip), the call's room behind her a little dimmer and softer. */
+.connection-pip-stage { container: pip-stage / size; position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; }
 .connection-pip-bg {
   position: absolute;
   inset: -8px;
@@ -70,9 +73,23 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
   filter: blur(2px) brightness(0.78);
   pointer-events: none;
 }
-/* Her box reaches past the window's sides: a tall window then frames her head → chest larger, her face clear of the box
-   and the dock (the still and the live model are both fitted inside the box; the stage clips the sides). */
-.connection-pip-mate { position: absolute; z-index: 1; inset: 0 -22%; }
+/*
+ * Her framing: the card still (4 : 3, her eyes at 44.6% of its height) stands on the stage's floor at 111.9% of the
+ * stage's height, so her eyes sit at 38% of it at any window size (0.381 = 1 − 1.119 × (1 − 0.446)); the stage clips
+ * the sides. The live model frames itself on the same box (computeCallView), so the two match.
+ */
+.connection-pip-mate {
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  left: calc(50% - 74.6cqh);
+  width: 149.2cqh;
+  height: 111.9cqh;
+}
+/* A tall stage (a tall window): eyes at 41%, so a little less close — the crown is not cut off (1.065 = 0.59 / 0.554). */
+@container pip-stage (max-aspect-ratio: 19 / 20) {
+  .connection-pip-mate { left: calc(50% - 71cqh); width: 142cqh; height: 106.5cqh; }
+}
 .connection-pip-mate .live2d-host { background: transparent; }
 .connection-pip-still { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
 .connection-pip .connection-mate-pet:focus-visible { top: 44px; left: 10px; }
@@ -85,34 +102,45 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
   max-width: calc(100% - 20px);
 }
 
-/* Bottom column, as on the call stage: what is heard, her line, the dock — stacked, never overlapping. */
-.connection-pip-bottom {
-  position: absolute;
-  z-index: 4;
-  right: 10px;
-  bottom: 10px;
-  left: 10px;
+/* Panel: the titlebar's surface under the stage; her line (or what is heard) and the dock side by side. */
+.connection-pip-panel {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex: none;
+  align-items: flex-end;
   gap: 8px;
-  pointer-events: none;
+  min-width: 0;
+  padding: 8px 10px 10px;
+  border-top: 1px solid color-mix(in srgb, var(--color-ink) 9%, transparent);
+  background: color-mix(in srgb, var(--color-panel) 94%, transparent);
 }
-.connection-pip .connection-stt.connection-pip-stt { position: static; width: auto; max-width: 100%; transform: none; }
-.connection-pip .connection-pip-stt > p { padding: 6px 12px; font-size: var(--text-caption); line-height: 18px; }
-.connection-pip .connection-pip-stt > .connection-stt-actions { padding: 2px !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* The line's place keeps the box's height, so the stage does not jump when a line comes or goes. */
+.connection-pip-talk {
+  --pip-dialogue-lines: 2;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: calc(var(--pip-dialogue-lines) * 23px + 48px);
+}
+/* What is heard takes the box's place: it and the dock center in the same height (no empty band over a short line). */
+.connection-pip-panel:has(.connection-pip-stt) { align-items: center; }
+.connection-pip-talk:has(> .connection-pip-stt) { justify-content: center; }
+/* The small window has no room for the roof's capsule: the PIP dialogue box goes without it (the call screen's box keeps it). */
+.connection-pip .call-dialogue-frame .px-roof-strip > .px-image { display: none; }
+.connection-pip .connection-stt.connection-pip-stt { position: static; width: 100%; max-width: none; gap: 4px; transform: none; }
+.connection-pip .connection-pip-stt > p { padding: 5px 10px; font-size: var(--text-caption); line-height: 18px; box-shadow: none; }
+.connection-pip .connection-pip-stt > .connection-stt-actions { padding: 0 !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
-/* Her line in the call's dialogue box, smaller; a long line scrolls inside the box (2–4 lines by the window's height). */
+/* Her line in the call's dialogue box, smaller: two lines show; a longer line scrolls inside the box. */
 .connection-pip .call-dialogue.connection-pip-dialogue {
-  --pip-dialogue-lines: 3;
   width: 100%;
-  max-width: 560px;
   margin-top: 14px;
-  padding: 24px 14px 10px 16px;
+  padding: 22px 12px 8px 14px;
 }
 .connection-pip-dialogue .call-dialogue-name { top: -14px; left: 12px; height: 28px; padding: 0 10px; font-size: 13px; }
 .connection-pip-dialogue .call-dialogue-text {
-  min-height: 0;
+  min-height: calc(var(--pip-dialogue-lines) * 23px);
   max-height: calc(var(--pip-dialogue-lines) * 23px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -121,39 +149,46 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--color-ink) 28%, transparent) transparent;
 }
-/* Her reply on its way keeps the box's width: the window does not jump when the line comes. */
+/* Her reply on its way keeps the box's width and height. */
 .connection-pip .call-dialogue.connection-pip-dialogue[data-phase='waiting'] { width: 100%; min-width: 0; }
 /* More of a long line below: its lower edge fades (only while it overflows and is not scrolled to the end). */
 .connection-pip-dialogue[data-more] .call-dialogue-text {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
 }
-.connection-pip-dialogue[data-phase='waiting'] .call-dialogue-text { min-height: 23px; }
 
-/* The dock with 누르고 말하기 alone: the call dock's glass and button, a little tighter. */
-.connection-pip .glass-dock.connection-pip-dock { padding: 6px; pointer-events: auto; }
+/* The dock with 누르고 말하기 alone, beside the box: the call dock's glass and button, a little tighter. */
+.connection-pip .glass-dock.connection-pip-dock { flex: none; max-width: none; margin-bottom: 2px; padding: 6px; pointer-events: auto; }
 
-/* A window as wide as it is tall (or wider): her box keeps to the window. */
-@container pip (min-aspect-ratio: 4 / 5) {
-  .connection-pip-mate { inset: 0; }
+/* A low window: one line of hers (the face keeps its room). */
+@container pip (max-height: 400px) {
+  .connection-pip-talk { --pip-dialogue-lines: 1; }
+}
+/* A wide window: her on the left, the panel on the right (the line has room for more lines there). */
+@container pip (min-aspect-ratio: 5 / 4) {
+  .connection-pip-body { flex-direction: row; }
+  .connection-pip-panel {
+    flex: 0 0 clamp(220px, 40%, 320px);
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-end;
+    gap: 10px;
+    border-top: 0;
+    border-left: 1px solid color-mix(in srgb, var(--color-ink) 9%, transparent);
+  }
+  .connection-pip-talk { --pip-dialogue-lines: 4; flex: 0 1 auto; }
+  .connection-pip .glass-dock.connection-pip-dock { align-self: center; }
+}
+@container pip (min-aspect-ratio: 5 / 4) and (max-height: 400px) {
+  .connection-pip-talk { --pip-dialogue-lines: 3; }
 }
 /* Small windows: the world chip goes first, then the relation line; the name, time and the way back stay. */
-@container pip (max-height: 480px) {
-  .connection-pip .call-dialogue.connection-pip-dialogue { --pip-dialogue-lines: 2; }
-  /* A low window: what is heard sits tighter over the box (it covers less of her face while it shows). */
-  .connection-pip-bottom { gap: 4px; }
-  .connection-pip .connection-stt.connection-pip-stt { gap: 3px; }
-  .connection-pip .connection-pip-stt > p { padding: 4px 10px; }
-}
-@container pip (min-height: 640px) {
-  .connection-pip .call-dialogue.connection-pip-dialogue { --pip-dialogue-lines: 4; }
-}
 @container pip (max-width: 279px) or (max-height: 399px) {
   .connection-pip .connection-titlebar-world.connection-pip-world { display: none; }
 }
 @container pip (max-width: 279px) {
   .connection-pip .connection-titlebar-tag { display: none; }
 }
-@container pip (min-width: 440px) {
-  .connection-pip-dialogue .call-dialogue-text { font-size: 16px; line-height: 25px; max-height: calc(var(--pip-dialogue-lines) * 25px); }
+@container pip (min-width: 440px) and (max-aspect-ratio: 5 / 4) {
+  .connection-pip-dialogue .call-dialogue-text { font-size: 16px; }
 }

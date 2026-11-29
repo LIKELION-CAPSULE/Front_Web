@@ -1,6 +1,7 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Heatmap } from '@paper-design/shaders-react'
 import type { PaperShaderElement } from '@paper-design/shaders'
+import { appZoom } from '@/shared/lib/app-zoom'
 import { watchShaderCanvas } from './doze-runtime'
 
 /**
@@ -89,6 +90,8 @@ function HeatmapCanvas({
   )
 
   const params = awake ? HEATMAP_PARAMS.awake : HEATMAP_PARAMS.dozing
+  // The 2 device px per CSS px budget is per px on screen: × the wide-window zoom (app-zoom.ts).
+  const zoom = appZoom()
   return (
     <Heatmap
       ref={hostRef}
@@ -102,8 +105,8 @@ function HeatmapCanvas({
       {...HEATMAP_PARAMS.shared}
       fit="contain"
       scale={scale}
-      minPixelRatio={2}
-      maxPixelCount={Math.ceil(width * height * 4)}
+      minPixelRatio={2 * zoom}
+      maxPixelCount={Math.ceil(width * height * 4 * zoom * zoom)}
     />
   )
 }

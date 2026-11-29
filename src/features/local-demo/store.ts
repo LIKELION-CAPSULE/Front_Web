@@ -6,7 +6,7 @@ import { LOCAL_CACHE_PREFIX, LOCAL_PANEL_OPEN_KEY } from './storage.ts'
 import { mateProfileByName } from '../mates/catalog.ts'
 import { REFERRAL_STORAGE_KEY } from '../auth/referral-code.ts'
 import { isPatternRecordId, isRecordPattern, PATTERN_ID_BASE, patternSessions, type RecordPattern } from './record-patterns.ts'
-import { attendanceSource } from '../attendance/attendance-source.ts'
+import { attendanceSource, type AttendanceSource } from '../attendance/attendance-source.ts'
 import { attendanceFromDays } from '../attendance/attendance-model.ts'
 import { CYCLE_DAYS, DAILY_ATTENDANCE_CREDIT } from '../attendance/attendance-config.ts'
 import { businessDay } from '../../shared/lib/format.ts'
@@ -201,17 +201,18 @@ export class LocalBetaStore {
    */
   private attendanceGrantPending = false
   /**
-   * The proposed attendance API (attendance-source.ts `attendance-api`): no grant on reads; `POST /attendance/check-in`
-   * grants the day's 1,500. Otherwise the server as it is: the day's first credit read grants it.
+   * The attendance API (attendance-source.ts `attendance-api`, the default): no grant on reads; `POST /attendance/check-in`
+   * grants the day's 1,500. Under the `credits` QA switch, the server before it: the day's first credit read grants it.
    */
   readonly attendanceApi: boolean
   private replies = new Map<string, { content: string; affinity: AffinityChange; charged: number }>()
   private storage: StoragePort | null
   private now: () => number
-  constructor(storage: StoragePort | null, now = () => Date.now()) {
+  /** `source`: tests of either server; the app follows attendance-source.ts. */
+  constructor(storage: StoragePort | null, now = () => Date.now(), source: AttendanceSource = attendanceSource()) {
     this.storage = storage; this.now = now
     this.storageAvailable = storage !== null
-    this.attendanceApi = attendanceSource() === 'attendance-api'
+    this.attendanceApi = source === 'attendance-api'
     this.data = seed(now())
     if (this.attendanceApi) this.withoutTodayAttendance()
     else this.attendanceGrantPending = true

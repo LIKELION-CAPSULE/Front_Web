@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { AlivingRenderer } from './AlivingRenderer'
+import { appZoom } from '@/shared/lib/app-zoom'
 import {
   CHAERIN_V2_LANDMARKS,
   computePointerGaze,
@@ -158,11 +159,13 @@ export function useAlivingPreview({
         host.clientHeight || rect.height,
         view,
       )
+      // The face is in the host's CSS px; the rect and the pointer are on screen (× the wide-window zoom, app-zoom.ts).
+      const zoom = appZoom(host.ownerDocument)
       const gaze = computePointerGaze({
         pointerX: point.x,
         pointerY: point.y,
-        faceX: rect.left + face.x,
-        faceY: rect.top + face.y,
+        faceX: rect.left + face.x * zoom,
+        faceY: rect.top + face.y * zoom,
         stageWidth: rect.width,
         stageHeight: rect.height,
       })

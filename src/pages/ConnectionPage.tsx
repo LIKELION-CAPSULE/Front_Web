@@ -18,6 +18,7 @@ import { ConnectionPip } from '@/features/mates/components/ConnectionPip'
 import { useDocumentPip } from '@/features/mates/use-document-pip'
 import AccountSettingsDialog from '@/features/profile/components/AccountSettingsDialog'
 import { withParticle } from '@/shared/lib/korean'
+import { appZoom } from '@/shared/lib/app-zoom'
 import { CALL_STAGE_GRADIENT, mateAvatar, mateCallBackground, mateHeroPortrait, matePortrait } from '@/features/mates/artwork'
 import { Live2DFigure } from '@/features/live2d/components/Live2DFigure'
 import { useExpressionDirector } from '@/features/live2d/use-live2d'
@@ -28,6 +29,8 @@ import { Button, ButtonLink } from '@/shared/ui/Button'
 import { Dialog } from '@/shared/ui/Dialog'
 import { GlassDock, type GlassDockItem } from '@/shared/ui/dock/GlassDock'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
+import { AvatarImage } from '@/shared/ui/AvatarImage'
+import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
 import { Icon } from '@/shared/ui/Icon'
 import { AnimatedClock } from '@/shared/ui/AnimatedClock'
 import { clock } from '@/shared/lib/format'
@@ -111,8 +114,8 @@ type StageNote = { id: string; at: number; stage: number; stageName: string; unl
 const VOICE_UNAVAILABLE = '이 브라우저에서는 메이트 음성을 재생할 수 없어요'
 const modeAppliedFor = new Set<string>()
 
-/** A chat line's top within the chat list's visible area (the older-page anchor). */
-const lineTop = (node: HTMLElement, article: HTMLElement) => article.getBoundingClientRect().top - node.getBoundingClientRect().top
+/** A chat line's top within the chat list's visible area (the older-page anchor), in CSS px like the list's scrollTop. */
+const lineTop = (node: HTMLElement, article: HTMLElement) => (article.getBoundingClientRect().top - node.getBoundingClientRect().top) / appZoom()
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
@@ -1005,7 +1008,7 @@ export default function ConnectionPage() {
                 {!camera && (
                   <div className="connection-avatar">
                     {state.profile.profileImage ? (
-                      <img src={state.profile.profileImage} alt="내 아바타" />
+                      <AvatarImage src={state.profile.profileImage} alt="내 아바타" placeholder={<AvatarIllustration settings={state.profile.avatar} />} />
                     ) : (
                       <Icon name="user" size={32} />
                     )}

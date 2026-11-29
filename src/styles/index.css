@@ -19,6 +19,28 @@
   src: url('../assets/brand/HahmletVariable.woff2') format('woff2');
 }
 
+/*
+ * Wide-window scale (docs/DESIGN_SYSTEM.md 「넓은 화면 확대」). Screens are drawn for 1440–1920px windows; on a wider
+ * window the whole app is enlarged in steps so it lays out like a ~1800–1920px one (a 2560×1440 window at 4/3 = 1920×1080).
+ * Each step also needs the height, so a wide but short window never ends up shorter than ~860 CSS px.
+ * - `vh`/`vw` in CSS are divided by the zoom at build time (server/viewport-zoom.ts);
+ * - JS that writes screen coordinates to `style` or sizes a canvas uses src/shared/lib/app-zoom.ts.
+ * Media queries and `innerWidth` keep the real window size (the steps start well above every layout breakpoint).
+ */
+:root { --app-zoom: 1; }
+@media (min-width: 2048px) and (min-height: 968px) { :root { --app-zoom: 1.125; } }
+@media (min-width: 2304px) and (min-height: 1075px) { :root { --app-zoom: 1.25; } }
+@media (min-width: 2400px) and (min-height: 1147px) { :root { --app-zoom: 1.3333; } }
+@media (min-width: 2880px) and (min-height: 1290px) { :root { --app-zoom: 1.5; } }
+@media (min-width: 3360px) and (min-height: 1505px) { :root { --app-zoom: 1.75; } }
+@media (min-width: 3840px) and (min-height: 1720px) { :root { --app-zoom: 2; } }
+/* The PIP window (use-document-pip.ts) is laid out for its own small size with container queries: never enlarged, even
+   when it is dragged large on a wide screen. */
+:root[data-connection-pip] { --app-zoom: 1; }
+/* Legacy zoom rects cannot share screen coordinates: disable enlargement and viewport compensation together. */
+:root[data-zoom-legacy] { --app-zoom: 1; }
+html { zoom: var(--app-zoom); }
+
 @layer base {
   html {
     color: var(--color-ink);

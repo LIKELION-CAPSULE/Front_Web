@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
+import { appZoom, renderPixelRatio } from '@/shared/lib/app-zoom'
 import {
   ART_PIXEL_CSS,
   SPRITES,
@@ -134,13 +135,15 @@ export function PixelSnow({ stage, glowBehind }: { stage: number | null | undefi
         return
       }
       const origin = wrap.getBoundingClientRect()
+      // Rects are on screen; art px are counted in CSS px (÷ the wide-window zoom, app-zoom.ts).
+      const unit = artCss * appZoom()
       glass = [...host.querySelectorAll(glowBehind)].map((element) => {
         const rect = element.getBoundingClientRect()
         return {
-          x0: (rect.left - origin.left) / artCss,
-          y0: (rect.top - origin.top) / artCss,
-          x1: (rect.right - origin.left) / artCss,
-          y1: (rect.bottom - origin.top) / artCss,
+          x0: (rect.left - origin.left) / unit,
+          y0: (rect.top - origin.top) / unit,
+          x1: (rect.right - origin.left) / unit,
+          y1: (rect.bottom - origin.top) / unit,
           // The block's rounded corners: the glow is clipped to them, or it shows outside the corner as a light wedge.
           radius: (parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0) / artCss,
         }
@@ -168,9 +171,11 @@ export function PixelSnow({ stage, glowBehind }: { stage: number | null | undefi
 
     const resize = () => {
       const rect = wrap.getBoundingClientRect()
-      cssWidth = rect.width
-      cssHeight = rect.height
-      const ratio = window.devicePixelRatio || 1
+      // Screen rect → CSS px, and device px per CSS px including the wide-window zoom (app-zoom.ts).
+      const zoom = appZoom()
+      cssWidth = rect.width / zoom
+      cssHeight = rect.height / zoom
+      const ratio = renderPixelRatio()
       // Whole device pixels per art pixel, so every art pixel is the same size and sharp.
       const devicePerArt = Math.max(1, Math.round(ART_PIXEL_CSS * ratio))
       const nextWidth = Math.max(1, Math.ceil((cssWidth * ratio) / devicePerArt))

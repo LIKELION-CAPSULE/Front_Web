@@ -12,6 +12,7 @@ import {
   AVATAR_WAIT_PULSE_MS,
   awaitingModel,
   choosePreview,
+  currentMounted,
   emptyPreview,
   mountedPreviews,
   previewFailed,
@@ -58,10 +59,13 @@ function AvatarPortrait({ avatar, fallback, className = 'avatar-picker-image' }:
  * Shared by onboarding step 1 and the account settings profile tab.
  *
  * - Only the chosen avatar loads Live2D; the row is still images. Two avatars are never on the stage together: the
- *   previous model fades out quickly and is released, the stage keeps only its light while the chosen model loads
- *   (a soft pulse after 0.6 s) and the model fades in with a slight grow (avatar-preview-state.ts). What was shown is
- *   never swapped: the still appears only once the model is given up — it failed, or it was still not drawn after 10 s
- *   (then that avatar stays its still while the dialog is open) — or the model is not used (reduced motion, none). The neighbours' model files are prefetched while idle (live2d/model-prefetch.ts).
+ *   previous model fades out quickly and is released, then the chosen avatar's still shows at once in the model's place
+ *   (where its thumbnail was cut from this stage: same face size and place) while the model loads (the light pulses
+ *   softly after 0.6 s), and the model fades in over it — opacity only, nothing moves — before the still goes (user
+ *   decision 2026-11-29, replacing 2026-11-26 「only the light」 and 2026-11-28 「what was shown is never swapped」;
+ *   avatar-preview-state.ts). A model still not drawn after 10 s is given up and that avatar stays its still while the
+ *   dialog is open; a failed model keeps its still with 「다시 시도」; reduced motion or no model shows the still only.
+ *   The neighbours' model files are prefetched while idle (live2d/model-prefetch.ts).
  * - Arrow keys / Home / End on the row, a click on any still, or a horizontal swipe on the preview or the row.
  * - Reduced motion: the row and the preview switch instantly, and the preview is the still image (no live model)
  *   whenever one exists.
@@ -103,13 +107,13 @@ export function AvatarDial({ avatars, value, onChange, disabled = false, size = 
   const selected = choices[selectedIndex]
   const model = selected?.model
   const previewKey = JSON.stringify([selected?.id, model?.modelJsonUrl, model?.scale, model?.offsetX, model?.offsetY])
-  // A model too slow to come (AVATAR_STILL_FALLBACK_MS) is given up for this opening: that avatar stays its still, never
-  // swapped for the model later (user decision 2026-11-28: what was shown is not replaced).
+  // A model too slow to come (AVATAR_STILL_FALLBACK_MS) is given up for this opening: that avatar stays its still (the
+  // model would only fade in much later, out of the blue).
   const [stillKeys, setStillKeys] = useState<ReadonlySet<string>>(() => new Set())
   const live = Boolean(model?.modelJsonUrl) && previewActive && !(reduced && selected?.thumbnailUrl) && !stillKeys.has(previewKey)
   const current: PreviewEntry | null = live && model ? { key: previewKey, model, name: selected?.name || '아바타' } : null
-  // The previous model fades out and is released before the chosen one mounts; meanwhile the chosen avatar's still
-  // stands in (avatar-preview-state.ts). Never two avatars visible; at most two models exist at once.
+  // The previous model fades out and is released before the chosen one mounts and its still stands in
+  // (avatar-preview-state.ts). Never two avatars visible; at most two models exist at once.
   const [view, setView] = useState<PreviewView<PreviewEntry>>(() => emptyPreview(current))
   const [failedPreview, setFailedPreview] = useState<{ key: string; generation: number; retry: () => void } | null>(null)
   const nextView = choosePreview(view, current, reduced)
@@ -125,8 +129,8 @@ export function AvatarDial({ avatars, value, onChange, disabled = false, size = 
     ? failedPreview
     : null
   const previews = mountedPreviews(nextView).map(({ entry, leaving }) => ({ entry: !leaving && current && entry.key === current.key ? current : entry, leaving }))
-  // Waiting for the chosen model: only the light (the same quiet place, nothing swapped in), a soft pulse after
-  // AVATAR_WAIT_PULSE_MS. Past AVATAR_STILL_FALLBACK_MS the model is given up and the still is fixed (`stillKeys`).
+  // Waiting for the chosen model: its still stands in (below), the light pulses softly after AVATAR_WAIT_PULSE_MS. Past
+  // AVATAR_STILL_FALLBACK_MS the model is given up and the still is fixed (`stillKeys`).
   const waitingKey = current && awaitingModel(nextView) ? current.key : null
   const [pulseKey, setPulseKey] = useState<string | null>(null)
   useEffect(() => {
@@ -136,6 +140,11 @@ export function AvatarDial({ avatars, value, onChange, disabled = false, size = 
     return () => { clearTimeout(pulse); clearTimeout(still) }
   }, [waitingKey])
   const pulsing = Boolean(waitingKey) && pulseKey === waitingKey
+  // The chosen avatar's still stands in for its model while it loads (user decision 2026-11-29, replacing 2026-11-26's
+  // 「only the light」): placed where the thumbnail was cut from this stage, so the model fades in over it with the same
+  // face size and place, and the still goes once the model is in. A failed model keeps the still.
+  const standIn = Boolean(current) && currentMounted(nextView)
+  const standInOut = Boolean(current) && nextView.settled === current?.key && !currentFailed
   const leavingKeys = nextView.leaving.map(entry => entry.key).join('|')
   useEffect(() => {
     if (!leavingKeys) return
@@ -261,8 +270,12 @@ export function AvatarDial({ avatars, value, onChange, disabled = false, size = 
       <figure className="avatar-picker-figure" aria-labelledby={nameId}>
         {current
           ? <>
+            {/* The chosen avatar's still, in the model's place, from the moment nothing else is on the stage; it goes
+                once the model is in (or stays: the model failed). Never under a model that is leaving. */}
+            {standIn && <div key={current.key} className="avatar-picker-still" data-standin data-out={standInOut || undefined} aria-hidden="true">
+              <AvatarPortrait avatar={selected} fallback={<div className="avatar-picker-fallback">{fallback}</div>} />
+            </div>}
             {previews.map(({ entry, leaving }) => <AvatarModelPreview key={entry.key} avatarKey={entry.key} model={entry.model} leaving={leaving}
-              still={leaving ? undefined : <AvatarPortrait avatar={selected} fallback={<div className="avatar-picker-fallback">{fallback}</div>} />}
               onShown={() => {
                 if (leaving) return
                 setFailedPreview(previous => previous?.key === entry.key && previous.generation === previewGeneration ? null : previous)
@@ -276,7 +289,8 @@ export function AvatarDial({ avatars, value, onChange, disabled = false, size = 
           </>
           : <>
             {previews.map(({ entry }) => <AvatarModelPreview key={entry.key} avatarKey={entry.key} model={entry.model} leaving />)}
-            {!previews.length && <div className="avatar-picker-still" aria-hidden="true"><AvatarPortrait avatar={selected} fallback={<div className="avatar-picker-fallback">{fallback}</div>} /></div>}
+            {/* Not under another avatar's model fading out; under this avatar's own (given up after 10 s) it stays put. */}
+            {previews.every(({ entry }) => entry.key === previewKey) && <div className="avatar-picker-still" aria-hidden="true"><AvatarPortrait avatar={selected} fallback={<div className="avatar-picker-fallback">{fallback}</div>} /></div>}
           </>}
       </figure>
     </div>

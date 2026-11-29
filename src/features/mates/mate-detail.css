@@ -247,45 +247,59 @@
   word-break: keep-all;
 }
 
-/* Info tiles: glassy, leaf-cornered, softly lit */
-.mate-hero-tiles {
+/* Her name and, beside it, two small chips (the age rating, her voice) standing on the name's foot (the letters'
+   bottom line); a long name or a narrow window wraps them onto the line under it (2026-11-29: they were two large
+   tiles). */
+.mate-hero-title {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
-  margin-top: 30px;
+  align-items: flex-end;
+  gap: 12px 20px;
 }
 
-.mate-hero-tile-caption {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 15px;
-  font-weight: 600;
+.mate-hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  /* The name's line box reaches a little under its letters: lift the chips onto the letters' bottom line. */
+  margin-bottom: calc(clamp(56px, 6vw, 92px) * 0.1);
 }
 
-.mate-hero-tile {
-  position: relative;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 10px;
-  width: 138px;
-  height: 138px;
+/* A chip: the old tiles' violet glass, made small (a pill); the voice chip is a button and keeps it (what can be
+   pressed shows its edge). */
+.mate-hero-chip,
+.mate-hero-voice .mate-voice-sample-btn.ui-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  min-height: 0;
+  padding: 0 14px 0 8px;
   border: 1px solid var(--mate-hero-line);
-  border-radius: 12px 36px 12px 36px;
+  border-radius: 999px;
   background: linear-gradient(
     160deg,
     color-mix(in srgb, var(--color-primary) 30%, transparent),
     color-mix(in srgb, var(--color-primary-soft) 85%, transparent)
   );
   box-shadow:
-    0 0 26px color-mix(in srgb, var(--color-primary) 32%, transparent),
+    0 0 18px color-mix(in srgb, var(--color-primary) 24%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--color-ink) 12%, transparent);
   backdrop-filter: blur(10px);
   color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
 }
-
-.mate-hero-tile > .app-icon {
-  color: var(--color-text-accent);
+/* The age chip is a label, not a control: the mark and its words alone — no line, no fill (only the voice chip,
+   a button, keeps the pill). */
+.mate-hero-chip {
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 
 /* The age rating mark: a rating board style square, white on the colour. ALL takes the brand purple; 15 and 19 keep
@@ -306,52 +320,28 @@
 }
 .mate-age-mark[data-rating='15'] { background: color-mix(in srgb, var(--color-warning) 72%, var(--color-canvas)); }
 .mate-age-mark[data-rating='adult'] { background: var(--color-danger-solid); }
-
-.mate-hero-tile strong {
-  font-size: 16px;
-  font-weight: 700;
+/* In the chip: the same mark, small. */
+.mate-hero-chip .mate-age-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-on-solid) 30%, transparent);
+  font-size: 10px;
 }
 
-/* The voice tile is the voice-sample button itself, filling the tile. */
-.mate-hero-voice.mate-voice-sample {
-  display: block;
-}
-
-.mate-hero-voice .mate-voice-sample-row {
-  position: absolute;
-  inset: 0;
-  display: block;
-}
-
-.mate-hero-voice .mate-voice-sample-btn.ui-button {
-  flex-direction: column;
-  gap: 10px;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  padding: 0 8px;
-  border-radius: inherit;
-  background: transparent;
-  font-size: 16px;
-  font-weight: 700;
-  white-space: normal;
-}
-
-.mate-hero-voice .mate-voice-sample-btn.ui-button .app-icon {
-  color: var(--color-text-accent);
-}
-
+/* The voice chip is the voice-sample button itself; while it plays, its bars move beside it. */
+.mate-hero-chip-slot { position: relative; }
+.mate-hero-voice.mate-voice-sample { display: block; }
+.mate-hero-voice .mate-voice-sample-row { display: inline-flex; align-items: center; gap: 8px; }
+.mate-hero-voice .mate-voice-sample-btn.ui-button { padding-left: 12px; }
+.mate-hero-voice .mate-voice-sample-btn.ui-button .app-icon { color: var(--color-text-accent); }
 .mate-hero-voice .mate-voice-sample-btn.ui-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-primary) 40%, transparent),
+    color-mix(in srgb, var(--color-primary-soft) 90%, transparent)
+  );
 }
-
-.mate-hero-voice .mate-voice-wave {
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
-  translate: -50% 0;
-}
-
 .mate-hero-voice .mate-voice-error {
   position: absolute;
   top: calc(100% + 8px);
@@ -360,7 +350,7 @@
 }
 
 .mate-hero-actions {
-  max-width: 296px;
+  max-width: 400px;
   margin-top: 28px;
 }
 
@@ -373,28 +363,46 @@
 .mate-hero-actions .mate-connect-action .ui-button {
   width: 100%;
 }
+/* No 세계관 card: the connect button comes up under the words. */
+.mate-hero-world + .mate-hero-actions { margin-top: 20px; }
 
-/* 세계관 (WorldCard, as on 내 메이트) under the connect button, as wide as the tiles and the button: the tiles' violet
-   glass without their line (cards take no outline), the leaf corners kept. */
+/* 세계관 where the info tiles were (MateWorldStrip: EP.01–05 sideways, the edge with more beyond it fades), across the
+   words' column; each card the old info tiles' violet glass, line and leaf corners, the place's picture on top. */
 .mate-hero-world {
-  max-width: 296px;
-  margin-top: 20px;
-  padding: 12px 12px 10px 14px;
+  margin-top: 28px;
+}
+.mate-hero-world .mate-world-strip-head { margin-bottom: 12px; }
+.mate-hero-world .mate-world-tile--card {
+  overflow: hidden;
+  border: 1px solid var(--mate-hero-line);
   border-radius: 12px 28px 12px 28px;
   background: linear-gradient(
     160deg,
-    color-mix(in srgb, var(--color-primary) 22%, transparent),
-    color-mix(in srgb, var(--color-primary-soft) 70%, transparent)
+    color-mix(in srgb, var(--color-primary) 30%, transparent),
+    color-mix(in srgb, var(--color-primary-soft) 85%, transparent)
   );
-  box-shadow:
-    0 0 22px color-mix(in srgb, var(--color-primary) 22%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--color-ink) 10%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-ink) 12%, transparent);
   backdrop-filter: blur(10px);
 }
-
-.mate-hero-world .mate-world-tile--row {
-  margin-left: -6px;
-  width: calc(100% + 6px);
+.mate-hero-world button.mate-world-tile--card:hover {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-primary) 40%, transparent),
+    color-mix(in srgb, var(--color-primary-soft) 90%, transparent)
+  );
+}
+.mate-hero-world .mate-world-tile--card .mate-world-thumb { aspect-ratio: 16 / 10; }
+.mate-hero-world .mate-world-tile--card .mate-world-text { gap: 4px; padding: 10px 12px 12px; }
+.mate-hero-world .mate-world-label { font-size: 14px; line-height: 20px; }
+.mate-hero-world .mate-world-line {
+  display: -webkit-box;
+  min-height: 34px;
+  font-size: 12.5px;
+  line-height: 17px;
+  white-space: normal;
+  word-break: keep-all;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .mate-hero-status {
@@ -497,26 +505,21 @@
     font-size: 14.5px;
   }
 
-  .mate-hero-tiles {
-    gap: 14px;
-    margin-top: 22px;
-  }
-
-  .mate-hero-tile {
-    width: 124px;
-    height: 124px;
-    gap: 8px;
-  }
-
-  .mate-hero-actions {
-    max-width: 262px;
-    margin-top: 20px;
+  /* The chips go under the name (the column is narrow). */
+  .mate-hero-chips {
+    flex-basis: 100%;
   }
 
   .mate-hero-world {
-    max-width: 262px;
-    margin-top: 16px;
+    margin-top: 20px;
   }
+
+  .mate-hero-actions {
+    max-width: 360px;
+    margin-top: 20px;
+  }
+
+  .mate-hero-world + .mate-hero-actions { margin-top: 16px; }
 }
 
 /* ─── Under 820px: compact portrait on top, information below ─── */
@@ -546,9 +549,8 @@
     max-width: none;
   }
 
-  .mate-hero-actions,
-  .mate-hero-world {
-    max-width: 296px;
+  .mate-hero-actions {
+    max-width: 420px;
   }
 }
 

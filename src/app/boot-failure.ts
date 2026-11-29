@@ -23,7 +23,8 @@ export function showBootFailure(root: HTMLElement, doc: Doc = document, reload: 
   const screen = doc.createElement('main')
   screen.setAttribute('role', 'alert')
   style(screen, {
-    display: 'grid', minHeight: '100dvh', placeContent: 'center', justifyItems: 'center', gap: '16px', padding: '32px 24px',
+    // ÷ the wide-window zoom like CSS viewport lengths (src/shared/lib/app-zoom.ts; kept inline: no imports here).
+    display: 'grid', minHeight: 'calc(100dvh / var(--app-zoom, 1))', placeContent: 'center', justifyItems: 'center', gap: '16px', padding: '32px 24px',
     background: 'var(--color-canvas, #0F0E17)', color: 'var(--color-ink, #FAFAFD)',
     fontFamily: "var(--font-sans, 'Pretendard', 'Apple SD Gothic Neo', sans-serif)", textAlign: 'center',
   })

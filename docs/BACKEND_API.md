@@ -5,6 +5,7 @@
 - 이전 판(2026-11-05 기준, 26개 API, `/api/sessions` · 스터디룸 · 일정)은 Git 기록에 남아 있다. 그 시점의 점검 결과는 [API_AUDIT_2026-11-05](API_AUDIT_2026-11-05.md) · [API_AUDIT_2026-11-22](API_AUDIT_2026-11-22.md) 같은 기록 문서를 본다. 기록 문서는 고치지 않았다.
 - 11-22 대비 바뀐 점: [OpenAPI 변경표](BACKEND_OPENAPI_DIFF_2026-11-25.md)
 - **2026-11-29 추가 (연결 에피소드 · 의상):** [OpenAPI 2026-11-29 스냅샷](BACKEND_OPENAPI_2026-11-29.json) (SHA-256 `8fc6000cc3fcce2f2ff18a1e7036e9841cbccd0ed3a7b9fc4aa1b3f6895929c5`, `GET /v3/api-docs`만 호출)에서 16 · 17 `episode` · `outfit`, 50 · 51을 확인해 이 문서에 반영했다([4.2](#42-연결-시작--진행--끊기) '에피소드', 스키마 [StartResponse](#startresponse) · [OutfitView](#outfitview) · [EpisodesResponse](#episodesresponse)). 같은 스냅샷의 다른 변경(카카오 가입 단계, `narration`, 38 `Recent.startedAt`)은 이 판에서 다루지 않았다.
+- **2026-11-29 추가 (출석 API):** [OpenAPI 2026-11-29 출석 스냅샷](BACKEND_OPENAPI_2026-11-29-attendance.json) (SHA-256 `0bb818d7482bcfab8adeedcb6e47a0c83ece3f89adc0cea7326cadbeef5333ce`, `GET /v3/api-docs`만 호출)에서 52 · 53과 스키마 [AttendanceResponse](#attendanceresponse) · [CheckInResponse](#checkinresponse)를 확인해 반영했다. 프런트는 이날부터 이 API를 쓴다(`attendance-source.ts` `attendance-api`). 33 [CreditSummaryResponse](#creditsummaryresponse)에는 `attendanceGrantedNow`가 아직 남아 있다.
 - 프런트가 지금 무엇을 부르고, 무엇이 깨지고, 어떤 순서로 연결할지: [프런트 연결 갭 분석](API_FRONT_GAP_2026-11-25.md)
 
 ## 1. 출처와 확인 범위
@@ -154,6 +155,8 @@
 | 35 | `GET /api/referrals/me` | 내 코드 · 링크 · 보상 수 · 초대한 친구 · 코드 입력 가능 여부 | 없음 | `200` → [ReferralStatus](#referralstatus) |
 | 36 | `POST /api/referrals` | 받은 초대 코드 입력. 가입 7일 안 한 번 | [EnterReferralRequest](#enterreferralrequest) (필수) | `201` → [ReferralEntered](#referralentered) |
 | 39 | `GET /api/referrals/{code}` | 누구 코드인지 확인. **로그인 없이** | 없음 | `200` → [ReferralEntered](#referralentered) |
+| 52 | `GET /api/attendance` | 출석 상태: 오늘 했는지 · 채운 칸 · 전체 출석일 · 칸 수(베타 14) · 하루 보상 | 없음 | `200` → [AttendanceResponse](#attendanceresponse) |
+| 53 | `POST /api/attendance/check-in` | 오늘 출석하고 1,500 받기. 응답의 `credits`로 칩을 바로 갱신 | 없음 | `201` → [CheckInResponse](#checkinresponse) |
 
 ### 경로 · 쿼리 · 쿠키 파라미터
 
@@ -271,7 +274,7 @@ POST /api/connections { mateId }
 
 | 항목 | 값 |
 |---|---|
-| 출석분 | 하루 1,500. 다음 오전 5시에 남은 만큼 사라짐. 배치 없이 **그날 처음 크레딧을 읽거나 쓸 때** 지급 · 소멸(8 · 16 · 33 · 34 · 차감) |
+| 출석분 | 하루 1,500. 다음 오전 5시에 남은 만큼 사라짐. **2026-11-29부터 53 출석 체크인으로 지급**(14칸을 다 채우면 더 지급 없음). 그 전에는 배치 없이 그날 처음 크레딧을 읽거나 쓸 때 지급했다(8 · 16 · 33 · 34 · 차감; 이 자동 지급이 서버에 남아 있으면 53은 409 `ALREADY_CHECKED_IN`) |
 | 초대분 | 친구 초대 보상 1,000. 사라지지 않음 |
 | 쓰는 순서 | 출석분부터 |
 | 기본 모드 대화 | 0 (크레딧이 0이어도 계속) |
@@ -370,6 +373,7 @@ POST /api/connections { mateId }
 | 46 | 404 `MATE_NOT_FOUND` · 409 `MATE_ALREADY_OPEN` |
 | 47 | 404 `MATE_NOT_FOUND` · 409 `CONNECTION_IN_PROGRESS` |
 | 48 | 429 `TOO_MANY_REQUESTS` |
+| 53 | 409 `ALREADY_CHECKED_IN`(오늘 이미 출석 — 33 첫 조회 자동 지급이 남아 있으면 체크인 전에도 이렇게 답할 수 있음) · 409 `ATTENDANCE_COMPLETED`(칸을 다 채움, 더 지급 없음). 프런트는 둘 다 오류로 보이지 않고 52를 다시 읽어 '오늘 출석 완료' · '다 채움'으로 보인다 |
 | 51 | 409 `EPISODE_LOCKED` (장면이 다 열리기 전. 2026-11-29 OpenAPI 설명 기준) |
 
 ## 6. 현재 프런트와의 관계 (요약)
@@ -513,6 +517,28 @@ POST /api/connections { mateId }
 | `attendanceGrantedNow` | boolean | — | Credits와 같음 |
 | `todayUsed` | integer (int32) | — | 오늘(오전 5시부터) 쓴 크레딧 |
 | `invitedFriends` | integer (int32) | — | 초대 보상을 받은 횟수 |
+
+### AttendanceResponse
+
+52 응답 (`ApiResponse`의 `data`)
+
+| 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
+|---|---|---|---|
+| `checkedToday` | boolean | — | 오늘(오전 5시 기준) 출석했는지 |
+| `cycleDay` | integer (int32) | — | 채운 칸 0 ~ `cycleLength` |
+| `totalDays` | integer (int32) | — | 지금까지 출석한 날 |
+| `cycleLength` | integer (int32) | — | 칸 수(서버 설정, 베타 14). 없으면 프런트는 `CYCLE_DAYS`(14) |
+| `rewardPerDay` | integer (int32) | — | 하루 보상(1,500) |
+
+### CheckInResponse
+
+53 `201` 응답 (`ApiResponse`의 `data`)
+
+| 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
+|---|---|---|---|
+| `granted` | integer (int32) | — | 이번에 받은 크레딧(1,500) |
+| `cycleDay` | integer (int32) | — | 출석 뒤 채운 칸 |
+| `credits` | [CreditSummaryResponse](#creditsummaryresponse) | — | 출석 뒤 크레딧 요약. 헤더 칩을 바로 갱신하고, 내 크레딧의 보관된 응답은 버린다 |
 
 ### CreditTransactionsResponse
 

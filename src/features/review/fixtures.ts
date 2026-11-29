@@ -1,7 +1,6 @@
 import { mateHeroPortrait } from '@/features/mates/artwork'
 import { LOCAL_CHARACTER_ID, LOCAL_DOHYUN_CHARACTER_ID, LOCAL_LEDGER_TITLES, LOCAL_MATES, LOCAL_USER_ID, LocalBetaStore, localIntimacy } from '@/features/local-demo/store'
 import { ATTENDANCE_SOURCE_QA_KEY } from '@/features/attendance/attendance-source'
-import { businessDay } from '@/shared/lib/format'
 import { createLocalTransport } from '@/features/local-demo/transport'
 import type { ReviewScenario } from './catalog'
 
@@ -55,10 +54,6 @@ function seedCredits(store: LocalBetaStore, scenario: ReviewScenario) {
   if (scenario.id === 'invite-empty') { invitation.invitedCount = 0; invitation.rewardedCredits = 0; invitation.joinedCount = 0 }
   if (scenario.id === 'invite-three') { invitation.invitedCount = 3; invitation.rewardedCredits = 3000; wallet.invitation = 3000 }
   if (scenario.id === 'connection-record-credit-out') { wallet.attendance = 0; wallet.invitation = 0; wallet.entries = [] }
-  // The home path, server as it is: today's 1,500 already granted; 「received」 already pressed in this browser.
-  if (scenario.id === 'home-attendance-done') {
-    try { localStorage.setItem(`capsule-attendance-received:${LOCAL_USER_ID}`, businessDay()) } catch { /* In-memory review storage. */ }
-  }
 }
 
 /** 내 기록 scenarios with the full 12-record set: five weeks, this week three days twice a day. */
@@ -128,8 +123,13 @@ async function rewrite<T>(response: Response, change: (data: T) => void) {
 }
 
 export function createReviewTransport(scenario: ReviewScenario, original: typeof fetch): typeof fetch {
-  // The proposed attendance API (attendance-source.ts), before the store reads the switch.
-  if (scenario.fault === 'attendance-api') try { sessionStorage.setItem(ATTENDANCE_SOURCE_QA_KEY, 'attendance-api') } catch { /* In memory. */ }
+  // The attendance source (attendance-source.ts) before the store reads it: the server before the attendance API for
+  // the `credits` scenarios, otherwise the default (the attendance API since 2026-11-29). Set every time, so a scenario
+  // never inherits the previous one's.
+  try {
+    if (scenario.fault === 'credits') sessionStorage.setItem(ATTENDANCE_SOURCE_QA_KEY, 'credits')
+    else sessionStorage.removeItem(ATTENDANCE_SOURCE_QA_KEY)
+  } catch { /* In memory. */ }
   const store = new LocalBetaStore(null)
   if (scenario.guest) store.reset('guest')
   else if (scenario.empty) store.reset('empty')

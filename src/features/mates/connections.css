@@ -422,6 +422,7 @@
 }
 
 .connection-avatar {
+  position: relative;
   display: grid;
   place-items: center;
   width: 72px;

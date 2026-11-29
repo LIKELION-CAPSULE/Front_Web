@@ -12,7 +12,8 @@ const now = () => new Date(2026, 10, 22, 12).getTime()
 const totals = (connectedSeconds: number, presentSeconds: number) => ({ connectedSeconds, presentSeconds, cameraOnSeconds: presentSeconds, pipSeconds: 0 })
 
 test('local fixture starts with one isolated account, varied records and persistent conversation', () => {
-  const store = new LocalBetaStore(storage(), now)
+  // The server before the attendance API (today's 1,500 already granted on reads); the attendance API case below.
+  const store = new LocalBetaStore(storage(), now, 'credits')
   assert.equal(store.me().userId, LOCAL_USER_ID)
   assert.equal(store.data.recordPattern, 'steady')
   assert.ok(store.data.records.length >= 10)
@@ -20,6 +21,11 @@ test('local fixture starts with one isolated account, varied records and persist
   assert.ok(new Set(store.data.records.map(record => record.studySeconds)).size > 1)
   assert.equal(store.data.messages.length, 1)
   assert.equal(store.data.wallet.attendance + store.data.wallet.invitation, 3500)
+  // Under the attendance API (the default) today's 1,500 waits for the check-in.
+  const api = new LocalBetaStore(storage(), now, 'attendance-api')
+  assert.equal(api.data.wallet.attendance + api.data.wallet.invitation, 2000)
+  assert.ok(api.checkInAttendance() !== 'already')
+  assert.equal(api.data.wallet.attendance + api.data.wallet.invitation, 3500)
 })
 test('ending and reconnecting keeps the mate conversation, while refresh preserves the active session', () => {
   const disk = storage(), store = new LocalBetaStore(disk, now)
@@ -63,9 +69,9 @@ test('without credits an advanced turn is refused (409) and a voice turn comes a
   assert.equal(store.data.active?.id, id)
   assert.equal(store.data.wallet.attendance + store.data.wallet.invitation, 0)
 })
-test('05:00 expires attendance, preserves invitation credits, resets daily use and grants the new attendance', () => {
+test('05:00 expires attendance, preserves invitation credits, resets daily use and grants the new attendance (the server before the attendance API)', () => {
   let clock = new Date(2026, 10, 22, 4, 59, 59).getTime()
-  const store = new LocalBetaStore(storage(), () => clock)
+  const store = new LocalBetaStore(storage(), () => clock, 'credits')
   store.data.wallet.attendance = 120; store.data.wallet.usedToday = 1380
   const expiries = () => store.data.wallet.entries.filter(entry => entry.kind === 'expiration').length
   const seeded = expiries()
@@ -97,7 +103,8 @@ test('invitation (36) refuses own and unknown codes, takes one, and rewards only
   assert.equal(store.data.wallet.entries[0]?.description, '친구 초대 · 초대 코드 보상')
 })
 test('the ledger is worded as the server writes it and its balances add up to the wallet', () => {
-  const store = new LocalBetaStore(storage(), now)
+  // With today's attendance in the ledger (the server before the attendance API, or after the check-in).
+  const store = new LocalBetaStore(storage(), now, 'credits')
   const entries = store.data.wallet.entries
   assert.equal(entries[0]?.balance, 3500)
   for (let index = 0; index < entries.length - 1; index++) assert.equal(entries[index]!.balance - entries[index]!.change, entries[index + 1]!.balance)
