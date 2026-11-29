@@ -15,7 +15,7 @@ import { Button, ButtonLink } from '@/shared/ui/Button'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { MatePreview } from '@/features/mates/components/MatePreview'
 import { VoiceSampleButton } from '@/features/mates/components/VoiceSampleButton'
-import { WorldCard } from '@/features/mates/components/AffinityWorldCard'
+import { MateWorldStrip } from '@/features/mates/components/MateWorldStrip'
 import { resolveMateFeatures } from '@/features/mates/mate-features'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { mateWorldsForStage, worldContentFromServer } from '@/features/mates/mate-worlds'
@@ -214,11 +214,10 @@ export default function MateDetailPage() {
             {mate.firstLine && <p className="mate-hero-description mate-hero-first-line">“{mate.firstLine}”</p>}
             {description && <p className="mate-hero-description">{description}</p>}
 
-            {/* 세계관 in the place the info tiles had (2026-11-29 user request): the picture large, the world's name and a
-                line of hers; nothing (no gap) while the feature is off, 37 is loading or there is none. */}
-            {worlds && (
-              <WorldCard worlds={worlds} mateName={mate.name} resetKey={`${mate.id}:${stage}`} className="mate-hero-world" layout="card" tour="mate-detail-world" />
-            )}
+            {/* 세계관 in the place the info tiles had (2026-11-29 user request): EP.01–05 in one sideways row, each card the
+                place's picture, its name and a line of hers; nothing (no gap) while the feature is off, 37 is loading or
+                there is none. */}
+            {worlds && <MateWorldStrip worlds={worlds} mateName={mate.name} className="mate-hero-world" tour="mate-detail-world" />}
 
             <div className="mate-hero-actions" data-tour="mate-detail-connect">
               {comingSoon ? <MateAlertButton mate={mate} /> : <ConnectMateButton mate={withComingSoon(mate, comingSoon)} pickup />}

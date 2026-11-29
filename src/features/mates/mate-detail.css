@@ -247,12 +247,13 @@
   word-break: keep-all;
 }
 
-/* Her name and, beside it, two small chips (the age rating, her voice): centred on the name's line; a long name or a
-   narrow window wraps them onto the line under it (2026-11-29: they were two large tiles). */
+/* Her name and, beside it, two small chips (the age rating, her voice) standing on the name's foot (the letters'
+   bottom line); a long name or a narrow window wraps them onto the line under it (2026-11-29: they were two large
+   tiles). */
 .mate-hero-title {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: 12px 20px;
 }
 
@@ -261,9 +262,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  /* The name's line box reaches a little under its letters: lift the chips onto the letters' bottom line. */
+  margin-bottom: calc(clamp(56px, 6vw, 92px) * 0.1);
 }
 
-/* A chip: the old tiles' violet glass and line, made small (a pill). */
+/* A chip: the old tiles' violet glass, made small (a pill). The age chip is a label, not a control: no line. The
+   voice chip is a button and keeps the line (what can be pressed shows its edge). */
 .mate-hero-chip,
 .mate-hero-voice .mate-voice-sample-btn.ui-button {
   display: inline-flex;
@@ -288,6 +292,7 @@
   font-weight: 700;
   white-space: nowrap;
 }
+.mate-hero-chip { border-color: transparent; }
 
 /* The age rating mark: a rating board style square, white on the colour. ALL takes the brand purple; 15 and 19 keep
    their warning colours. */
@@ -353,33 +358,39 @@
 /* No 세계관 card: the connect button comes up under the words. */
 .mate-hero-world + .mate-hero-actions { margin-top: 20px; }
 
-/* 세계관 (WorldCard) where the info tiles were, over the connect button, as wide as it: the tiles' violet glass without
-   a line (cards take no outline), the leaf corners kept; the world's picture large on top (the card tile), its name and
-   a line of hers under it (two lines at most). */
+/* 세계관 where the info tiles were (MateWorldStrip: EP.01–05 sideways, the edge with more beyond it fades), across the
+   words' column; each card the old info tiles' violet glass, line and leaf corners, the place's picture on top. */
 .mate-hero-world {
-  max-width: 400px;
   margin-top: 28px;
-  padding: 12px 14px 14px;
+}
+.mate-hero-world .mate-world-strip-head { margin-bottom: 12px; }
+.mate-hero-world .mate-world-tile--card {
+  overflow: hidden;
+  border: 1px solid var(--mate-hero-line);
   border-radius: 12px 28px 12px 28px;
   background: linear-gradient(
     160deg,
-    color-mix(in srgb, var(--color-primary) 22%, transparent),
-    color-mix(in srgb, var(--color-primary-soft) 70%, transparent)
+    color-mix(in srgb, var(--color-primary) 30%, transparent),
+    color-mix(in srgb, var(--color-primary-soft) 85%, transparent)
   );
-  box-shadow:
-    0 0 22px color-mix(in srgb, var(--color-primary) 22%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--color-ink) 10%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-ink) 12%, transparent);
   backdrop-filter: blur(10px);
 }
-.mate-hero-world .world-card-head { margin-bottom: 8px; }
-.mate-hero-world .mate-world-tile--card { border-radius: 12px; }
-.mate-hero-world .mate-world-tile--card .mate-world-thumb { aspect-ratio: 16 / 7; }
+.mate-hero-world button.mate-world-tile--card:hover {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-primary) 40%, transparent),
+    color-mix(in srgb, var(--color-primary-soft) 90%, transparent)
+  );
+}
+.mate-hero-world .mate-world-tile--card .mate-world-thumb { aspect-ratio: 16 / 10; }
 .mate-hero-world .mate-world-tile--card .mate-world-text { gap: 4px; padding: 10px 12px 12px; }
-.mate-hero-world .mate-world-label { font-size: 15px; line-height: 21px; }
+.mate-hero-world .mate-world-label { font-size: 14px; line-height: 20px; }
 .mate-hero-world .mate-world-line {
   display: -webkit-box;
-  font-size: 13px;
-  line-height: 19px;
+  min-height: 34px;
+  font-size: 12.5px;
+  line-height: 17px;
   white-space: normal;
   word-break: keep-all;
   -webkit-box-orient: vertical;
@@ -492,7 +503,6 @@
   }
 
   .mate-hero-world {
-    max-width: 360px;
     margin-top: 20px;
   }
 
@@ -531,8 +541,7 @@
     max-width: none;
   }
 
-  .mate-hero-actions,
-  .mate-hero-world {
+  .mate-hero-actions {
     max-width: 420px;
   }
 }
