@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { WORLD_COPY, worldCount, type MateWorld } from '@/features/mates/mate-worlds'
 import { cn } from '@/shared/lib/cn'
+import { appZoom } from '@/shared/lib/app-zoom'
 import { MateWorldDialog, MateWorldLockedDialog, MateWorldTile } from './MateWorldTile'
 
 /** Where the row is scrolled: more to see before (left) / after (right) — the edge on that side fades. */
@@ -49,7 +50,8 @@ export function MateWorldStrip({ worlds, mateName, className, tour }: {
       const max = node.scrollWidth - node.clientWidth
       if ((event.deltaY < 0 && node.scrollLeft <= 0) || (event.deltaY > 0 && node.scrollLeft >= max - 1)) return
       event.preventDefault()
-      node.scrollLeft += event.deltaY
+      // Wheel deltas are on screen, scrollLeft in CSS px: ÷ the wide-window zoom, as the browser's own scrolling does.
+      node.scrollLeft += event.deltaY / appZoom()
     }
     update()
     node.addEventListener('scroll', update, { passive: true })
@@ -77,7 +79,8 @@ export function MateWorldStrip({ worlds, mateName, className, tour }: {
       event.currentTarget.setPointerCapture?.(event.pointerId)
       event.currentTarget.dataset.dragging = 'true'
     }
-    event.currentTarget.scrollLeft = current.left - dx
+    // The row follows the pointer 1:1 on screen (scrollLeft is in CSS px: ÷ the wide-window zoom, app-zoom.ts).
+    event.currentTarget.scrollLeft = current.left - dx / appZoom()
   }
   const endDrag = (event: PointerEvent<HTMLUListElement>) => {
     if (drag.current?.id !== event.pointerId) return

@@ -182,10 +182,12 @@ export function AttendancePath({ streak, checkedInToday, className }: {
     const element = root.current
     if (!element) return
     const onWheel = (event: WheelEvent) => {
-      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientWidth : 1
+      // Pixel deltas are on screen: measured against the track's on-screen width (× the wide-window zoom, app-zoom.ts).
+      const width = element.getBoundingClientRect().width || 1
+      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? width : 1
       const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey ? event.deltaY : 0
       if (!sideways) return
-      const next = clamp(scroll.current + (sideways * scale * VIEW) / element.clientWidth, 0, MAX_SCROLL)
+      const next = clamp(scroll.current + (sideways * scale * VIEW) / width, 0, MAX_SCROLL)
       if (next === scroll.current) return
       event.preventDefault()
       stopTween()
