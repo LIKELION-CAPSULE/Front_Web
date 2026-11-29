@@ -20,7 +20,7 @@
 .capsule-jar-card-layer[open] { display: grid; }
 .capsule-jar-card-layer::backdrop { background: transparent; }
 
-/* Two-tone capsule icon (list rows). */
+/* Two-tone capsule icon (list rows): halves 1:1 like the 3D capsule. */
 .capsule-jar-pill {
   flex: none;
   position: relative;
@@ -28,7 +28,7 @@
   height: 10px;
   border-radius: 5px;
   background:
-    linear-gradient(90deg, transparent 52%, var(--jar-tint) 52%, var(--jar-tint-shade) 100%),
+    linear-gradient(90deg, transparent 50%, var(--jar-tint) 50%, var(--jar-tint-shade) 100%),
     linear-gradient(160deg, var(--jar-light), var(--jar-light-shade));
 }
 
@@ -108,7 +108,7 @@
   border-radius: 28px;
   transform: rotate(-16deg);
   background:
-    linear-gradient(90deg, transparent 53%, var(--jar-tint, #8d6bff) 53%, var(--jar-tint-shade, #5b3fd1) 100%),
+    linear-gradient(90deg, transparent 50%, var(--jar-tint, #8d6bff) 50%, var(--jar-tint-shade, #5b3fd1) 100%),
     linear-gradient(165deg, var(--jar-light, #f6f2ff), var(--jar-light-shade, #c9bcf2));
   box-shadow: 0 0 34px 6px color-mix(in srgb, var(--jar-glow, #9c84ff) 55%, transparent), inset 0 2px 6px #ffffff8c, inset 0 -4px 10px #00000040;
 }

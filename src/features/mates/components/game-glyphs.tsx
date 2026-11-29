@@ -7,7 +7,8 @@ import type { CapsuleJarTheme } from '@/features/mates/capsule-jar/capsule-jar-t
  */
 
 /**
- * The scene's two-tone glass capsule (frosted half, tinted half, the seam and a glowing core), lying at an angle.
+ * The scene's two-tone glass capsule (frosted half, tinted half 1:1 with the seam in the middle like the 3D capsule,
+ * and a glowing core), lying at an angle.
  * Same colours as the 3D capsules (capsule-jar-theme.ts).
  */
 export function CapsuleGlyph({ theme, size = 40, className }: { theme: CapsuleJarTheme; size?: number; className?: string }) {
@@ -36,9 +37,9 @@ export function CapsuleGlyph({ theme, size = 40, className }: { theme: CapsuleJa
       <g transform="rotate(-28 24 24)">
         <ellipse cx="24" cy="35.5" rx="15" ry="2.4" fill="#000" opacity="0.35" />
         <g clipPath={`url(#${id}-body)`}>
-          <rect x="6" y="17" width="20" height="15" fill={`url(#${id}-light)`} opacity="0.92" />
-          <rect x="26" y="17" width="16" height="15" fill={`url(#${id}-tint)`} />
-          <rect x="25.2" y="17" width="1.6" height="15" fill="#FFFFFF" opacity="0.55" />
+          <rect x="6" y="17" width="18" height="15" fill={`url(#${id}-light)`} opacity="0.92" />
+          <rect x="24" y="17" width="18" height="15" fill={`url(#${id}-tint)`} />
+          <rect x="23.2" y="17" width="1.6" height="15" fill="#FFFFFF" opacity="0.55" />
           <circle cx="24" cy="24.5" r="9" fill={`url(#${id}-core)`} />
           <rect x="9" y="19" width="28" height="3" rx="1.5" fill="#FFFFFF" opacity="0.55" />
         </g>
