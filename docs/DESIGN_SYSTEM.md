@@ -659,5 +659,6 @@ CSS에서 쓰는 포인트 색은 `mateColorStyle`이 내려 주는 `--mate-tint
 - **`vh`·`vw`는 빌드 때 보정**한다. 확대된 `100vh`는 창보다 배율만큼 커져 스크롤이 생기므로, CSS 파일(Tailwind 유틸리티 포함)의 모든 화면 단위 길이를 [server/viewport-zoom.ts](../server/viewport-zoom.ts)가 `calc(100vh / var(--app-zoom, 1))`로 바꾼다. 새 CSS는 평소처럼 `vh`·`vw`·`dvh`를 쓰면 된다. **TS/TSX의 인라인 style**은 이 단계를 거치지 않으므로 `app-zoom.ts`의 `VIEWPORT_WIDTH`·`VIEWPORT_HEIGHT` 같은 값을 쓴다. `position: fixed; inset: 0`과 퍼센트 크기는 보정 없이 창에 맞는다.
 - **JS 좌표 규칙**([app-zoom.ts](../src/shared/lib/app-zoom.ts)): `getBoundingClientRect()`·포인터 `clientX/Y`·`innerWidth`·`elementFromPoint`·창 스크롤은 모두 **화면 좌표**라 서로 섞어 써도 된다. `style`에 쓰는 px·`offsetWidth`/`clientWidth`·요소 자신의 `scrollTop`은 **CSS 좌표**다. 화면 좌표를 style에 쓸 때는 배율로 나눈다(`toCss`, `cssViewport`). 비율(`(clientX - rect.left) / rect.width`)로만 쓰는 시선·기울기 계산은 그대로 맞는다.
 - **캔버스**: 버퍼는 CSS 크기 × `renderPixelRatio()`(= min(devicePixelRatio, 상한) × 배율)로 잡아 확대해도 흐리지 않게 한다. Live2D(Pixi `resolution`), 채린 v2(`AlivingRenderer`), three.js 장면(404·크레딧·캡슐 병·내 기록 보드·빈 병), 픽셀 눈, 새틴 배경, 로그인 노트북 로고 셰이더에 적용했다.
-- **PIP 창**은 별도 창이라 그 창의 너비로 미디어 쿼리를 다시 계산하며, 작으므로 확대되지 않는다(배율 1).
+- **PIP 창**은 별도 창이고 컨테이너 쿼리로 자기 크기에 맞추므로 **확대하지 않는다**. 넓은 화면에서 PIP를 크게 늘려도 `:root[data-connection-pip]`가 배율을 1로 고정한다(index.css).
+- **가로 스크롤·드래그**: 포인터 이동과 휠 delta는 화면 px, 요소의 `scrollLeft`는 CSS px다. 직접 스크롤할 때는 배율로 나눠 브라우저 자체 스크롤처럼 화면에서 1:1로 따라오게 한다(세계관 가로 목록, 출석 길).
 - 새 화면에서 고정 위치 요소를 JS로 배치하거나 캔버스를 만들 때 위 규칙을 따르고, 넓은 창(2560×1440)과 1440에서 함께 확인한다.
