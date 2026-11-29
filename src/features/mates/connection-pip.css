@@ -1,16 +1,159 @@
-html[data-connection-pip], html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin: 0; overflow: hidden; }
-.connection-pip { display: flex; flex-direction: column; gap: 12px; width: 100%; height: 100%; min-width: 0; padding: 12px; color: var(--color-ink); background: var(--color-canvas); }
-.connection-pip > header { display: flex; gap: 10px; align-items: center; flex: none; }
-.connection-pip h1 { font-size: 16px; font-weight: 600; }
-.connection-pip > header > button { margin-left: auto; }
-.connection-pip-mate { position: relative; min-height: 0; flex: 1; overflow: hidden; border-radius: 16px; background: var(--color-surface); }
-.connection-pip-mate > img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
-.connection-pip-bubble { flex: none; max-height: 28%; overflow-y: auto; padding: 12px; border-radius: 12px; background: var(--color-surface); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.connection-pip > footer { display: flex; flex: none; justify-content: center; }
+/*
+ * The PIP window (ConnectionPip, 2026-11-29 redesign): the call screen made small. Everything it shows is the call
+ * screen's own parts (titlebar mate line, stage background, dialogue box, dock, 누르고 말하기 bubble); this file only
+ * fits them to a small window. The window is the `pip` container, so the same rules hold in the UI review's box of a
+ * PIP window's size, and any size the user drags the window to.
+ */
+html[data-connection-pip],
+html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin: 0; overflow: hidden; background: var(--color-canvas); }
 
-/* 「누르고 말하기」 in the PIP window: what is heard, and the button while held (the call dock's violet). */
-.connection-pip-stt { margin: 0 12px 6px; border-radius: 12px; background: color-mix(in srgb, var(--color-canvas) 82%, transparent); padding: 6px 10px; color: var(--color-ink); font-size: 13px; line-height: 19px; }
-.connection-pip footer button[data-listening] { background: var(--color-primary); color: var(--color-on-solid, #fff); }
-.connection-pip-mate { position: relative; }
-.connection-pip-privacy { color: var(--color-muted); font-size: 12px; }
-.connection-pip .connection-stt-retry { min-height: 28px; border-radius: 999px; padding: 0 12px; background: var(--color-selected); color: var(--color-selected-text); font-size: 12.5px; font-weight: 600; }
+.connection-pip {
+  container: pip / size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-ink);
+  background: var(--color-canvas);
+}
+
+/* Head: the call titlebar's look (panel, the quiet rule under it), one line. */
+.connection-pip-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 6px 6px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 9%, transparent);
+  background: color-mix(in srgb, var(--color-panel) 94%, transparent);
+}
+.connection-pip-title { display: flex; flex: 1 1 0; align-items: center; gap: 10px; min-width: 0; }
+.connection-pip-title h1 {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+/* The call screen hides the relation line in narrow windows; here the container decides (below). */
+.connection-pip .connection-titlebar-tag { display: inline; }
+.connection-pip-time {
+  flex: none;
+  padding-left: 8px;
+  border-left: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
+  color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.connection-pip-return { flex: none; width: 32px; min-width: 32px; padding: 0; }
+
+/* Stage: the call's room behind her, a little dimmer and softer so she and the box stay in front. */
+.connection-pip-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.connection-pip-bg {
+  position: absolute;
+  inset: -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 16px);
+  object-fit: cover;
+  object-position: center;
+  filter: blur(2px) brightness(0.78);
+  pointer-events: none;
+}
+/* Her box reaches past the window's sides: a tall window then frames her head → chest larger, her face clear of the box
+   and the dock (the still and the live model are both fitted inside the box; the stage clips the sides). */
+.connection-pip-mate { position: absolute; z-index: 1; inset: 0 -22%; }
+.connection-pip-mate .live2d-host { background: transparent; }
+.connection-pip-still { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+.connection-pip .connection-mate-pet:focus-visible { top: 44px; left: 10px; }
+.connection-pip .connection-titlebar-world.connection-pip-world {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  max-width: calc(100% - 20px);
+}
+
+/* Bottom column, as on the call stage: what is heard, her line, the dock — stacked, never overlapping. */
+.connection-pip-bottom {
+  position: absolute;
+  z-index: 4;
+  right: 10px;
+  bottom: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.connection-pip .connection-stt.connection-pip-stt { position: static; width: auto; max-width: 100%; transform: none; }
+.connection-pip .connection-pip-stt > p { padding: 6px 12px; font-size: var(--text-caption); line-height: 18px; }
+.connection-pip .connection-pip-stt > .connection-stt-actions { padding: 2px !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Her line in the call's dialogue box, smaller; a long line scrolls inside the box (2–4 lines by the window's height). */
+.connection-pip .call-dialogue.connection-pip-dialogue {
+  --pip-dialogue-lines: 3;
+  width: 100%;
+  max-width: 560px;
+  margin-top: 14px;
+  padding: 24px 14px 10px 16px;
+}
+.connection-pip-dialogue .call-dialogue-name { top: -14px; left: 12px; height: 28px; padding: 0 10px; font-size: 13px; }
+.connection-pip-dialogue .call-dialogue-text {
+  min-height: 0;
+  max-height: calc(var(--pip-dialogue-lines) * 23px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 15px;
+  line-height: 23px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-ink) 28%, transparent) transparent;
+}
+/* Her reply on its way keeps the box's width: the window does not jump when the line comes. */
+.connection-pip .call-dialogue.connection-pip-dialogue[data-phase='waiting'] { width: 100%; min-width: 0; }
+/* More of a long line below: its lower edge fades (only while it overflows and is not scrolled to the end). */
+.connection-pip-dialogue[data-more] .call-dialogue-text {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+}
+.connection-pip-dialogue[data-phase='waiting'] .call-dialogue-text { min-height: 23px; }
+
+/* The dock with 누르고 말하기 alone: the call dock's glass and button, a little tighter. */
+.connection-pip .glass-dock.connection-pip-dock { padding: 6px; pointer-events: auto; }
+
+/* A window as wide as it is tall (or wider): her box keeps to the window. */
+@container pip (min-aspect-ratio: 4 / 5) {
+  .connection-pip-mate { inset: 0; }
+}
+/* Small windows: the world chip goes first, then the relation line; the name, time and the way back stay. */
+@container pip (max-height: 480px) {
+  .connection-pip .call-dialogue.connection-pip-dialogue { --pip-dialogue-lines: 2; }
+  /* A low window: what is heard sits tighter over the box (it covers less of her face while it shows). */
+  .connection-pip-bottom { gap: 4px; }
+  .connection-pip .connection-stt.connection-pip-stt { gap: 3px; }
+  .connection-pip .connection-pip-stt > p { padding: 4px 10px; }
+}
+@container pip (min-height: 640px) {
+  .connection-pip .call-dialogue.connection-pip-dialogue { --pip-dialogue-lines: 4; }
+}
+@container pip (max-width: 279px) or (max-height: 399px) {
+  .connection-pip .connection-titlebar-world.connection-pip-world { display: none; }
+}
+@container pip (max-width: 279px) {
+  .connection-pip .connection-titlebar-tag { display: none; }
+}
+@container pip (min-width: 440px) {
+  .connection-pip-dialogue .call-dialogue-text { font-size: 16px; line-height: 25px; max-height: calc(var(--pip-dialogue-lines) * 25px); }
+}

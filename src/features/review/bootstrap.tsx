@@ -28,6 +28,13 @@ export async function mountReview(root: HTMLElement, id: string | null) {
     parent.postMessage({ type: 'capsule-review:ready', id: scenario.id }, location.origin)
     return
   }
+  // The PIP window preview (review only): the real ConnectionPip in boxes of a PIP window's size; no app.
+  if (scenario.pipPreview) {
+    const { PipShowcase } = await import('./PipShowcase')
+    createRoot(root).render(<StrictMode><PipShowcase /></StrictMode>)
+    parent.postMessage({ type: 'capsule-review:ready', id: scenario.id }, location.origin)
+    return
+  }
   const local = createReviewStorage(), session = createReviewStorage()
   Object.defineProperty(window, 'localStorage', { configurable: true, value: local })
   Object.defineProperty(window, 'sessionStorage', { configurable: true, value: session })
