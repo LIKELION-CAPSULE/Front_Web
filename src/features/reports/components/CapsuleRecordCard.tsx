@@ -42,8 +42,8 @@ export function CapsuleRecordCard(props: CapsuleRecordCardProps) {
         </>
       }
     >
-      <RecordFloaters levelUp={levelUp} />
       <div className="capsule-record-stack">
+        <RecordFloaters seed={props.floaterSeed ?? String(props.endedAt)} levelUp={levelUp} />
         <section
           className={levelUp ? 'capsule-record-card capsule-record-card--levelup connection-record-window' : 'capsule-record-card connection-record-window'}
           aria-labelledby={titleId}

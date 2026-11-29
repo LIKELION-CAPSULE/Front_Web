@@ -196,14 +196,15 @@
 
 /*
  * ─── Floaters (RecordFloaters.tsx) ───
- * In the free strip between the card's right edge and the screen's, spread down the column, never over the card.
- * Everything comes from the item (inline): `--x` across that strip (0 = card edge, 1 = screen edge, the centre),
- * `--y` down the column, `--size`, `--depth` (parallax), `--tilt` and the bobbing clock (`--float-*`).
+ * Around the card's right side, behind it but never over it: in the free strip to the screen's edge and over its
+ * top-right and bottom-right corners. Everything comes from the slot (inline, record-floater-pick.ts): `--x` in strip
+ * widths from the card's right edge, `--y` in card heights plus `--dy`, `--size`, `--depth` (parallax), `--blur`,
+ * `--tilt` and the bobbing clock (`--float-*`).
  */
 .capsule-record-floaters {
-  /* The strip's width: the right padding and half the room the card leaves in the column (no less than the padding).
-     Its % is the column's width (it is substituted where a floater uses it, against this box). */
-  --record-strip: max(var(--record-pad-right), calc((100% + var(--record-pad-right) - var(--record-pad-left) - var(--record-card-width)) / 2));
+  /* The strip right of the card: the right padding and half the room the card leaves in its column (54vw of the
+     46 : 54 grid), no less than the padding. In px, so the card's own box can place things against the screen. */
+  --record-strip: max(var(--record-pad-right), calc((54vw + var(--record-pad-right) - var(--record-pad-left) - var(--record-card-width)) / 2));
   --floater-scale: 1;
   position: absolute;
   inset: 0;
@@ -214,32 +215,31 @@
 .capsule-record-floater {
   --floater-width: calc(var(--size) * var(--floater-scale));
   position: absolute;
-  top: calc(var(--y) * 100% - var(--floater-width) / 2);
-  right: calc(var(--record-strip) * (1 - var(--x)) - var(--floater-width) / 2);
+  top: calc(var(--y) * 100% + var(--dy) - var(--floater-width) / 2);
+  left: calc(100% + var(--record-strip) * var(--x) - var(--floater-width) / 2);
   display: block;
   width: var(--floater-width);
+  height: var(--floater-width);
   rotate: var(--tilt);
   translate:
     calc(var(--pointer-x, 0) * var(--depth) * -16px)
     calc(var(--pointer-y, 0) * var(--depth) * -12px);
   transition: translate 900ms cubic-bezier(.2, .7, .2, 1);
-  filter: drop-shadow(0 10px 18px color-mix(in srgb, var(--color-canvas) 50%, transparent));
+  filter: blur(var(--blur)) drop-shadow(0 10px 18px color-mix(in srgb, var(--color-canvas) 50%, transparent));
 }
 
+/* Each picture fits its slot's square box (its longer side). */
 .capsule-record-floater-art {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: contain;
   user-select: none;
 }
 
-.capsule-record-floater-crop {
-  background-repeat: no-repeat;
-}
-
-.capsule-record-floater[data-shape='sparkle'] {
-  color: var(--color-ink);
-  filter: drop-shadow(0 0 6px var(--color-text-accent-hover));
+/* Sparkles and the orb carry their own glow. */
+.capsule-record-floater[data-kind='small'] {
+  filter: blur(var(--blur));
 }
 
 /* A narrower strip: the floaters a little smaller. */
@@ -735,10 +735,12 @@ button.capsule-record-unlock:hover {
   }
 
   .capsule-record-floaters > .capsule-record-floater[data-narrow] {
-    top: calc(var(--record-narrow-top) + var(--narrow-top));
-    right: calc(16px + var(--narrow-right));
+    top: var(--narrow-top);
+    right: var(--narrow-right);
+    left: auto;
     display: block;
     width: var(--narrow-size);
+    height: var(--narrow-size);
   }
 }
 
@@ -826,7 +828,7 @@ button.capsule-record-unlock:hover {
     animation: capsule-record-float var(--float-duration) ease-in-out var(--float-delay) infinite alternate;
   }
 
-  .capsule-record-floater[data-shape='sparkle'] .capsule-record-floater-art {
+  .capsule-record-floater[data-kind='small'] .capsule-record-floater-art {
     animation-name: capsule-record-twinkle;
   }
 

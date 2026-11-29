@@ -185,6 +185,7 @@ export default function ConnectionRecordPage() {
           quote={report?.closingLine?.trim() || undefined}
           modeLabel={recordModeLabel(undefined /* 22 · 23 have no `mode` yet (backend request) */)}
           endedAt={record.endedAt}
+          floaterSeed={String(record.id)}
           stage={stage}
           levelUp={levelUp}
           stats={{

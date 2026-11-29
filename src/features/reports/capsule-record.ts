@@ -47,6 +47,8 @@ export type CapsuleRecordCardProps = {
   /** "기본 모드" / "고급 모드". */
   modeLabel?: string
   endedAt: number
+  /** Picks the pictures drifting beside the card (the connection id: the same record, the same set); else `endedAt`. */
+  floaterSeed?: string
   stage: { previous?: string; current?: string }
   levelUp: boolean
   stats: CapsuleRecordStats
