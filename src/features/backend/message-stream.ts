@@ -43,6 +43,37 @@ export function isRetryableMessageError(error: unknown) {
   return error instanceof ApiError && error.status === 0
 }
 
+/** A line head of the server's internal reply format: 「표정:」 「지문:」 (dropped) and 「말:」 (the spoken line). */
+const LABEL_LINE = /^[ \t]*(표정|지문|말)[ \t]*[:：]/
+const LABELS = ['표정:', '지문:', '말:']
+
+/**
+ * The spoken line of a reply, with the server's internal format taken out (seen in production 2026-11-29: one `reply`
+ * mid-stream came as 「표정: 기본\n지문: …\n말:」 before the next ones were the line again). Only line heads count: a
+ * reply with a line starting 「표정:」 「지문:」 or 「말:」 keeps just what follows 「말:」 (and the unlabelled lines after
+ * it); 「말:」 in the middle of a sentence is left alone. `null`: nothing to show yet (the format with no spoken part so
+ * far, or only the first letters of a label) — keep what is on screen instead of blanking it.
+ */
+export function spokenReply(content: string): string | null {
+  const lines = content.split('\n')
+  if (!lines.some(line => LABEL_LINE.test(line))) {
+    const head = content.trimStart()
+    // 「표」 「지문」 「말」 alone may be a label still arriving; one more piece tells.
+    return head && LABELS.some(label => label.startsWith(head) && head.length < label.length) ? null : content
+  }
+  const spoken: string[] = []
+  let speaking = false
+  for (const line of lines) {
+    const label = LABEL_LINE.exec(line)
+    if (label) {
+      speaking = label[1] === '말'
+      if (speaking) spoken.push(line.slice(label[0].length).trimStart())
+    } else if (speaking) spoken.push(line)
+  }
+  const text = spoken.join('\n').trim()
+  return text || null
+}
+
 type Handlers = {
   /** Every `reply` event: the whole reply so far. */
   onReply: (content: string) => void
@@ -62,6 +93,12 @@ type StreamOptions = { attempts?: number; signal?: AbortSignal }
 /** API 28 `POST /connections/{id}/messages/stream`: streams one chat reply and resolves with the `done` payload (the API 20 response). */
 export async function streamMessage(client: Pick<ApiClient, 'stream'>, connectionId: number, body: MessageRequest, handlers: Handlers, options: StreamOptions = {}): Promise<MessageResponse> {
   const { attempts = MESSAGE_STREAM_ATTEMPTS, signal } = options
+  // The last line shown (internal format taken out, spokenReply): kept through a reply with nothing to show yet.
+  let shown: string | null = null
+  const spoken = (response: MessageResponse): MessageResponse => {
+    if (typeof response.content !== 'string') return response
+    return { ...response, content: spokenReply(response.content) ?? shown ?? '' }
+  }
   let closed = false
   const close = () => { if (!closed) { closed = true; handlers.onAudioClose?.() } }
   for (let attempt = 1; ; attempt++) {
@@ -77,9 +114,10 @@ export async function streamMessage(client: Pick<ApiClient, 'stream'>, connectio
         if (received.done) return
         if (event.event === 'reply') {
           const reply = parseJson(event.data) as MessageStreamReply | null
-          if (typeof reply?.content === 'string' && reply.content) handlers.onReply(reply.content)
+          const line = typeof reply?.content === 'string' && reply.content ? spokenReply(reply.content) : null
+          if (line && line !== shown) { shown = line; handlers.onReply(line) }
         } else if (event.event === 'done') {
-          received.done = messagePayload(unwrapApiResponse<MessageResponse>(parseJson(event.data)))
+          received.done = spoken(messagePayload(unwrapApiResponse<MessageResponse>(parseJson(event.data))))
           ;(doneArrived as ((value: MessageResponse) => void) | null)?.(received.done)
         } else if (event.event === 'error') throw streamEventError(event.data)
       })
@@ -95,7 +133,7 @@ export async function streamMessage(client: Pick<ApiClient, 'stream'>, connectio
       }
       const outcome = firstOutcome ?? await streaming
       // A JSON fallback was already unwrapped by ApiClient; SSE done accepts both the payload and its envelope.
-      if (outcome.type === 'json') { const payload = messagePayload(outcome.data); close(); return payload }
+      if (outcome.type === 'json') { const payload = spoken(messagePayload(outcome.data)); close(); return payload }
       if (received.done) { close(); return received.done }
       throw new ApiError('답장이 중간에 끊겼어요. 다시 시도해 주세요.', 0, 'STREAM_INTERRUPTED')
     } catch (error) {
@@ -105,6 +143,7 @@ export async function streamMessage(client: Pick<ApiClient, 'stream'>, connectio
 }
 
 /** API 20 `POST /connections/{id}/messages`: the same request answered with one JSON response (no streaming, no voice). */
-export function postMessage(client: Pick<ApiClient, 'request'>, connectionId: number, body: MessageRequest) {
-  return client.request<MessageResponse>(`/connections/${connectionId}/messages`, { method: 'POST', body })
+export async function postMessage(client: Pick<ApiClient, 'request'>, connectionId: number, body: MessageRequest) {
+  const response = await client.request<MessageResponse>(`/connections/${connectionId}/messages`, { method: 'POST', body })
+  return typeof response?.content === 'string' ? { ...response, content: spokenReply(response.content) ?? '' } : response
 }

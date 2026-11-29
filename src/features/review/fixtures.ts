@@ -129,6 +129,9 @@ export function createReviewTransport(scenario: ReviewScenario, original: typeof
   try {
     if (scenario.fault === 'credits') sessionStorage.setItem(ATTENDANCE_SOURCE_QA_KEY, 'credits')
     else sessionStorage.removeItem(ATTENDANCE_SOURCE_QA_KEY)
+    // 28 as production sent it on 2026-11-29 (local-demo/transport.ts `capsule-local-stream`).
+    if (scenario.fault === 'voice-missing' || scenario.fault === 'internal-format') sessionStorage.setItem('capsule-local-stream', scenario.fault)
+    else sessionStorage.removeItem('capsule-local-stream')
   } catch { /* In memory. */ }
   const store = new LocalBetaStore(null)
   if (scenario.guest) store.reset('guest')
