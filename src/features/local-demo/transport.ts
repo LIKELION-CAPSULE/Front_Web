@@ -4,6 +4,22 @@ import { mateLine } from '../mates/mate-lines'
 import { localAvatarImage, localAvatarItems, resolveLocalAvatarThumbnails } from './local-avatars'
 import terms from '../auth/data/legal/terms.md?raw'
 import privacy from '../auth/data/legal/privacy.md?raw'
+
+/**
+ * `GET /terms` like the server since 2026-11-29: three required terms (SERVICE, PRIVACY, PRIVACY_COLLECTION) and one
+ * optional (MARKETING). The two new bodies are short local examples, not legal text.
+ */
+export const LOCAL_TERMS = [
+  { termVersionId: 990501, code: 'SERVICE', name: '이용약관', required: true, content: terms },
+  { termVersionId: 990502, code: 'PRIVACY', name: '개인정보 처리방침', required: true, content: privacy },
+  { termVersionId: 990503, code: 'PRIVACY_COLLECTION', name: '개인정보 수집 및 이용 동의', required: true, content: '### 로컬 mock 예시\n\n개발 서버에서만 보이는 예시 본문이에요. 실제 문서는 서버가 내려주는 `PRIVACY_COLLECTION` 본문이에요.\n\n- 수집 항목: 이메일, 닉네임, 생년월일\n- 이용 목적: 회원 식별과 서비스 제공\n- 보유 기간: 회원 탈퇴 시까지' },
+  { termVersionId: 990504, code: 'MARKETING', name: '마케팅 정보 수신 동의', required: false, content: '### 로컬 mock 예시\n\n개발 서버에서만 보이는 예시 본문이에요. 새 소식과 이벤트 안내를 받을지 고를 수 있어요(선택).' },
+] as const
+
+/** Sign-up (4 email, 49 Kakao) needs every required term's version id among `agreedTermVersionIds` (else 400 TERMS_REQUIRED). */
+function requiredTermsAgreed(ids: unknown): boolean {
+  return Array.isArray(ids) && LOCAL_TERMS.filter(term => term.required).every(term => ids.includes(term.termVersionId))
+}
 import { LOCAL_AFFINITY, LOCAL_FRIEND_NAMES, LOCAL_MATES, type LocalBetaStore, type LocalMate } from './store'
 import { LOCAL_V2_MODELS } from './local-asset-urls'
 import { LOCAL_VOICE_TONE_MP3, localVoicePieces } from './voice-tone'
@@ -175,10 +191,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
     const deviceOk = typeof body.deviceHash === 'string' && body.deviceHash.length >= 1 && body.deviceHash.length <= 64
 
     // ── Public ──
-    if (path === '/terms') return reply({ terms: [
-      { termVersionId: 990501, code: 'SERVICE', name: '이용약관', required: true, content: terms },
-      { termVersionId: 990502, code: 'PRIVACY', name: '개인정보 처리방침', required: true, content: privacy },
-    ] })
+    if (path === '/terms') return reply({ terms: LOCAL_TERMS })
     if (path === '/login-mates') return reply({ mates: LOCAL_MATES.filter(mate => !comingSoon(mate)).map(mate => ({ id: mate.characterId, name: mate.name, ageRating: 'ALL', cardImageUrl: mateArtwork(mate.mateId)?.card ?? null, model: { ...LOCAL_V2_MODELS[mate.mateId], format: 'ALIVING2D_V2' } })) })
     if (path === '/auth/refresh') return store.data.authenticated ? reply({ accessToken: 'local-beta-access' }) : error('UNAUTHORIZED', 401)
     if (path === '/auth/email/login') return reply(store.login())
@@ -200,7 +213,8 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       const switched = qa('capsule-local-kakao-signup')
       if (switched === 'invalid' || kind !== 'local-signup' || usedSignupTokens.has(body.signupToken)) return error('SIGNUP_TOKEN_INVALID', 401)
       if (switched === 'expired' || !(Number(expiry) > Date.now())) return error('SIGNUP_TOKEN_EXPIRED', 401)
-      if (switched === 'terms' || ![990501, 990502].every(id => (body.agreedTermVersionIds as unknown[]).includes(id))) return error('TERMS_NOT_AGREED', 400)
+      if (switched === 'terms') return error('TERMS_NOT_AGREED', 400)
+      if (!requiredTermsAgreed(body.agreedTermVersionIds)) return error('TERMS_REQUIRED', 400)
       if (qa('capsule-local-beta-full') === '1') return error('BETA_FULL', 403)
       usedSignupTokens.add(body.signupToken)
       return reply({ ...store.beginOnboarding(), isNewUser: true })
@@ -208,6 +222,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
     if (path === '/auth/email/signup' && method === 'POST' && qa('capsule-local-beta-full') === '1') return error('BETA_FULL', 403)
     if (path === '/auth/email/signup' && method === 'POST') {
       if (!deviceOk || typeof body.birthDate !== 'string' || typeof body.nickname !== 'string') return error('INVALID_REQUEST', 400)
+      if (!requiredTermsAgreed(body.agreedTermVersionIds)) return error('TERMS_REQUIRED', 400)
       store.reset('empty')
       store.data.details.birthDate = body.birthDate
       store.profile(body.nickname)

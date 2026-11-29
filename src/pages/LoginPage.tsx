@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { api, ApiError } from '@/shared/api/client'
@@ -18,6 +18,7 @@ import { PasswordRecoveryForm } from '@/features/auth/components/PasswordRecover
 import { BetaWaitlistForm } from '@/features/auth/components/BetaWaitlistForm'
 import type { LegalDocumentId } from '@/features/auth/data/legal-documents'
 import { legalTermsReady } from '@/features/auth/legal-terms-ready'
+import { consentSubject, consentTerms } from '@/features/auth/consent-terms'
 import { birthDateError } from '@/features/auth/birth-date'
 import { clearStoredReferralCode } from '@/features/auth/referral-code'
 import DesktopBrand from '@/features/auth/login-backgrounds/desktop/DesktopBrand'
@@ -28,6 +29,11 @@ const neutralLinkClass = 'inline-flex min-h-11 items-center text-muted underline
 const signupLinkClass = 'inline-flex min-h-11 items-center text-text-accent underline underline-offset-4'
 /** The service's own pages (what CAPSULE is): the landing site. The app links to it once, quietly, from the first screen. */
 const LANDING_URL = 'https://landing.capsule.ai.kr'
+/** The welcome notice's terms before `GET /terms` answers. */
+const FALLBACK_NOTICE_TERMS = [
+  { code: 'SERVICE', document: 'terms', name: '이용약관' },
+  { code: 'PRIVACY', document: 'privacy', name: '개인정보 처리방침' },
+] as const
 
 function loginWindowTitle(
   view: 'welcome' | 'login' | 'signup' | 'forgot-password' | 'waitlist',
@@ -57,6 +63,8 @@ export default function LoginPage() {
     nickname: string
     birthDate: string
     referralCode?: string
+    /** The terms the person checked on the sign-up form (all required ones, maybe optional ones). */
+    agreedTermVersionIds: number[]
     expiresAt: number
   } | null>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -147,6 +155,9 @@ export default function LoginPage() {
       { replace: true },
     )
   }
+  // The welcome notice (without the consent screen): every required term of `GET /terms`, else the two known ones.
+  const requiredTerms = consentTerms(backend.terms).filter((term) => term.required)
+  const noticeTerms = requiredTerms.length > 0 ? requiredTerms : FALLBACK_NOTICE_TERMS
   function kakao() {
     const showError = (text: string) => showNotification({ tone: 'error', title: '카카오 로그인 오류', text })
     // Without the consent screen the notice below is the new user's only view of the terms (the server signs them up on
@@ -177,6 +188,10 @@ export default function LoginPage() {
             if (error) throw new Error(error)
             if (!legalTermsReady(backend.terms))
               throw new Error('약관 정보를 불러오지 못했어요. 페이지를 새로고침해 다시 시도해 주세요.')
+            // Every required term of the current `GET /terms` must be among the checked ones (else 400 TERMS_REQUIRED).
+            const requiredIds = consentTerms(backend.terms).filter((term) => term.required).map((term) => term.termVersionId)
+            if (!requiredIds.every((id) => signupDraft.agreedTermVersionIds.includes(id)))
+              throw new Error('약관이 바뀌었어요. 가입 정보 수정으로 돌아가 약관에 다시 동의해 주세요.')
             if (!backend.betaSignup) throw new Error('요청을 처리하지 못했어요.')
             let result: LoginResponse
             try {
@@ -185,9 +200,7 @@ export default function LoginPage() {
               password: signupDraft.password,
               nickname: signupDraft.nickname,
               birthDate: signupDraft.birthDate,
-              agreedTermVersionIds: backend.terms
-                .filter((term) => term.required)
-                .map((term) => term.termVersionId!),
+              agreedTermVersionIds: [...signupDraft.agreedTermVersionIds],
               ...(signupDraft.referralCode ? { referralCode: signupDraft.referralCode } : {}),
               })
             } catch (reason) {
@@ -235,23 +248,19 @@ export default function LoginPage() {
             {!consentScreen && (
               <p className="mt-3 text-center text-caption leading-6 text-subtle">
                 시작하면{' '}
-                <button
-                  type="button"
-                  aria-label="이용약관"
-                  onClick={() => setLegal('terms')}
-                  className="rounded-sm text-muted transition-colors hover:text-ink"
-                >
-                  [이용약관]
-                </button>
-                과{' '}
-                <button
-                  type="button"
-                  aria-label="개인정보 처리방침"
-                  onClick={() => setLegal('privacy')}
-                  className="rounded-sm text-muted transition-colors hover:text-ink"
-                >
-                  [개인정보 처리방침]
-                </button>
+                {noticeTerms.map((term, index) => (
+                  <Fragment key={term.code}>
+                    {index > 0 && ', '}
+                    <button
+                      type="button"
+                      aria-label={term.name}
+                      onClick={() => setLegal(term.document)}
+                      className="rounded-sm text-muted transition-colors hover:text-ink"
+                    >
+                      [{consentSubject(term.name)}]
+                    </button>
+                  </Fragment>
+                ))}
                 에 동의해요.
               </p>
             )}

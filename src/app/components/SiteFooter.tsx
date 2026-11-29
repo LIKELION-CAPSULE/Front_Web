@@ -2,7 +2,7 @@ import { useContext, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { BackendContext } from '@/features/backend/backend-context'
 import { LegalDocumentBody } from '@/features/auth/components/LegalDocumentBody'
-import { legalDocuments, type LegalDocumentId } from '@/features/auth/data/legal-documents'
+import { legalDocumentTitle, type LegalDocumentId } from '@/features/auth/data/legal-documents'
 import { availableMates } from '@/features/mates/catalog'
 import { beginTour } from '@/features/tour/tour-start'
 import { Dialog } from '@/shared/ui/Dialog'
@@ -36,7 +36,7 @@ export function SiteFooter() {
             {/* The same server terms as the login screen and the mobile notice, in the same dialog. */}
             {LEGAL_LINKS.map((id) => (
               <button key={id} type="button" disabled={!backend} aria-haspopup="dialog" onClick={() => setLegal(id)}>
-                {legalDocuments[id].title}
+                {legalDocumentTitle(id)}
               </button>
             ))}
           </nav>
@@ -52,7 +52,7 @@ export function SiteFooter() {
         <Dialog
           open={legal !== null}
           onClose={() => setLegal(null)}
-          title={legal ? legalDocuments[legal].title : ''}
+          title={legal ? legalDocumentTitle(legal) : ''}
           // Wider than the 512px Dialog default for long legal text, as on the login screen.
           className="max-w-3xl"
         >

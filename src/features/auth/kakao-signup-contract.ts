@@ -11,7 +11,7 @@
  * 2. `POST /auth/social/KAKAO/signup { signupToken, agreedTermVersionIds, deviceHash }`
  *    - 200 login response (`isNewUser: true`); onboarding follows as before
  *    - 401 `SIGNUP_TOKEN_EXPIRED` / `SIGNUP_TOKEN_INVALID` → start over with Kakao
- *    - 400 `TERMS_NOT_AGREED` → a required term is missing or not the latest version: read and agree again
+ *    - 400 `TERMS_NOT_AGREED` / `TERMS_REQUIRED` → a required term is missing or not the latest version: read and agree again
  *    - 403 `BETA_FULL` → the launch notice sign-up
  */
 
@@ -75,7 +75,8 @@ export function kakaoSignupFailure(error: unknown): KakaoSignupFailure {
   const code = errorParts(error)?.code
   if (code === 'SIGNUP_TOKEN_EXPIRED') return 'expired'
   if (code === 'SIGNUP_TOKEN_INVALID') return 'invalid'
-  if (code === 'TERMS_NOT_AGREED') return 'terms'
+  // 400 TERMS_REQUIRED (a required term missing from agreedTermVersionIds, backend 2026-11-29) is handled the same way.
+  if (code === 'TERMS_NOT_AGREED' || code === 'TERMS_REQUIRED') return 'terms'
   if (code === 'BETA_FULL') return 'beta-full'
   return 'failed'
 }

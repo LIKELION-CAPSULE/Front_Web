@@ -1,7 +1,7 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from 'react'
+import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from 'react'
 import { Outlet } from 'react-router'
 import { LegalDocumentBody } from '@/features/auth/components/LegalDocumentBody'
-import { legalDocuments } from '@/features/auth/data/legal-documents'
+import { legalDocumentTitle } from '@/features/auth/data/legal-documents'
 import type { MateReactionState } from '@/features/auth/login-backgrounds/desktop/desktop-config'
 import {
   DesktopShellContext,
@@ -10,6 +10,7 @@ import {
 } from '@/features/auth/login-backgrounds/desktop/desktop-shell-context'
 import { createLoginMateSource, loginMateWithServer } from '@/features/auth/login-backgrounds/desktop/login-mate-source'
 import { getLoginMates } from '@/features/backend/server-api'
+import { BackendContext } from '@/features/backend/backend-context'
 import { api } from '@/shared/api/client'
 import { REACTION_PRIORITY, getDefaultLineForState } from '@/features/auth/login-backgrounds/desktop/mate-reactions'
 import { Dialog } from '@/shared/ui/Dialog'
@@ -135,6 +136,8 @@ function useMateReactions() {
 
 /** `/login` layout: the dozing mate stage ("채린 깨우기", doze/) on the left, the login form panel on the right. */
 export default function LoginVariantLayout() {
+  // The legal modal's title uses the server's term names (a consent screen's own list first).
+  const backendTerms = useContext(BackendContext)?.terms
   const localReducedMotion = usePrefersReducedMotion()
   const reducedMotion = localReducedMotion
   const canRenderMate = !reducedMotion
@@ -272,7 +275,7 @@ export default function LoginVariantLayout() {
         <Dialog
           open={legal !== null}
           onClose={() => config?.onCloseLegal()}
-          title={legal ? legalDocuments[legal].title : ''}
+          title={legal ? legalDocumentTitle(legal, config?.legalTerms ?? backendTerms) : ''}
           // Wider than the 512px Dialog default for long legal text; small screens still fill the width.
           className="login-variant-legal-dialog max-w-3xl"
         >
