@@ -266,8 +266,8 @@
   margin-bottom: calc(clamp(56px, 6vw, 92px) * 0.1);
 }
 
-/* A chip: the old tiles' violet glass, made small (a pill). The age chip is a label, not a control: no line. The
-   voice chip is a button and keeps the line (what can be pressed shows its edge). */
+/* A chip: the old tiles' violet glass, made small (a pill); the voice chip is a button and keeps it (what can be
+   pressed shows its edge). */
 .mate-hero-chip,
 .mate-hero-voice .mate-voice-sample-btn.ui-button {
   display: inline-flex;
@@ -292,7 +292,15 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.mate-hero-chip { border-color: transparent; }
+/* The age chip is a label, not a control: the mark and its words alone — no line, no fill (only the voice chip,
+   a button, keeps the pill). */
+.mate-hero-chip {
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
 
 /* The age rating mark: a rating board style square, white on the colour. ALL takes the brand purple; 15 and 19 keep
    their warning colours. */
