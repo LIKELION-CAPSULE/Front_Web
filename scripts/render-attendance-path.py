@@ -34,21 +34,25 @@ SCENE = 'AttendancePath14'
 PX_PER_BU = 100
 HEIGHT_PX = 1000
 DAYS = 14
-STEP = 2.15            # spot to spot along x (215 px, as the 7-day art's first pads)
-LEFT_MARGIN = 3.0      # image left edge to the start spot
-RIGHT_MARGIN = 3.3     # day 14 to the image right edge (room for its larger pad and the capsule)
-WIDTH_PX = round((LEFT_MARGIN + DAYS * STEP + RIGHT_MARGIN) * PX_PER_BU)
-WAVE = 0.9             # depth swing of the road (BU): rewards (day 7, 14) sit on the far crests
-WAVE_LENGTH = 7 * STEP
+MID = 7                # the middle reward: the top of the first hill
 ELEVATION = 35.0       # camera looks down 35°: pads read as 1.75:1 ellipses like the old art
-PADS_MEAN_V = 0.655    # where the pads' tops sit on average, from the top of the image
+SIN_ELEVATION = math.sin(math.radians(ELEVATION))
+STEP = 2.15            # spot to spot along the road (215 px on the level, as the 7-day art's first pads)
+DESCENT_ANGLE = 64     # the way down from day 7 to day 8 (degrees below level, on the ground)
+TURN_RADIUS = 1.6      # the crest and the foot: wider than half the road, so it never folds
+# Where each spot's top sits, from the top of the image: two hills climbing from lower left to upper right like the
+# 7-day art (its days 1–7 ran from 75% up to 31%), each easing in (flat first, steeper towards the top).
+LOW_FIRST = 0.78       # day 0
+LOW_SECOND = 0.75      # day 8
+TOP = 0.36             # days 7 and 14: room above for the reward capsule
+CLIMB = 1.5
+LEFT_MARGIN = 3.0      # image left edge to the start spot
+RIGHT_MARGIN = 3.2     # day 14 to the image right edge (its larger pad, the road's end)
 
 ROAD_WIDTH = 2.3
 ROAD_THICK = 0.26
 LIP_HEIGHT = 0.06
 LIP_WIDTH = 0.08
-ROAD_START = -1.35     # before the start spot
-ROAD_END = DAYS * STEP + 1.45
 
 PAD_R = 0.72
 PAD_H = 0.32
@@ -59,12 +63,126 @@ START_R = 0.56
 START_H = 0.07
 
 
-def depth_at(x):
-    return WAVE * math.cos(2 * math.pi * x / WAVE_LENGTH)
+def designed_v(day):
+    if day <= MID:
+        return LOW_FIRST - (LOW_FIRST - TOP) * (day / MID) ** CLIMB
+    return LOW_SECOND - (LOW_SECOND - TOP) * ((day - MID - 1) / (DAYS - MID - 1)) ** CLIMB
 
 
-def slope_at(x):
-    return -WAVE * 2 * math.pi / WAVE_LENGTH * math.sin(2 * math.pi * x / WAVE_LENGTH)
+def climb(first_day, last_day):
+    """(x, depth) of one hill's spots from its foot, equal steps along the road. Farther away is higher up."""
+    spots = []
+    for day in range(first_day, last_day + 1):
+        depth = (designed_v(first_day) - designed_v(day)) * (HEIGHT_PX / PX_PER_BU) / SIN_ELEVATION
+        if spots:
+            rise = depth - spots[-1][1]
+            spots.append((spots[-1][0] + math.sqrt(max(STEP ** 2 - rise ** 2, 1.2 ** 2)), depth))
+        else:
+            spots.append((0.0, depth))
+    return spots
+
+
+def heading(a, b):
+    return math.atan2(b[1] - a[1], b[0] - a[0])
+
+
+def arc(start, from_heading, to_heading, radius, step=0.02):
+    """Points along a circular arc turning from one heading to another, and where it ends."""
+    turn = to_heading - from_heading
+    count = max(2, int(abs(turn) * radius / step))
+    sign = 1 if turn > 0 else -1
+    x, y = start
+    points = []
+    for i in range(1, count + 1):
+        h = from_heading + turn * i / count
+        h0 = from_heading + turn * (i - 1) / count
+        # Exact chord of the arc between h0 and h.
+        x += sign * radius * (math.sin(h) - math.sin(h0))
+        y += sign * radius * (math.cos(h0) - math.cos(h))
+        points.append((x, y))
+    return points
+
+
+def descent(top, top_heading, foot_heading, drop):
+    """From the hilltop down to the next foot: over a crest, a straight slope, into the foot. Never tighter than
+    TURN_RADIUS, so the road never folds over itself."""
+    slope = -math.radians(DESCENT_ANGLE)
+    crest = arc(top, top_heading, slope, TURN_RADIUS)
+    # The foot's arc, measured from the origin, to know how long the straight part must be.
+    foot = arc((0.0, 0.0), slope, foot_heading, TURN_RADIUS)
+    fall = top[1] - drop  # the foot's depth
+    straight = (crest[-1][1] + foot[-1][1] - fall) / math.sin(-slope)
+    start = (crest[-1][0] + straight * math.cos(slope), crest[-1][1] + straight * math.sin(slope))
+    line = [crest[-1], start]
+    foot = [(start[0] + x, start[1] + y) for x, y in foot]
+    return crest + line + foot
+
+
+def ground_spots():
+    """(x, depth) of days 0–14 on the ground, and the road between days 7 and 8."""
+    first = climb(0, MID)
+    second = climb(MID + 1, DAYS)
+    top = first[-1]
+    drop = top[1] - (designed_v(0) - designed_v(MID + 1)) * (HEIGHT_PX / PX_PER_BU) / SIN_ELEVATION
+    way_down = descent(top, heading(first[-2], top), heading(second[0], second[1]), drop)
+    foot = way_down[-1]
+    second = [(foot[0] + x, foot[1] + d - second[0][1]) for x, d in second]
+    return first + second, way_down
+
+
+SPOTS, WAY_DOWN = ground_spots()
+IMAGE_LEFT = SPOTS[0][0] - LEFT_MARGIN
+IMAGE_RIGHT = SPOTS[-1][0] + RIGHT_MARGIN
+WIDTH_PX = round((IMAGE_RIGHT - IMAGE_LEFT) * PX_PER_BU)
+
+
+def catmull_rom(points, per_segment=48):
+    """A centripetal Catmull-Rom curve through `points` (2D), as a dense polyline."""
+    pts = [Vector(p) for p in points]
+    pts = [pts[0] * 2 - pts[1]] + pts + [pts[-1] * 2 - pts[-2]]
+    out = []
+    for i in range(1, len(pts) - 2):
+        p0, p1, p2, p3 = pts[i - 1], pts[i], pts[i + 1], pts[i + 2]
+        t0 = 0.0
+        t1 = t0 + (p1 - p0).length ** 0.5
+        t2 = t1 + (p2 - p1).length ** 0.5
+        t3 = t2 + (p3 - p2).length ** 0.5
+        for step in range(per_segment):
+            t = t1 + (t2 - t1) * step / per_segment
+            a1 = p0 * ((t1 - t) / (t1 - t0)) + p1 * ((t - t0) / (t1 - t0))
+            a2 = p1 * ((t2 - t) / (t2 - t1)) + p2 * ((t - t1) / (t2 - t1))
+            a3 = p2 * ((t3 - t) / (t3 - t2)) + p3 * ((t - t2) / (t3 - t2))
+            b1 = a1 * ((t2 - t) / (t2 - t0)) + a2 * ((t - t0) / (t2 - t0))
+            b2 = a2 * ((t3 - t) / (t3 - t1)) + a3 * ((t - t1) / (t3 - t1))
+            out.append(b1 * ((t2 - t) / (t2 - t1)) + b2 * ((t - t1) / (t2 - t1)))
+    out.append(pts[-2])
+    return out
+
+
+def centre_line():
+    """The road's centre line through every spot, evenly sampled: two climbs joined by the way down."""
+    first, second = SPOTS[:MID + 1], SPOTS[MID + 1:]
+    lead = Vector(first[0]) - (Vector(first[1]) - Vector(first[0])).normalized() * 1.4
+    tail = Vector(second[-1]) + (Vector(second[-1]) - Vector(second[-2])).normalized() * 1.35
+    line = [lead] + catmull_rom(first) + [Vector(p) for p in WAY_DOWN[1:-1]] + catmull_rom(second) + [tail]
+    lengths = [0.0]
+    for a, b in zip(line, line[1:]):
+        lengths.append(lengths[-1] + (b - a).length)
+    total, even, j = lengths[-1], [], 0
+    count = int(total / 0.04) + 1
+    for i in range(count):
+        target = total * i / (count - 1)
+        while j < len(lengths) - 2 and lengths[j + 1] < target:
+            j += 1
+        span = lengths[j + 1] - lengths[j] or 1
+        even.append(line[j].lerp(line[j + 1], (target - lengths[j]) / span))
+    return even
+
+
+def arc_position(line, point):
+    """How far along `line` the vertex nearest `point` is."""
+    best = min(range(len(line)), key=lambda i: (line[i] - Vector(point)).length_squared)
+    return best
 
 
 # ── Scene ──
@@ -114,7 +232,7 @@ def principled(name, color, roughness=0.35, metallic=0.0, coat=0.0, coat_roughne
 
 def materials():
     return {
-        'road': principled('road', (0.45, 0.43, 0.74), roughness=0.32, coat=0.55, coat_roughness=0.06, subsurface=0.12),
+        'road': principled('road', (0.40, 0.37, 0.80), roughness=0.32, coat=0.55, coat_roughness=0.06, subsurface=0.12),
         'pad': principled('pad', (0.78, 0.77, 0.86), roughness=0.38, coat=0.35, coat_roughness=0.1),
         'start': principled('start', (0.62, 0.58, 0.93), roughness=0.36, coat=0.4, coat_roughness=0.08),
         'glow': principled('glow', (1, 1, 1), roughness=0.3, emission=(0.93, 0.93, 1.0), strength=9.0),
@@ -168,12 +286,12 @@ def road_mesh():
     profile = rounded_profile(corners, radius)
     bm = bmesh.new()
     rings = []
-    samples = int((ROAD_END - ROAD_START) / 0.05) + 1
-    for index in range(samples):
-        x = ROAD_START + (ROAD_END - ROAD_START) * index / (samples - 1)
-        tangent = Vector((1, slope_at(x), 0)).normalized()
+    line = centre_line()
+    for index, point in enumerate(line):
+        ahead = line[min(index + 1, len(line) - 1)] - line[max(index - 1, 0)]
+        tangent = Vector((ahead.x, ahead.y, 0)).normalized()
         across = Vector((-tangent.y, tangent.x, 0))  # +u is the far edge
-        centre = Vector((x, depth_at(x), 0))
+        centre = Vector((point.x, point.y, 0))
         rings.append([bm.verts.new(centre + across * p.x + Vector((0, 0, p.y))) for p in profile])
     for a, b in zip(rings, rings[1:]):
         n = len(a)
@@ -246,34 +364,30 @@ def sphere_mesh(radius):
 
 # ── Build ──
 
-def spot_x(day):
-    return day * STEP
-
-
 def build(scene, mats):
     road = link(scene, 'Road', road_mesh())
     road.data.materials.append(mats['road'])
     top = ROAD_THICK
     tops = []
 
-    def place(obj, x, z, yaw=0.0):
-        obj.location = (x, depth_at(x), z)
+    def place(obj, spot, z, yaw=0.0):
+        obj.location = (spot[0], spot[1], z)
         obj.rotation_euler = (0, 0, yaw)
 
     # Day 0: a low, plain start plate with a soft (not glowing) ring.
     start = link(scene, 'Start', coin_mesh(START_R, START_H, 0.03))
     start.data.materials.append(mats['start'])
-    place(start, spot_x(0), top)
+    place(start, SPOTS[0], top)
     ring = link(scene, 'Start ring', torus_mesh(START_R * 0.72, 0.02))
     ring.data.materials.append(mats['soft'])
-    place(ring, spot_x(0), top + START_H - 0.006)
-    tops.append({'day': 0, 'centre': Vector((spot_x(0), depth_at(spot_x(0)), top + START_H)), 'radius': START_R})
+    place(ring, SPOTS[0], top + START_H - 0.006)
+    tops.append({'day': 0, 'centre': Vector((*SPOTS[0], top + START_H)), 'radius': START_R})
 
     coins = {}
     for day in range(1, DAYS + 1):
-        x = spot_x(day)
+        x = SPOTS[day]
         last = day == DAYS
-        mid = day == DAYS // 2
+        mid = day == MID
         radius = LAST_REWARD_R if last else MID_REWARD_R if mid else PAD_R
         height = LAST_REWARD_H if last else PAD_H
         key = (radius, height)
@@ -295,16 +409,21 @@ def build(scene, mats):
         star = link(scene, f'Pad {day:02d} star', star_mesh(radius * 0.3, radius * 0.13, 0.012))
         star.data.materials.append(mats['pad'])
         place(star, x, surface - 0.002, yaw=0.25 * day)
-        tops.append({'day': day, 'centre': Vector((x, depth_at(x), surface)), 'radius': radius})
+        tops.append({'day': day, 'centre': Vector((*x, surface)), 'radius': radius})
 
-    # A small light between every two spots, on the road's centre line.
+    # Small lights on the road's centre line: one between every two spots, a few down the slope after day 7.
     dot_mesh = sphere_mesh(0.05)
+    line = centre_line()
+    marks = [arc_position(line, spot) for spot in SPOTS]
     for day in range(DAYS):
-        x = (spot_x(day) + spot_x(day + 1)) / 2 + (0.08 if day == 0 else 0)
-        dot = link(scene, f'Dot {day:02d}', dot_mesh)
-        if not dot.data.materials:
-            dot.data.materials.append(mats['glow'])
-        place(dot, x, top + 0.05)
+        a, b = marks[day], marks[day + 1]
+        count = max(1, round((b - a) * 0.04 / STEP))
+        for n in range(count):
+            point = line[round(a + (b - a) * (n + 0.5) / count)]
+            dot = link(scene, f'Dot {day:02d}-{n}', dot_mesh)
+            if not dot.data.materials:
+                dot.data.materials.append(mats['glow'])
+            place(dot, point, top + 0.05)
     return tops
 
 
@@ -312,10 +431,10 @@ def lights(scene):
     world = bpy.data.worlds.new('AP14 world')
     world.use_nodes = True
     background = next(n for n in world.node_tree.nodes if n.type == 'BACKGROUND')
-    background.inputs['Color'].default_value = (0.55, 0.54, 0.70, 1)
-    background.inputs['Strength'].default_value = 0.7
+    background.inputs['Color'].default_value = (0.42, 0.38, 0.80, 1)
+    background.inputs['Strength'].default_value = 0.32
     scene.world = world
-    centre = Vector(((ROAD_START + ROAD_END) / 2, 0, 0))
+    centre = Vector(((IMAGE_LEFT + IMAGE_RIGHT) / 2, SPOTS[MID][1] / 2, 0))
 
     def area(name, offset, energy, size, color=(1, 1, 1)):
         light = bpy.data.lights.new('AP14 ' + name, 'AREA')
@@ -327,9 +446,11 @@ def lights(scene):
         obj.rotation_euler = (centre - obj.location).to_track_quat('-Z', 'Y').to_euler()
         return obj
 
-    area('Key', (-8, -14, 18), 3400, 14)
-    area('Fill', (14, -10, 6), 700, 22, (0.85, 0.85, 1.0))
-    area('Back', (0, 14, 10), 700, 30, (0.9, 0.88, 1.0))
+    # From above and a little front-left: tops lit, the road's thickness facing the camera stays darker.
+    area('Key', (-5, -3, 24), 4200, 14)
+    # Behind and above at the camera's mirror angle: the soft sheen on the pads' tops and the glossy road.
+    area('Sheen', (0, 21, 15), 1600, 24, (0.95, 0.94, 1.0))
+    area('Fill', (14, -12, 5), 120, 22, (0.85, 0.85, 1.0))
 
 
 def camera(scene, tops):
@@ -343,13 +464,14 @@ def camera(scene, tops):
     cam.rotation_euler = Euler((math.radians(90 - ELEVATION), 0, 0))
     forward = cam.rotation_euler.to_matrix() @ Vector((0, 0, -1))
     up = cam.rotation_euler.to_matrix() @ Vector((0, 1, 0))
-    centre_x = -LEFT_MARGIN + WIDTH_PX / PX_PER_BU / 2
-    target = Vector((centre_x, 0, 0))
+    target = Vector(((IMAGE_LEFT + IMAGE_RIGHT) / 2, 0, 0))
     cam.location = target - forward * 60
-    bpy.context.view_layer.update() if bpy.context.scene == scene else scene.view_layers[0].update()
-    mean_v = sum(1 - world_to_camera_view(scene, cam, t['centre']).y for t in tops) / len(tops)
-    # Move the camera so the pads' tops sit at PADS_MEAN_V on average.
-    cam.location += up * (PADS_MEAN_V - mean_v) * (HEIGHT_PX / PX_PER_BU)
+    # Move the camera so the spots sit where they were designed (`designed_v`), on average.
+    wanted = sum(designed_v(day) for day in range(DAYS + 1)) / (DAYS + 1)
+    for _ in range(2):
+        scene.view_layers[0].update()
+        mean_v = sum(1 - world_to_camera_view(scene, cam, t['centre']).y for t in tops) / len(tops)
+        cam.location += up * (wanted - mean_v) * (HEIGHT_PX / PX_PER_BU)
     scene.view_layers[0].update()
     return cam
 
