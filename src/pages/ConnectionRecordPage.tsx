@@ -5,6 +5,7 @@ import { useServerReport } from '@/features/backend/use-server-report'
 import { useDemo } from '@/features/demo/demo-context'
 import { availableMates, launchMateId, mateProfile } from '@/features/mates/catalog'
 import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton'
+import { MateWorldDialog } from '@/features/mates/components/MateWorldTile'
 import { MatePreview } from '@/features/mates/components/MatePreview'
 import { matePortrait } from '@/features/mates/artwork'
 import { focusDetectedSeconds } from '@/features/session/focus'
@@ -41,6 +42,8 @@ export default function ConnectionRecordPage() {
   const [modelAttempt, setModelAttempt] = useState(0)
   // Dev server only: force the level-up card (true) or the regular card (false) instead of what the record says.
   const [devLevelUp, setDevLevelUp] = useState<boolean | null>(null)
+  // The world a stage-up opened, in its window (the card's 「새 세계관이 열렸어요」 row).
+  const [worldOpen, setWorldOpen] = useState(false)
 
   const mates = availableMates(backend.home)
   // A non-launch server mate (「말포이」) maps to none: the page shows no mate rather than 채린 (catalog.ts `launchMateId`).
@@ -192,7 +195,9 @@ export default function ConnectionRecordPage() {
           nextStageCaption={formatNextStageCaption(relation, recordAmountText) ?? undefined}
           stageProgress={stageProgress ?? undefined}
           unlock={
-            openedWorld ? { line: worldStageUpLine(openedWorld), ...(mateId ? { to: `/mates/me?mate=${mateId}` } : {}) } : undefined
+            openedWorld
+              ? { line: worldStageUpLine(openedWorld), imageUrl: openedWorld.backgroundUrl, onOpen: () => setWorldOpen(true) }
+              : undefined
           }
           homeTo="/"
           reconnect={mate ? <ConnectMateButton mate={mate} label="다시 연결하기" errorPlacement="above" /> : undefined}
@@ -205,6 +210,9 @@ export default function ConnectionRecordPage() {
             ) : undefined
           }
         />
+        {worldOpen && openedWorld && (
+          <MateWorldDialog world={openedWorld} mateName={name} onClose={() => setWorldOpen(false)} />
+        )}
         {import.meta.env.DEV && (
           <button
             type="button"

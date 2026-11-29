@@ -4,21 +4,18 @@ import type { ReactNode } from 'react'
 export const CAPSULE_RECORD_COPY = {
   title: '오늘도 함께했어요',
   levelUpTitle: '우리, 조금 더 가까워졌어요!',
-  levelUpBadge: '친밀도 상승',
-  levelUp: 'LEVEL UP!',
-  together: '함께한 시간',
+  /** Beside the connection time, the card's one large number: 「5초 함께 있었어요」. */
+  together: '함께 있었어요',
+  camera: '카메라',
+  cameraOff: '카메라 꺼짐',
   togetherRing: '카메라로 함께한 비율',
-  togetherOff: '이번엔 캠 없이 함께했어요',
-  togetherNone: '캠에 함께 잡힌 시간이 없어요',
-  connection: '연결 시간',
-  dialogue: '나눈 대화',
-  dialogueNone: '대화 없이 조용히 있었어요',
-  dialogueUnknown: '대화 수를 받지 못했어요',
-  dialogueUnit: '번',
+  dialogue: (count: number) => `대화 ${count.toLocaleString('ko-KR')}번`,
+  dialogueNone: '조용히 함께',
+  affinityLabel: '친밀도',
   affinity: (name: string) => `${name} · 친밀도`,
+  /** The stage-up's label in place of 「친밀도」: the card's one stage-up accent. */
+  levelUpLabel: '친밀도 상승',
   remembered: '기억한 것',
-  unlockSub: '내 메이트에서 볼 수 있어요.',
-  view: '세계관 보기',
   home: '홈으로',
 } as const
 
@@ -32,11 +29,12 @@ export type CapsuleRecordStats = {
 
 /**
  * The world the new stage opened (mate-worlds.ts): `line` is 「새 세계관이 열렸어요 · EP.03 도서관」 (the episode alone
- * before its content exists); `to` opens 내 메이트 at that mate.
+ * before its content exists), `imageUrl` its background for the thumbnail, `onOpen` opens that world's window.
  */
 export type CapsuleRecordUnlock = {
   line: string
-  to?: string
+  imageUrl?: string
+  onOpen?: () => void
 }
 
 export type CapsuleRecordCardProps = {

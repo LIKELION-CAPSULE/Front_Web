@@ -148,6 +148,8 @@ export const reviewScenarios: ReviewScenario[] = [
   { id: 'connection-start-error', group: '메이트·연결', title: '연결 · 시작 오류', path: '/connect/chaerin', fault: 'start', steps: [click('연결하기')], note: '서버 연결 실패와 재시도' },
   { id: 'connection-record', group: '메이트·연결', title: '연결 기록', path: '/connections/9001', cameraFocus: { observedMs: 1500000, focusedMs: 1380000, returns: 2 }, note: '연결 끊음 창·함께한 시간(연결 시간)·카메라로 함께한 시간·친밀도와 다시 연결' },
   { id: 'connection-record-levelup', group: '메이트·연결', title: '연결 기록 · 친밀도 단계 상승', path: '/connections/9001', cameraFocus: { observedMs: 1500000, focusedMs: 1380000, returns: 2 }, note: '친밀도 단계 상승(아는 사이 → 친구)·다음 단계 진행 막대·「새 세계관이 열렸어요 · EP.03 주말 오후의 카페」와 「세계관 보기」(내 메이트로)' },
+  { id: 'connection-record-camoff-chat', group: '메이트·연결', title: '연결 기록 · 카메라 꺼짐 + 대화 4번', path: '/connections/9001', note: '카메라를 켜지 않았고 대화는 4번 나눈 연결: 「카메라 꺼짐」·「대화 4번」 칩, 친밀도 진행' },
+  { id: 'connection-record-short', group: '메이트·연결', title: '연결 기록 · 5초 연결', path: '/connections/9001', cameraFocus: { observedMs: 5000, focusedMs: 5000, returns: 0 }, note: '아주 짧은 연결(5초): 히어로 숫자 「5초」, 대화 없음 「조용히 함께」' },
   { id: 'connection-record-nocam', group: '메이트·연결', title: '연결 기록 · 카메라 없음', path: '/connections/9001', note: '카메라 측정 없음·마무리 대사 없음·친밀도 값 없음 숨김 확인' },
   { id: 'connection-record-loading', group: '메이트·연결', title: '연결 기록 · 불러오는 중', path: '/connections/9001', fault: 'report-pending', loading: 'connection-record', note: '연결 끊음 창 스켈레톤' },
   { id: 'connection-record-credit-out', group: '메이트·연결', title: '연결 기록 · 크레딧 소진 안내', path: '/connections/9001', cameraFocus: { observedMs: 1500000, focusedMs: 1380000, returns: 2 }, note: '오늘 크레딧 소진 시 친구 초대 안내 표시' },

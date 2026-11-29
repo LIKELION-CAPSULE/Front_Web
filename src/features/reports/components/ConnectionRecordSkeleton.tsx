@@ -19,20 +19,19 @@ export function ConnectionRecordLoadingActions() {
 }
 
 /**
- * The connection record card while the record loads, row for row at the card's sizes: the brand row, the title with
- * its summary and amount, the three numbers, 친밀도 and the two actions. Used inside the page's own loading card and
+ * The connection record card while the record loads, row for row at the card's sizes: the brand row, the title, the
+ * connection time with its two chips, the 친밀도 line and the two actions. Used inside the page's own loading card and
  * by the route's loading screen (PageSkeleton), so the card keeps its height when the record arrives.
  */
 export function ConnectionRecordCardSkeleton({ actions }: { actions?: ReactNode } = {}) {
   return (
     <>
       <div aria-hidden="true">
-        <SkeletonLine raised className="h-10 w-[36%]" />
-        <SkeletonLine raised className="mt-[18px] h-10 w-[58%]" />
-        <SkeletonLine raised className="mt-4 h-5 w-[45%]" />
-        <SkeletonLine raised className="mt-6 h-10 w-1/2" />
-        <SkeletonLine raised className="mt-12 h-[120px] w-full" />
-        <SkeletonLine raised className="mt-5 h-[77px] w-full" />
+        <SkeletonLine raised className="h-5 w-[44%]" />
+        <SkeletonLine raised className="mt-4 h-10 w-[62%]" />
+        <SkeletonLine raised className="mt-[42px] h-[76px] w-[48%]" />
+        <SkeletonLine raised className="mt-4 h-[34px] w-[56%]" />
+        <SkeletonLine raised className="mt-10 h-6 w-full" />
         {!actions && <SkeletonLine raised className="mt-6 h-14 w-full" />}
       </div>
       {/* The card's real action row in place of the last bar (the screen without a header keeps its way home). */}

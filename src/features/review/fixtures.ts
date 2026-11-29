@@ -72,6 +72,8 @@ function recordSlot(scenario: ReviewScenario, index: number, now: number): { sta
     const midday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - day, index < 6 && index % 2 ? 19 : 9).getTime()
     return { startedAt: Math.min(midday, now - 2 * HOUR - index * HOUR), seconds: RECORDS_SECONDS[index] ?? 1500 }
   }
+  // 연결 기록 · 5초 연결: a very short connection.
+  if (scenario.id === 'connection-record-short') return { startedAt: now - DAY - 5000, seconds: 5 }
   // 1분 미만: the first record is a start cancelled after 45 seconds (no capsule), the second a 25-minute one.
   if (scenario.id === 'my-mates-short-connection') return { startedAt: now - (index + 1) * 3 * HOUR, seconds: index === 0 ? 45 : 1500 }
   // 지난주 기록 없음: every record this week (today), so last week is really empty.
@@ -105,6 +107,8 @@ function seedRecords(store: LocalBetaStore, scenario: ReviewScenario) {
     if (scenario.id === 'connection-record-levelup' || RECORDS_SET.has(scenario.id) && id === 9003) {
       report.relation = { ...localIntimacy(true), stageBefore: 2, stageAfter: 3, stageName: '친구' }
     }
+    // 카메라 꺼짐 + 대화 4번: the dialogue chip with a count.
+    if (scenario.id === 'connection-record-camoff-chat') report.messageCount = 4
     // 카메라 없음: no closing line and no relation values (the record hides both).
     if (scenario.id === 'connection-record-nocam') { report.closingLine = null; report.relation = null }
     if (record) Object.assign(record, { endedAt: Date.parse(report.endedAt), focusSeconds: camera, serverReport: report })
