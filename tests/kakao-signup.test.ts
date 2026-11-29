@@ -243,9 +243,10 @@ test('local mock: a first-time Kakao user gets a ticket, signs up once, and the 
   }
 })
 
-test('the consent-screen flag: mock and UI review show the consent path unless QA turns it off; elsewhere the flag decides', async () => {
+test('the consent-screen flag is on (a′ shipped); mock and UI review show the consent path unless QA turns it off; elsewhere the flag decides', async () => {
   const { KAKAO_SIGNUP_CONSENT_SCREEN } = await import('../src/features/auth/kakao-signup-contract.ts')
-  assert.equal(typeof KAKAO_SIGNUP_CONSENT_SCREEN, 'boolean')
+  // The backend runs contract a′ (2026-11-29): production shows the consent screen and no notice under the Kakao button.
+  assert.equal(KAKAO_SIGNUP_CONSENT_SCREEN, true)
   const { devKakaoConsentScreen } = await import('../src/features/auth/dev-kakao-consent.ts')
   const session = new Map<string, string>()
   const saved = { document: Object.getOwnPropertyDescriptor(globalThis, 'document'), sessionStorage: Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage') }
