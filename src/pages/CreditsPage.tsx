@@ -101,15 +101,13 @@ export default function CreditsPage() {
                 <span className="credits-stat-icon" aria-hidden="true"><Icon name="calendar" size={20} /></span>
                 <dt>출석 크레딧</dt>
                 <dd className="credits-stat-value">{number(wallet.attendance)} 크레딧</dd>
-                <dd className="credits-stat-note">
-                  오전 5시 만료{remainingSeconds !== null && ` · ${clock(remainingSeconds)} 남음`}
-                </dd>
+                {remainingSeconds !== null && <dd className="credits-stat-note">{clock(remainingSeconds)} 남음</dd>}
+                <dd className="sr-only">오전 5시에 사라져요</dd>
               </div>
               <div className="credits-stat">
                 <span className="credits-stat-icon" aria-hidden="true"><Icon name="gift" size={20} /></span>
                 <dt>초대 크레딧</dt>
                 <dd className="credits-stat-value">{number(wallet.invite)} 크레딧</dd>
-                <dd className="credits-stat-note">사라지지 않아요</dd>
               </div>
               <div className="credits-stat">
                 <span className="credits-stat-icon" aria-hidden="true"><Icon name="coin" size={20} /></span>
