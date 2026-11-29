@@ -88,7 +88,7 @@ const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'] as const
 /**
  * The selected day's head (user feedback 2026-11-29: the one grey line did not read as that day's summary): the date
  * as a title with a small cell that repeats the selected day in the grid (its shade, the same ink ring), 「오늘」, and the
- * day's numbers as a smaller row of the summary cards' stats (icon, label, number). Changing the day plays a short
+ * day's numbers as a smaller row of the summary cards' stats (label and number; only 「기념」 keeps its sparkle, icon audit #22). Changing the day plays a short
  * entrance (none under reduced motion). Visual only: screen readers hear the summary line (`aria-live`) instead.
  */
 function DayHead({ day }: { day: SelectedCapsuleDay['day'] }) {
@@ -107,16 +107,16 @@ function DayHead({ day }: { day: SelectedCapsuleDay['day'] }) {
       ) : (
         <div className="records-day-stats">
           <span className="records-day-stat">
-            <span className="records-day-stat-label"><Icon name="clock" size={13} />함께한 시간</span>
+            <span className="records-day-stat-label">함께한 시간</span>
             <span className="records-day-stat-value">{duration(day.connectionSeconds)}</span>
           </span>
           <span className="records-day-stat">
-            <span className="records-day-stat-label"><Icon name="video" size={13} />연결</span>
+            <span className="records-day-stat-label">연결</span>
             <span className="records-day-stat-value">{day.sessions}회</span>
           </span>
           {cameraSeconds > 0 && (
             <span className="records-day-stat">
-              <span className="records-day-stat-label"><Icon name="camera" size={13} />카메라</span>
+              <span className="records-day-stat-label">카메라</span>
               <span className="records-day-stat-value">{duration(cameraSeconds)}</span>
             </span>
           )}

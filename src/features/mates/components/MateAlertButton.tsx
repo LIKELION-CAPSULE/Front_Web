@@ -64,7 +64,7 @@ export function MateAlertButton({ mate }: { mate: AvailableMate }) {
     <div className="mate-connect-action mate-alert-action">
       <p className="mate-alert-note">{MATE_ALERT_COPY.note}</p>
       <Button onClick={() => void request()} loading={phase === 'busy'} disabled={phase === 'done'} data-mate-alert={phase}>
-        <Icon name={phase === 'done' ? 'check' : 'clock'} size={18} />
+        <Icon name={phase === 'done' ? 'check' : 'bell'} size={18} />
         {phase === 'done' ? MATE_ALERT_COPY.requested : MATE_ALERT_COPY.request}
       </Button>
       {message && <FeedbackMessage tone={message.tone === 'error' ? 'error' : 'info'}>{message.text}</FeedbackMessage>}

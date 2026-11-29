@@ -67,7 +67,7 @@ function MateShowcaseCard({ mate, tour }: { mate: AvailableMate; tour: boolean }
         <div className="home-mate-card-name">
           <h3>{mate.name}</h3>
           {/* A study relationship (짝꿍형, 소꿉친구형): no heart or pink, nothing that reads as romance. */}
-          {mate.relationTag && <span className="home-mate-tag"><Icon name="book" size={12} />{mate.relationTag}</span>}
+          {mate.relationTag && <span className="home-mate-tag">{mate.relationTag}</span>}
         </div>
         <p>{mate.tagline ?? mate.introduction}</p>
         {error && <FeedbackMessage tone="error" className="mt-2">{error}</FeedbackMessage>}
@@ -82,7 +82,7 @@ function MateShowcaseCard({ mate, tour }: { mate: AvailableMate; tour: boolean }
           onClick={() => void connect({ pickup: true })}
           disabled={busy}
         >
-          <Icon name="video" size={16} />
+          <Icon name="phone" size={16} />
           <span>{HOME_COPY.connectNow}</span>
         </button>
       )}

@@ -503,10 +503,10 @@ export function AttendancePath({ streak, checkedInToday, className }: {
         </div>
       </div>
 
-      <button ref={prev} type="button" className="attendance-path-nav" data-side="prev" aria-label="앞쪽 길 보기" disabled={ends.start} onClick={() => page(-1)} onFocus={onNavFocus} onBlur={onNavBlur}>
+      <button ref={prev} type="button" className="attendance-path-nav" data-side="prev" aria-label="앞쪽 길 보기" title="앞쪽 길 보기" disabled={ends.start} onClick={() => page(-1)} onFocus={onNavFocus} onBlur={onNavBlur}>
         <Icon name="chevron" size={18} />
       </button>
-      <button ref={next} type="button" className="attendance-path-nav" data-side="next" aria-label="뒤쪽 길 보기" disabled={ends.end} onClick={() => page(1)} onFocus={onNavFocus} onBlur={onNavBlur}>
+      <button ref={next} type="button" className="attendance-path-nav" data-side="next" aria-label="뒤쪽 길 보기" title="뒤쪽 길 보기" disabled={ends.end} onClick={() => page(1)} onFocus={onNavFocus} onBlur={onNavBlur}>
         <Icon name="chevron" size={18} />
       </button>
 

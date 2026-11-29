@@ -3,7 +3,6 @@ import { useBackend } from '@/features/backend/backend-context'
 import { enterReferral } from '@/features/backend/server-api'
 import { CreditsAppWindow } from '@/features/credits/components/CreditsAppWindow'
 import { CAPSULE_STAGGER_MS, InviteHeroArt } from '@/features/credits/components/InviteHeroArt'
-import { CopyIcon, LinkIcon, UsersIcon } from '@/features/credits/components/InviteIcons'
 import { CREDIT_PRICING } from '@/features/credits/credit-utils'
 import { referralRefusal, type ReferralFriendView } from '@/features/credits/credits-data'
 import { useReferralStatus } from '@/features/credits/use-credits'
@@ -261,7 +260,7 @@ export default function InvitePage() {
       {/* ③ My code: copy it, or share the invite link */}
       <section className="invite-panel invite-code-panel" aria-labelledby="invite-mine-title">
         <h2 id="invite-mine-title" className="invite-panel-title">
-          <Icon name="coin" size={18} />
+          <Icon name="gift" size={18} />
           나의 초대 코드
         </h2>
         {invitation.code ? (
@@ -279,7 +278,7 @@ export default function InvitePage() {
                   void handleCopy('code', invitation.code)
                 }}
               >
-                {copiedKey === 'code' ? <Icon name="check" size={22} /> : <CopyIcon size={22} />}
+                {copiedKey === 'code' ? <Icon name="check" size={22} /> : <Icon name="copy" size={22} />}
               </button>
             </div>
             {invitation.link && (
@@ -289,7 +288,7 @@ export default function InvitePage() {
                   void handleShare()
                 }}
               >
-                <LinkIcon />
+                {copiedKey === 'url' ? <Icon name="check" size={20} /> : <Icon name="link" size={20} />}
                 {copiedKey === 'url' ? '링크를 복사했어요' : '초대 링크 공유하기'}
               </Button>
             )}
@@ -307,7 +306,7 @@ export default function InvitePage() {
       {invitation.friends.length > 0 && (
         <section className="invite-panel invite-friends" aria-labelledby="invite-friends-title">
           <h2 id="invite-friends-title" className="invite-panel-title">
-            <UsersIcon size={18} />
+            <Icon name="users" size={18} />
             초대한 친구
           </h2>
           <ul className="invite-friends-list">
@@ -324,7 +323,7 @@ export default function InvitePage() {
 
       {/* ④ A code I received (for anyone who skipped it while signing up) */}
       <section className="invite-panel invite-redeem" aria-labelledby="invite-received-title">
-        <span className="invite-redeem-icon" aria-hidden="true"><UsersIcon size={26} /></span>
+        <span className="invite-redeem-icon" aria-hidden="true"><Icon name="gift" size={26} /></span>
         <div className="invite-redeem-copy">
           <h2 id="invite-received-title">초대 코드 입력하기</h2>
           <p>

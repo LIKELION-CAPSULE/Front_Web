@@ -17,7 +17,7 @@ import { clock, number } from '@/shared/lib/format'
 /** Each ledger kind's icon in the activity list. */
 const KIND_ICON: Record<CreditKind, IconName> = { attendance: 'calendar', use: 'coin', invite: 'gift', expiration: 'clock', other: 'coin' }
 /** A use names what it paid for (「메이트 음성 · 채린」); the voice gets its own icon. */
-const entryIcon = (entry: CreditEntry): IconName => (entry.kind === 'use' && entry.title.includes('음성') ? 'headphones' : KIND_ICON[entry.kind])
+const entryIcon = (entry: CreditEntry): IconName => (entry.kind === 'use' && entry.title.includes('음성') ? 'volume' : KIND_ICON[entry.kind])
 
 const DAY_LABEL = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', weekday: 'short' })
 const TIME_LABEL = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' })
@@ -114,7 +114,7 @@ export default function CreditsPage() {
                 <dd className="credits-stat-value">{number(wallet.invite)} 크레딧</dd>
               </div>
               <div className="credits-stat">
-                <span className="credits-stat-icon" aria-hidden="true"><Icon name="coin" size={20} /></span>
+                <span className="credits-stat-icon" aria-hidden="true"><Icon name="chart" size={20} /></span>
                 <dt>오늘 사용</dt>
                 <dd className="credits-stat-value">{number(wallet.todayUsed)} 크레딧</dd>
               </div>
@@ -127,7 +127,6 @@ export default function CreditsPage() {
       {/* Every change, newest first and by day (an attendance expiry included), a server page at a time. */}
       <section className="credits-activity" aria-labelledby="credits-activity-title" aria-busy={activity.status === 'loading' || activity.more === 'loading'}>
         <h2 id="credits-activity-title" className="credits-activity-title">
-          <Icon name="clock" size={22} />
           크레딧 활동 기록
         </h2>
         <Tabs label="크레딧 활동 필터" size="sm" value={filter} onChange={value => setFilter(value as CreditTransactionFilter)} options={CREDIT_FILTERS} />
@@ -195,7 +194,8 @@ export default function CreditsPage() {
                 {activity.more === 'error' && <p className="credits-activity-more-error" role="alert">더 불러오지 못했어요.</p>}
                 <Button size="sm" variant="secondary" loading={activity.more === 'loading'} onClick={() => { void activity.loadMore() }}>
                   {activity.more === 'error' ? '다시 시도' : '더 많은 활동 기록 보기'}
-                  <Icon name="chevron" size={16} />
+                  {/* Loads more below: a chevron pointing down; none on 「다시 시도」 (icon audit #13). */}
+                  {activity.more !== 'error' && <Icon name="chevron" size={16} className="rotate-90" />}
                 </Button>
               </div>
             )}

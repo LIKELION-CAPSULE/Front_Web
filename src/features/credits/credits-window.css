@@ -203,10 +203,6 @@
   color: var(--color-ink);
 }
 
-.credits-activity-title .app-icon {
-  color: var(--color-text-accent);
-}
-
 .credits-activity-error {
   display: grid;
   justify-items: center;

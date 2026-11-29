@@ -6,25 +6,21 @@ import { ArrowRightIcon } from './arrow-right-icon'
 import { ChevronRightIcon } from './chevron-right-icon'
 import { ChevronsUpDownIcon } from './chevrons-up-down-icon'
 import { BookmarkIcon } from './bookmark-icon'
-import { BookOpenIcon } from './book-open-icon'
 import { ClockIcon } from './clock-icon'
 import { CalendarDaysIcon } from './calendar-days-icon'
 import { SparklesIcon } from './sparkles-icon'
 import { CoinsIcon } from './coins-icon'
-import { PlayIcon } from './play-icon'
 import { PauseIcon } from './pause-icon'
 import { SquareIcon } from './square-icon'
 import { PhoneOffIcon } from './phone-off-icon'
 import { ZoomInIcon } from './zoom-in-icon'
 import { MessageCircleIcon } from './message-circle-icon'
 import { GiftIcon } from './gift-icon'
-import { HeadphonesIcon } from './headphones-icon'
 import { CheckIcon } from './check-icon'
 import { TriangleAlertIcon } from './triangle-alert-icon'
 import { InfoIcon } from './info-icon'
 import { EllipsisIcon } from './ellipsis-icon'
 import { CircleQuestionMarkIcon } from './circle-question-mark-icon'
-import { CameraIcon } from './camera-icon'
 import { VideoIcon } from './video-icon'
 import { VideoOffIcon } from './video-off-icon'
 import { MicIcon } from './mic-icon'
@@ -42,6 +38,13 @@ import { BanIcon } from './ban-icon'
 import { DropletIcon } from './droplet-icon'
 import { ImageIcon } from './image-icon'
 import { CopyIcon } from './copy-icon'
+import { PhoneIcon } from './phone-icon'
+import { BellIcon } from './bell-icon'
+import { Volume2Icon } from './volume-2-icon'
+import { VolumeXIcon } from './volume-x-icon'
+import { CircleAlertIcon } from './circle-alert-icon'
+import { LinkIcon } from './link-icon'
+import { UsersIcon } from './users-icon'
 
 export const animatedIcons = {
   search: SearchIcon,
@@ -52,25 +55,21 @@ export const animatedIcons = {
   chevron: ChevronRightIcon,
   chevronsVertical: ChevronsUpDownIcon,
   bookmark: BookmarkIcon,
-  book: BookOpenIcon,
   clock: ClockIcon,
   calendar: CalendarDaysIcon,
   sparkle: SparklesIcon,
   coin: CoinsIcon,
-  play: PlayIcon,
   pause: PauseIcon,
   stop: SquareIcon,
   phoneOff: PhoneOffIcon,
   zoomIn: ZoomInIcon,
   chat: MessageCircleIcon,
   gift: GiftIcon,
-  headphones: HeadphonesIcon,
   check: CheckIcon,
   warning: TriangleAlertIcon,
   info: InfoIcon,
   more: EllipsisIcon,
   help: CircleQuestionMarkIcon,
-  camera: CameraIcon,
   video: VideoIcon,
   videoOff: VideoOffIcon,
   microphone: MicIcon,
@@ -88,6 +87,13 @@ export const animatedIcons = {
   droplet: DropletIcon,
   image: ImageIcon,
   copy: CopyIcon,
+  phone: PhoneIcon,
+  bell: BellIcon,
+  volume: Volume2Icon,
+  volumeOff: VolumeXIcon,
+  error: CircleAlertIcon,
+  link: LinkIcon,
+  users: UsersIcon,
 } as const
 
 export type IconName = keyof typeof animatedIcons

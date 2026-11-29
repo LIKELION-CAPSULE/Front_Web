@@ -67,10 +67,10 @@ export function ReplyActions({ userId, characterId, requestId, rating }: {
 
   return (
     <div className="reply-actions" data-reply-actions>
-      <button type="button" className="reply-action" aria-pressed={rating === 'UP'} aria-label={REPLY_ACTIONS_COPY.up} onClick={() => void rate('UP')}>
+      <button type="button" className="reply-action" aria-pressed={rating === 'UP'} aria-label={REPLY_ACTIONS_COPY.up} title={REPLY_ACTIONS_COPY.up} onClick={() => void rate('UP')}>
         <Thumb />
       </button>
-      <button type="button" className="reply-action" aria-pressed={rating === 'DOWN'} aria-label={REPLY_ACTIONS_COPY.down} onClick={() => void rate('DOWN')}>
+      <button type="button" className="reply-action" aria-pressed={rating === 'DOWN'} aria-label={REPLY_ACTIONS_COPY.down} title={REPLY_ACTIONS_COPY.down} onClick={() => void rate('DOWN')}>
         <Thumb down />
       </button>
       <button type="button" className="reply-action reply-action--text" onClick={() => setReportOpen(true)}>{REPLY_ACTIONS_COPY.report}</button>

@@ -18,12 +18,12 @@ import {
  useRef,
  type HTMLAttributes,
 } from "react";
-export interface HeadphonesIconHandle {
+export interface UsersIconHandle {
  startAnimation: () => void;
  stopAnimation: () => void;
 }
 
-interface HeadphonesIconProps extends Omit<
+interface UsersIconProps extends Omit<
  HTMLAttributes<HTMLSpanElement>,
  | "color"
  | "onDrag"
@@ -39,7 +39,7 @@ interface HeadphonesIconProps extends Omit<
  color?: string;
 }
 
-const HeadphonesIcon = forwardRef<HeadphonesIconHandle, HeadphonesIconProps>(
+const UsersIcon = forwardRef<UsersIconHandle, UsersIconProps>(
  (
   {
    onMouseEnter,
@@ -83,15 +83,27 @@ const HeadphonesIcon = forwardRef<HeadphonesIconHandle, HeadphonesIconProps>(
    [controls, onMouseLeave],
   );
 
-  const beatVariants: Variants = {
-   normal: { scale: 1, y: 0 },
+  const headVariants: Variants = {
+   normal: { y: 0 },
    animate: {
-    scale: [1, 1.14, 1, 1.09, 1],
-    y: [0, -0.8, 0, -0.5, 0],
+    y: [0, -1.5, 0.5, 0],
     transition: {
-     duration: 0.8 * duration,
+     duration: 0.6 * duration,
      ease: "easeInOut",
-     times: [0, 0.22, 0.5, 0.75, 1],
+     times: [0, 0.35, 0.7, 1],
+    },
+   },
+  };
+
+  const sideHeadVariants: Variants = {
+   normal: { y: 0 },
+   animate: {
+    y: [0, -1.2, 0.4, 0],
+    transition: {
+     duration: 0.6 * duration,
+     ease: "easeInOut",
+     times: [0, 0.35, 0.7, 1],
+     delay: 0.1 * duration,
     },
    },
   };
@@ -118,14 +130,10 @@ const HeadphonesIcon = forwardRef<HeadphonesIconHandle, HeadphonesIconProps>(
       animate={controls}
       initial="normal"
      >
-      <m.g
-       variants={beatVariants}
-       style={{ transformBox: "view-box", originX: "12px", originY: "12px" }}
-      >
-       <path d="M3 14H6A2 2 0 0 1 8 16V19A2 2 0 0 1 6 21H5A2 2 0 0 1 3 19V12" />
-       <path d="M3 12A9 9 0 0 1 21 12" />
-       <path d="M21 12V19A2 2 0 0 1 19 21H18A2 2 0 0 1 16 19V16A2 2 0 0 1 18 14H21" />
-      </m.g>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <m.path d="M16 3.128a4 4 0 0 1 0 7.744" variants={sideHeadVariants} />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <m.circle cx="9" cy="7" r="4" variants={headVariants} />
      </m.svg>
     </m.span>
    </LazyMotion>
@@ -133,5 +141,5 @@ const HeadphonesIcon = forwardRef<HeadphonesIconHandle, HeadphonesIconProps>(
  },
 );
 
-HeadphonesIcon.displayName = "HeadphonesIcon";
-export { HeadphonesIcon };
+UsersIcon.displayName = "UsersIcon";
+export { UsersIcon };

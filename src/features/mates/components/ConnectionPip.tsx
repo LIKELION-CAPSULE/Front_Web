@@ -194,7 +194,7 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
                 key: 'microphone',
                 label: talk.supported ? (talk.listening ? '듣는 중' : '누르고 말하기') : PUSH_TO_TALK_TEXT.unsupported,
                 tooltip: talk.supported ? (talk.listening ? '듣는 중 · 떼면 보내요' : '누르고 말하기') : PUSH_TO_TALK_TEXT.unsupported,
-                icon: 'microphone',
+                icon: talk.supported ? 'microphone' : 'microphoneOff',
                 disabled: !canTalk,
                 listening: talk.listening,
                 onAction: () => {},

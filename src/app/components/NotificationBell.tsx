@@ -14,15 +14,6 @@ import '@/features/notifications/notification-bell.css'
 
 const PAGE_SIZE = 20
 
-function BellIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
-      <path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
-        d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" />
-    </svg>
-  )
-}
-
 /**
  * The header bell (43 · 44): a dot while something is unread, a drop-down list on click. Opening the list marks what it
  * shows as read (44 with their ids; 「모두 읽음」 without ids); the dots of the newly read stay for this opening. The list
@@ -178,10 +169,11 @@ export function NotificationBell() {
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-haspopup="dialog"
+        title={NOTIFICATION_COPY.bell}
         data-tour="notifications"
         onClick={toggle}
       >
-        <BellIcon />
+        <Icon name="bell" size={20} />
         {count > 0 && <span className="notification-bell-dot" aria-hidden="true" />}
       </button>
       {open && (
