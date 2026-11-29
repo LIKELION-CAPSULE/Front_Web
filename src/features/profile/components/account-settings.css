@@ -490,8 +490,6 @@
   line-height: 18px;
   word-break: keep-all;
 }
-/* A second line in a hint (the voice switch's 「켜면 볼륨과 속도를 바꿀 수 있어요」 while it is off). */
-.settings-row-hint-line { display: block; margin-top: 2px; }
 .settings-row-control { display: flex; justify-content: flex-end; min-width: 0; }
 .settings-row-feedback { display: grid; gap: 8px; padding: 0 4px; }
 

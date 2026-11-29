@@ -18,8 +18,11 @@ import { Icon } from '@/shared/ui/Icon'
 
 type Option<T extends string> = { value: T; label: string }
 
-/** Once, under the voice switch (user decision 2026-11-29): not again under each of the two rows it greys out. */
-const VOICE_OFF_HINT = '켜면 볼륨과 속도를 바꿀 수 있어요'
+/**
+ * Under the voice switch while it is off, one line (user decision 2026-11-29): what turning it on does, and that it
+ * opens the two rows it greys out (not said again under each of them).
+ */
+const VOICE_OFF_HINT = '켜면 메이트가 목소리로 답하고, 볼륨과 속도도 바꿀 수 있어요'
 
 function Segment<T extends string>({ label, value, options, onChange, disabled = false, describedBy }: { label: string; value: T; options: readonly Option<T>[]; onChange: (value: T) => void; disabled?: boolean; describedBy?: string }) {
   return (
@@ -192,8 +195,7 @@ export function ConnectionSettingsPanel() {
           <Row id={`${id}-voice`} label="사용"
             hint={<>
               <span className="settings-credit-cost"><Icon name="coin" size={13} className="credit-coin" />답장마다 음성 {CREDIT_PRICING.voice} 크레딧</span>{' '}
-              {voiceOn ? '크레딧이 모자라면 글로만 답해요' : '켜면 메이트가 목소리로 답해요'}
-              {!voiceOn && <span id={`${id}-voice-off`} className="settings-row-hint-line">{VOICE_OFF_HINT}</span>}
+              {voiceOn ? '크레딧이 모자라면 글로만 답해요' : <span id={`${id}-voice-off`}>{VOICE_OFF_HINT}</span>}
             </>}>
             <Switch labelledBy={`${id}-section-voice ${id}-voice`} describedBy={`${id}-voice-hint`} checked={voiceOn} onChange={(on) => updateSettings(mateVoicePatch(on))} />
           </Row>
