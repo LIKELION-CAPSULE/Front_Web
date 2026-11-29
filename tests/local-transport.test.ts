@@ -29,6 +29,21 @@ test('local transport covers the real client boundary and never forwards API or 
     assert.equal(data.mate.engineUrl, '/__local-assets/chaerin-v3/engine/engine.js')
     assert.equal(data.greeting.trigger, 'GREETING')
     assert.equal(data.settings.talkFrequency, 'SOMETIMES')
+    // 2026-11-29: the scene the server picked (the sample account is at stage 3 → EP03), its background among the
+    // mate's and the outfit (a planning code the local model lacks → the model's default).
+    assert.equal(data.episode, 'EP03')
+    assert.equal(data.background, 'CHAERIN_EP03')
+    assert.equal(data.backgrounds.length, 5)
+    assert.match(data.backgrounds.find((value: { code: string }) => value.code === data.background).imageUrl, /worlds\/chaerin\/ep03-landscape\.webp/)
+    assert.deepEqual([data.outfit.code, data.outfit.name], ['CHAERIN_EP03_OUTFIT', '연회색 후드티, 연청 데님'])
+    const list = await (await request(`/mates/${LOCAL_CHARACTER_ID}/episodes`)).json()
+    assert.deepEqual([list.data.current, list.data.stage, list.data.selectable], ['EP03', 3, false])
+    assert.deepEqual(list.data.episodes.map((item: { code: string; unlocked: boolean }) => [item.code, item.unlocked]),
+      [['EP01', true], ['EP02', true], ['EP03', true], ['EP04', false], ['EP05', false]])
+    assert.equal(list.data.episodes[0].place, '교실')
+    assert.equal(list.data.episodes[0].sampleLine, '창밖 좀 봐. …노을 지네. 뭐, 그렇다고.')
+    assert.equal(typeof list.data.episodes[0].unlockedAt, 'string')
+    assert.equal(list.data.episodes[3].unlockedAt, null)
     const busy = await (await request('/connections', { mateId: LOCAL_DOHYUN_CHARACTER_ID })).json()
     assert.deepEqual([busy.code, busy.detail.connectionId], ['CONNECTION_ALREADY_IN_PROGRESS', data.connectionId])
     // Retired event types are refused like the server (400 INVALID_EVENT); PRESENT has no reaction.
@@ -66,6 +81,8 @@ test('local transport covers the real client boundary and never forwards API or 
     assert.equal((await request(path)).status, 409, '23 while running: CONNECTION_IN_PROGRESS')
     const resume = await (await request(`${path}/resume`, {})).json()
     assert.deepEqual([resume.data.connectionId, resume.data.connectedSeconds], [data.connectionId, 0])
+    // 17 continues in the same scene.
+    assert.deepEqual([resume.data.episode, resume.data.background, resume.data.outfit?.code], ['EP03', 'CHAERIN_EP03', 'CHAERIN_EP03_OUTFIT'])
     const report = await (await request(`${path}/end`, { connectedSeconds: 0, presentSeconds: 0, cameraOnSeconds: 0, pipSeconds: 0, endType: 'NORMAL' })).json()
     assert.equal(report.data.connectionId, data.connectionId)
     assert.equal(report.data.mate.id, LOCAL_CHARACTER_ID)

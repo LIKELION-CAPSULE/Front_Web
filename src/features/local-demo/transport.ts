@@ -1,4 +1,5 @@
 import { mateArtwork } from '../mates/artwork'
+import { sampleMateWorlds } from '../mates/mate-world-samples'
 import { businessDay } from '../../shared/lib/format'
 import { mateLine } from '../mates/mate-lines'
 import { localAvatarImage, localAvatarItems, resolveLocalAvatarThumbnails } from './local-avatars'
@@ -8,8 +9,8 @@ import { LOCAL_AFFINITY, LOCAL_FRIEND_NAMES, LOCAL_MATES, type LocalBetaStore, t
 import { LOCAL_V2_MODELS } from './local-asset-urls'
 import { LOCAL_VOICE_TONE_MP3, localVoicePieces } from './voice-tone'
 import type {
-  ChatMessage, ConnectionTotals, CreditTransaction, EndType, MateCard, MateDetailResponse, MyMate, RecordsResponse,
-  UserSettings,
+  BackgroundView, ChatMessage, ConnectionTotals, CreditTransaction, EndType, EpisodeItem, EpisodesResponse, MateCard, MateDetailResponse, MyMate,
+  OutfitView, RecordsResponse, UserSettings,
 } from '../../shared/api/types'
 
 /**
@@ -96,11 +97,47 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
     const active = store.data.active
     return Math.max(0, Math.floor(total - (active ? (Date.now() - active.startedAt) / 1000 : 0)))
   }
+  /**
+   * 50 by the server's rules (2026-11-29): the mate's five scenes from the planning examples (mate-world-samples.ts;
+   * this whole module is development only), each with its background and outfit; EP.N opens at the stage N once met.
+   * `current` is the newest open one. QA: `sessionStorage['capsule-local-episode'] = 'EP01'` makes that one current
+   * when it is open (what 51 would pick); `capsule-local-outfit` = a code replaces every outfit code (e.g. the local
+   * 채린 model's label `네이비 가디건`, to see `setOutfit` work).
+   */
+  const episodes = (mate: LocalMate): EpisodesResponse => {
+    const met = store.data.records.some(record => record.characterIds[0] === String(mate.characterId)) || store.data.active?.characterId === mate.characterId
+    const stage = met ? LOCAL_AFFINITY.stage : 1
+    const outfitCode = qa('capsule-local-outfit')
+    const items: EpisodeItem[] = sampleMateWorlds(mate.mateId, { outfit: mateArtwork(mate.mateId)?.full }).map(world => {
+      const code = `EP${String(world.episode).padStart(2, '0')}`
+      const unlocked = met && world.episode <= stage
+      return {
+        code, title: world.title ?? null, unlockStage: world.episode, unlocked, place: world.place ?? null, summary: world.summary ?? null,
+        sampleLine: world.sampleLine ?? null,
+        background: world.backgroundUrl ? { code: `${mate.mateId.toUpperCase()}_${code}`, name: world.place, imageUrl: world.backgroundUrl } : null,
+        outfit: world.outfit ? { code: outfitCode || `${mate.mateId.toUpperCase()}_${code}_OUTFIT`, name: world.outfit, imageUrl: world.outfitPreviewUrl ?? null } : null,
+        unlockedAt: unlocked ? new Date(Date.now() - (stage - world.episode + 1) * 3 * 86_400_000).toISOString() : null,
+      }
+    })
+    const open = items.filter(item => item.unlocked)
+    const wanted = qa('capsule-local-episode')?.trim().toUpperCase()
+    const current = open.find(item => item.code === wanted)?.code ?? open.at(-1)?.code ?? items[0]?.code ?? null
+    return { current, selectable: open.length === items.length && items.length > 0, stage, episodes: items }
+  }
+  /** 16 · 17 scene fields: the episode kept on the connection, its background (among the mate's) and outfit. */
+  const scene = (mate: LocalMate, episode: string | undefined) => {
+    const list = episodes(mate).episodes ?? []
+    const item = list.find(value => value.code === episode)
+    const backgrounds: BackgroundView[] = list.flatMap(value => value.background?.code && value.background.imageUrl
+      ? [{ code: value.background.code, name: value.background.name, imageUrl: value.background.imageUrl }] : [])
+    const outfit: OutfitView | null = item?.outfit?.code ? { code: item.outfit.code, name: item.outfit.name, imageUrl: item.outfit.imageUrl } : null
+    return { backgrounds, background: item?.background?.code ?? null, episode: item?.code ?? null, outfit }
+  }
   const figures = () => {
     const mate = store.activeMate()
     return { connectionId: store.data.active!.id, mate: figure(mate),
       me: { nickname: store.data.nickname, honorific: null, profileImageUrl: image() },
-      serverTime: new Date().toISOString(), minorRemainingSeconds: minorRemaining(), backgrounds: [], background: null }
+      serverTime: new Date().toISOString(), minorRemainingSeconds: minorRemaining(), ...scene(mate, store.data.active!.episode) }
   }
   const detail = (mate: LocalMate): MateDetailResponse => ({
     id: mate.characterId, name: mate.name, oneLiner: null, ageRating: 'ALL', hashtags: [], illustrationUrl: mateArtwork(mate.mateId)?.hero ?? null,
@@ -366,6 +403,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       if (!mate) return error('MATE_NOT_FOUND', 404)
       const rest = mateMatch[2] ?? ''
       if (!rest) return reply(detail(mate))
+      if (rest === '/episodes' && method === 'GET') return reply(episodes(mate))
       // 46: 204 while the mate is coming soon (again on a second request), 409 once it is open.
       if (rest === '/alert') return comingSoon(mate) ? reply(null, 204) : error('MATE_ALREADY_OPEN', 409)
       if (rest === '/conversation/reset') {
@@ -402,7 +440,11 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       if (store.data.onboardingRequired) return error('ONBOARDING_REQUIRED', 403)
       if (comingSoon(mate)) return error('MATE_COMING_SOON', 409)
       if (store.data.active) return error('CONNECTION_ALREADY_IN_PROGRESS', 409, { connectionId: store.data.active.id })
+      // The server picks the episode at the start and keeps it (2026-11-29): the current one of 50.
+      const picked = episodes(mate).current ?? undefined
       store.start(mate.characterId)
+      store.data.active!.episode = picked
+      store.changed()
       const firstMeet = !store.data.records.some(record => record.characterIds[0] === String(mate.characterId))
       return reply({ ...figures(), startedAt: new Date(store.data.active!.startedAt).toISOString(), settings: { ...settings }, firstMeet,
         greeting: { trigger: 'GREETING', intensity: null, line: null, expression: '웃음', audio: null },
