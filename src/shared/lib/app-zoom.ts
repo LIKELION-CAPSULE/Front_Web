@@ -2,7 +2,7 @@
  * Wide-window scale (docs/DESIGN_SYSTEM.md 「넓은 화면 확대」). On a wide window the whole app is enlarged in steps with
  * CSS `zoom` on <html> (index.css, `--app-zoom`), so a 2560-wide window lays out like a 1920-wide one.
  *
- * Under that zoom there are two coordinate spaces (same in Chrome, Safari and Firefox, standard `zoom`):
+ * Under standard zoom there are two coordinate spaces (legacy engines keep zoom 1 via installAppZoomGuard):
  * - screen space: `getBoundingClientRect()`, pointer `clientX/Y`, `innerWidth/innerHeight`, `elementFromPoint`,
  *   window scroll (`scrollY`, `scrollTo`) and media queries. These agree with each other, so mixing them is fine.
  * - CSS space: the px written to `style` (left, top, width, transform …), `offsetWidth`/`clientWidth`, an element's own
@@ -43,3 +43,34 @@ export function renderPixelRatio(maxDpr = Number.POSITIVE_INFINITY, win: Window 
 export const VIEWPORT_WIDTH = 'calc(100vw / var(--app-zoom, 1))'
 export const VIEWPORT_HEIGHT = 'calc(100dvh / var(--app-zoom, 1))'
 export const VIEWPORT_SMALL_HEIGHT = 'calc(100svh / var(--app-zoom, 1))'
+
+/** First enlargement boundary in index.css; smaller windows need no compatibility measurement. */
+export const APP_ZOOM_MEDIA = '(min-width: 2048px) and (min-height: 968px)'
+
+/**
+ * Run before mounting the app, after global CSS has loaded. One hidden rect read verifies the engine itself,
+ * rather than currentCSSZoom availability (older WebKit reports unscaled rects under CSS zoom).
+ * A boot at zoom 1 defers that read until the first enlargement; the result remains valid across later steps.
+ */
+export function installAppZoomGuard(doc: Document = document): void {
+  const win = doc.defaultView
+  if (!win) return
+  const root = doc.documentElement
+  const media = win.matchMedia(APP_ZOOM_MEDIA)
+  const check = () => {
+    const zoom = Number.parseFloat(win.getComputedStyle(root).getPropertyValue('--app-zoom'))
+    if (!Number.isFinite(zoom) || zoom <= 1) return
+    const probe = doc.createElement('div')
+    probe.style.cssText = 'all: initial; position: fixed; left: -10000px; top: 0; width: 100px; height: 0; visibility: hidden; pointer-events: none;'
+    root.appendChild(probe)
+    try {
+      const width = probe.getBoundingClientRect().width
+      if (Math.abs(width - 100 * zoom) > 0.5) root.setAttribute('data-zoom-legacy', '')
+    } finally {
+      probe.remove()
+      media.removeEventListener('change', check)
+    }
+  }
+  media.addEventListener('change', check)
+  check()
+}

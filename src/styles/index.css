@@ -37,6 +37,8 @@
 /* The PIP window (use-document-pip.ts) is laid out for its own small size with container queries: never enlarged, even
    when it is dragged large on a wide screen. */
 :root[data-connection-pip] { --app-zoom: 1; }
+/* Legacy zoom rects cannot share screen coordinates: disable enlargement and viewport compensation together. */
+:root[data-zoom-legacy] { --app-zoom: 1; }
 html { zoom: var(--app-zoom); }
 
 @layer base {

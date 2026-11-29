@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { zoomViewportUnits, viewportZoomPostcss } from '../server/viewport-zoom.ts'
-import { appZoom, cssViewport, renderPixelRatio, toCss } from '../src/shared/lib/app-zoom.ts'
+import { APP_ZOOM_MEDIA, installAppZoomGuard, appZoom, cssViewport, renderPixelRatio, toCss } from '../src/shared/lib/app-zoom.ts'
 
 test('viewport lengths in CSS are divided by the app zoom', () => {
   assert.equal(zoomViewportUnits('100vh'), 'calc(100vh / var(--app-zoom, 1))')
@@ -60,4 +60,74 @@ test('screen ↔ CSS helpers', () => {
   assert.equal(renderPixelRatio(2, win), 2.5)
   assert.equal(renderPixelRatio(undefined, win), 3.75)
   assert.deepEqual(cssViewport(2), { width: 0, height: 0 })
+})
+
+function zoomDocument(initialZoom: number, rectWidth: number) {
+  let zoom = initialZoom
+  let legacy = false
+  let reads = 0
+  let removed = 0
+  let attached = 0
+  const listeners = new Set<() => void>()
+  const root = {
+    appendChild: () => { attached++ },
+    setAttribute: (name: string) => { assert.equal(name, 'data-zoom-legacy'); legacy = true },
+    get currentCSSZoom() { return legacy ? 1 : zoom },
+  }
+  const doc = {
+    documentElement: root,
+    defaultView: {
+      getComputedStyle: () => ({ getPropertyValue: () => String(legacy ? 1 : zoom) }),
+      matchMedia: (query: string) => {
+        assert.equal(query, APP_ZOOM_MEDIA)
+        return {
+          addEventListener: (_: string, cb: () => void) => listeners.add(cb),
+          removeEventListener: (_: string, cb: () => void) => listeners.delete(cb),
+        }
+      },
+    },
+    createElement: () => ({
+      style: { cssText: '' },
+      getBoundingClientRect: () => { reads++; return { width: rectWidth } },
+      remove: () => { removed++ },
+    }),
+  } as unknown as Document
+  return {
+    doc,
+    state: () => ({ legacy, reads, removed, attached, listeners: listeners.size }),
+    change: (next: number) => { zoom = next; for (const cb of listeners) cb() },
+  }
+}
+
+test('standard zoom rects keep enlargement and are measured only once', () => {
+  const fixture = zoomDocument(1.3333, 133.328125)
+  installAppZoomGuard(fixture.doc)
+  assert.equal(appZoom(fixture.doc), 1.3333)
+  assert.deepEqual(fixture.state(), { legacy: false, reads: 1, removed: 1, attached: 1, listeners: 0 })
+  fixture.change(2)
+  assert.equal(fixture.state().reads, 1)
+})
+
+test('legacy unscaled rects disable enlargement via the shared CSS variable', () => {
+  const fixture = zoomDocument(1.3333, 100)
+  installAppZoomGuard(fixture.doc)
+  assert.equal(appZoom(fixture.doc), 1)
+  assert.deepEqual(fixture.state(), { legacy: true, reads: 1, removed: 1, attached: 1, listeners: 0 })
+  const css = readFileSync(new URL('../src/styles/index.css', import.meta.url), 'utf8')
+  assert.match(css, /:root\[data-zoom-legacy\] \{ --app-zoom: 1; \}/)
+})
+
+test('zoom 1 does not measure or change the document; first enlargement checks compatibility', () => {
+  for (const width of [100, 125]) {
+    const fixture = zoomDocument(1, width)
+    installAppZoomGuard(fixture.doc)
+    assert.equal(appZoom(fixture.doc), 1)
+    assert.deepEqual(fixture.state(), { legacy: false, reads: 0, removed: 0, attached: 0, listeners: 1 })
+    fixture.change(1.25)
+    assert.equal(fixture.state().legacy, width === 100)
+    assert.equal(fixture.state().reads, 1)
+    assert.equal(fixture.state().removed, 1)
+  }
+  const css = readFileSync(new URL('../src/styles/index.css', import.meta.url), 'utf8')
+  assert.ok(css.includes(`@media ${APP_ZOOM_MEDIA}`), 'the deferred check follows the first CSS enlargement boundary')
 })

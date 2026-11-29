@@ -655,6 +655,7 @@ CSS에서 쓰는 포인트 색은 `mateColorStyle`이 내려 주는 `--mate-tint
 | 3840 · 1720 | 2 | 1920 × 860~ |
 
 - **한 곳에서 처리**: 배율은 [index.css](../src/styles/index.css) 맨 위의 미디어 쿼리가 `:root`의 `--app-zoom`으로 정하고, `html { zoom: var(--app-zoom) }`로 적용한다. 각 단계는 높이 조건도 함께 보므로 넓지만 낮은 창은 배치 높이가 약 860px 아래로 줄지 않는다. 13·24인치(창 1440~1920px)는 확대하지 않는다.
+- 표준 zoom 좌표를 보장하지 못하는 엔진(구형 Safari)은 확대하지 않음. 부트 초기(작은 창은 최초 확대 시)에 숨긴 요소의 실제 rect를 한 번 측정하고, 구형 동작이면 `data-zoom-legacy`로 `--app-zoom`을 1로 고정한다.
 - **미디어 쿼리와 `innerWidth`는 실제 창 크기**를 그대로 쓴다(Chrome·Safari·Firefox의 표준 `zoom` 동작). 확대는 모든 레이아웃 분기점(최대 1100px)보다 훨씬 넓은 창에서만 시작하므로 분기 결과가 바뀌지 않는다.
 - **`vh`·`vw`는 빌드 때 보정**한다. 확대된 `100vh`는 창보다 배율만큼 커져 스크롤이 생기므로, CSS 파일(Tailwind 유틸리티 포함)의 모든 화면 단위 길이를 [server/viewport-zoom.ts](../server/viewport-zoom.ts)가 `calc(100vh / var(--app-zoom, 1))`로 바꾼다. 새 CSS는 평소처럼 `vh`·`vw`·`dvh`를 쓰면 된다. **TS/TSX의 인라인 style**은 이 단계를 거치지 않으므로 `app-zoom.ts`의 `VIEWPORT_WIDTH`·`VIEWPORT_HEIGHT` 같은 값을 쓴다. `position: fixed; inset: 0`과 퍼센트 크기는 보정 없이 창에 맞는다.
 - **JS 좌표 규칙**([app-zoom.ts](../src/shared/lib/app-zoom.ts)): `getBoundingClientRect()`·포인터 `clientX/Y`·`innerWidth`·`elementFromPoint`·창 스크롤은 모두 **화면 좌표**라 서로 섞어 써도 된다. `style`에 쓰는 px·`offsetWidth`/`clientWidth`·요소 자신의 `scrollTop`은 **CSS 좌표**다. 화면 좌표를 style에 쓸 때는 배율로 나눈다(`toCss`, `cssViewport`). 비율(`(clientX - rect.left) / rect.width`)로만 쓰는 시선·기울기 계산은 그대로 맞는다.
