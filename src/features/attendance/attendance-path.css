@@ -1,28 +1,88 @@
 @layer components {
-  /* ---- The hero's attendance path (AttendancePath): art 1600×1000, pads and character placed in % of it ---- */
+  /*
+   * ---- The hero's attendance path (AttendancePath) ----
+   * A 16:10 window onto the long road art (pads.json gives its size and every spot). The track is the art at the
+   * window's height and scrolls sideways by --path-scroll (a share of its width, set by the script); everything on it
+   * is placed in % of the art. The window clips sideways only, so 채린's line can still rise over its top.
+   */
   .attendance-path {
     position: relative;
     width: 100%;
     aspect-ratio: 1600 / 1000;
     container-type: inline-size;
+    overflow-x: clip;
     user-select: none;
+  }
+  .attendance-path-scroller {
+    position: absolute;
+    inset: 0;
+    cursor: grab;
+    touch-action: pan-y;
+  }
+  .attendance-path-scroller[data-dragging] { cursor: grabbing; }
+  .attendance-path-scene, .attendance-path-actors { position: absolute; inset: 0; }
+  .attendance-path-actors { pointer-events: none; }
+  /*
+   * More road past a side: that side fades out. Where something sits beside the window, --path-fade-clear leaves its
+   * left edge empty and --path-fade-start widens the fade after it.
+   */
+  .attendance-path-scene {
+    --fade-clear: var(--path-fade-clear, 0%);
+    --fade-start: var(--path-fade-start, 7%);
+    --fade-end: 7%;
+    mask-image: linear-gradient(90deg, transparent 0, transparent var(--fade-clear), #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent 100%);
+  }
+  .attendance-path[data-at-start] .attendance-path-scene { --fade-clear: 0%; --fade-start: 0%; }
+  .attendance-path[data-at-end] .attendance-path-scene { --fade-end: 0%; }
+  .attendance-path-track {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(100% / var(--path-view, 1));
+    height: 100%;
+    translate: calc(var(--path-scroll, 0) * -100%) 0;
   }
   .attendance-path-art {
     display: block;
     width: 100%;
-    height: auto;
+    height: 100%;
   }
+
+  /*
+   * The small arrows at the window's sides, low under the road (clear of the hero copy beside it); gone at an end.
+   * --path-nav-end: how far in from the window's right side the next arrow sits (the home hero lets the window hang
+   * past the column, home.css).
+   */
+  .attendance-path-nav {
+    position: absolute;
+    top: 89%;
+    z-index: 6;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background: var(--color-floating);
+    color: var(--color-ink);
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--color-canvas) 60%, transparent);
+    transition: opacity 0.2s ease, background-color 0.2s ease;
+    translate: 0 -50%;
+  }
+  .attendance-path-nav:hover { background: var(--color-floating-hover); }
+  .attendance-path-nav:disabled { opacity: 0; pointer-events: none; }
+  .attendance-path-nav[data-side='prev'] { left: 4px; }
+  .attendance-path-nav[data-side='prev'] > * { rotate: 180deg; }
+  .attendance-path-nav[data-side='next'] { right: var(--path-nav-end, 4px); }
 
   /* Pad overlays: an ellipse over each pad's top face. */
   .attendance-path-pads { position: absolute; inset: 0; pointer-events: none; }
+  /* Each pad's width comes from pads.json. */
   .attendance-path-pad {
     position: absolute;
-    width: 9.2%;
     aspect-ratio: 1.75;
     border-radius: 50%;
     transform: translate(-50%, -50%);
   }
-  .attendance-path-pad[data-reward] { width: 12%; }
   .attendance-path-pad[data-state='done'] {
     background: radial-gradient(closest-side, color-mix(in srgb, var(--color-primary) 34%, transparent), transparent);
     box-shadow:
@@ -42,7 +102,7 @@
     0%, 100% { opacity: 0.45; transform: scale(0.94); }
     50% { opacity: 1; transform: scale(1.08); }
   }
-  /* "n일차" under each pad, past its front side. */
+  /* "n일차" under each pad, past its front side; sized to the window, not the long art. */
   .attendance-path-day {
     position: absolute;
     top: 116%;
@@ -78,8 +138,8 @@
   .attendance-path-check svg { width: 64%; height: 64%; }
 
   /*
-   * The reward capsule, its own layer over day 7, floating gently. On day 7 it floats out left of her and opens
-   * (data-opening while that plays), then stays hidden for the rest of the week. Its `color` is the glow the opening
+   * The reward capsule, its own layer over days 7 and 14, floating gently. Reaching its day it floats out left of her
+   * and opens (data-opening while that plays), then stays hidden (data-reached). Its `color` is the glow the opening
    * uses, read by the script.
    */
   .attendance-path-capsule {
@@ -90,22 +150,19 @@
   }
   .attendance-path-capsule img { display: block; width: 100%; height: auto; }
   .attendance-path-capsule[data-opening] { z-index: 3; animation: none; }
-  .attendance-path[data-complete] .attendance-path-capsule:not([data-opening]) { display: none; }
+  .attendance-path-capsule[data-reached]:not([data-opening]) { display: none; }
   @keyframes attendance-path-float {
     0%, 100% { translate: 0 0; }
     50% { translate: 0 -3%; }
   }
 
-  /* Where the capsule opens (its spot once it has floated out): a flash of light and stars flying out. */
+  /* Where the capsule opens (its spot once it has floated out; placed by the script): a flash and stars flying out. */
   .attendance-path-burst, .attendance-path-sparks {
     position: absolute;
-    left: 66.6%;
-    top: 13.5%;
     z-index: 4;
     pointer-events: none;
   }
   .attendance-path-burst {
-    width: 26%;
     aspect-ratio: 1;
     border-radius: 50%;
     background: radial-gradient(closest-side, color-mix(in srgb, var(--color-on-solid) 85%, transparent), color-mix(in srgb, var(--color-primary) 55%, transparent) 45%, transparent);
@@ -196,6 +253,7 @@
   .attendance-path-walker[data-pose='walk'] .attendance-path-shadow { width: calc(64% * 357 / 431); }
 
   @media (prefers-reduced-motion: reduce) {
+    .attendance-path-nav { transition: none; }
     .attendance-path-breathe, .attendance-path-capsule, .attendance-path-pad[data-state='today']::before { animation: none; }
     .attendance-path-pad[data-state='today']::before { opacity: 1; }
   }

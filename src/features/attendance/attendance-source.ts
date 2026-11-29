@@ -7,8 +7,8 @@
  * - `'credits'` (now): the server grants the day's 1,500 itself on the day's first credit read (docs/BACKEND_API.md
  *   4.5). Days come from 34 `filter=ATTENDANCE`, today also from the `attendanceGrantedNow` flag; the button plays
  *   receiving the 1,500 that is already in the balance.
- * - `'attendance-api'` (proposed): `GET /attendance` → `{ checkedToday, cycleDay, totalDays, rewardPerDay }`,
- *   `POST /attendance/check-in` → `{ granted, cycleDay, credits }` (409 `ALREADY_CHECKED_IN`).
+ * - `'attendance-api'` (proposed): `GET /attendance` → `{ checkedToday, cycleDay, cycleLength, totalDays, rewardPerDay }`,
+ *   `POST /attendance/check-in` → `{ granted, cycleDay, credits }` (409 `ALREADY_CHECKED_IN` or `ATTENDANCE_COMPLETED`).
  */
 export type AttendanceSource = 'credits' | 'attendance-api'
 

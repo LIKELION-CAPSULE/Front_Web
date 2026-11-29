@@ -68,9 +68,9 @@ export const enterReferral = (client: Client, body: EnterReferralRequest) => cli
 export const checkReferral = (client: Client, code: string) => client.request<ReferralEntered>(`/referrals/${segment(code.trim())}`, { auth: false })
 
 // ── Attendance (PROPOSED 2026-11-27, not on the server yet; used only when attendance-source.ts says so) ──
-/** Today's check-in and the 7-day cycle. */
+/** Today's check-in and the 14-day line (`cycleLength`). */
 export const getAttendance = (client: Client) => client.request<AttendanceStatusResponse>('/attendance')
-/** Grants today's 1,500. 201 with the new credit summary; 409 `ALREADY_CHECKED_IN`. */
+/** Grants today's 1,500. 201 with the new credit summary; 409 `ALREADY_CHECKED_IN` or `ATTENDANCE_COMPLETED`. */
 export const checkInAttendance = (client: Client) => client.request<AttendanceCheckInResponse>('/attendance/check-in', { method: 'POST' })
 
 // ── Records ──

@@ -4,10 +4,11 @@ import { useBackend } from '@/features/backend/backend-context'
 import { useAttendanceGrant } from '@/features/backend/server-credits'
 import { api } from '@/shared/api/client'
 import { businessDay } from '@/shared/lib/format'
+import { CYCLE_DAYS } from './attendance-config'
 import { defaultRewards, type AttendanceState } from './attendance-model'
 import { fetchAttendance, postCheckIn, setMockAttendance } from './attendance-service'
 
-const EMPTY: AttendanceState = { cycleDay: 0, checkedToday: false, totalDays: 0, rewards: defaultRewards(), pendingCredit: 0 }
+const EMPTY: AttendanceState = { cycleDay: 0, checkedToday: false, cycleLength: CYCLE_DAYS, completed: false, totalDays: 0, rewards: defaultRewards(), pendingCredit: 0 }
 
 /**
  * The last 「checked in today」 state per account, for coming back to the home page the same business day: once today
@@ -31,7 +32,7 @@ function cachedChecked(userId: number | undefined): AttendanceState | null {
  * Attendance for the signed-in account, from the server (attendance-service.ts; the source is attendance-source.ts).
  * `checkIn` resolves with the credit received once the server side is done. Read again when a response says today's
  * credits were just granted (8 `/me` at start-up, usually). Not during the service tour: no credit calls there, and
- * the path shows the empty cycle.
+ * the path shows the empty line (day 0, the start).
  *
  * `isLoading` is true until the first read for this account lands (or a same-day 「checked in」 state is remembered):
  * `state` is only the empty placeholder then, and nothing may present it as the account's attendance.
@@ -57,7 +58,7 @@ export function useAttendance() {
         rememberChecked(userId, state)
         setResult({ key, state })
       })
-      // Unreadable: the empty cycle, so the button still offers today's check-in (it reads again).
+      // Unreadable: the empty line, so the button still offers today's check-in (it reads again).
       .catch(() => { if (alive) setResult({ key, state: EMPTY }) })
     return () => { alive = false }
   }, [ready, userId, key])

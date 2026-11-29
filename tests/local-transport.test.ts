@@ -195,7 +195,7 @@ test('local transport plays the proposed attendance API when switched to it', as
     const me = (await (await request('/me')).json()).data
     assert.deepEqual([me.credits.attendanceGrantedNow, me.credits.attendanceRemaining, me.credits.todayRemaining], [false, 0, 2000])
     const status = (await (await request('/attendance')).json()).data
-    assert.deepEqual(status, { checkedToday: false, cycleDay: 4, totalDays: 4, rewardPerDay: 1500 })
+    assert.deepEqual(status, { checkedToday: false, cycleDay: 4, cycleLength: 14, totalDays: 4, rewardPerDay: 1500 })
     const checkIn = await request('/attendance/check-in', {})
     assert.equal(checkIn.status, 201)
     const granted = (await checkIn.json()).data
@@ -203,6 +203,33 @@ test('local transport plays the proposed attendance API when switched to it', as
     assert.equal((await (await request('/attendance')).json()).data.checkedToday, true)
     const again = await request('/attendance/check-in', {})
     assert.deepEqual([again.status, (await again.json()).code], [409, 'ALREADY_CHECKED_IN'])
+
+    // Day by day to the end of the 14-day line: then 409 ATTENDANCE_COMPLETED, and nothing more is granted.
+    let clock = Date.now()
+    const timed = new Store(null, () => clock)
+    const timedFetch = createLocalTransport(timed, async () => new Response('asset'), 'http://local.test')
+    const timedRequest = (path: string, body?: object) => timedFetch(`http://local.test/api/backend${path}`, { method: body ? 'POST' : 'GET', ...(body ? { body: JSON.stringify(body) } : {}) })
+    let last = (await (await timedRequest('/attendance')).json()).data
+    for (let guard = 0; last.cycleDay < 14 && guard < 30; guard++) {
+      if (!last.checkedToday) assert.equal((await timedRequest('/attendance/check-in', {})).status, 201)
+      clock += 86_400_000
+      last = (await (await timedRequest('/attendance')).json()).data
+    }
+    assert.deepEqual([last.cycleDay, last.cycleLength, last.checkedToday], [14, 14, false])
+    const entries = timed.data.wallet.entries.length
+    const done = await timedRequest('/attendance/check-in', {})
+    assert.deepEqual([done.status, (await done.json()).code], [409, 'ATTENDANCE_COMPLETED'])
+    assert.equal(timed.data.wallet.entries.length, entries, 'no grant once the line is filled')
+
+    // The app says so plainly, and does not ask again once it knows the line is filled.
+    const service = await server.ssrLoadModule('/src/features/attendance/attendance-service.ts') as typeof import('../src/features/attendance/attendance-service.ts')
+    const { ApiError } = await server.ssrLoadModule('/src/shared/api/client.ts') as typeof import('../src/shared/api/client.ts')
+    const { ATTENDANCE_COMPLETED_MESSAGE } = await server.ssrLoadModule('/src/features/attendance/attendance-config.ts') as typeof import('../src/features/attendance/attendance-config.ts')
+    let calls = 0
+    const rejecting = { request: async () => { calls++; throw new ApiError('', 409, 'ATTENDANCE_COMPLETED') } }
+    await assert.rejects(service.postCheckIn(rejecting as never, 1, service.attendanceFromApi({ checkedToday: false, cycleDay: 13 })), { message: ATTENDANCE_COMPLETED_MESSAGE })
+    await assert.rejects(service.postCheckIn(rejecting as never, 1, service.attendanceFromApi({ checkedToday: false, cycleDay: 14 })), { message: ATTENDANCE_COMPLETED_MESSAGE })
+    assert.equal(calls, 1)
   } finally {
     if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous)
     else delete (globalThis as { sessionStorage?: unknown }).sessionStorage
