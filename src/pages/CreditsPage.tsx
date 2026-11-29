@@ -82,8 +82,7 @@ export default function CreditsPage() {
     <CreditsAppWindow page="credits" dashboard>
       <div className="credits-top">
         <div className="credits-intro">
-          <p className="credits-intro-title type-page-title" aria-hidden="true">내 크레딧</p>
-          <p className="credits-intro-sub">CAPSULE에서 모은 크레딧을 확인해 보세요.</p>
+          <p className="credits-intro-title type-hero-title" aria-hidden="true">내 크레딧</p>
         </div>
 
         {/* What is left: today's attendance part (gone at 5am) plus the invite part (kept), and today's use. */}
@@ -115,7 +114,7 @@ export default function CreditsPage() {
               <div className="credits-stat">
                 <span className="credits-stat-icon" aria-hidden="true"><Icon name="coin" size={20} /></span>
                 <dt>오늘 사용</dt>
-                <dd className="credits-stat-value">{wallet.todayUsed > 0 ? '−' : ''}{number(wallet.todayUsed)} 크레딧</dd>
+                <dd className="credits-stat-value">{number(wallet.todayUsed)} 크레딧</dd>
               </div>
             </dl>
           </div>
