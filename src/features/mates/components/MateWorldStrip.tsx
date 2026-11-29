@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { WORLD_COPY, worldCount, type MateWorld } from '@/features/mates/mate-worlds'
-import { MateWorldDialog, MateWorldTile } from './MateWorldTile'
+import { MateWorldDialog, MateWorldLockedDialog, MateWorldTile } from './MateWorldTile'
 
 /**
  * The five worlds in one row: five cards, side-scrolling on narrow screens. A mate not met yet shows all five locked
@@ -10,7 +10,9 @@ import { MateWorldDialog, MateWorldTile } from './MateWorldTile'
  */
 export function MateWorldStrip({ worlds, mateName, className }: { worlds: readonly MateWorld[]; mateName: string; className?: string }) {
   const [detail, setDetail] = useState<MateWorld | null>(null)
+  const [locked, setLocked] = useState<MateWorld | null>(null)
   const { unlocked, total } = worldCount(worlds)
+  const stage = Math.max(1, ...worlds.filter((world) => world.unlocked).map((world) => world.unlockStage))
   return (
     <section className={['mate-world-strip', className].filter(Boolean).join(' ')} aria-labelledby="mate-world-strip-title">
       <p className="mate-world-strip-head">
@@ -23,11 +25,12 @@ export function MateWorldStrip({ worlds, mateName, className }: { worlds: readon
       <ul className="mate-world-strip-list">
         {worlds.map((world) => (
           <li key={world.id}>
-            <MateWorldTile world={world} layout="card" onOpen={setDetail} />
+            <MateWorldTile world={world} layout="card" onOpen={setDetail} onLocked={setLocked} />
           </li>
         ))}
       </ul>
       {detail && <MateWorldDialog world={detail} mateName={mateName} onClose={() => setDetail(null)} />}
+      {locked && <MateWorldLockedDialog world={locked} stage={stage} onClose={() => setLocked(null)} />}
     </section>
   )
 }

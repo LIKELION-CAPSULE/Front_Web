@@ -374,6 +374,29 @@
   width: 100%;
 }
 
+/* 세계관 (WorldCard, as on 내 메이트) under the connect button, as wide as the tiles and the button: the tiles' violet
+   glass without their line (cards take no outline), the leaf corners kept. */
+.mate-hero-world {
+  max-width: 296px;
+  margin-top: 20px;
+  padding: 12px 12px 10px 14px;
+  border-radius: 12px 28px 12px 28px;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-primary) 22%, transparent),
+    color-mix(in srgb, var(--color-primary-soft) 70%, transparent)
+  );
+  box-shadow:
+    0 0 22px color-mix(in srgb, var(--color-primary) 22%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--color-ink) 10%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.mate-hero-world .mate-world-tile--row {
+  margin-left: -6px;
+  width: calc(100% + 6px);
+}
+
 .mate-hero-status {
   margin: 16px 0 0;
   font-size: 14px;
@@ -489,6 +512,11 @@
     max-width: 262px;
     margin-top: 20px;
   }
+
+  .mate-hero-world {
+    max-width: 262px;
+    margin-top: 16px;
+  }
 }
 
 /* ─── Under 820px: compact portrait on top, information below ─── */
@@ -518,7 +546,8 @@
     max-width: none;
   }
 
-  .mate-hero-actions {
+  .mate-hero-actions,
+  .mate-hero-world {
     max-width: 296px;
   }
 }

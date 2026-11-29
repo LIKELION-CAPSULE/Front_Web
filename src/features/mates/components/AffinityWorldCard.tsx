@@ -4,7 +4,7 @@ import { initialWorldIndex, WORLD_COPY, worldLabel, worldLockedCaption, type Mat
 import { cn } from '@/shared/lib/cn'
 import { Icon } from '@/shared/ui/Icon'
 import { BlockLabel } from './BlockLabel'
-import { MateWorldDialog, MateWorldTile } from './MateWorldTile'
+import { MateWorldDialog, MateWorldLockedDialog, MateWorldTile } from './MateWorldTile'
 import './affinity-world-card.css'
 
 /** Where the shown world is, per `resetKey` (a new mate or stage starts over at its current world). */
@@ -51,9 +51,10 @@ export function AffinityCard({ affinity, className, tour }: {
 /**
  * 세계관 card: the five worlds (mate-worlds.ts), one at a time — `<` / `>` (no wrap; the ends are disabled; ← → keys
  * too), five dots (the current stage's dot is longer); a world is a MateWorldTile (a locked one shows where it opens),
- * an open one opens its detail (MateWorldDialog). Its own card beside 친밀도 (2026-11-28), so either can be off alone.
+ * an open one opens its detail (MateWorldDialog; with `onConnect` its 「연결하기」 starts a call there), a locked one
+ * what opens it (MateWorldLockedDialog). Its own card beside 친밀도 (2026-11-28), so either can be off alone.
  */
-export function WorldCard({ worlds, mateName, resetKey, className, tour }: {
+export function WorldCard({ worlds, mateName, resetKey, className, tour, onConnect }: {
   worlds: readonly MateWorld[]
   mateName: string
   /** Changing it (another mate, another stage) shows that mate's current world again. */
@@ -61,15 +62,20 @@ export function WorldCard({ worlds, mateName, resetKey, className, tour }: {
   className?: string
   /** `data-tour` anchor (the service tour). */
   tour?: string
+  /** 「연결하기」 in an open world's detail: the detail closes first, so the pickup plays over the page. */
+  onConnect?: (world: MateWorld) => void
 }) {
   const id = useId()
   const [view, setView] = useState<View | null>(null)
   const [detail, setDetail] = useState<MateWorld | null>(null)
+  const [locked, setLocked] = useState<MateWorld | null>(null)
   const current = view && view.key === resetKey ? view : null
   const index = Math.min(worlds.length - 1, Math.max(0, current ? current.index : initialWorldIndex(worlds)))
   const world = worlds[index]
   // The stage the user is at: the last open world (its dot is marked).
   const stageIndex = worlds.reduce((at, item, itemIndex) => (item.unlocked ? itemIndex : at), -1)
+  // The user's stage with this mate, for the locked popup: the last open world's (1 before the first connection).
+  const stage = Math.max(1, worlds[stageIndex]?.unlockStage ?? 1)
 
   const go = (step: -1 | 1) => {
     const next = index + step
@@ -135,12 +141,23 @@ export function WorldCard({ worlds, mateName, resetKey, className, tour }: {
         data-moved={current?.moved || undefined}
         style={{ '--world-from': `${(current?.direction ?? 1) * 10}px` } as CSSProperties}
       >
-        <MateWorldTile world={world} layout="row" onOpen={setDetail} />
+        <MateWorldTile world={world} layout="row" onOpen={setDetail} onLocked={setLocked} />
       </div>
       <p className="sr-only" aria-live="polite">{announcement}</p>
       </div>
 
-      {detail && <MateWorldDialog world={detail} mateName={mateName} onClose={() => setDetail(null)} />}
+      {detail && (
+        <MateWorldDialog
+          world={detail}
+          mateName={mateName}
+          onClose={() => setDetail(null)}
+          onConnect={onConnect && ((chosen) => {
+            setDetail(null)
+            onConnect(chosen)
+          })}
+        />
+      )}
+      {locked && <MateWorldLockedDialog world={locked} stage={stage} onClose={() => setLocked(null)} />}
     </section>
   )
 }

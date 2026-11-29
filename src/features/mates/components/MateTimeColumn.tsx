@@ -68,6 +68,7 @@ export function MateTimeColumn({
   newIds,
   affinity,
   worlds = null,
+  onWorldConnect,
   worldKey,
   mateName,
   theme,
@@ -89,6 +90,8 @@ export function MateTimeColumn({
   affinity: AffinityProgressView | null
   /** The five worlds (feature on): their own card; null: no 세계관 card. */
   worlds?: readonly MateWorld[] | null
+  /** 「연결하기」 in an open world's detail (a call in that world); without it the detail has no button. */
+  onWorldConnect?: (world: MateWorld) => void
   mateName: string
   /** The card shows the current world again when this changes (the mate and its stage). */
   worldKey: string
@@ -137,7 +140,7 @@ export function MateTimeColumn({
       {affinity && <AffinityCard className="mate-game-block mate-game-affinity" affinity={affinity} tour="my-mates-affinity" />}
 
       {worlds && worlds.length > 0 && (
-        <WorldCard className="mate-game-block mate-game-world" worlds={worlds} mateName={mateName} resetKey={worldKey} tour="my-mates-world" />
+        <WorldCard className="mate-game-block mate-game-world" worlds={worlds} mateName={mateName} resetKey={worldKey} tour="my-mates-world" onConnect={onWorldConnect} />
       )}
 
       <section className="mate-game-block mate-game-recent" data-tour="my-mates-recent" aria-labelledby="my-mates-recent-label">
