@@ -4,6 +4,7 @@ import {
   Shape, ShapeGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import type { Material, Side, Texture } from 'three'
+import { renderPixelRatio } from '../../../shared/lib/app-zoom.ts'
 import {
   BRAND_CAPSULE_COLORS, CAPSULE_SEAM_X, capsuleGeometry, capsuleRadiusAt, coreMaterial, forAlphaCanvas,
   haloMaterial, radialGlowTexture, shellMaterial,
@@ -431,7 +432,8 @@ export function createBrokenCapsuleScene(options: BrokenCapsuleSceneOptions): Br
   function resize() {
     const width = Math.max(1, host.clientWidth)
     const height = Math.max(1, host.clientHeight)
-    const dpr = still ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, MAX_DPR, Math.sqrt(MAX_PIXELS / (width * height)))
+    // × the wide-window zoom (app-zoom.ts); the live scene's pixel budget stays the same.
+    const dpr = still ? renderPixelRatio(2) : Math.min(renderPixelRatio(MAX_DPR), Math.sqrt(MAX_PIXELS / (width * height)))
     renderer.setPixelRatio(dpr)
     renderer.setSize(width, height, false)
     // The camera stays where it was for the box alone (looking at the capsule); the canvas is a window onto a taller

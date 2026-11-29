@@ -5,6 +5,7 @@ import {
   SpriteMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import type { Material, Object3D, Texture } from 'three'
+import { renderPixelRatio } from '../../../shared/lib/app-zoom.ts'
 import {
   CAPSULE_SEAM_X, capsuleGeometry, capsuleStudioEnvironment, coreMaterial, haloMaterial, radialGlowTexture, shellMaterial,
 } from '../../../shared/three/capsule-model.ts'
@@ -538,10 +539,11 @@ export function createCapsuleJarScene(options: JarSceneOptions): JarSceneControl
   }
 
   function resize() {
-    const rect = host.getBoundingClientRect()
-    width = Math.max(1, Math.round(rect.width))
-    height = Math.max(1, Math.round(rect.height))
-    const ratio = Math.min(2, window.devicePixelRatio || 1)
+    // CSS px of the host (not its on-screen rect, which the wide-window zoom enlarges): `toScreen` points are written to
+    // the overlay's style. The zoom goes into the pixel ratio instead.
+    width = Math.max(1, host.clientWidth)
+    height = Math.max(1, host.clientHeight)
+    const ratio = renderPixelRatio(2)
     renderer.setPixelRatio(ratio)
     renderer.setSize(width, height, false)
     motesShader.uniforms.uPixel!.value = ratio * (height / 600)

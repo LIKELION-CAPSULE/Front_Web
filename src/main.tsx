@@ -3,8 +3,12 @@ import '@/styles/index.css'
 import { captureReferralFromLocation, REFERRAL_MEMORY_ONLY } from '@/features/auth/referral-code'
 import { reviewIdFromWindowName } from '@/shared/lib/review-window-name'
 import { installChunkRecovery } from '@/app/chunk-recovery'
+import { installAppZoomGuard } from '@/shared/lib/app-zoom'
 import { bootApp } from '@/app/boot-failure'
 import { devEntry, storesReferralForReal, type DevEntry } from '@/app/dev-entry'
+
+// CSS is loaded; verify zoom coordinates before any app UI is mounted.
+installAppZoomGuard()
 
 const root = document.getElementById('root')
 

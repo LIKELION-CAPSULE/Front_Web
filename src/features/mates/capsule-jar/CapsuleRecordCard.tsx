@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Icon } from '@/shared/ui/Icon'
 import { capsuleLogo } from '@/shared/design/brand-logo'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
+import { appZoom, VIEWPORT_HEIGHT, VIEWPORT_WIDTH } from '@/shared/lib/app-zoom'
 import { capsuleFoil, capsulePaletteFoil, capsulePaletteFoilGradient } from '@/features/reports/capsule-card-material'
 import { useCapsuleCardTilt } from '@/features/reports/capsule-card-tilt'
 import '@/features/reports/capsule-card-effects.css'
@@ -85,15 +86,17 @@ export function CapsuleRecordCard({
     const frameElement = frame === 'parent' ? dialog.parentElement : null
     const place = () => {
       if (!frameElement) {
-        Object.assign(dialog.style, { left: '0px', top: '0px', width: '100vw', height: '100dvh' })
+        Object.assign(dialog.style, { left: '0px', top: '0px', width: VIEWPORT_WIDTH, height: VIEWPORT_HEIGHT })
         return
       }
+      // The frame's screen rect in CSS px (÷ the wide-window zoom, app-zoom.ts).
+      const zoom = appZoom()
       const rect = frameElement.getBoundingClientRect()
       Object.assign(dialog.style, {
-        left: `${rect.left}px`,
-        top: `${rect.top}px`,
-        width: `${rect.width}px`,
-        height: `${rect.height}px`,
+        left: `${rect.left / zoom}px`,
+        top: `${rect.top / zoom}px`,
+        width: `${rect.width / zoom}px`,
+        height: `${rect.height / zoom}px`,
       })
     }
     place()
@@ -127,7 +130,8 @@ export function CapsuleRecordCard({
     dialog.close()
     // Out of the top layer a transformed or filtered ancestor may place a fixed box elsewhere: keep it where it was.
     const after = dialog.getBoundingClientRect()
-    if (before.left !== after.left || before.top !== after.top) dialog.style.translate = `${before.left - after.left}px ${before.top - after.top}px`
+    const zoom = appZoom()
+    if (before.left !== after.left || before.top !== after.top) dialog.style.translate = `${(before.left - after.left) / zoom}px ${(before.top - after.top) / zoom}px`
   }, [phase])
 
   // Esc on keydown (focus anywhere in the dialog, or on the page behind while it is open): closes through the parent.
@@ -153,10 +157,12 @@ export function CapsuleRecordCard({
       element.style.removeProperty('--from-y')
       return
     }
+    // `origin` is in the frame's CSS px; the rects are on screen (÷ the wide-window zoom, app-zoom.ts).
+    const zoom = appZoom()
     const cardRect = element.getBoundingClientRect()
     const frameRect = originFrame.getBoundingClientRect()
-    element.style.setProperty('--from-x', `${frameRect.left + origin.x - (cardRect.left + cardRect.width / 2)}px`)
-    element.style.setProperty('--from-y', `${frameRect.top + origin.y - (cardRect.top + cardRect.height / 2)}px`)
+    element.style.setProperty('--from-x', `${origin.x + (frameRect.left - cardRect.left - cardRect.width / 2) / zoom}px`)
+    element.style.setProperty('--from-y', `${origin.y + (frameRect.top - cardRect.top - cardRect.height / 2) / zoom}px`)
   }, [origin, phase, getOriginFrame])
 
   // Another connection of the same day: keep focus inside on 닫기.

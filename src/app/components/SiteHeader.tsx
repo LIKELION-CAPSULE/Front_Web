@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { appZoom } from '@/shared/lib/app-zoom'
 import { Brand } from '@/shared/ui/Brand'
 
 let stickyHeader: HTMLElement | null = null
@@ -25,7 +26,8 @@ export function SiteHeader({
     if (!sticky || !header) return
     const root = document.documentElement
     const measure = () => {
-      const height = header.getBoundingClientRect().height
+      // CSS px (the variable is used in styles): the screen rect ÷ the wide-window zoom (app-zoom.ts).
+      const height = header.getBoundingClientRect().height / appZoom()
       if (!height) return
       stickyHeader = header
       // Viewport notifications are portalled to body, so share the measured height at the document root.

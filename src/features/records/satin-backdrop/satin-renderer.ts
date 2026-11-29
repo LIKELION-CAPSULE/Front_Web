@@ -14,6 +14,7 @@
  * their edges of the screen and widen a little.
  */
 import { hexToRgb, revealAt, SATIN, type SatinReveal } from './satin-config.ts'
+import { appZoom } from '../../../shared/lib/app-zoom.ts'
 
 const VERTEX = /* glsl */ `
 attribute vec2 aPos;
@@ -213,8 +214,10 @@ export function createSatinRenderer(canvas: HTMLCanvasElement, options: { reduce
   const light = { x: 0, y: 0, tx: 0, ty: 0 }
 
   function resize() {
-    const width = Math.max(1, Math.round(canvas.clientWidth * SATIN.resolutionScale))
-    const height = Math.max(1, Math.round(canvas.clientHeight * SATIN.resolutionScale))
+    // Per px on screen: × the wide-window zoom (src/shared/lib/app-zoom.ts), the same softness enlarged or not.
+    const scale = SATIN.resolutionScale * appZoom()
+    const width = Math.max(1, Math.round(canvas.clientWidth * scale))
+    const height = Math.max(1, Math.round(canvas.clientHeight * scale))
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width
       canvas.height = height

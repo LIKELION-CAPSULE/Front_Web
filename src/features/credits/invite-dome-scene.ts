@@ -5,6 +5,7 @@ import {
   SRGBColorSpace, TorusGeometry, Vector2, WebGLRenderer,
 } from 'three'
 import type { Material, Texture } from 'three'
+import { renderPixelRatio } from '../../shared/lib/app-zoom.ts'
 import {
   capsuleGeometry, capsuleStudioEnvironment, createCapsuleFigure, forAlphaCanvas,
   fresnelGlassMaterial, radialGlowTexture, type CapsuleFigure,
@@ -138,7 +139,7 @@ export function createInviteDomeScene(options: InviteDomeSceneOptions): InviteDo
   renderer.setClearColor(0x000000, 0)
   renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = NoToneMapping
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR))
+  renderer.setPixelRatio(renderPixelRatio(MAX_DPR))
   host.appendChild(canvas)
 
   const scene = new Scene()
@@ -332,6 +333,7 @@ export function createInviteDomeScene(options: InviteDomeSceneOptions): InviteDo
   function resize() {
     const width = Math.max(1, host.clientWidth)
     const height = Math.max(1, host.clientHeight)
+    renderer.setPixelRatio(renderPixelRatio(MAX_DPR))
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     // Fit VIEW.height at the dome's middle, seen a little from above (the base's top shows as an ellipse).

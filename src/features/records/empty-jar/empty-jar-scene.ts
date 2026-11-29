@@ -6,6 +6,7 @@ import {
   BRAND_CAPSULE_COLORS, createCapsuleFigure, forAlphaCanvas, fresnelGlassMaterial, radialGlowTexture,
 } from '../../../shared/three/capsule-model.ts'
 import { additiveGlowMaterial } from '../../../shared/three/glow-material.ts'
+import { renderPixelRatio } from '../../../shared/lib/app-zoom.ts'
 
 /**
  * WebGL scene of the empty records page (「아직 함께한 기록이 없어요」): the bottom of an empty glass jar — the same
@@ -69,7 +70,7 @@ export function createEmptyJarScene(options: EmptyJarSceneOptions): EmptyJarScen
   renderer.setClearColor(0x000000, 0)
   renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = NoToneMapping
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR))
+  renderer.setPixelRatio(renderPixelRatio(MAX_DPR))
   host.appendChild(canvas)
 
   const scene = new Scene()
@@ -116,6 +117,7 @@ export function createEmptyJarScene(options: EmptyJarSceneOptions): EmptyJarScen
   function resize() {
     const width = Math.max(1, host.clientWidth)
     const height = Math.max(1, host.clientHeight)
+    renderer.setPixelRatio(renderPixelRatio(MAX_DPR))
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     // Wide hosts keep the jar's size: the view height is fixed, the sides just show more of the dark.

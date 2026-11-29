@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { ContributionGrid } from '../ContributionGrid'
+import { cssViewport } from '@/shared/lib/app-zoom'
 import { capsuleNeighbor, capsuleTooltip, type CapsuleDay } from '../capsule-calendar'
 import type { CommentHighlight } from '../mate-comment'
 import { boardMonthTooltip, isMonthSelectable, type CapsuleBoardModel } from './capsule-board-layout'
@@ -77,7 +78,8 @@ export function CapsuleBoard({
   const [ready, setReady] = useState(false)
   const [stageWidth, setStageWidth] = useState(0)
   // The viewport height caps the stage (boardStageCap); kept so the stage's ratio already holds the cap.
-  const [viewportHeight, setViewportHeight] = useState(() => (typeof window === 'undefined' ? 0 : window.innerHeight))
+  // CSS px like the stage width (the window ÷ the wide-window zoom, app-zoom.ts).
+  const [viewportHeight, setViewportHeight] = useState(() => cssViewport().height)
   const [pointed, setPointed] = useState<BoardTarget | null>(null)
   const [focused, setFocused] = useState<BoardTarget | null>(null)
   // A focus left over from the other kind of list (a month after entering it, a day of another period) is void.
@@ -176,7 +178,7 @@ export function CapsuleBoard({
   }, [onStageWidth, fallback])
 
   useEffect(() => {
-    const update = () => setViewportHeight(window.innerHeight)
+    const update = () => setViewportHeight(cssViewport().height)
     window.addEventListener('resize', update)
     return () => window.removeEventListener('resize', update)
   }, [])

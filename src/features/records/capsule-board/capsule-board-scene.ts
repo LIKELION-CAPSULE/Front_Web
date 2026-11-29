@@ -9,6 +9,7 @@ import {
   CAPSULE_ASPECT, CAPSULE_SEAM_OFFSET, capsuleGeometry, capsuleRadiusAt, coreMaterial, forAlphaCanvas, haloMaterial, shellMaterial,
 } from '../../../shared/three/capsule-model.ts'
 import { CHAERIN_JAR_THEME } from '../../mates/capsule-jar/capsule-jar-theme.ts'
+import { renderPixelRatio } from '../../../shared/lib/app-zoom.ts'
 import { BOARD, boardRiseTiming, isMonthSelectable, type BoardCapsule, type BoardLabel, type BoardTile, type CapsuleBoardModel } from './capsule-board-layout.ts'
 import {
   guideHours,
@@ -360,7 +361,7 @@ export function createCapsuleBoardScene(options: BoardSceneOptions): BoardSceneC
   renderer.setClearColor(0x000000, 0)
   renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = NoToneMapping
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+  renderer.setPixelRatio(renderPixelRatio(2))
 
   const scene = new Scene()
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 400)
@@ -1099,9 +1100,10 @@ export function createCapsuleBoardScene(options: BoardSceneOptions): BoardSceneC
   }
 
   function resize() {
-    const rect = host.getBoundingClientRect()
-    width = Math.max(1, Math.round(rect.width))
-    height = Math.max(1, Math.round(rect.height))
+    // CSS px of the host (not its on-screen rect, which the wide-window zoom enlarges); the zoom goes into the ratio.
+    width = Math.max(1, host.clientWidth)
+    height = Math.max(1, host.clientHeight)
+    renderer.setPixelRatio(renderPixelRatio(2))
     renderer.setSize(width, height, false)
     if (camAnim) camTo = fitCamera(flatTo)
     else cam = camFrom = camTo = fitCamera(flatTo)

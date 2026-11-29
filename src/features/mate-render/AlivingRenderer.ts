@@ -2,6 +2,7 @@ import type { AlivingView } from './aliving-view'
 import type { MateRenderStatus, MateRenderer } from './types'
 import { loadScriptOnce } from './script-loader.ts'
 import { outfitNameFor } from './outfit.ts'
+import { appZoom } from '../../shared/lib/app-zoom.ts'
 
 interface CapsuleV2ModelLike {
   background: [number, number, number, number]
@@ -150,7 +151,8 @@ export class AlivingRenderer implements MateRenderer {
     // has a skewed bounding box, and a buffer of that shape would stretch the model.
     const cssW = Math.max(1, host.clientWidth)
     const cssH = Math.max(1, host.clientHeight)
-    const dpr = Math.min((this.hostWindow().devicePixelRatio || 1) * this.pixelScale, this.maxPixelRatio)
+    // × the wide-window zoom (app-zoom.ts): the CSS box is drawn that much larger on screen.
+    const dpr = Math.min((this.hostWindow().devicePixelRatio || 1) * this.pixelScale, this.maxPixelRatio) * appZoom(this.host?.ownerDocument)
     const bufW = Math.max(1, Math.round(cssW * dpr))
     const bufH = Math.max(1, Math.round(cssH * dpr))
     if (canvas.width !== bufW) canvas.width = bufW

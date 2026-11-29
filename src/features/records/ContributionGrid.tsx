@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { duration } from '@/shared/lib/format'
+import { appZoom } from '@/shared/lib/app-zoom'
 import type { CapsuleDay } from './capsule-calendar'
 import type { CapsuleBoardModel } from './capsule-board/capsule-board-layout'
 import {
@@ -48,6 +49,11 @@ type Snapshot = {
 
 /** A future day's resting opacity (contribution-grid.css `[data-future]`). */
 const FUTURE_OPACITY = 0.32
+
+/** A cell's box inside the grid in CSS px (rects are on screen, × the wide-window zoom: app-zoom.ts). */
+const cssBox = (rect: DOMRect, origin: DOMRect, zoom = appZoom()): Box => ({
+  x: (rect.left - origin.left) / zoom, y: (rect.top - origin.top) / zoom, w: rect.width / zoom, h: rect.height / zoom,
+})
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
@@ -98,9 +104,8 @@ export function ContributionGrid({
   const showTooltip = (day: CapsuleDay, target: HTMLElement) => {
     const wrap = wrapRef.current
     if (!wrap) return
-    const box = wrap.getBoundingClientRect()
-    const rect = target.getBoundingClientRect()
-    setTooltip({ lines: lines(day), x: rect.left - box.left + rect.width / 2, y: rect.top - box.top })
+    const box = cssBox(target.getBoundingClientRect(), wrap.getBoundingClientRect())
+    setTooltip({ lines: lines(day), x: box.x + box.w / 2, y: box.y })
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -131,14 +136,14 @@ export function ContributionGrid({
     running.current = null
     const measure = (): Snapshot => {
       const origin = wrap.getBoundingClientRect()
+      const zoom = appZoom()
       const cells = new Map<string, Box & { level: string | undefined }>()
       days.forEach((day, index) => {
         const element = buttons.current[index]
         if (!element) return
-        const rect = element.getBoundingClientRect()
-        cells.set(day.key, { x: rect.left - origin.left, y: rect.top - origin.top, w: rect.width, h: rect.height, level: element.dataset.level })
+        cells.set(day.key, { ...cssBox(element.getBoundingClientRect(), origin, zoom), level: element.dataset.level })
       })
-      return { meta, height: origin.height, cells }
+      return { meta, height: origin.height / zoom, cells }
     }
     const previous = snapshot.current
     const next = measure()
@@ -219,14 +224,14 @@ export function ContributionGrid({
     const observer = new ResizeObserver(() => {
       if (running.current || !snapshot.current) return
       const origin = wrap.getBoundingClientRect()
+      const zoom = appZoom()
       const cells = new Map(snapshot.current.cells)
       days.forEach((day, index) => {
         const element = buttons.current[index]
         if (!element) return
-        const rect = element.getBoundingClientRect()
-        cells.set(day.key, { x: rect.left - origin.left, y: rect.top - origin.top, w: rect.width, h: rect.height, level: element.dataset.level })
+        cells.set(day.key, { ...cssBox(element.getBoundingClientRect(), origin, zoom), level: element.dataset.level })
       })
-      snapshot.current = { ...snapshot.current, height: origin.height, cells }
+      snapshot.current = { ...snapshot.current, height: origin.height / zoom, cells }
     })
     observer.observe(wrap)
     return () => observer.disconnect()
