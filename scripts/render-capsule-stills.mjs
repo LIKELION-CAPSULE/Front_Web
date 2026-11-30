@@ -24,8 +24,6 @@ export const CAPSULE_STILLS = [
   { file: 'src/assets/capsule/capsule-upright.webp', query: 'state=filled&w=320&h=320&roll=104&yaw=-12&fill=0.82&glow=1.6' },
   // Mate detail hero: the capsule beside the mate, opening (tinted half lifted), at the old neon capsule's angle.
   { file: 'src/assets/capsule/capsule-open.webp', query: 'state=open&w=500&h=500&roll=118&yaw=-16&fill=0.8&glow=1.6' },
-  // 내 크레딧 hero: the same open capsule standing in the wallet (its lower half drops into the pocket, the light at the lip).
-  { file: 'src/assets/credits/credit-capsule.webp', query: 'state=open&w=440&h=560&roll=96&yaw=-12&fill=0.84&glow=1.7' },
 ]
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]
