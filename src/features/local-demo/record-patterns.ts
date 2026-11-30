@@ -4,7 +4,7 @@
  * Development only: imported by the local demo store, which production never loads.
  */
 
-export const recordPatterns = ['steady', 'light', 'returning', 'night', 'long', 'firstWeek', 'stress', 'shortOnly', 'none'] as const
+export const recordPatterns = ['steady', 'light', 'returning', 'night', 'long', 'firstWeek', 'stress', 'shortOnly', 'busyDay', 'none'] as const
 export type RecordPattern = (typeof recordPatterns)[number]
 
 export const recordPatternLabels: Record<RecordPattern, string> = {
@@ -16,6 +16,7 @@ export const recordPatternLabels: Record<RecordPattern, string> = {
   firstWeek: '처음 시작한 주',
   stress: '올해 매일(성능 측정용)',
   shortOnly: '60초 미만 연결만 있는 날 포함',
+  busyDay: '하루 6번 이상 만난 날 포함(연결 목록)',
   none: '기록 없음',
 }
 
@@ -114,6 +115,17 @@ function slots(pattern: RecordPattern, weekday: number, dayOfYear: number): Slot
       // time, but no connection of that day); yesterday one real connection and a short one; two days ago real ones;
       // three days ago only a short one (the server counts a connection from a minute on).
       return [[0, '00:01', 0.5], [0, '00:03', 0.6], [0, '00:05', 0.7], [1, '20:00', 40], [1, '20:50', 0.5], [2, '19:00', 50], [2, '21:00', 60], [3, '22:00', 0.4], [5, '20:00', 45]]
+    case 'busyDay': {
+      // Yesterday seven connections (more than 38's newest five), today one; then about three weeks of one or two a day,
+      // so each mate has more connections than one page of 54 (내 기록 day list, 내 메이트 「목록으로 보기」).
+      const list: Slot[] = [[0, '07:10', 35]]
+      for (const [start, length] of [['08:00', 40], ['10:00', 30], ['12:30', 45], ['14:00', 25], ['16:00', 50], ['19:00', 60], ['21:30', 40]] as const) list.push([1, start, length])
+      for (let d = 2; d <= 24; d++) {
+        list.push([d, evening[d % 7]!, minutes[d % 7]!])
+        if (d % 3 === 0) list.push([d, '13:20', 30 + (d % 4) * 10])
+      }
+      return list
+    }
     case 'none':
       return []
   }

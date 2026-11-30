@@ -1,6 +1,6 @@
 import type { ApiClient } from '../../shared/api/client.ts'
 import type {
-  AttendanceCheckInResponse, AttendanceStatusResponse, ChatRoomResponse, EpisodesResponse, CreditSummaryResponse, CreditTransactionFilter, CreditTransactionsResponse, EnterReferralRequest,
+  AttendanceCheckInResponse, AttendanceStatusResponse, ChatRoomResponse, ConnectionListQuery, ConnectionListResponse, EpisodesResponse, CreditSummaryResponse, CreditTransactionFilter, CreditTransactionsResponse, EnterReferralRequest,
   FeedbackCreated, FeedbackRequest, LoginMatesResponse, MateDetailResponse, MeResponse, MessageRatingRequest,
   MessageReportRequest, MessageReportResponse, MyMatesResponse, NotificationList, RecordsRange, RecordsResponse,
   ReferralEntered, ReferralStatus, Unread, UpdateMeRequest, UserSettings, UserSettingsPatch,
@@ -77,6 +77,13 @@ export const checkInAttendance = (client: Client) => client.request<AttendanceCh
 /** [38] `range` is required; `date` is `YYYY-MM-DD` (default: today, from midnight KST). */
 export const getRecords = (client: Client, input: { range: RecordsRange; date?: string; mateId?: number }) =>
   client.request<RecordsResponse>(`/records${query({ range: input.range, date: input.date, mateId: input.mateId })}`)
+
+/**
+ * [54] Ended connections of a minute or more, newest start first (2026-12-01). Every key is optional: `mateId`, `date`
+ * (`YYYY-MM-DD`, a day from midnight Seoul) or `from`·`to`, `cursor` (the page before's `nextCursor`), `size`.
+ */
+export const getConnections = (client: Client, input: ConnectionListQuery = {}) =>
+  client.request<ConnectionListResponse>(`/connections${query({ mateId: input.mateId, date: input.date, from: input.from, to: input.to, cursor: input.cursor, size: input.size })}`)
 
 // ── Notifications · feedback · waitlist ──
 /** [43] Newest first; `size` 1–50. */

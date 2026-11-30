@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { formatCapsuleShortDate, formatTogether, partOfDay } from '@/features/mates/capsule-jar/capsule-jar-data'
 import { capsulesForConnection } from '@/features/mates/capsule-jar/capsule-floor-layout'
 import type { CapsuleJarTheme, CapsuleRecord } from '@/features/mates/capsule-jar/capsule-jar-types'
-import { capsuleBandTheme } from '@/features/mates/capsule-jar/capsule-jar-theme'
-import { capsuleBand, capsuleKeepsakes } from '@/features/mates/capsule-jar/capsule-moments'
+import { capsuleKeepsakes } from '@/features/mates/capsule-jar/capsule-moments'
 import type { AffinityProgressView } from '@/features/mates/affinity-progress'
 import { NumberCounter } from '@/shared/ui/number-counter/NumberCounter'
 import { AnimatedDuration } from '@/shared/ui/number-counter/AnimatedDuration'
@@ -12,14 +10,8 @@ import type { AffinityRoadmap as AffinityRoadmapModel } from '@/features/mates/a
 import { AffinityRoadmap } from './AffinityRoadmap'
 import { BlockLabel } from './BlockLabel'
 import { fitRecentRows } from './recent-rows'
-import { CapsuleGlyph } from './game-glyphs'
+import { CapsuleSlot } from './CapsuleSlot'
 import './mate-time-column.css'
-
-const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'] as const
-const seoulWeekdayHour = (timestamp: number) => {
-  const shifted = new Date(timestamp + 9 * 3_600_000)
-  return { weekday: WEEKDAY[shifted.getUTCDay()]!, hour: shifted.getUTCHours() }
-}
 
 /**
  * Recent connections shown: as many rows as the room left in the column holds (the column never scrolls; the rest
@@ -106,10 +98,10 @@ export function MateTimeColumn({
   const [pointed, setPointed] = useState<string | null>(null)
   const [roomRef, { rows: limit, height: rowHeight }] = useFittingRows(3)
   const recent = connections.slice(-limit).reverse()
-  // The title's count is the list's own (connections that left capsules: the rows plus 「나머지 N개」), not the
-  // server's connection count (37 `connectionCount` also counts starts under a minute, which leave no capsule; the
-  // 「연결 N회」 line above keeps it).
-  const listed = connections.length
+  // The title's count is every connection with the mate: the server's (37 `connectionCount`; since 2026-12-01 it counts
+  // only connections of a minute or more, those that leave capsules, as 54's full list in 「목록으로 보기」 does), else
+  // the rows the column was given.
+  const listed = connectionCount ?? connections.length
   // Keepsakes (milestones of the time together) by connection, the same rule as the capsules in the scene.
   const keepsakes = useMemo(() => capsuleKeepsakes(connections, capsulesForConnection), [connections])
   // NEW: the newest two connections since the last visit, not every one of them.
@@ -150,7 +142,7 @@ export function MateTimeColumn({
           // The count right after the title (every listed connection, not only the rows shown); the toggle alone at the far right.
           count={listed > 0 ? listed : undefined}
           countLabel={`전체 ${listed}개`}
-          note={listToggle?.(connections.length - recent.length)}
+          note={listToggle?.(Math.max(0, listed - recent.length))}
         >
           최근 캡슐
         </BlockLabel>
@@ -170,56 +162,19 @@ export function MateTimeColumn({
             />
           ) : (
             <ul className="mate-game-inventory" style={{ '--slot-h': `${rowHeight}px` } as CSSProperties}>
-              {recent.map((connection) => {
-                const { weekday, hour } = seoulWeekdayHour(connection.startedAt)
-                const isNew = fresh.has(connection.id)
-                const keepsake = keepsakes.get(connection.id)
-                const badgeCount = Number(Boolean(keepsake)) + Number(isNew)
-                const count = capsulesForConnection(connection.durationSeconds)
-                return (
-                  <li key={connection.id}>
-                    <button
-                      type="button"
-                      className="mate-game-slot"
-                      data-pointed={pointed === connection.id ? 'true' : undefined}
-                      data-badges={badgeCount > 0 ? badgeCount : undefined}
-                      onClick={() => onOpen(connection.id)}
-                      onPointerEnter={() => point(connection.id)}
-                      onPointerLeave={() => point(null)}
-                      onFocus={() => point(connection.id)}
-                      onBlur={() => point(null)}
-                    >
-                      <span className="mate-game-slot-item" aria-hidden="true">
-                        {/* The connection's capsules' own tint (its time band). */}
-                        <CapsuleGlyph theme={capsuleBandTheme(theme, capsuleBand(connection))} size={26} />
-                      </span>
-                      <span className="mate-game-slot-text">
-                        <span className="mate-game-slot-date">
-                          {formatCapsuleShortDate(connection.startedAt)}
-                          <span className="mate-game-slot-weekday"> ({weekday})</span>
-                          <span className="mate-game-slot-part"> · {partOfDay(hour)}</span>
-                        </span>
-                        <span className="mate-game-slot-end">
-                          {keepsake && (
-                            <span className="mate-game-keepsake">
-                              {`기념 ${keepsake.hours}시간`}
-                            </span>
-                          )}
-                          {isNew && (
-                            <span className="mate-game-new">
-                              NEW<span className="sr-only"> 새 캡슐</span>
-                            </span>
-                          )}
-                          <span className="mate-game-slot-time">
-                            {formatTogether(connection.durationSeconds)}
-                            <span className="mate-game-slot-count"> · 캡슐 {count}개</span>
-                          </span>
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
+              {recent.map((connection) => (
+                <li key={connection.id}>
+                  <CapsuleSlot
+                    connection={connection}
+                    theme={theme}
+                    keepsakeHours={keepsakes.get(connection.id)?.hours}
+                    isNew={fresh.has(connection.id)}
+                    pointed={pointed === connection.id}
+                    onOpen={() => onOpen(connection.id)}
+                    onPoint={(on) => point(on ? connection.id : null)}
+                  />
+                </li>
+              ))}
             </ul>
           )}
         </div>
