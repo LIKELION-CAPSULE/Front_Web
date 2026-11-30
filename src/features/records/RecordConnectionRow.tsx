@@ -102,8 +102,22 @@ function DayHead({ day }: { day: SelectedCapsuleDay['day'] }) {
         </span>
         {day.isToday && <span className="records-day-head-today">오늘</span>}
       </p>
-      {day.sessions === 0 ? (
+      {day.sessions === 0 && day.shortSeconds === 0 ? (
         <p className="records-day-head-empty">이날은 기록이 없어요.</p>
+      ) : day.sessions === 0 ? (
+        // Only connections under a minute: their time, no count and no connection row.
+        <div className="records-day-stats">
+          <span className="records-day-stat">
+            <span className="records-day-stat-label">함께한 시간</span>
+            <span className="records-day-stat-value">{duration(day.shortSeconds)}</span>
+          </span>
+          {day.shortCameraSeconds > 0 && (
+            <span className="records-day-stat">
+              <span className="records-day-stat-label">카메라</span>
+              <span className="records-day-stat-value">{duration(day.shortCameraSeconds)}</span>
+            </span>
+          )}
+        </div>
       ) : (
         <div className="records-day-stats">
           <span className="records-day-stat">

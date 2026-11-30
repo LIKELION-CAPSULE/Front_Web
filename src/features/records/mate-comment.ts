@@ -540,7 +540,7 @@ export function collectRecordsFacts(input: {
   range: RecordRange
   offset: number
   /** The speaking mate's 38 answer for `range`, or null when none was read (no time in the range). */
-  view: { connectionCount: number; connectedDays: number; totalConnectedSeconds: number; buckets: readonly { key: string; connectedSeconds: number }[] } | null
+  view: { connectionCount: number; connectedDays: number; totalConnectedSeconds: number; buckets: readonly { key: string; connectedSeconds: number; connectionCount?: number }[] } | null
   /** The speaking mate has a 37 entry (they have met). */
   met: boolean
   /** 37 `firstMetAt` (ms), null when not given. */
@@ -550,7 +550,11 @@ export function collectRecordsFacts(input: {
   const isCurrent = offset === 0
   const { periodWord, previousWord } = periodWords(range.period, offset)
   const inPeriod = (key: string) => key >= range.startDay && key <= range.endDay && (!isCurrent || key <= range.today)
-  const active = [...new Set((view?.buckets ?? []).filter((item) => item.key.length === 10 && item.connectedSeconds > 0 && inPeriod(item.key)).map((item) => item.key))].sort()
+  // A day is active when it had a connection: the server's time sums also hold connections under a minute, which are no
+  // connection (its counts are of a minute or more), so a day counts by its `connectionCount` when every bucket has one.
+  const counted = (view?.buckets ?? []).every((item) => item.connectionCount !== undefined)
+  const hadConnection = (item: { connectedSeconds: number; connectionCount?: number }) => (counted ? item.connectionCount! > 0 : item.connectedSeconds > 0)
+  const active = [...new Set((view?.buckets ?? []).filter((item) => item.key.length === 10 && hadConnection(item) && inPeriod(item.key)).map((item) => item.key))].sort()
   const sessions = view?.connectionCount ?? 0
   const days = periodDays(range)
   const elapsedDays = isCurrent ? days.filter((key) => key <= range.today).length : days.length

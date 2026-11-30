@@ -4,7 +4,7 @@
  * Development only: imported by the local demo store, which production never loads.
  */
 
-export const recordPatterns = ['steady', 'light', 'returning', 'night', 'long', 'firstWeek', 'stress', 'none'] as const
+export const recordPatterns = ['steady', 'light', 'returning', 'night', 'long', 'firstWeek', 'stress', 'shortOnly', 'none'] as const
 export type RecordPattern = (typeof recordPatterns)[number]
 
 export const recordPatternLabels: Record<RecordPattern, string> = {
@@ -15,6 +15,7 @@ export const recordPatternLabels: Record<RecordPattern, string> = {
   long: '한 번에 오래(2시간 이상)',
   firstWeek: '처음 시작한 주',
   stress: '올해 매일(성능 측정용)',
+  shortOnly: '60초 미만 연결만 있는 날 포함',
   none: '기록 없음',
 }
 
@@ -108,6 +109,11 @@ function slots(pattern: RecordPattern, weekday: number, dayOfYear: number): Slot
       }
       return list
     }
+    case 'shortOnly':
+      // Today only three connections under a minute (30 s, 36 s, 42 s; the first and third are with the same mate, 72 s:
+      // time, but no connection of that day); yesterday one real connection and a short one; two days ago real ones;
+      // three days ago only a short one (the server counts a connection from a minute on).
+      return [[0, '00:01', 0.5], [0, '00:03', 0.6], [0, '00:05', 0.7], [1, '20:00', 40], [1, '20:50', 0.5], [2, '19:00', 50], [2, '21:00', 60], [3, '22:00', 0.4], [5, '20:00', 45]]
     case 'none':
       return []
   }

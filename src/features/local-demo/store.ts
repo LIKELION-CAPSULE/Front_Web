@@ -120,7 +120,7 @@ function patternRecords(pattern: RecordPattern, now: number): StudyRecord[] {
     const sessionId = mate.characterId === LOCAL_CHARACTER_ID ? session.id : PATTERN_ID_BASE + ((session.id - PATTERN_ID_BASE + 45_000_000) % 90_000_000)
     const report: ReportResponse = { connectionId: sessionId, mate: { id: mate.characterId, name: mate.name, myRole: mate.myRole },
       startedAt: new Date(session.startedAt).toISOString(), endedAt: new Date(session.endedAt).toISOString(), endType: 'NORMAL',
-      connectedSeconds: session.seconds, presentSeconds: session.seconds - 60, cameraOnSeconds: session.seconds, awaySeconds: 60, returnCount: 1,
+      connectedSeconds: session.seconds, presentSeconds: Math.max(0, session.seconds - 60), cameraOnSeconds: session.seconds, awaySeconds: Math.min(60, session.seconds), returnCount: 1,
       messageCount: 3, relation: localIntimacy(), closingLine: mate.closingLine, referralReward: null, betaFeedbackAvailable: false }
     return toRecord(report)
   })
