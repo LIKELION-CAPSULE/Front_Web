@@ -12,7 +12,7 @@ const EMPTY: AttendanceState = { cycleDay: 0, checkedToday: false, cycleLength: 
 
 /**
  * The last 「checked in today」 state per account, for coming back to the home page the same business day: once today
- * is checked in it stays so until 05:00, so it can be shown at once while the page reads again (no 「출석하고 크레딧
+ * is checked in it stays so until midnight, so it can be shown at once while the page reads again (no 「출석하고 크레딧
  * 받기」 first). A state not checked in is never kept: the read may still say today was received meanwhile.
  */
 const checkedStates = new Map<number, { day: string; state: AttendanceState }>()

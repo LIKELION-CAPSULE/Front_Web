@@ -175,7 +175,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
     }]
   })
   /**
-   * 38 by the server's rules: a connection counts on the day it started, a day running from 05:00 Seoul time; WEEK is
+   * 38 by the server's rules: a connection counts on the day it started, a day running from midnight Seoul time; WEEK is
    * Monday–Sunday, YEAR has month buckets (`YYYY-MM`); every bucket of the range, empty ones at 0; the newest five.
    */
   const records = (range: string, dateText: string | null, mateId: number | null): RecordsResponse => {

@@ -18,9 +18,9 @@ const seoul = (text: string) => Date.parse(`${text}+09:00`)
 const iso = (time: number) => new Date(time).toISOString()
 
 /**
- * A connection that started at 04:30 (the 11-24 business day: days run from 05:00), was cut off for 40 minutes and
- * ended at 05:50 with 2400 s connected. The server puts its 2400 s on 11-24. Its end minus its connected time is 05:10,
- * which is 11-25 — the day the old code counted it on, on top of the 11-24 bucket.
+ * A connection that started at 23:30 on 11-24 (days run from midnight), was cut off for 40 minutes and ended at 00:50
+ * on 11-25 with 2400 s connected. The server puts its 2400 s on 11-24. Its end minus its connected time is 00:10, which
+ * is 11-25 — the day the old code counted it on, on top of the 11-24 bucket.
  */
 const boundaryWeek = (recent: RecordsResponse['recent']): RecordsResponse => ({
   from: '2026-11-23', to: '2026-11-29', totalPresentSeconds: 0, totalConnectedSeconds: 2400, connectedDays: 1, connectionCount: 1,
@@ -28,7 +28,7 @@ const boundaryWeek = (recent: RecordsResponse['recent']): RecordsResponse => ({
   mates: [{ mateId: 4, name: '채린', presentSeconds: 0, connectedSeconds: 2400, connectionCount: 1, stage: 3 }],
   recent,
 })
-const boundaryRecent = { connectionId: 301, mateId: 4, mateName: '채린', endedAt: iso(seoul('2026-11-25T05:50:00')), presentSeconds: 0, connectedSeconds: 2400 }
+const boundaryRecent = { connectionId: 301, mateId: 4, mateName: '채린', endedAt: iso(seoul('2026-11-25T00:50:00')), presentSeconds: 0, connectedSeconds: 2400 }
 const total = (items: readonly { studySeconds: number }[]) => items.reduce((sum, item) => sum + item.studySeconds, 0)
 const byDay = (items: readonly Parameters<typeof connectionDayKey>[0][] & readonly { studySeconds: number }[]) => {
   const days = new Map<string, number>()
@@ -36,7 +36,7 @@ const byDay = (items: readonly Parameters<typeof connectionDayKey>[0][] & readon
   return Object.fromEntries([...days].filter(([, seconds]) => seconds > 0))
 }
 
-test('Major 1: the 05:00 boundary never counts a connection twice — the day totals are the server buckets', () => {
+test('Major 1: the midnight boundary never counts a connection twice — the day totals are the server buckets', () => {
   const view = records(boundaryWeek([boundaryRecent]))
   const recent = view.recent.map(connection => connectionRecord(connection, chaerin))
   const board = boardRecords([{ mate: chaerin, view }], recent)
@@ -45,13 +45,13 @@ test('Major 1: the 05:00 boundary never counts a connection twice — the day to
 })
 
 test('Major 1: a real `startedAt` from the server (optional field) places the connection itself on its day', () => {
-  const view = records(boundaryWeek([{ ...boundaryRecent, startedAt: iso(seoul('2026-11-25T04:30:00')) }]))
-  assert.equal(view.recent[0]!.startedAt, seoul('2026-11-25T04:30:00'))
+  const view = records(boundaryWeek([{ ...boundaryRecent, startedAt: iso(seoul('2026-11-24T23:30:00')) }]))
+  assert.equal(view.recent[0]!.startedAt, seoul('2026-11-24T23:30:00'))
   const board = boardRecords([{ mate: chaerin, view }], view.recent.map(connection => connectionRecord(connection, chaerin)))
   assert.deepEqual(board.map(item => [item.id, item.studySeconds, connectionDayKey(item)]), [['301', 2400, '2026-11-24']], 'the real connection, no day record beside it')
   // A malformed or impossible start is ignored (the estimate stays), never fatal.
   assert.equal(records(boundaryWeek([{ ...boundaryRecent, startedAt: 'soon' }])).recent[0]!.startedAt, undefined)
-  assert.equal(records(boundaryWeek([{ ...boundaryRecent, startedAt: iso(seoul('2026-11-25T06:00:00')) }])).recent[0]!.startedAt, undefined)
+  assert.equal(records(boundaryWeek([{ ...boundaryRecent, startedAt: iso(seoul('2026-11-25T01:00:00')) }])).recent[0]!.startedAt, undefined)
 })
 
 test('Major 1 · UX [6-3]: the board adds up to the buckets — connections outside them never add time', () => {
@@ -63,7 +63,7 @@ test('Major 1 · UX [6-3]: the board adds up to the buckets — connections outs
       // Fits its day: shown as itself.
       { connectionId: 401, mateId: 4, mateName: '채린', endedAt: iso(seoul('2026-11-26T21:00:00')), presentSeconds: 0, connectedSeconds: 1800 },
       // Started in the week before (the server counted it there): no bucket of this range holds it.
-      { connectionId: 402, mateId: 4, mateName: '채린', endedAt: iso(seoul('2026-11-23T05:20:00')), presentSeconds: 0, connectedSeconds: 1800 },
+      { connectionId: 402, mateId: 4, mateName: '채린', endedAt: iso(seoul('2026-11-23T00:20:00')), presentSeconds: 0, connectedSeconds: 1800 },
       // Another mate's connection on a day this mate's buckets do not cover.
       { connectionId: 403, mateId: 2, mateName: '서진', endedAt: iso(seoul('2026-11-27T21:00:00')), presentSeconds: 0, connectedSeconds: 600 },
     ],
@@ -79,11 +79,11 @@ test('Major 1 · UX [6-3]: the board adds up to the buckets — connections outs
 test('Major 1: my-mates capsules take the server start when it is sent', () => {
   const dto: MyMatesResponse = { mates: [{
     id: 4, name: '채린', connectionCount: 1, totalPresentSeconds: 0, totalConnectedSeconds: 2400, lastConnectedAt: boundaryRecent.endedAt, firstMetAt: boundaryRecent.endedAt,
-    recent: [{ connectionId: 301, endedAt: boundaryRecent.endedAt, presentSeconds: 0, connectedSeconds: 2400, startedAt: iso(seoul('2026-11-25T04:30:00')) }],
+    recent: [{ connectionId: 301, endedAt: boundaryRecent.endedAt, presentSeconds: 0, connectedSeconds: 2400, startedAt: iso(seoul('2026-11-24T23:30:00')) }],
   }] }
   const [capsule] = capsulesFromConnections(myMates(dto)[0]!.recent)
-  assert.equal(capsule!.startedAt, seoul('2026-11-25T04:30:00'))
-  assert.equal(capsule!.endedAt, seoul('2026-11-25T05:50:00'))
+  assert.equal(capsule!.startedAt, seoul('2026-11-24T23:30:00'))
+  assert.equal(capsule!.endedAt, seoul('2026-11-25T00:50:00'))
 })
 
 test('Major 2: data of another filter is kept for the screen but never counts as the current filter', () => {

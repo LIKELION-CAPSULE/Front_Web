@@ -13,7 +13,7 @@ import { businessDay } from '../../shared/lib/format.ts'
  * The only place that talks to the server about attendance. Two adapters, picked by attendance-source.ts:
  *
  * `credits` — the server before the attendance API (docs/BACKEND_API.md 4.5; kept to switch back): the day's 1,500 is
- *   granted on the day's first credit read. Days attended = business days (from 05:00 KST) of 34 `filter=ATTENDANCE` items; today also
+ *   granted on the day's first credit read. Days attended = business days (from midnight KST, `DAY_START_HOUR`) of 34 `filter=ATTENDANCE` items; today also
  *   counts when a response said `attendanceGrantedNow`. The line counts days attended, not days in a row (missing a day
  *   changes nothing; a filled 14-day line stops, attendance-config.ts). Today stays 「not yet」
  *   until the button is pressed: it plays receiving the 1,500 already in the balance (`pendingCredit`), remembered
@@ -74,7 +74,7 @@ const creditsAdapter: Adapter = {
     if (current.completed) return { state: { ...current, pendingCredit: 0 }, credit: 0 }
     let credit = current.pendingDay && current.pendingDay !== today ? 0 : (current.pendingCredit ?? 0)
     if (!credit) {
-      // Today was never granted (the page stayed open past 05:00): only a credit read grants it (4.5).
+      // Today was never granted (the page stayed open past midnight): only a credit read grants it (4.5).
       const noteCredits = serverCreditsWriter()
       noteCredits(await getCredits(client), userId)
       const state = await creditsAdapter.fetch(client, userId, today)
@@ -187,7 +187,7 @@ export type AttendanceHold = {
 
 /**
  * Releases a home-page credit hold on unmount. When still on the hold's business day, marks that exact day as
- * received for the hold's owner and lands the chip animation; if 05:00 has passed, only releases the stale hold.
+ * received for the hold's owner and lands the chip animation; if midnight has passed, only releases the stale hold.
  */
 export function settleAttendanceHold(
   hold: AttendanceHold | null,

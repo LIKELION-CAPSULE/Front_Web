@@ -59,8 +59,9 @@ export function periodDays(range: RecordRange) {
 }
 
 /**
- * Connections whose day (from 05:00 Seoul time, records/connection-day.ts) lies inside the range, newest first. Compared
- * by day key, like 38: a connection started at 02:00 on the first day of the next week belongs to this week's last day.
+ * Connections whose day (from midnight Seoul time, records/connection-day.ts) lies inside the range, newest first.
+ * Compared by day key, like 38: a connection started at 23:30 on this week's last day belongs to this week, even when it
+ * ends in the next.
  */
 export function recordsInRange(records: readonly StudyRecord[], range: RecordRange) {
   return records

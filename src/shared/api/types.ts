@@ -178,7 +178,7 @@ export type MateCard = {
 export type LastMate = { id?: number; name?: string; illustrationUrl?: string | null }
 
 export type HomeResponse = {
-  /** Today (05:00 KST boundary), ended connections only. */
+  /** Today (midnight KST boundary), ended connections only. */
   todayPresentSeconds?: number
   todayConnectedSeconds?: number
   activeConnection?: ActiveConnectionSummary | null
@@ -533,7 +533,7 @@ export type MessageReportResponse = { reportId?: number }
 // ── Credits · referrals (33–36, 39) ───────────────────────────────────────────────────────
 
 export type CreditSummaryResponse = Credits & {
-  /** Used today (from 05:00). */
+  /** Used today (from midnight). */
   todayUsed?: number
   /** Invitation rewards received. */
   invitedFriends?: number
@@ -624,7 +624,7 @@ export type MyMateRecent = {
   endedAt?: string
   presentSeconds?: number
   connectedSeconds?: number
-  /** Requested from the backend (not sent yet): the real start, which decides the connection's day (05:00 Seoul). */
+  /** Requested from the backend (not sent yet): the real start, which decides the connection's day (from midnight Seoul). */
   startedAt?: string
 }
 export type MyMate = {

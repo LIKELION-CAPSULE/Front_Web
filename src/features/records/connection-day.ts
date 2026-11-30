@@ -3,9 +3,10 @@ import { businessDay } from '../../shared/lib/format.ts'
 
 /**
  * One date rule for a connection everywhere records are shown (records page summary, comment, calendar and list;
- * my-mates capsules): a connection belongs to the day it **started**, a day running from 05:00 to 05:00 Seoul time —
- * the server's rule for 38 내 기록 (docs/BACKEND_API.md `RecordsResponse`). A connection from 23:30 to 00:40, or one
- * that starts at 02:00, is the evening's connection.
+ * my-mates capsules): a connection belongs to the day it **started**, a day running from midnight to midnight Seoul
+ * time (`DAY_START_HOUR`, format.ts) — the server's rule for 38 내 기록 (docs/BACKEND_API.md `RecordsResponse`).
+ * A connection from 23:30 to 00:40 is that evening's connection; one that starts at 00:10 or 02:00 belongs to the new
+ * day.
  *
  * Only completed connections count: `endedAt <= now`. A record whose end lies in the future (clock skew, a session
  * still running) is left out of every view until it has ended.
@@ -20,7 +21,7 @@ export function connectionStartedAt(record: Timed): number {
   return valid(record.startedAt) ? record.startedAt : record.endedAt
 }
 
-/** The day (`YYYY-MM-DD`, from 05:00 Seoul time) of a connection. */
+/** The day (`YYYY-MM-DD`, Seoul, from `DAY_START_HOUR`) of a connection. */
 export function connectionDayKey(record: Timed): string {
   return businessDay(connectionStartedAt(record))
 }
