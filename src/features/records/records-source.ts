@@ -8,11 +8,15 @@ import { leavesCapsules } from '../mates/capsule-jar/capsule-floor-layout.ts'
 /**
  * 38 내 기록 → what the records page draws. 38 gives sums, a bucket per day (a YEAR answer: per month, so the year is
  * read month by month to keep its days), per-mate sums and the newest five connections — not every connection. The board,
- * the calendar and the comment still take connection records, so:
+ * the calendar and the comment still take connection records. Since 2026-12-01 the server counts only connections of a
+ * minute or more (`connectionCount`, `connectedDays`, `recent[]`; bucket counts too) while its time sums keep shorter ones.
+ * So:
  *
  * - each day with time becomes one **day record** per mate (that day's bucket from the mate's own 38 answer);
  * - the newest five connections replace their day's record with the real connections (exact times, a record card that
- *   opens and links to the connection record); time of the day left over from older connections stays a day record.
+ *   opens and links to the connection record); time of the day left over from older connections stays a day record —
+ *   unless the bucket's own `connectionCount` says the listed ones are all of the day's counted connections (what is left
+ *   is the time of connections under a minute, see `shortOnlyDays`).
  *
  * The day totals are always the server's buckets: a listed connection only takes its share of a bucket, never adds
  * time. 38 `recent[]` has no start yet (requested: `startedAt`, read when sent), and its end minus its connected time is
@@ -46,6 +50,8 @@ export type RecordsData = {
   views: Readonly<Record<string, RecordsView>>
   /** Connections per day (`YYYY-MM-DD`), only for the days where the number is exactly known. */
   connectionCounts: ReadonlyMap<string, number>
+  /** Days with time but only connections under a minute (the time is shown, the day has no record): `shortOnlyDays`. */
+  shortDays: ReadonlyMap<string, { connectedSeconds: number; presentSeconds: number }>
 }
 
 /** The 38 reads for a range: one WEEK / MONTH read, or the started months of a year. */
@@ -130,7 +136,7 @@ function allocateDays(parts: readonly { mate: RecordsMate; view: RecordsView }[]
   const unlisted = new Set<string>()
   for (const { mate, view } of parts) {
     /** What is left of each day's bucket once its listed connections took their share. */
-    const left = new Map(view.buckets.filter(bucket => bucket.key.length === 10).map(bucket => [bucket.key, { connected: bucket.connectedSeconds, present: bucket.presentSeconds, real: 0 }]))
+    const left = new Map(view.buckets.filter(bucket => bucket.key.length === 10).map(bucket => [bucket.key, { connected: bucket.connectedSeconds, present: bucket.presentSeconds, real: 0, count: bucket.connectionCount }]))
     for (const item of recent) {
       if (item.characterIds[0] !== mate.characterId) continue
       // Under a minute (「0분」, a start cancelled at once): no capsule, not listed (CAPSULE_COUNT.minSeconds).
@@ -152,10 +158,24 @@ function allocateDays(parts: readonly { mate: RecordsMate; view: RecordsView }[]
       if (day.connected > ROUNDING_SECONDS) unlisted.add(key)
       // The day's time beyond its listed connections (older ones of the same day). Under a minute is not a capsule.
       if (!leavesCapsules(day.connected)) continue
+      // The server counts only connections of a minute or more but keeps the shorter ones' time in the bucket: when the
+      // listed connections are all the day's counted ones, what is left is the time of short connections, not a day record.
+      if (day.count !== undefined && day.count - day.real <= 0) continue
       result.push(record(`day:${mate.id}:${key}`, mate, Date.parse(`${key}${NOON}`), day.connected, day.present))
     }
   }
   return { records: result.sort((a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id)), listed, unlisted }
+}
+
+/**
+ * Days with time but no connection of a minute or more (the server's `connectionCount` 0: only shorter ones, e.g. 30 s
+ * and 41 s). Their time stays in the server's sums, but they are no connection day: no record, capsule or count. Only
+ * when the answer says so (a bucket without `connectionCount` is not one).
+ */
+export function shortOnlyDays(totals: Pick<RecordsView, 'buckets'>): Map<string, { connectedSeconds: number; presentSeconds: number }> {
+  return new Map(totals.buckets
+    .filter(bucket => bucket.key.length === 10 && bucket.connectedSeconds > 0 && bucket.connectionCount === 0)
+    .map(bucket => [bucket.key, { connectedSeconds: bucket.connectedSeconds, presentSeconds: bucket.presentSeconds }]))
 }
 
 /**
@@ -227,7 +247,9 @@ export async function loadRecordsScope(
     totals,
     records: allocation.records,
     connectionCounts: exactConnectionCounts(totals, allocation),
-    matesInRange: parts.filter(part => part.view.totalConnectedSeconds > 0).length,
+    shortDays: shortOnlyDays(totals),
+    // A mate counts once there is a connection of a minute or more (the time sums also hold shorter ones).
+    matesInRange: parts.filter(part => part.view.connectionCount > 0).length,
     views: Object.fromEntries(parts.map(part => [part.mate.id, part.view])),
   }
 }

@@ -9,7 +9,7 @@ import { isPatternRecordId, isRecordPattern, PATTERN_ID_BASE, patternSessions, t
 import { attendanceSource, type AttendanceSource } from '../attendance/attendance-source.ts'
 import { attendanceFromDays } from '../attendance/attendance-model.ts'
 import { CYCLE_DAYS, DAILY_ATTENDANCE_CREDIT } from '../attendance/attendance-config.ts'
-import { businessDay, DAY_START_HOUR } from '../../shared/lib/format.ts'
+import { businessDay } from '../../shared/lib/format.ts'
 
 export {
   LOCAL_MODEL_URL,
@@ -91,22 +91,44 @@ export type LocalScenario = typeof localScenarios[number]
 type Session = { id: number; startedAt: number; characterId?: number; studySeconds: number; presentSeconds: number; cameraOnSeconds?: number; pipSeconds?: number
   /** The episode the local server picked at 16 (`EP03`), kept to the end like the server's. */
   episode?: string }
+/** One day's attendance credit: what is left of it and when it goes (the server's `CreditGrant` of kind ATTENDANCE). */
+type AttendanceLot = { day: string; amount: number; expiresAt: number }
+/**
+ * The local wallet: `attendance` is the sum of the lots and `attendanceExpiresAt` the soonest of them, as 33 answers.
+ * `usedOn`: the day `usedToday` counts (a day begins at midnight; the lots go at 05:00, so they reset apart).
+ * Both absent in data saved before them (rebuilt from `attendance` and `attendanceExpiresAt`).
+ */
+type LocalWallet = BetaWallet & { attendanceLots?: AttendanceLot[]; usedOn?: string }
 type LocalData = {
   version: 1; authenticated: boolean; nickname: string; onboardingRequired: boolean; avatarId?: number
   details: BetaAccountDetails; scenario: LocalScenario; nextSessionId: number; active: Session | null
-  wallet: BetaWallet; invitation: LocalInvitation; messages: Message[]; records: StudyRecord[]
+  wallet: LocalWallet; invitation: LocalInvitation; messages: Message[]; records: StudyRecord[]
   points: number; settings: { voice: boolean; advanced: boolean }; rewardedCodes: string[]
   /** QA record pattern; absent in data saved before patterns existed. */
   recordPattern?: RecordPattern
 }
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
 
-/** The next local day start (`DAY_START_HOUR`, midnight); deliberately independent of a 24-hour interval and DST. */
-export function nextAttendanceExpiry(now: number) {
-  const boundary = new Date(now)
-  boundary.setHours(DAY_START_HOUR, 0, 0, 0)
-  if (boundary.getTime() <= now) boundary.setDate(boundary.getDate() + 1)
-  return boundary.getTime()
+/**
+ * The hour (Seoul time) the attendance credit goes, the day after it was received — the server's
+ * `CreditService.ATTENDANCE_EXPIRES_AT` (2026-12-01: the day begins at 00:00, the attendance credit still goes at 05:00).
+ */
+const ATTENDANCE_EXPIRES_HOUR = 5
+/** Seoul midnight that begins `day` (`YYYY-MM-DD`); Seoul keeps no daylight saving time. */
+const seoulDayStart = (day: string) => Date.parse(`${day}T00:00:00+09:00`)
+const dayAfter = (day: string) => {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number]
+  return new Date(Date.UTC(year, month - 1, date + 1)).toISOString().slice(0, 10)
+}
+/** When attendance received at `at` goes: the next day's 05:00 Seoul time, whatever the machine's time zone. */
+export function attendanceExpiry(at: number) {
+  return seoulDayStart(dayAfter(businessDay(at))) + ATTENDANCE_EXPIRES_HOUR * 3_600_000
+}
+const lotsTotal = (lots: readonly AttendanceLot[]) => lots.reduce((sum, lot) => sum + lot.amount, 0)
+/** 33 `attendanceExpiresAt`: the soonest lot with credit left, else when one received now would go. */
+function soonestExpiry(lots: readonly AttendanceLot[], now: number) {
+  const times = lots.filter(lot => lot.amount > 0).map(lot => lot.expiresAt)
+  return times.length ? Math.min(...times) : attendanceExpiry(now)
 }
 
 /**
@@ -120,7 +142,7 @@ function patternRecords(pattern: RecordPattern, now: number): StudyRecord[] {
     const sessionId = mate.characterId === LOCAL_CHARACTER_ID ? session.id : PATTERN_ID_BASE + ((session.id - PATTERN_ID_BASE + 45_000_000) % 90_000_000)
     const report: ReportResponse = { connectionId: sessionId, mate: { id: mate.characterId, name: mate.name, myRole: mate.myRole },
       startedAt: new Date(session.startedAt).toISOString(), endedAt: new Date(session.endedAt).toISOString(), endType: 'NORMAL',
-      connectedSeconds: session.seconds, presentSeconds: session.seconds - 60, cameraOnSeconds: session.seconds, awaySeconds: 60, returnCount: 1,
+      connectedSeconds: session.seconds, presentSeconds: Math.max(0, session.seconds - 60), cameraOnSeconds: session.seconds, awaySeconds: Math.min(60, session.seconds), returnCount: 1,
       messageCount: 3, relation: localIntimacy(), closingLine: mate.closingLine, referralReward: null, betaFeedbackAvailable: false }
     return toRecord(report)
   })
@@ -143,38 +165,46 @@ function seed(now: number, recordPattern: RecordPattern = 'steady'): LocalData {
   const { records, messages } = withPatternRecords({ recordPattern, records: [], messages: [] }, now)
   return { version: 1, authenticated: true, nickname: '로컬 사용자', onboardingRequired: false, details: { birthDate: '2000-01-01', aboutMe: '' },
     scenario: 'normal', recordPattern, nextSessionId: 992001, active: null, points: 62, settings: { voice: false, advanced: false }, rewardedCodes: [], records, messages,
-    wallet: { attendance: 1500, invitation: 2000, usedToday: 0, attendanceExpiresAt: nextAttendanceExpiry(now), entries: seedLedger(now) },
+    wallet: seedWallet(now),
     invitation: { code: 'LOCALCAPSULE', url: '/i/LOCALCAPSULE', invitedCount: 2, rewardedCredits: 2000, canRedeem: true, joinedCount: 1 } }
 }
 
 /**
  * A plausible past for 34 (newest first): today's attendance, and over the previous six days attendance on four of
- * them (the home path's check marks), a few uses, the expiries at midnight and two invitation rewards. Balances are
- * worked out from the oldest line, ending at today's 3,500 (1,500 attendance + 2,000 invitation).
+ * them (the home path's check marks), a few uses, the expiries at the next day's 05:00 and two invitation rewards.
+ * Before 05:00 yesterday's attendance has not gone yet: its rest is still in the wallet beside today's. Balances are
+ * worked out from the oldest line, ending at today's balance (the attendance left + 2,000 invitation).
  */
-function seedLedger(now: number): BetaWallet['entries'] {
-  const today = nextAttendanceExpiry(now) - DAY_MS
+function seedWallet(now: number): LocalWallet {
+  const today = businessDay(now)
+  const todayStart = seoulDayStart(today)
   type Line = { at: number; kind: BetaWallet['entries'][number]['kind']; change: number; description: string }
   const lines: Line[] = []
+  const lots: AttendanceLot[] = []
   const attendedDaysAgo = [1, 2, 4, 5]
   for (const ago of [5, 4, 2, 1]) {
-    const start = today - ago * DAY_MS
+    const start = todayStart - ago * DAY_MS
     if (!attendedDaysAgo.includes(ago)) continue
     lines.push({ at: start + 3 * 3_600_000, kind: 'attendance', change: 1500, description: LOCAL_LEDGER_TITLES.attendance })
     lines.push({ at: start + 4 * 3_600_000, kind: 'use', change: -30, description: LOCAL_LEDGER_TITLES.spend('채린', false, true) })
     lines.push({ at: start + 4 * 3_600_000 + 600_000, kind: 'use', change: -20, description: LOCAL_LEDGER_TITLES.spend('채린', true, false) })
     if (ago === 4) lines.push({ at: start + 6 * 3_600_000, kind: 'invite', change: 1000, description: LOCAL_LEDGER_TITLES.invited(LOCAL_FRIEND_NAMES[0]) })
     if (ago === 2) lines.push({ at: start + 6 * 3_600_000, kind: 'invite', change: 1000, description: LOCAL_LEDGER_TITLES.invited(LOCAL_FRIEND_NAMES[1]) })
-    // The rest of that day's attendance part goes at the next midnight.
-    lines.push({ at: start + DAY_MS, kind: 'expiration', change: -1450, description: LOCAL_LEDGER_TITLES.expiration })
+    // The rest of that day's attendance part goes at the next day's 05:00 — not yet before 05:00 today.
+    const expiresAt = attendanceExpiry(start)
+    if (expiresAt <= now) lines.push({ at: expiresAt, kind: 'expiration', change: -1450, description: LOCAL_LEDGER_TITLES.expiration })
+    else lots.push({ day: businessDay(start), amount: 1450, expiresAt })
   }
-  lines.push({ at: Math.max(today, now - 60_000), kind: 'attendance', change: 1500, description: LOCAL_LEDGER_TITLES.attendance })
+  lines.push({ at: Math.max(todayStart, now - 60_000), kind: 'attendance', change: 1500, description: LOCAL_LEDGER_TITLES.attendance })
+  lots.push({ day: today, amount: 1500, expiresAt: attendanceExpiry(now) })
   lines.sort((a, b) => a.at - b.at)
-  let balance = 3500 - lines.reduce((sum, line) => sum + line.change, 0)
-  return lines.map((line, index) => {
+  const invitation = 2000
+  let balance = invitation + lotsTotal(lots) - lines.reduce((sum, line) => sum + line.change, 0)
+  const entries = lines.map((line, index) => {
     balance += line.change
     return { id: `local-seed-${index + 1}`, at: line.at, description: line.description, kind: line.kind, change: line.change, balance }
   }).reverse()
+  return { attendance: lotsTotal(lots), invitation, usedToday: 0, usedOn: today, attendanceExpiresAt: soonestExpiry(lots, now), attendanceLots: lots, entries }
 }
 
 function toRecord(report: ReportResponse): StudyRecord {
@@ -240,23 +270,67 @@ export class LocalBetaStore {
   private withoutTodayAttendance() {
     const wallet = this.data.wallet, today = businessDay(this.now())
     wallet.entries = wallet.entries.filter(entry => !(entry.kind === 'attendance' && businessDay(entry.at) === today))
-    wallet.attendance = 0
+    this.setLots(this.lots().filter(lot => lot.day !== today))
   }
+  /**
+   * The attendance lots, soonest to go first (the order they are spent in, like the server's). Data saved before lots,
+   * or a test that set `attendance` directly, gives one lot of `attendance` going at `attendanceExpiresAt`.
+   */
+  private lots(): AttendanceLot[] {
+    const wallet = this.data.wallet
+    let lots = (wallet.attendanceLots ?? []).filter(lot => lot.amount > 0 && Number.isFinite(lot.expiresAt))
+    if (lotsTotal(lots) !== wallet.attendance) {
+      lots = wallet.attendance > 0 ? [{ day: '', amount: wallet.attendance, expiresAt: wallet.attendanceExpiresAt }] : []
+    }
+    return [...lots].sort((a, b) => a.expiresAt - b.expiresAt)
+  }
+  /** Keeps `attendance` (the sum) and `attendanceExpiresAt` (the soonest) with the lots. */
+  private setLots(lots: AttendanceLot[]) {
+    const wallet = this.data.wallet
+    wallet.attendanceLots = lots.filter(lot => lot.amount > 0).sort((a, b) => a.expiresAt - b.expiresAt)
+    wallet.attendance = lotsTotal(wallet.attendanceLots)
+    wallet.attendanceExpiresAt = soonestExpiry(wallet.attendanceLots, this.now())
+  }
+  /** Spends up to `cost` of the attendance credit, the soonest to go first; returns what it took. */
+  private spendAttendance(cost: number) {
+    let left = cost
+    const lots = this.lots().map(lot => {
+      const taken = Math.min(lot.amount, left)
+      left -= taken
+      return { ...lot, amount: lot.amount - taken }
+    })
+    this.setLots(lots)
+    return cost - left
+  }
+  /**
+   * What the server does first on every credit request: a new day (00:00) starts `usedToday` again, and every
+   * attendance lot past its 05:00 goes (34 「출석분 소멸」). From 00:00 to 05:00 yesterday's lot is still there while
+   * today's can be received. Under the `credits` switch the day's first read also grants today's 1,500.
+   */
   expireAttendance() {
-    const wallet = this.data.wallet, now = this.now()
-    if (now < wallet.attendanceExpiresAt) return
-    const expired = wallet.attendance
-    wallet.attendance = 0
-    if (expired) this.ledger('expiration', -expired, LOCAL_LEDGER_TITLES.expiration)
-    wallet.usedToday = 0
-    wallet.attendanceExpiresAt = nextAttendanceExpiry(now)
+    const wallet = this.data.wallet, now = this.now(), today = businessDay(now)
+    let changed = false
+    if (wallet.usedOn !== today) {
+      if (wallet.usedOn !== undefined) wallet.usedToday = 0
+      wallet.usedOn = today
+      changed = true
+    }
+    let lots = this.lots()
+    for (const lot of lots.filter(item => item.expiresAt <= now)) {
+      lots = lots.filter(item => item !== lot)
+      this.setLots(lots)
+      this.ledger('expiration', -lot.amount, LOCAL_LEDGER_TITLES.expiration)
+      changed = true
+    }
+    this.setLots(lots)
     // Under the attendance API the new day's credits wait for the check-in.
-    if (this.attendanceApi) { this.changed(); return }
-    wallet.attendance = 1500
-    wallet.attendanceExpiresAt = nextAttendanceExpiry(now)
-    this.ledger('attendance', 1500, LOCAL_LEDGER_TITLES.attendance)
-    this.attendanceGrantPending = true
-    this.changed()
+    if (!this.attendanceApi && !this.attendanceDays().includes(today)) {
+      this.setLots([...lots, { day: today, amount: DAILY_ATTENDANCE_CREDIT, expiresAt: attendanceExpiry(now) }])
+      this.ledger('attendance', DAILY_ATTENDANCE_CREDIT, LOCAL_LEDGER_TITLES.attendance)
+      this.attendanceGrantPending = true
+      changed = true
+    }
+    if (changed) this.changed()
   }
   snapshot = () => ({ wallet: structuredClone(this.data.wallet), records: structuredClone(this.data.records),
     messages: structuredClone(this.data.messages), affinities: Object.fromEntries(LOCAL_MATES.map(mate => [mate.characterId, this.affinity()])), settings: { ...this.data.settings } })
@@ -269,9 +343,9 @@ export class LocalBetaStore {
     return { todayRemaining, attendanceRemaining: wallet.attendance, attendanceExpiresAt: new Date(wallet.attendanceExpiresAt).toISOString(),
       inviteBalance: wallet.invitation, low: todayRemaining < 100, exhausted: todayRemaining === 0, attendanceGrantedNow }
   }
-  /** QA: as if the next midnight had passed — today's attendance part expires and the new day's is granted. */
+  /** QA: as if every attendance lot's 05:00 had passed — what is left of them goes now. */
   nextAttendanceDay() {
-    this.data.wallet.attendanceExpiresAt = this.now() - 1
+    this.setLots(this.lots().map(lot => ({ ...lot, expiresAt: this.now() - 1 })))
     this.expireAttendance()
   }
   /** The business days with an attendance grant. */
@@ -298,8 +372,8 @@ export class LocalBetaStore {
     if (days.includes(today)) return 'already' as const
     if (attendanceFromDays(days, today).completed) return 'completed' as const
     const wallet = this.data.wallet
-    wallet.attendance = DAILY_ATTENDANCE_CREDIT
-    wallet.attendanceExpiresAt = nextAttendanceExpiry(this.now())
+    // Beside yesterday's lot when it is not 05:00 yet (33 then says the sooner of the two).
+    this.setLots([...this.lots(), { day: today, amount: DAILY_ATTENDANCE_CREDIT, expiresAt: attendanceExpiry(this.now()) }])
     this.ledger('attendance', DAILY_ATTENDANCE_CREDIT, LOCAL_LEDGER_TITLES.attendance)
     this.changed()
     return { granted: DAILY_ATTENDANCE_CREDIT, cycleDay: this.attendanceStatus().cycleDay, credits: { ...this.credits(), todayUsed: wallet.usedToday, invitedFriends: this.data.invitation.invitedCount } }
@@ -377,8 +451,8 @@ export class LocalBetaStore {
     const voice = voiceAsked && wallet.attendance + wallet.invitation >= (advanced ? 50 : 20)
     const cost = (voice ? 20 : 0) + (advanced ? 30 : 0)
     if (cost) {
-      const attendance = Math.min(wallet.attendance, cost)
-      wallet.attendance -= attendance; wallet.invitation -= cost - attendance; wallet.usedToday += cost
+      const attendance = this.spendAttendance(cost)
+      wallet.invitation -= cost - attendance; wallet.usedToday += cost
       this.ledger('use', -cost, LOCAL_LEDGER_TITLES.spend(this.activeMate().name, voice, advanced))
     }
     const mate = this.activeMate()
@@ -393,8 +467,8 @@ export class LocalBetaStore {
     this.expireAttendance()
     const wallet = this.data.wallet
     if (wallet.attendance + wallet.invitation < 20) return false
-    const attendance = Math.min(wallet.attendance, 20)
-    wallet.attendance -= attendance; wallet.invitation -= 20 - attendance; wallet.usedToday += 20
+    const attendance = this.spendAttendance(20)
+    wallet.invitation -= 20 - attendance; wallet.usedToday += 20
     this.ledger('use', -20, LOCAL_LEDGER_TITLES.spend(this.activeMate().name, true, false))
     this.changed()
     return true
@@ -452,6 +526,9 @@ export class LocalBetaStore {
     this.data = seed(this.now(), scenario === 'empty' || scenario === 'guest' ? 'none' : 'steady'); this.data.scenario = scenario; this.replies.clear()
     if (this.attendanceApi) this.withoutTodayAttendance()
     else this.attendanceGrantPending = true
+    // A new account has no lot of yesterday's (under the `credits` switch, only today's).
+    if (scenario === 'empty' || scenario === 'guest') this.setLots(this.lots().filter(lot => lot.day === businessDay(this.now())))
+    if (scenario === 'exhausted') this.setLots([])
     if (scenario === 'empty' || scenario === 'guest') { this.data.records = []; this.data.messages = []; this.data.invitation.invitedCount = 0; this.data.invitation.rewardedCredits = 0; this.data.invitation.joinedCount = 0; this.data.wallet.invitation = 0; this.data.wallet.entries = this.data.wallet.entries.slice(0, this.attendanceApi ? 0 : 1).map(entry => ({ ...entry, balance: 1500 })) }
     if (scenario === 'exhausted') { this.data.wallet.attendance = 0; this.data.wallet.invitation = 0; this.data.wallet.entries = []; this.data.settings = { voice: true, advanced: true } }
     if (scenario === 'guest') this.data.authenticated = false

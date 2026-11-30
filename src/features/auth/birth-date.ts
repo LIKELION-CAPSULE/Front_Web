@@ -29,7 +29,7 @@ export function birthDateError(value: string, today = koreaDay()): string | unde
   const [rawYear = '', rawMonth = '', rawDay = ''] = segments
   if (!rawYear && !rawMonth && !rawDay) return '생년월일을 입력해 주세요.'
   if (!rawYear) return '연도를 입력해 주세요'
-  if (!/^\d{4}$/.test(rawYear)) return '연도는 4자리로 입력해 주세요 (예: 2002)'
+  if (!/^\d{4}$/.test(rawYear)) return '연도는 2자리나 4자리로 입력해 주세요 (예: 02 또는 2002)'
   const year = Number(rawYear)
   if (year < 1900) return '생년월일을 확인해 주세요.'
   if (!rawMonth) return '월을 입력해 주세요'
@@ -96,6 +96,25 @@ export function parseBirthDateParts(raw: string): BirthDateParts | null {
     }
   }
   return null
+}
+
+/**
+ * Expand a two-digit year to four digits: up to the current year's last two digits it is 20yy, above that 19yy
+ * (in 2026: 95 -> 1995, 08 -> 2008, 26 -> 2026, 27 -> 1927). Any other length is returned as typed, so one- and
+ * three-digit years stay errors and four-digit years are never touched.
+ */
+export function expandBirthYear(year: string, today = koreaDay()): string {
+  if (!/^\d{2}$/.test(year)) return year
+  return `${Number(year) <= Number(today.slice(2, 4)) ? '20' : '19'}${year}`
+}
+
+/**
+ * Year input while typing: digits only, moves on to the month only after four digits. Two digits stay as typed
+ * (the person may be on the way to 19xx/20xx); they become four digits when the year is left, see expandBirthYear.
+ */
+export function normalizeYearInput(raw: string): { value: string; advance: boolean } {
+  const value = raw.replace(/\D/g, '').slice(0, 4)
+  return { value, advance: value.length === 4 }
 }
 
 /**

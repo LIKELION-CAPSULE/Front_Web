@@ -245,12 +245,18 @@ export function mergeRecords(parts: readonly RecordsView[], { samePeriod = false
   }
 }
 
-/** Connected days of one period read for several ids: the days with connected time in any of them. */
+/**
+ * Connected days of one period read for several ids: the days with a connection in any of them. Since the server counts
+ * only connections of a minute or more (`connectionCount`, `connectedDays`, `recent`) while its time sums keep the shorter
+ * ones, a day counts when its `connectionCount` is above 0; a time above 0 alone is not a connection. Answers without the
+ * per-day count (older ones, where every connection counted) keep counting the days that have time.
+ */
 function unionDays(parts: readonly RecordsView[], buckets: readonly RecordsBucketView[]) {
   const atLeast = Math.max(0, ...parts.map(part => part.connectedDays))
   // Month buckets (a YEAR read) cannot tell the days apart: the most any one id counts is all that is certain.
   if (!buckets.every(item => DAY_KEY.test(item.key))) return atLeast
-  return Math.max(atLeast, buckets.filter(item => item.connectedSeconds > 0).length)
+  const counted = buckets.every(item => item.connectionCount !== undefined)
+  return Math.max(atLeast, buckets.filter(item => counted ? item.connectionCount! > 0 : item.connectedSeconds > 0).length)
 }
 
 function sumBuckets(buckets: readonly RecordsBucketView[]): RecordsBucketView[] {

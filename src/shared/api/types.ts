@@ -38,7 +38,9 @@ export type Figure = ModelInfo & {
 /** 8 · 16 · 19 · 20 · 28 credit summary (api.md 33). */
 export type Credits = {
   todayRemaining?: number
+  /** Attendance credit left: from 00:00 to 05:00 yesterday's rest and today's together. */
   attendanceRemaining?: number
+  /** The soonest attendance part to go (the next day's 05:00 KST after receiving); with none left, when today's would go. */
   attendanceExpiresAt?: string
   inviteBalance?: number
   /** `todayRemaining` < 100. */

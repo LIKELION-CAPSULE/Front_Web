@@ -65,8 +65,33 @@ export function groupCreditEntriesByDate(entries: readonly BetaCreditEntry[]): C
   return groups
 }
 
-/** Seconds until today's attendance credit is gone; null when there is none to count down (0 credits or no expiry). */
+/**
+ * Seconds until the attendance credit left goes (33 `attendanceExpiresAt`: the soonest of what is left — from 00:00 to
+ * 05:00 yesterday's and today's parts can both be there); null when there is none to count down (0 credits or no expiry).
+ */
 export function attendanceRemainingSeconds(attendance: number, expiresAt: number | null, now: number): number | null {
   if (!(attendance > 0) || expiresAt === null) return null
   return Math.max(0, (expiresAt - now) / 1000)
+}
+
+const seoulClock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/** When the attendance credit goes, said in Seoul time as no fixed rule: `attendanceExpiresAt` is the server's. */
+export const ATTENDANCE_EXPIRY_FALLBACK = '받은 다음 날 사라져요'
+
+/**
+ * 「오늘 오전 5시에 사라져요」 from the server's `attendanceExpiresAt` (Seoul time), so a policy change on the server needs
+ * no change here: 오늘 · 내일 · `M월 D일`, then 오전/오후 h시(m분), 자정 for 00:00. Without a time, the fallback.
+ */
+export function attendanceExpiryText(expiresAt: number | null, now: number): string {
+  if (expiresAt === null || !Number.isFinite(expiresAt)) return ATTENDANCE_EXPIRY_FALLBACK
+  const [hour, minute] = seoulClock.format(expiresAt).split(':').map(Number) as [number, number]
+  const day = dayKey(expiresAt)
+  const today = dayKey(now)
+  const tomorrow = dayKey(Date.parse(`${today}T12:00:00+09:00`) + 86_400_000)
+  const when = day === today ? '오늘' : day === tomorrow ? '내일' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일`
+  const time = hour === 0 && minute === 0
+    ? '자정'
+    : `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}시${minute ? ` ${minute}분` : ''}`
+  return `${when} ${time}에 사라져요`
 }

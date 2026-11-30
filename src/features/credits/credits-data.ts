@@ -20,7 +20,10 @@ export type CreditSummary = {
   /** 「남은 크레딧」 = attendance + invitation part. */
   remaining: number
   attendance: number
-  /** When today's attendance part disappears (next midnight KST); null when not sent. */
+  /**
+   * When the attendance part left disappears: the day after it was received at 05:00 KST — from 00:00 to 05:00
+   * yesterday's and today's parts can both be left, and this is the sooner (33). Null when not sent.
+   */
   attendanceExpiresAt: number | null
   invite: number
   todayUsed: number

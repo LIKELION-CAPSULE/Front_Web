@@ -163,20 +163,24 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
   const myMates = (): MyMate[] => LOCAL_MATES.flatMap(mate => {
     const records = store.data.records.filter(record => record.characterIds[0] === String(mate.characterId)).sort((a, b) => b.endedAt - a.endedAt)
     if (!records.length) return []
+    // Like the server since 2026-12-01: connections under a minute are not counted or listed, but their time is in the sums.
+    const counted = records.filter(record => record.studySeconds >= 60)
     return [{ id: mate.characterId, name: mate.name, cardImageUrl: mateArtwork(mate.mateId)?.card ?? null,
       firstMetAt: new Date(Math.min(...records.map(record => record.startedAt))).toISOString(),
-      lastConnectedAt: new Date(records[0]!.startedAt).toISOString(), connectionCount: records.length,
+      lastConnectedAt: new Date(records[0]!.startedAt).toISOString(), connectionCount: counted.length,
       totalPresentSeconds: records.reduce((sum, record) => sum + record.focusSeconds, 0),
       totalConnectedSeconds: records.reduce((sum, record) => sum + record.studySeconds, 0),
       relation: { stage: LOCAL_AFFINITY.stage, stageName: LOCAL_AFFINITY.stageName, nextStageName: LOCAL_AFFINITY.nextStageName,
         nextStageSeconds: LOCAL_AFFINITY.nextLevelSeconds, stageProgress: Math.round(LOCAL_AFFINITY.stageSeconds / LOCAL_AFFINITY.stageTargetSeconds * 100) },
       unlocks: [],
-      recent: records.slice(0, 5).map(record => ({ connectionId: Number(record.id), endedAt: new Date(record.endedAt).toISOString(), presentSeconds: record.focusSeconds, connectedSeconds: record.studySeconds })),
+      recent: counted.slice(0, 5).map(record => ({ connectionId: Number(record.id), endedAt: new Date(record.endedAt).toISOString(), presentSeconds: record.focusSeconds, connectedSeconds: record.studySeconds })),
     }]
   })
   /**
    * 38 by the server's rules: a connection counts on the day it started, a day running from midnight Seoul time; WEEK is
    * Monday–Sunday, YEAR has month buckets (`YYYY-MM`); every bucket of the range, empty ones at 0; the newest five.
+   * Since 2026-12-01 only connections of a minute or more are counted (`connectionCount` of the sums, the mates and every
+   * bucket; `connectedDays`; `recent`), while the time sums keep the shorter ones too.
    */
   const records = (range: string, dateText: string | null, mateId: number | null): RecordsResponse => {
     const DAY = 86_400_000
@@ -194,12 +198,13 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
     if (range === 'YEAR') for (let month = 1; month <= 12; month++) keys.push(`${y}-${String(month).padStart(2, '0')}`)
     else for (let time = Date.parse(`${from}T00:00:00Z`); time <= Date.parse(`${to}T00:00:00Z`); time += DAY) keys.push(new Date(time).toISOString().slice(0, 10))
     const sum = (list: typeof inRange, key: 'focusSeconds' | 'studySeconds') => list.reduce((total, record) => total + record[key], 0)
+    const counted = inRange.filter(record => record.studySeconds >= 60)
     return {
       from, to, totalPresentSeconds: sum(inRange, 'focusSeconds'), totalConnectedSeconds: sum(inRange, 'studySeconds'),
-      connectedDays: new Set(inRange.map(record => day(record.startedAt))).size, connectionCount: inRange.length,
-      buckets: keys.map(key => { const list = inRange.filter(record => keyOf(record.startedAt) === key); return { key, presentSeconds: sum(list, 'focusSeconds'), connectedSeconds: sum(list, 'studySeconds') } }),
-      mates: LOCAL_MATES.flatMap(mate => { const list = inRange.filter(record => record.characterIds[0] === String(mate.characterId)); return list.length ? [{ mateId: mate.characterId, name: mate.name, presentSeconds: sum(list, 'focusSeconds'), connectedSeconds: sum(list, 'studySeconds'), connectionCount: list.length, stage: LOCAL_AFFINITY.stage }] : [] }),
-      recent: inRange.slice(0, 5).map(record => ({ connectionId: Number(record.id), mateId: Number(record.characterIds[0]), mateName: record.characterName, endedAt: new Date(record.endedAt).toISOString(), presentSeconds: record.focusSeconds, connectedSeconds: record.studySeconds })),
+      connectedDays: new Set(counted.map(record => day(record.startedAt))).size, connectionCount: counted.length,
+      buckets: keys.map(key => { const list = inRange.filter(record => keyOf(record.startedAt) === key); return { key, presentSeconds: sum(list, 'focusSeconds'), connectedSeconds: sum(list, 'studySeconds'), connectionCount: list.filter(record => record.studySeconds >= 60).length } }),
+      mates: LOCAL_MATES.flatMap(mate => { const list = inRange.filter(record => record.characterIds[0] === String(mate.characterId)); return list.length ? [{ mateId: mate.characterId, name: mate.name, presentSeconds: sum(list, 'focusSeconds'), connectedSeconds: sum(list, 'studySeconds'), connectionCount: list.filter(record => record.studySeconds >= 60).length, stage: LOCAL_AFFINITY.stage }] : [] }),
+      recent: counted.slice(0, 5).map(record => ({ connectionId: Number(record.id), mateId: Number(record.characterIds[0]), mateName: record.characterName, endedAt: new Date(record.endedAt).toISOString(), presentSeconds: record.focusSeconds, connectedSeconds: record.studySeconds })),
     }
   }
   return async (input, options) => {

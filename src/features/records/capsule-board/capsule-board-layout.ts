@@ -322,6 +322,8 @@ export type BuildBoardOptions = StackOptions & {
   yearColumns?: number
   /** Connections per day where the number is exactly known (records-source.ts `RecordsData.connectionCounts`). */
   connectionCounts?: ReadonlyMap<string, number>
+  /** Days with only connections under a minute (records-source.ts `RecordsData.shortDays`): time only, no record. */
+  shortDays?: ReadonlyMap<string, { connectedSeconds: number; presentSeconds: number }>
   /** Names and colours for the legend. */
   mateNames?: ReadonlyMap<string, string>
 }
@@ -334,7 +336,7 @@ export function buildCapsuleBoard(
   const { keepsakes = new Map(), mateOf = () => 'chaerin', colorMode = 'band', yearColumns = 4 } = options
   const mateOrder = options.mateOrder ?? []
   const keepsakeHours = new Map([...keepsakes].map(([id, keepsake]) => [id, keepsake.hours]))
-  const calendar = buildCapsuleCalendar(records, range, keepsakeHours, options.connectionCounts)
+  const calendar = buildCapsuleCalendar(records, range, keepsakeHours, options.connectionCounts, options.shortDays)
   const byDay = new Map<string, StudyRecord[]>()
   for (const record of records) {
     const key = connectionDayKey(record)
