@@ -59,7 +59,7 @@
     transform: none;
   }
 
-  .glass-dock-item > button:hover:not(:disabled) {
+  .glass-dock-item > button:hover:not(:disabled, [aria-disabled='true']) {
     background: #fff;
     color: #1b1726;
   }
@@ -90,25 +90,28 @@
     box-shadow: inset 0 1px 0 #ffffff30, 0 2px 8px #9a15292b;
   }
 
-  .glass-dock-item > button[data-tone='danger']:hover:not(:disabled) {
+  .glass-dock-item > button[data-tone='danger']:hover:not(:disabled, [aria-disabled='true']) {
     background: #ff6278;
     color: #fff;
   }
 
-  .glass-dock-item > button:active:not(:disabled) {
+  .glass-dock-item > button:active:not(:disabled, [aria-disabled='true']) {
     background: #ddd3ef;
   }
 
-  .glass-dock-item > button[data-device][aria-pressed='false']:active:not(:disabled) {
+  .glass-dock-item > button[data-device][aria-pressed='false']:active:not(:disabled, [aria-disabled='true']) {
     background: #ddbdc9;
   }
 
-  .glass-dock-item > button[data-tone='danger']:active:not(:disabled) {
+  .glass-dock-item > button[data-tone='danger']:active:not(:disabled, [aria-disabled='true']) {
     background: #d83b54;
     color: #fff;
   }
 
-  .glass-dock-item > button:disabled {
+  /* Not available in this browser (the PIP button in Safari): dimmed like a disabled one, but still focusable and
+     pressable, so its tooltip and the note it shows can say where it works. */
+  .glass-dock-item > button:disabled,
+  .glass-dock-item > button[aria-disabled='true'] {
     cursor: not-allowed;
     opacity: 0.5;
   }
@@ -226,7 +229,7 @@
     cursor: pointer;
   }
 
-  .glass-dock-more > button:hover:not(:disabled) {
+  .glass-dock-more > button:hover:not(:disabled, [aria-disabled='true']) {
     background: #ffffff18;
   }
 
@@ -235,7 +238,8 @@
     color: #e5d4ff;
   }
 
-  .glass-dock-more > button:disabled {
+  .glass-dock-more > button:disabled,
+  .glass-dock-more > button[aria-disabled='true'] {
     opacity: 0.5;
     cursor: not-allowed;
   }

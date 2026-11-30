@@ -78,7 +78,7 @@ test('every line is one or two short sentences in the mascot’s 반말, and nam
     'home-attendance': ['출석', '크레딧', '대화 모드', '음성'],
   }
   for (const step of TOUR_STEPS) {
-    for (const line of [step.say, step.sayWithout].filter((value): value is string => Boolean(value))) {
+    for (const line of [step.say, step.sayWithout, step.sayWithoutPip].filter((value): value is string => Boolean(value))) {
       const sentences = line.split(/(?<=[.!?])\s+/).filter(Boolean)
       assert.ok(sentences.length >= 1 && sentences.length <= 2, `${step.id}: ${line}`)
       assert.ok(Array.from(line).length <= 60, `${step.id} is short: ${line}`)
@@ -117,3 +117,20 @@ test('a hole between two holes is on whole pixels, from where it is to where it 
 
 // Safety (no real click, connectMate, session / message / event / reaction call, getUserMedia or PIP during the tour)
 // is checked on the running app, not in the source: scripts/check-service-tour.mjs.
+
+test('without PIP (Safari) the call step does not offer it, and keeps the rest of its line', () => {
+  const withPip = tourSteps({ ...ALL_ON, pip: true }).find((step) => step.id === 'call-talk')!
+  const unset = tourSteps(ALL_ON).find((step) => step.id === 'call-talk')!
+  const without = tourSteps({ ...ALL_ON, pip: false }).find((step) => step.id === 'call-talk')!
+  assert.match(withPip.say, /PIP/)
+  assert.equal(unset.say, withPip.say, 'omitted: PIP is offered')
+  assert.doesNotMatch(without.say, /PIP/)
+  for (const word of ['채팅', '누르고 말하기', '끊기']) assert.ok(without.say.includes(word), word)
+  assert.deepEqual(without.marks, withPip.marks)
+  // Only the call step changes; the other steps speak the same lines.
+  const a = tourSteps({ ...ALL_ON, pip: true }), b = tourSteps({ ...ALL_ON, pip: false })
+  assert.deepEqual(a.map((step) => step.id), b.map((step) => step.id))
+  for (const [i, step] of a.entries()) if (step.id !== 'call-talk') assert.equal(b[i]!.say, step.say)
+  // No other line names PIP, so no other step needs its own line.
+  for (const step of TOUR_STEPS) if (!step.sayWithoutPip) assert.doesNotMatch(`${step.say} ${step.sayWithout ?? ''} ${step.note ?? ''}`, /PIP/, step.id)
+})

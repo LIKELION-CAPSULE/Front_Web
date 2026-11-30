@@ -23,6 +23,8 @@
 /* ─── Backdrop: faint stars and the outline name ─── */
 .mate-hero-backdrop {
   position: absolute;
+  -webkit-user-select: none;
+  user-select: none;
   inset: 0;
   z-index: -1;
   pointer-events: none;
@@ -64,6 +66,7 @@
   white-space: nowrap;
   color: transparent;
   -webkit-text-stroke: 2px color-mix(in srgb, var(--color-text-accent) 50%, transparent);
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -78,6 +81,8 @@
 /* ─── The mate ─── */
 .mate-hero-figure {
   position: absolute;
+  -webkit-user-select: none;
+  user-select: none;
   top: 0;
   right: 0;
   bottom: 0;
@@ -106,6 +111,7 @@
   width: clamp(150px, 15vw, 250px);
   height: auto;
   pointer-events: none;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -125,6 +131,11 @@
   width: 100%;
   height: 100%;
   overflow: visible;
+  /* The rings' neon glow, on the <svg> itself: WebKit (Safari) draws no CSS filter on elements inside an SVG
+     (2026-11-30, Safari audit F3), so a drop-shadow on each <rect> glowed in Chromium only. Both rings glow alike. */
+  filter:
+    drop-shadow(0 0 5px var(--mate-tint, var(--color-primary)))
+    drop-shadow(0 0 14px var(--mate-tint, var(--color-primary)));
 }
 
 .mate-hero-orbit {
@@ -132,9 +143,6 @@
   stroke-width: 2.5;
   transform-box: fill-box;
   transform-origin: center;
-  filter:
-    drop-shadow(0 0 5px var(--mate-tint, var(--color-primary)))
-    drop-shadow(0 0 14px var(--mate-tint, var(--color-primary)));
 }
 
 .mate-hero-orbit--a {

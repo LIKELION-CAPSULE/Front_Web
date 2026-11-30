@@ -34,5 +34,5 @@ export function useDocumentPip() {
     window.addEventListener('pagehide', leaving)
     return () => { restore(); window.removeEventListener('pagehide', leaving) }
   }, [snapshot.window, controller])
-  return { ...snapshot, open: controller.open, close: controller.close }
+  return { ...snapshot, supported: controller.supported, open: controller.open, close: controller.close }
 }

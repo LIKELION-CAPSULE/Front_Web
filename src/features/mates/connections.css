@@ -498,7 +498,8 @@
   cursor: pointer;
 }
 .connection-voice-intro,
-.connection-voice-unavailable {
+.connection-voice-unavailable,
+.connection-pip-unsupported {
   display: inline-flex;
   align-items: center;
   gap: 8px;

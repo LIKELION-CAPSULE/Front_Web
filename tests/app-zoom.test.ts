@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { zoomViewportUnits, viewportZoomPostcss } from '../server/viewport-zoom.ts'
-import { APP_ZOOM_MEDIA, installAppZoomGuard, appZoom, cssViewport, renderPixelRatio, toCss } from '../src/shared/lib/app-zoom.ts'
+import { zoomContainerUnits, zoomViewportUnits, viewportZoomPostcss } from '../server/viewport-zoom.ts'
+import { APP_ZOOM_MEDIA, CQ_ZOOM_FIX, containerUnitsZoomed, installAppZoomGuard, appZoom, cssViewport, renderPixelRatio, toCss } from '../src/shared/lib/app-zoom.ts'
 
 test('viewport lengths in CSS are divided by the app zoom', () => {
   assert.equal(zoomViewportUnits('100vh'), 'calc(100vh / var(--app-zoom, 1))')
@@ -67,9 +67,10 @@ test('screen ↔ CSS helpers', () => {
  * test lags it: a transition) — `applied` undefined: an engine without a computed zoom. The probe's rect is
  * `rectWidth`, or `rect(applied)` when given (a standard engine: 100 × the zoom the root has now).
  */
-function zoomDocument(initialZoom: number, rectWidth: number, options: { applied?: (zoom: number, frame: number) => number | undefined; rect?: (applied: number | undefined) => number } = {}) {
+function zoomDocument(initialZoom: number, rectWidth: number, options: { applied?: (zoom: number, frame: number) => number | undefined; rect?: (applied: number | undefined) => number; childRatio?: number } = {}) {
   let zoom = initialZoom
   let legacy = false
+  let cqFix = false
   let frame = 0
   const frames: (() => void)[] = []
   const applied = () => (legacy ? 1 : options.applied ? options.applied(zoom, frame) : zoom)
@@ -79,7 +80,11 @@ function zoomDocument(initialZoom: number, rectWidth: number, options: { applied
   const listeners = new Set<() => void>()
   const root = {
     appendChild: () => { attached++ },
-    setAttribute: (name: string) => { assert.equal(name, 'data-zoom-legacy'); legacy = true },
+    setAttribute: (name: string) => {
+      if (name === CQ_ZOOM_FIX) { cqFix = true; return }
+      assert.equal(name, 'data-zoom-legacy')
+      legacy = true
+    },
     get currentCSSZoom() { return legacy ? 1 : zoom },
   }
   const doc = {
@@ -98,14 +103,26 @@ function zoomDocument(initialZoom: number, rectWidth: number, options: { applied
         }
       },
     },
-    createElement: () => ({
-      style: { cssText: '' },
-      getBoundingClientRect: () => { reads++; return { width: options.rect ? options.rect(applied()) : rectWidth } },
-      remove: () => { removed++ },
-    }),
+    // The probe (a size container) and its `100cqw` child: the child is `childRatio` × the probe (1: a standard engine).
+    createElement: () => {
+      const width = () => (options.rect ? options.rect(applied()) : rectWidth)
+      const element = {
+        style: { cssText: '' },
+        appendChild: (node: { style: { cssText: string } }) => { assert.match(node.style.cssText, /width: 100cqw/) },
+        getBoundingClientRect: () => {
+          if (element.style.cssText.includes('100cqw')) return { width: width() * (options.childRatio ?? 1) }
+          reads++
+          assert.match(element.style.cssText, /container-type: inline-size/)
+          return { width: width() }
+        },
+        remove: () => { removed++ },
+      }
+      return element
+    },
   } as unknown as Document
   return {
     doc,
+    cqFix: () => cqFix,
     state: () => ({ legacy, reads, removed, attached, listeners: listeners.size }),
     change: (next: number) => { zoom = next; for (const cb of listeners) cb() },
     /** Runs the frames asked for so far (one frame passes). */
@@ -187,4 +204,53 @@ test('<html> never transitions its zoom (the reduced-motion rule gives every pro
   const css = readFileSync(new URL('../src/styles/index.css', import.meta.url), 'utf8')
   assert.match(css, /html \{ transition-property: none; \}/)
   assert.match(css, /transition-duration: 0\.01ms !important/)
+})
+
+test('container query lengths zoomed twice (WebKit 26) turn on the cq compensation; standard engines and zoom 1 do not', () => {
+  const webkit = zoomDocument(1.3333, 133.328125, { childRatio: 1.3333 })
+  installAppZoomGuard(webkit.doc)
+  assert.equal(webkit.cqFix(), true)
+  assert.equal(webkit.state().legacy, false)
+  const chrome = zoomDocument(1.3333, 133.328125, { childRatio: 133.296875 / 133.328125 })
+  installAppZoomGuard(chrome.doc)
+  assert.equal(chrome.cqFix(), false)
+  // 1440–1920 windows (zoom 1): nothing measured, nothing changed; the first enlargement measures.
+  const small = zoomDocument(1, 0, { childRatio: 1.25, rect: (applied) => 100 * (applied ?? 1) })
+  installAppZoomGuard(small.doc)
+  assert.equal(small.cqFix(), false)
+  assert.equal(small.state().reads, 0)
+  small.change(1.25)
+  assert.equal(small.cqFix(), true)
+  // A legacy engine already turns the zoom off (--app-zoom 1): no second flag.
+  const legacy = zoomDocument(1.3333, 100, { childRatio: 1.3333 })
+  installAppZoomGuard(legacy.doc)
+  assert.equal(legacy.state().legacy, true)
+  assert.equal(legacy.cqFix(), false)
+})
+
+test('the cq decision sits half way between 1× and the zoom', () => {
+  assert.equal(containerUnitsZoomed(133.33, 177.77, 1.3333), true)
+  assert.equal(containerUnitsZoomed(133.33, 133.3, 1.3333), false)
+  assert.equal(containerUnitsZoomed(112.5, 126.5, 1.125), true)
+  assert.equal(containerUnitsZoomed(112.5, 113, 1.125), false)
+  assert.equal(containerUnitsZoomed(100, 133, 1), false, 'no zoom: nothing to tell apart')
+  assert.equal(containerUnitsZoomed(0, 133, 1.3333), false)
+  assert.equal(containerUnitsZoomed(100, Number.NaN, 1.3333), false)
+})
+
+test('container query lengths in CSS are divided by --cq-zoom, which only the cq flag sets', () => {
+  assert.equal(zoomContainerUnits('34cqw'), 'calc(34cqw / var(--cq-zoom, 1))')
+  assert.equal(zoomContainerUnits('max(10px, 1.3cqw)'), 'max(10px, calc(1.3cqw / var(--cq-zoom, 1)))')
+  assert.equal(zoomContainerUnits('calc(50% - 74.6cqh) .5cqi -2cqb 3cqmin 4cqmax'), 'calc(50% - calc(74.6cqh / var(--cq-zoom, 1))) calc(.5cqi / var(--cq-zoom, 1)) calc(-2cqb / var(--cq-zoom, 1)) calc(3cqmin / var(--cq-zoom, 1)) calc(4cqmax / var(--cq-zoom, 1))')
+  for (const value of ['12px', 'url(a10cqw.png)', '"10cqw"', 'var(--x-10cqw)', '#10cqw', '10vw']) assert.doesNotMatch(zoomContainerUnits(value), /--cq-zoom/)
+  const once = zoomContainerUnits('clamp(320px, 33cqw, 388px)')
+  assert.equal(zoomContainerUnits(once), once)
+  const plugin = viewportZoomPostcss()
+  const decl = { prop: 'width', value: 'calc(100cqw - 10vw)' }
+  plugin.Declaration(decl)
+  plugin.Declaration(decl)
+  assert.equal(decl.value, 'calc(calc(100cqw / var(--cq-zoom, 1)) - calc(10vw / var(--app-zoom, 1)))')
+  const css = readFileSync(new URL('../src/styles/index.css', import.meta.url), 'utf8')
+  assert.match(css, /:root\[data-cq-zoom-fix\] \{ --cq-zoom: var\(--app-zoom\); \}/)
+  assert.ok(!/(^|[;{\s])--cq-zoom:/m.test(css.replace(/:root\[data-cq-zoom-fix\] \{ --cq-zoom: var\(--app-zoom\); \}/, '')), 'set nowhere else: 1 by default')
 })

@@ -14,6 +14,7 @@ import { Spotlight, insideScreen, type SpotRect } from './tour-spotlight'
 import { reachProgress } from './tour-motion'
 import { mascotArt } from './tour-mascot'
 import { TourGuide } from './TourGuide'
+import { pipSupported } from '@/features/mates/document-pip'
 import './service-tour.css'
 
 /**
@@ -190,7 +191,7 @@ export default function ServiceTour() {
   const featureOverride = search.get('features')
   const context = useMemo(() => {
     const features = resolveMateFeatures(import.meta.env.DEV, featureOverride)
-    return { mateId, features: { affinity: features.affinity, world: features.affinity && features.world } }
+    return { mateId, features: { affinity: features.affinity, world: features.affinity && features.world }, pip: pipSupported() }
   }, [mateId, featureOverride])
   const steps = useMemo(() => tourSteps(context), [context])
   const stepId = search.get('tour')

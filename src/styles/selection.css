@@ -1,5 +1,25 @@
 @layer base {
-  /* Artwork and controls should not turn blue while clicking or performing a pointer gesture. */
+  /*
+   * Artwork and controls do not take part in text selection: a drag, double-click or ⌘A over them must not paint them
+   * with the ::selection colour (Safari paints a selected picture as a solid box, Chrome does not), and a picture is not
+   * dragged out as a file. Scenes with labels over their art (the attendance path, the capsule jar, the boards …) opt out
+   * in their own CSS; body copy and chat lines stay selectable.
+   *
+   * Safari reads only -webkit-user-select, and Vite's dev server does not add the prefix (the build's minifier does), so
+   * every `user-select` in this app is written with its -webkit- pair (tests/selection-css.test.ts checks it).
+   */
+  :where(
+    img, svg, canvas, video,
+    button, [role='button'], summary, .ui-button,
+    label:has(input[type='radio'], input[type='checkbox']),
+    [data-no-native-drag]
+  ) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  :where(img, svg image, [data-no-native-drag]) {
+    -webkit-user-drag: none;
+  }
 
   /* Forms and deliberately copyable text remain selectable even inside a control. */
   :where(

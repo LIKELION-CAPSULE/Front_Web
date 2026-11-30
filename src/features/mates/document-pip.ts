@@ -15,6 +15,8 @@ export class DocumentPipController {
   private cleanup: (() => void) | null = null
   private readonly api: DocumentPipApi | null
   constructor(api: DocumentPipApi | null) { this.api = api }
+  /** This browser has Document PiP (Chromium: Chrome, Edge). Safari and Firefox do not (2026-11-30). */
+  get supported() { return this.api !== null }
   getSnapshot = () => this.snapshot
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   private update(value: PipSnapshot) { this.snapshot = value; this.listeners.forEach(listener => listener()) }
@@ -63,6 +65,17 @@ export class DocumentPipController {
     this.update({ status: 'closed', window: null, error: '' })
     if (current && !current.closed) current.close()
   }
+}
+
+/**
+ * Said wherever PIP is offered in a browser without Document PiP (Safari, Firefox): the call dock's button and its
+ * 「추가 도구」 item (dimmed, this as their tooltip; pressing shows it), the settings' PIP section, the tour's call line.
+ */
+export const PIP_UNSUPPORTED = 'PIP는 Chrome·Edge에서 쓸 수 있어요'
+
+/** Whether this window can open a PIP window (Document Picture-in-Picture). */
+export function pipSupported(source: Window | undefined = typeof window === 'undefined' ? undefined : window): boolean {
+  return !!source && documentPipApi(source) !== null
 }
 
 export function documentPipApi(source: Window): DocumentPipApi | null {

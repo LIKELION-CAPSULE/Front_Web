@@ -24,6 +24,7 @@
   box-shadow:
     0 24px 72px rgba(0, 0, 0, 0.54),
     0 4px 18px rgba(0, 0, 0, 0.3);
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -45,6 +46,7 @@
   background: var(--color-panel);
   padding: 0 14px;
   cursor: grab;
+  -webkit-user-select: none;
   user-select: none;
 }
 

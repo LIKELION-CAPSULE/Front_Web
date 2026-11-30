@@ -57,6 +57,8 @@ export type TourStep = {
   note?: string
   /** The line when a mark of this step is left out by its feature flag (it must not name a hidden feature). */
   sayWithout?: string
+  /** The line in a browser without PIP (Safari, Firefox: no Document PiP), which must not offer it. */
+  sayWithoutPip?: string
   pose?: MascotPose
   /** Kept clear by the mascot and its bubble, besides the lit area. */
   avoid?: readonly TourAvoid[]
@@ -70,6 +72,8 @@ export type TourContext = {
   /** The first mate (detail and practice call). */
   mateId: string
   features: { affinity: boolean; world: boolean }
+  /** This browser can open a PIP window (document-pip.ts `pipSupported`); omitted: it can. */
+  pip?: boolean
 }
 
 /**
@@ -94,6 +98,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     id: 'call-talk', screen: 'call', pose: 'pointing', waitMs: 6000, avoid: CALL_AVOID, narrow: true,
     marks: [{ targets: ['[data-tour="call-dock"] .connection-controls'] }],
     say: '채팅이나 누르고 말하기로 얘기해. PIP로 띄워 두면 다른 일 하면서도 같이 있고, 끝낼 땐 끊기!',
+    sayWithoutPip: '채팅이나 누르고 말하기로 얘기하면 돼. 끝낼 땐 끊기!',
   },
   {
     id: 'my-mates', screen: 'my-mates', pose: 'explaining', waitMs: 9000,
@@ -142,14 +147,16 @@ export function stepPath(step: TourStep, context: TourContext): string {
 
 /**
  * The steps this build shows: marks behind a flag that is off go (production), and such a step speaks its
- * `sayWithout` line. A step left with no marks (all flagged off) goes too.
+ * `sayWithout` line. A step left with no marks (all flagged off) goes too. Without PIP (`pip: false`) a step speaks
+ * its `sayWithoutPip` line.
  */
 export function tourSteps(context: TourContext): TourStep[] {
   return TOUR_STEPS.flatMap((step) => {
-    const marks = step.marks.filter((mark) => !mark.feature || context.features[mark.feature])
-    if (marks.length === step.marks.length) return [step]
+    const shown = context.pip === false && step.sayWithoutPip ? { ...step, say: step.sayWithoutPip } : step
+    const marks = shown.marks.filter((mark) => !mark.feature || context.features[mark.feature])
+    if (marks.length === shown.marks.length) return [shown]
     if (!marks.length) return []
-    return [{ ...step, marks, say: step.sayWithout ?? step.say }]
+    return [{ ...shown, marks, say: shown.sayWithout ?? shown.say }]
   })
 }
 

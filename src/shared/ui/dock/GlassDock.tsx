@@ -14,6 +14,11 @@ export interface GlassDockItem {
   expanded?: boolean
   shortcut?: string
   disabled?: boolean
+  /**
+   * Not available in this browser (Document PiP outside Chrome · Edge): dimmed and `aria-disabled`, with `tooltip`
+   * saying why, but still focusable and pressable — `onAction` shows the same note instead of an error.
+   */
+  unavailable?: boolean
   busy?: boolean
   device?: boolean
   tone?: 'default' | 'danger'
@@ -238,6 +243,8 @@ export function GlassDock({
               aria-controls={item.controls}
               aria-keyshortcuts={item.shortcut}
               disabled={item.disabled}
+              aria-disabled={item.unavailable || undefined}
+              data-unavailable={item.unavailable || undefined}
               aria-busy={item.busy || undefined}
               data-listening={item.listening || undefined}
               tabIndex={tabStop === index ? 0 : -1}
@@ -295,6 +302,10 @@ export function GlassDock({
                     type="button"
                     data-dock-secondary={tool.key}
                     disabled={tool.disabled}
+                    aria-disabled={tool.unavailable || undefined}
+                    aria-description={tool.unavailable ? tool.tooltip : undefined}
+                    title={tool.unavailable ? tool.tooltip : undefined}
+                    data-unavailable={tool.unavailable || undefined}
                     aria-pressed={tool.pressed}
                     aria-expanded={tool.expanded}
                     aria-haspopup={tool.hasPopup}

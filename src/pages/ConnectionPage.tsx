@@ -16,6 +16,7 @@ import { ConnectionIdleClock } from '@/features/mates/connection-idle'
 import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton'
 import { ConnectionPip } from '@/features/mates/components/ConnectionPip'
 import { useDocumentPip } from '@/features/mates/use-document-pip'
+import { PIP_UNSUPPORTED } from '@/features/mates/document-pip'
 import AccountSettingsDialog from '@/features/profile/components/AccountSettingsDialog'
 import { withParticle } from '@/shared/lib/korean'
 import { appZoom } from '@/shared/lib/app-zoom'
@@ -216,6 +217,13 @@ export default function ConnectionPage() {
     const timer = setTimeout(() => setVoiceIntro(false), 4000)
     return () => clearTimeout(timer)
   }, [voiceIntro])
+  /** The dimmed PIP button pressed in a browser without Document PiP (Safari): where PIP works, for a few seconds. */
+  const [pipNote, setPipNote] = useState(false)
+  useEffect(() => {
+    if (!pipNote) return
+    const timer = setTimeout(() => setPipNote(false), 4000)
+    return () => clearTimeout(timer)
+  }, [pipNote])
   const toggleVoice = () => {
     const on = !voiceOn
     updateSettings(mateVoicePatch(on))
@@ -825,14 +833,19 @@ export default function ConnectionPage() {
       // While the window is open the button brings it forward (DocumentPip.open focuses it).
       group: '화면',
       key: 'pip',
+      // Without Document PiP (Safari, Firefox) it stays in place, dimmed, and says where PIP works (no error).
       label: pip.status === 'open' ? 'PIP 창으로 가기' : 'PIP로 띄우기',
-      tooltip: pip.status === 'open' ? 'PIP 창으로 가기' : 'PIP로 띄우기 · 작은 창으로 곁에 두기',
+      tooltip: !pip.supported ? PIP_UNSUPPORTED : pip.status === 'open' ? 'PIP 창으로 가기' : 'PIP로 띄우기 · 작은 창으로 곁에 두기',
       icon: 'pip',
       pressed: pip.status === 'open',
       disabled: pip.status === 'opening',
+      unavailable: !pip.supported,
       busy: pip.status === 'opening',
       secondary: true,
-      onAction: () => { void pip.open(PIP_WINDOW_SIZE[settings.pipSize]) },
+      onAction: () => {
+        if (!pip.supported) { setPipNote(true); return }
+        void pip.open(PIP_WINDOW_SIZE[settings.pipSize])
+      },
     },
     {
       group: '화면',
@@ -1072,7 +1085,7 @@ export default function ConnectionPage() {
             />
           </div>
 
-          {(stageCreditWarning || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen)) && (
+          {(stageCreditWarning || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen) || pipNote) && (
             <div className="connection-floating-notices" aria-live="polite">
               {!chatOpen && voiceFallbackNote}
               {/* 메이트 음성 is on but this browser could not prepare the audio: no voice is asked for (or paid). */}
@@ -1080,6 +1093,12 @@ export default function ConnectionPage() {
                 <div className="connection-notice-card connection-voice-unavailable" role="status">
                   <Icon name="volumeOff" size={16} />
                   {VOICE_UNAVAILABLE}
+                </div>
+              )}
+              {pipNote && (
+                <div className="connection-notice-card connection-pip-unsupported" role="status">
+                  <Icon name="pip" size={16} />
+                  {PIP_UNSUPPORTED}
                 </div>
               )}
               {voiceIntro && (

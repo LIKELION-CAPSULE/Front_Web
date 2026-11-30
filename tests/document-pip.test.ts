@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DocumentPipController, connectionInterval, connectionVisible, type DocumentPipApi } from '../src/features/mates/document-pip.ts'
+import { DocumentPipController, PIP_UNSUPPORTED, connectionInterval, connectionVisible, pipSupported, type DocumentPipApi } from '../src/features/mates/document-pip.ts'
 
 function windowFixture() {
   const target = new EventTarget()
@@ -105,4 +105,14 @@ test('only a visible main document or visible open PiP allows face time to be ob
   assert.equal(connectionVisible({ hidden: true }, { closed: false, document: { hidden: false } }), true)
   assert.equal(connectionVisible({ hidden: true }, { closed: true, document: { hidden: false } }), false)
   assert.equal(connectionVisible({ hidden: true }, { closed: false, document: { hidden: true } }), false)
+})
+
+test('PIP support is the Document PiP API only (Safari and Firefox have none), and the note says where it works', () => {
+  assert.equal(pipSupported({} as Window), false)
+  assert.equal(pipSupported({ documentPictureInPicture: {} } as unknown as Window), false)
+  assert.equal(pipSupported({ documentPictureInPicture: { requestWindow: async () => ({}) } } as unknown as Window), true)
+  assert.equal(pipSupported(undefined), false)
+  assert.equal(new DocumentPipController(null).supported, false)
+  assert.equal(new DocumentPipController({ requestWindow: async () => ({}) as Window }).supported, true)
+  assert.match(PIP_UNSUPPORTED, /Chrome·Edge/)
 })

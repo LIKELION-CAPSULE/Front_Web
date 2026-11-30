@@ -76,8 +76,11 @@ button.mate-world-tile:focus-visible { outline: 2px solid var(--color-focus-ring
   scrollbar-color: color-mix(in srgb, var(--color-ink) 24%, transparent) transparent;
   list-style: none;
   cursor: grab;
+  /* Dragged sideways: a drag, double-click or ⌘A never paints the cards (selection.css). */
+  -webkit-user-select: none;
+  user-select: none;
 }
-.mate-world-strip-list[data-dragging] { cursor: grabbing; user-select: none; }
+.mate-world-strip-list[data-dragging] { cursor: grabbing; }
 .mate-world-strip-list[data-dragging] img { pointer-events: none; }
 .mate-world-strip-list > li { min-width: 0; }
 .mate-world-strip-list img { -webkit-user-drag: none; }
