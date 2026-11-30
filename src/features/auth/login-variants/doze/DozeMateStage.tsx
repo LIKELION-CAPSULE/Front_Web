@@ -30,6 +30,10 @@ import {
   parseDozeDevQuery,
   passwordShutPose,
   stepPasswordShut,
+  countTap,
+  stepTapBurstMouth,
+  tapBurstMouthPose,
+  TAP_BURST_RESET,
   wakeGreetDelay,
   wakePose,
   recoverFromLiveLoss,
@@ -74,6 +78,8 @@ function reactionExpression(state: MateReactionState): string | null {
       return 'happy'
     case 'emailFocus':
       return 'focus'
+    case 'tapBurst':
+      return 'shy'
     case 'error':
       return 'sulky'
     case 'success':
@@ -92,6 +98,7 @@ export default function DozeMateStage({
   onGreet,
   onAwakeChange,
   onMateFrame,
+  onTapBurst,
 }: {
   mate: LoginMateProfile
   allowLive2D: boolean
@@ -103,6 +110,8 @@ export default function DozeMateStage({
   onAwakeChange: (awake: boolean, immediate: boolean) => void
   /** Where she is drawn horizontally in stage px (centre, width), so the layout can centre the dialogue box on her. */
   onMateFrame?: (frame: { cx: number; width: number } | null) => void
+  /** Poked TAP_BURST.taps times in a row while awake (the layout says the line and sets `tapBurst`). */
+  onTapBurst?: () => void
 }) {
   const location = useLocation()
   // DEV-only switches (see parseDozeDevQuery); a constant in production builds.
@@ -153,16 +162,22 @@ export default function DozeMateStage({
   /** Password field (awake, live): eyes-shut weight, 0 open … 1 shut, and where it is heading (PASSWORD_SHUT). */
   const shutRef = useRef(0)
   const shutTargetRef = useRef<0 | 1>(0)
+  /** Taps while awake (TAP_BURST), and the open-mouth weight of the reaction, 0 closed … 1 open. */
+  const tapsRef = useRef(TAP_BURST_RESET)
+  const mouthRef = useRef(0)
+  const mouthTargetRef = useRef<0 | 1>(0)
   const wakeFromRef = useRef<TrackParams>(DOZE_STILL_POSE)
   const lastPoseRef = useRef<TrackParams>(DOZE_STILL_POSE)
   const lastPointerRef = useRef<{ x: number; y: number } | null>(null)
   const timersRef = useRef<number[]>([])
   const onGreetRef = useRef(onGreet)
   const onAwakeChangeRef = useRef(onAwakeChange)
+  const onTapBurstRef = useRef(onTapBurst)
   useEffect(() => {
     onGreetRef.current = onGreet
     onAwakeChangeRef.current = onAwakeChange
-  }, [onGreet, onAwakeChange])
+    onTapBurstRef.current = onTapBurst
+  }, [onGreet, onAwakeChange, onTapBurst])
   const setPhase = useCallback((next: Phase) => {
     phaseRef.current = next
     setPhaseState(next)
@@ -270,7 +285,7 @@ export default function DozeMateStage({
   }, [showAllStills, liveShown])
 
   // Pose loop: while the model is ready it gets a dozing / waking / falling-asleep pose every frame, and while she is
-  // awake, her shut eyes for a focused password field.
+  // awake, her shut eyes for a focused password field or her open mouth when poked (TAP_BURST).
   useEffect(() => {
     if (!engineReady) return
     const lean = engineHostRef.current
@@ -281,15 +296,26 @@ export default function DozeMateStage({
       const renderer = rendererRef.current
       if (!renderer?.canTrack()) return
       const current = phaseRef.current
-      if (current !== 'awake') shutRef.current = 0
+      if (current !== 'awake') {
+        shutRef.current = 0
+        mouthRef.current = 0
+      }
       if (current === 'awake' && liveShownRef.current) {
-        // Sent only while the eyes are (or are getting) shut: the last pose is fully open and level, then the player
-        // has the face again (blinks, gaze, expressions).
-        const target = shutTargetRef.current
-        if (target === 1 || shutRef.current > 0) {
-          shutRef.current = reducedMotion ? target : stepPasswordShut(shutRef.current, target, dt)
-          renderer.track(passwordShutPose(shutRef.current))
+        // Sent only while the eyes are (or are getting) shut / the mouth open: the last pose is open eyes, a level
+        // head and a closed mouth, then the player has the face again (blinks, gaze, expressions). One `track` call
+        // per frame carries both, since each call replaces the previous one.
+        let awakePose: TrackParams | null = null
+        const shutTarget = shutTargetRef.current
+        if (shutTarget === 1 || shutRef.current > 0) {
+          shutRef.current = reducedMotion ? shutTarget : stepPasswordShut(shutRef.current, shutTarget, dt)
+          awakePose = passwordShutPose(shutRef.current)
         }
+        const mouthTarget = mouthTargetRef.current
+        if (mouthTarget === 1 || mouthRef.current > 0) {
+          mouthRef.current = reducedMotion ? mouthTarget : stepTapBurstMouth(mouthRef.current, mouthTarget, dt)
+          awakePose = { ...awakePose, ...tapBurstMouthPose(mouthRef.current) }
+        }
+        if (awakePose) renderer.track(awakePose)
       }
       let params: TrackParams | null = null
       let leanValue = 0
@@ -416,6 +442,7 @@ export default function DozeMateStage({
     if (phaseRef.current !== 'awake') return
     clearTimers()
     setShy(false)
+    tapsRef.current = TAP_BURST_RESET
     onAwakeChangeRef.current(false, reducedMotion)
     setAnnounce('채린이가 다시 졸고 있어요')
     if (liveShownRef.current) {
@@ -530,6 +557,11 @@ export default function DozeMateStage({
     shutTargetRef.current = phase === 'awake' && liveShown && !shy && reactionState === 'passwordFocus' ? 1 : 0
   }, [phase, liveShown, shy, reactionState])
 
+  // Awake + live, poked eight times: her mouth opens while the reaction holds.
+  useEffect(() => {
+    mouthTargetRef.current = phase === 'awake' && liveShown && reactionState === 'tapBurst' ? 1 : 0
+  }, [phase, liveShown, reactionState])
+
   // Awake + live: expressions follow the login reactions (and a tap makes her shy for a moment).
   useEffect(() => {
     const renderer = rendererRef.current
@@ -581,6 +613,9 @@ export default function DozeMateStage({
   const handleHit = (event: MouseEvent<HTMLButtonElement>) => {
     if (phaseRef.current === 'awake') {
       setShy(true)
+      const { counter, fired } = countTap(tapsRef.current, performance.now())
+      tapsRef.current = counter
+      if (fired) onTapBurstRef.current?.()
       return
     }
     // Enter / Space arrive as a click with `detail === 0`.

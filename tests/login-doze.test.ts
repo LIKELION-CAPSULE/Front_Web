@@ -11,6 +11,12 @@ import {
   PASSWORD_SHUT,
   passwordShutPose,
   stepPasswordShut,
+  TAP_BURST,
+  TAP_BURST_RESET,
+  countTap,
+  stepTapBurstMouth,
+  tapBurstMouthPose,
+  type TapBurstCounter,
   wakeGreetDelay,
   wakePose,
 } from '../src/features/auth/login-variants/doze/doze-motion.ts'
@@ -199,4 +205,53 @@ test('password focus pose: fully open and level at 0 (a seamless hand-back), shu
   assert.deepEqual(Object.keys(shut).sort(), ['ParamAngleZ', 'ParamEyeLOpen', 'ParamEyeROpen'])
   const mid = passwordShutPose(0.5)
   close(mid.ParamEyeLOpen ?? NaN, 0.5)
+})
+
+/** Taps at the given times (ms); returns the indices (1-based) of the taps that fired. */
+function tapsAt(times: readonly number[], start: TapBurstCounter = TAP_BURST_RESET): number[] {
+  let counter = start
+  const fired: number[] = []
+  times.forEach((at, i) => {
+    const result = countTap(counter, at)
+    counter = result.counter
+    if (result.fired) fired.push(i + 1)
+  })
+  return fired
+}
+const burst = (n: number, from = 1000, gap = 150) => Array.from({ length: n }, (_, i) => from + i * gap)
+
+test('tap burst: seven quick taps do nothing, the eighth sets it off', () => {
+  assert.equal(TAP_BURST.taps, 8)
+  assert.deepEqual(tapsAt(burst(7)), [])
+  assert.deepEqual(tapsAt(burst(8)), [8])
+})
+
+test('tap burst: a gap longer than maxGapMs starts the count again', () => {
+  const broken = [...burst(5), 1000 + 4 * 150 + TAP_BURST.maxGapMs + 1, ...burst(6, 2400)]
+  // 5 taps, a slow one (count 1), then 6 more quick ones: 7 in a row, not 8.
+  assert.deepEqual(tapsAt(broken.slice(0, 12)), [])
+  assert.deepEqual(tapsAt([...broken.slice(0, 12), 2400 + 6 * 150]), [13])
+  // Exactly maxGapMs apart still counts.
+  assert.deepEqual(tapsAt(burst(8, 0, TAP_BURST.maxGapMs)), [8])
+})
+
+test('tap burst: no second reaction during the cooldown; keeping on tapping needs another full eight after it', () => {
+  // 24 taps 150 ms apart: fires on 8; taps 9… within the cooldown (3 s → up to tap 28) are not counted.
+  assert.deepEqual(tapsAt(burst(24)), [8])
+  // Keep going past the cooldown: the next reaction is 8 taps after the cooldown ends.
+  const long = burst(60)
+  const fired = tapsAt(long)
+  assert.equal(fired[0], 8)
+  const cooldownEnd = long[7]! + TAP_BURST.cooldownMs
+  const firstCounted = long.findIndex((at) => at >= cooldownEnd) + 1
+  assert.equal(fired[1], firstCounted + 7)
+})
+
+test('tap burst mouth: opens and closes at a constant rate, closed and open poses at the ends', () => {
+  close(stepTapBurstMouth(0, 1, TAP_BURST.openMs), 1)
+  close(stepTapBurstMouth(1, 0, TAP_BURST.closeMs), 0)
+  assert.deepEqual(tapBurstMouthPose(0), { ParamMouthOpenY: 0, mouthOpen: 0 })
+  const open = tapBurstMouthPose(1)
+  close(open.ParamMouthOpenY ?? NaN, TAP_BURST.mouthOpen)
+  close(open.mouthOpen ?? NaN, TAP_BURST.mouthOpen)
 })

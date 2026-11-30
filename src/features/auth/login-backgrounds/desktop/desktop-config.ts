@@ -10,6 +10,7 @@ export type MateReactionState =
   | 'error'
   | 'success'
   | 'dragged'
+  | 'tapBurst'
   | 'iconOpen'
   | 'legalReading'
   | 'secretFound'
@@ -66,6 +67,7 @@ export const DEFAULT_EXPRESSION_MAPPING: ExpressionMapping = {
   error: 'files/004.exp3.json',
   success: 'files/009.exp3.json',
   dragged: 'files/006.exp3.json',
+  tapBurst: 'files/010.exp3.json',
   iconOpen: 'files/010.exp3.json',
   legalReading: 'files/009.exp3.json',
   secretFound: 'files/010.exp3.json',
@@ -88,6 +90,8 @@ export const DEFAULT_REACTION_LINES: Record<MateReactionState, string | null> = 
   error: '어… 다시 해 볼래?',
   success: '왔다! 연결할게.',
   dragged: '어디 가?',
+  /** Poked eight times in a row on /login (2026-12-01 user's wording, as given). */
+  tapBurst: '왜..왜그래',
   iconOpen: '또 최종이야? ㅋㅋ',
   legalReading: '꼼꼼하네!',
   secretFound: '찾았네? 😏',

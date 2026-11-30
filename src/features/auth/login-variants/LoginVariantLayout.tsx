@@ -18,6 +18,7 @@ import { Icon } from '@/shared/ui/Icon'
 import { ScrollMoreHint } from '@/shared/ui/ScrollMoreHint'
 import { chaerinArtwork } from '@/features/mates/artwork'
 import DozeMateStage from './doze/DozeMateStage'
+import { TAP_BURST } from './doze/doze-motion'
 import { MateDialogue } from './MateDialogue'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import './login-variants.css'
@@ -169,6 +170,7 @@ export default function LoginVariantLayout() {
   /** Where the stage draws her (stage px): the dialogue box centres on it (login-variants.css `--login-mate-*`). */
   const [mateFrame, setMateFrame] = useState<{ cx: number; width: number } | null>(null)
   const handleGreet = useCallback((line: string) => apply('greet', { line, revertAfterMs: 4600 }), [apply])
+  const handleTapBurst = useCallback(() => apply('tapBurst', { revertAfterMs: TAP_BURST.holdMs }), [apply])
 
   const hasError = config?.hasErrorNotification ?? false
   useEffect(() => {
@@ -206,6 +208,7 @@ export default function LoginVariantLayout() {
             reactionState={reactions.state}
             reactionNonce={reactions.nonce}
             onGreet={handleGreet}
+            onTapBurst={handleTapBurst}
             onAwakeChange={setAwake}
             onMateFrame={setMateFrame}
           />
