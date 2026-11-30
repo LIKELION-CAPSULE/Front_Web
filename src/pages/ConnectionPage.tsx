@@ -75,6 +75,7 @@ import { ReplyActions, ReportedReply } from '@/features/mates/components/ReplyAc
 import { CreditShortNotice } from '@/features/mates/components/CreditShortNotice'
 import { CREDIT_NOTICE_COPY, creditShortage, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
+import { useMateTalking, VOICE_TALK_RENEW_MS } from '@/features/mate-render/mate-talking'
 import type { VoiceTurn } from '@/features/mates/voice-player'
 import { voiceMayPlayNow, voiceMissing, voiceRequested, voiceStopsForListening, voiceStopsWhenHidden } from '@/features/mates/voice-reply'
 import hangupHandset from '@/assets/connection/hangup-handset-3d.webp'
@@ -330,18 +331,28 @@ export default function ConnectionPage() {
   // The connection ending stops a press and drops what was being heard.
   const cancelTalk = pushToTalk.cancel
   useEffect(() => { if (finishing) cancelTalk() }, [finishing, cancelTalk])
-  // The mouth moves exactly while a line is typing on screen: a chat reply (also while it streams in) or the dialogue
-  // box. v2 stages only; Cubism stages have no `setTalking`. While her voice plays, the voice moves the mouth
-  // instead (its level, every frame; Cubism and v2), so the typing motion steps aside.
+  // A line typing on screen: a chat reply (also while it streams in) or the dialogue box.
   const talking = speaking || lineTyping
+  // Her mouth (v2 stages; Cubism stages have no `setTalking`): only the model's talk motion, decided in one place
+  // (mate-talking.ts) — her voice's span when there is a voice (from the moment it really sounds until the last piece
+  // has played), else while the line types. The same stage moves into the PiP window and the tour uses this screen.
+  const mouthTalking = useMateTalking(voice.speech, talking)
+  const voiceSpeaking = voice.speech === 'speaking'
   useEffect(() => {
     const stage = backend.live2dStage
-    stage?.setTalking?.(talking && !voicePlaying)
+    stage?.setTalking?.(mouthTalking)
     return () => stage?.setTalking?.(false)
-  }, [backend.live2dStage, talking, voicePlaying])
+  }, [backend.live2dStage, mouthTalking])
+  // A voice can run past the stage's talking cap (meant for typing left on in a hidden tab): renewed while it plays.
   useEffect(() => {
     const stage = backend.live2dStage
-    // Reduced motion: no talking mouth (as with typing).
+    if (!mouthTalking || !voiceSpeaking) return
+    const renew = setInterval(() => stage?.setTalking?.(true), VOICE_TALK_RENEW_MS)
+    return () => clearInterval(renew)
+  }, [backend.live2dStage, mouthTalking, voiceSpeaking])
+  useEffect(() => {
+    const stage = backend.live2dStage
+    // Cubism stages only (a v2 stage has no `setMouthSource`): the mouth follows the voice's level. Reduced motion: none.
     stage?.setMouthSource?.(prefersReducedMotion() ? null : () => voice.player.level())
     return () => stage?.setMouthSource?.(null)
   }, [backend.live2dStage, voice.player])

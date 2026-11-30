@@ -42,6 +42,18 @@ export type VoiceContext = {
 export type VoicePlaybackStatus = 'idle' | 'playing' | 'blocked'
 
 /**
+ * What the voice means for her mouth (mate-talking.ts):
+ * - `speaking`: she is audibly speaking — from the moment the first piece really starts sounding until the last one has
+ *   finished and no more can come. A short gap while the next piece is still on its way stays `speaking` (no flicker).
+ * - `waiting`: a voice is on its way (asked for, decoding, scheduled a moment ahead, or a gap that ran long) but nothing
+ *   sounds yet: the mouth waits for it.
+ * - `none`: no voice for now — none asked for, it ended (played out, stopped, cut, failed, came without any piece), or
+ *   the browser holds sound until a gesture.
+ * The server's `audio_end` only says every piece was sent; the voice ends when the last piece has played.
+ */
+export type VoiceSpeech = 'none' | 'waiting' | 'speaking'
+
+/**
  * Whether this browser can play the voice, from really preparing it (`prepare()`): the audio context made and its graph
  * (analyser → gain → speakers) connected. `pending` until tried; voice (`tts: true`, paid) is asked only when `ready`.
  */
@@ -60,12 +72,20 @@ const LEAD_S = 0.06
 const TAIL_GUARD_S = 0.08
 /** A voice the browser held for longer than this is dropped when sound is allowed (the moment has passed). */
 const BLOCKED_STALE_MS = 10_000
+/** A silence between pieces (more still to come) shorter than this keeps `speaking`; a longer one is `waiting`. */
+export const VOICE_GAP_HOLD_MS = 600
 
 type Segment = { parts: Uint8Array[]; final: boolean; start: number | null; scheduled: number; decodedParts: number; decodedFinal: boolean }
 type Turn = {
   queue: VoiceChunkQueue
   segments: Segment[]
   sources: Set<VoiceSource>
+  /** When each scheduled source starts sounding (context time). */
+  startsAt: Map<VoiceSource, number>
+  /** Some piece has sounded (`speaking` was reached). */
+  heard: boolean
+  /** When the last sounding piece ended (`now()`), while more may come; null while one sounds. */
+  silentSince: number | null
   /** Decodes run one at a time, in order. */
   work: Promise<void>
   pending: number
@@ -105,11 +125,18 @@ export class VoicePlayer {
   private readonly samples = new Uint8Array(1024)
   private smoothed = 0
   private levelAt = 0
+  private speech: VoiceSpeech = 'none'
+  /** Wakes `refresh` when a scheduled piece starts sounding or a gap between pieces runs long. */
+  private speechTimer: ReturnType<typeof setTimeout> | undefined
+  /** True during a wake-up whose audio clock did not move since it was set: a piece's start is not polled again then. */
+  private clockStalled = false
+  private readonly gapHoldMs: number
   readonly supported: boolean
 
-  constructor(options: { createContext?: () => VoiceContext | null; now?: () => number; supported?: boolean } = {}) {
+  constructor(options: { createContext?: () => VoiceContext | null; now?: () => number; supported?: boolean; gapHoldMs?: number } = {}) {
     this.createContext = options.createContext ?? defaultContext
     this.now = options.now ?? (() => performance.now())
+    this.gapHoldMs = options.gapHoldMs ?? VOICE_GAP_HOLD_MS
     this.supported = options.supported ?? (options.createContext ? true : typeof window !== 'undefined' &&
       Boolean(window.AudioContext ?? (window as Window & { webkitAudioContext?: unknown }).webkitAudioContext))
   }
@@ -117,6 +144,8 @@ export class VoicePlayer {
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   getSnapshot = () => this.status
   getAvailability = () => this.availability
+  /** Whether she is audibly speaking now (`VoiceSpeech`); the mouth follows this while a voice is involved. */
+  getSpeech = () => this.speech
 
   /**
    * Prepares the audio context now (it may start suspended until a gesture; `unlock()` resumes it) and reports whether
@@ -205,8 +234,10 @@ export class VoicePlayer {
   /** Starts a new voice (a reply or a reaction line); the one before stops. */
   begin(): VoiceTurn {
     this.stop()
-    const turn: Turn = { queue: new VoiceChunkQueue(), segments: [], sources: new Set(), work: Promise.resolve(), pending: 0, cursor: 0, startedAt: this.now() }
+    const turn: Turn = { queue: new VoiceChunkQueue(), segments: [], sources: new Set(), startsAt: new Map(), heard: false, silentSince: null, work: Promise.resolve(), pending: 0, cursor: 0, startedAt: this.now() }
     this.turn = turn
+    // Asked for: the mouth waits for it (until it sounds, or ends without a piece).
+    this.refresh()
     return {
       push: audio => {
         if (this.turn !== turn) return
@@ -217,6 +248,8 @@ export class VoicePlayer {
         turn.queue.end(info)
         const segment = turn.segments.at(-1)
         if (segment && !segment.final) { segment.final = true; this.decode(turn, segment) }
+        // Nothing more comes: a turn with nothing left to play is over (`none`).
+        this.refresh()
       },
     }
   }
@@ -323,10 +356,12 @@ export class VoicePlayer {
       source.connect(this.analyser as never)
       source.onended = () => {
         turn.sources.delete(source)
+        turn.startsAt.delete(source)
         try { source.disconnect() } catch { /* Already disconnected. */ }
         this.refresh()
       }
       turn.sources.add(source)
+      turn.startsAt.set(source, at)
       source.start(at, segment.scheduled / rate, (usable - segment.scheduled) / rate)
       segment.scheduled = usable
     }
@@ -337,9 +372,61 @@ export class VoicePlayer {
     const turn = this.turn
     const busy = Boolean(turn && (turn.sources.size > 0 || turn.pending > 0))
     const next: VoicePlaybackStatus = !busy ? 'idle' : this.context?.state === 'running' ? 'playing' : 'blocked'
-    if (next === this.status) return
+    const speech = this.nextSpeech()
+    if (next === this.status && speech === this.speech) return
     this.status = next
+    this.speech = speech
     if (next !== 'playing') this.smoothed = 0
     for (const listener of this.listeners) listener()
+  }
+
+  /** `VoiceSpeech` now; schedules the next moment it may change by itself (a piece starting, a gap running long). */
+  private nextSpeech(): VoiceSpeech {
+    clearTimeout(this.speechTimer)
+    this.speechTimer = undefined
+    const turn = this.turn
+    const context = this.context
+    // No voice, or the browser holds sound: nothing she says is heard.
+    if (!turn || !context || context.state !== 'running') return 'none'
+    const now = context.currentTime
+    let sounding = false
+    let nextStart = Infinity
+    for (const at of turn.startsAt.values()) {
+      if (at <= now + 0.005) sounding = true
+      else nextStart = Math.min(nextStart, at)
+    }
+    if (sounding) {
+      turn.heard = true
+      turn.silentSince = null
+      return 'speaking'
+    }
+    // Played out (or nothing came), and nothing more can come.
+    const more = turn.sources.size > 0 || turn.pending > 0 || !turn.queue.closed
+    if (!more) return 'none'
+    // Wake when the next piece starts. A wake-up that finds the audio clock where it was is not repeated (a clock that
+    // does not move is not polled; its `statechange`, a piece ending or arriving wakes the player instead).
+    const untilStart = nextStart !== Infinity && !this.clockStalled ? (nextStart - now) * 1000 : Infinity
+    if (!turn.heard) {
+      if (untilStart !== Infinity) this.wakeIn(untilStart)
+      return 'waiting'
+    }
+    // Between pieces: a short gap stays `speaking`.
+    if (turn.silentSince === null) turn.silentSince = this.now()
+    const left = this.gapHoldMs - (this.now() - turn.silentSince)
+    if (left <= 0) {
+      if (untilStart !== Infinity) this.wakeIn(untilStart)
+      return 'waiting'
+    }
+    this.wakeIn(Math.min(left, untilStart))
+    return 'speaking'
+  }
+
+  private wakeIn(ms: number) {
+    clearTimeout(this.speechTimer)
+    const clock = this.context?.currentTime
+    this.speechTimer = setTimeout(() => {
+      this.clockStalled = this.context?.currentTime === clock
+      try { this.refresh() } finally { this.clockStalled = false }
+    }, Math.max(0, Math.ceil(ms)) + 1)
   }
 }
