@@ -37,3 +37,13 @@ export type VisionMessage =
 export type VisionRequest =
   | { type: 'init'; baseUrl: string }
   | { type: 'frame'; frame: ImageBitmap; at: number; tasks: VisionTask[] }
+
+/** The virtual background's person segmentation worker (segmenter.worker.ts); frames never leave the browser. */
+export type SegmenterRequest =
+  | { type: 'init'; baseUrl: string }
+  | { type: 'frame'; id: number; frame: ImageBitmap }
+  | { type: 'close' }
+export type SegmenterMessage =
+  | { type: 'status'; value: 'ready' | 'error' }
+  /** The frame travels back with its mask so both are composited in sync; `mask` is null when that frame failed. */
+  | { type: 'result'; id: number; frame: ImageBitmap; mask: ImageBitmap | null }

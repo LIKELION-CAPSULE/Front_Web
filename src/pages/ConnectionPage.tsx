@@ -50,6 +50,8 @@ import { PUSH_TO_TALK_STATUS_LABEL, PUSH_TO_TALK_TEXT } from '@/features/mates/p
 import { AFFINITY_STAGE_COUNT, resolveMateFeatures } from '@/features/mates/mate-features'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { DevicePrivacyInfo } from '@/features/media/components/DevicePrivacyInfo'
+import { SelfCameraView } from '@/features/media/components/SelfCameraView'
+import { CAMERA_BACKGROUND_FALLBACK_NOTICE } from '@/features/media/camera-backgrounds'
 import { Brand } from '@/shared/ui/Brand'
 import { CloseButton } from '@/shared/ui/CloseButton'
 import { MateTap, onMate } from '@/features/mates/mate-tap'
@@ -236,7 +238,18 @@ export default function ConnectionPage() {
     setVoiceIntro(true)
   }
   const camera = devices.camera.stream
-  const video = useRef<HTMLVideoElement>(null)
+  // The 「나」 tile's virtual background (settings 「내 화면 배경」). One that cannot run goes back to 「없음」, saved,
+  // with one line among the stage's notices for a few seconds.
+  const [selfViewNote, setSelfViewNote] = useState(false)
+  useEffect(() => {
+    if (!selfViewNote) return
+    const timer = setTimeout(() => setSelfViewNote(false), 5000)
+    return () => clearTimeout(timer)
+  }, [selfViewNote])
+  const selfViewFallback = useCallback(() => {
+    updateSettings({ cameraBackground: 'none' })
+    setSelfViewNote(true)
+  }, [updateSettings])
   const busy = useRef(false)
   const mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
@@ -557,9 +570,6 @@ export default function ConnectionPage() {
   const lastText = messages.at(-1)?.text
   const latestReply = messages.findLast(message => message.sender === 'character')
   useEffect(scrollLatest, [messages.length, lastText, chatOpen, scrollLatest])
-  useEffect(() => {
-    if (video.current) { video.current.srcObject = camera; if (camera) void video.current.play().catch(() => {}) }
-  }, [camera, active?.id])
   useEffect(() => {
     const input = () => { idle.current.input(Date.now()); attemptedIdleEnd.current = false }
     const surfaces = pip.window ? [window, pip.window] : [window]
@@ -1048,8 +1058,9 @@ export default function ConnectionPage() {
                 </span>
               </div>
               <div className="connection-self-body">
-                <video ref={video} muted autoPlay playsInline hidden={!camera} aria-label="내 카메라 미리보기" />
-                {!camera && (
+                {camera ? (
+                  <SelfCameraView stream={camera} background={settings.cameraBackground} label="내 카메라 미리보기" onFallback={selfViewFallback} />
+                ) : (
                   <div className="connection-avatar">
                     {state.profile.profileImage ? (
                       <AvatarImage src={state.profile.profileImage} alt="내 아바타" placeholder={<AvatarIllustration settings={state.profile.avatar} />} />
@@ -1095,7 +1106,7 @@ export default function ConnectionPage() {
             />
           </div>
 
-          {(stageCreditWarning || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen) || pipNote) && (
+          {(stageCreditWarning || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen) || pipNote || selfViewNote) && (
             <div className="connection-floating-notices" aria-live="polite">
               {!chatOpen && voiceFallbackNote}
               {/* 메이트 음성 is on but this browser could not prepare the audio: no voice is asked for (or paid). */}
@@ -1103,6 +1114,12 @@ export default function ConnectionPage() {
                 <div className="connection-notice-card connection-voice-unavailable" role="status">
                   <Icon name="volumeOff" size={16} />
                   {VOICE_UNAVAILABLE}
+                </div>
+              )}
+              {selfViewNote && (
+                <div className="connection-notice-card connection-self-view-fallback" role="status">
+                  <Icon name="image" size={16} />
+                  {CAMERA_BACKGROUND_FALLBACK_NOTICE}
                 </div>
               )}
               {pipNote && (

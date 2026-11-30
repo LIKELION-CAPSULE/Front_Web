@@ -412,10 +412,8 @@
   background: color-mix(in srgb, var(--color-surface) 92%, var(--color-canvas));
 }
 
-.connection-self-body > video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+/* The camera (SelfCameraView, media.css) fills the body, mirrored like a mirror; the virtual background flips with it. */
+.connection-self-body > .self-camera {
   transform: scaleX(-1);
 }
 
@@ -511,7 +509,8 @@
 }
 .connection-voice-intro,
 .connection-voice-unavailable,
-.connection-pip-unsupported {
+.connection-pip-unsupported,
+.connection-self-view-fallback {
   display: inline-flex;
   align-items: center;
   gap: 8px;
