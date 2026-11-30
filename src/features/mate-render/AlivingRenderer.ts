@@ -2,6 +2,7 @@ import type { AlivingView } from './aliving-view'
 import type { MateRenderStatus, MateRenderer } from './types'
 import { loadScriptOnce } from './script-loader.ts'
 import { outfitNameFor } from './outfit.ts'
+import { MOUTH_IDS, easeMouth, faceWithoutMouth, mouthTargets, type MouthPhase } from './mate-mouth.ts'
 import { appZoom } from '../../shared/lib/app-zoom.ts'
 
 interface CapsuleV2ModelLike {
@@ -62,6 +63,17 @@ export const TALK_CAP_MS = 12_000
 
 type WindowWithObserver = Window & { ResizeObserver?: typeof ResizeObserver }
 
+/** Each parameter's rest value from the model (`model.json` `params[].default`). */
+function modelDefaults(json: unknown): Record<string, number> {
+  const list = (json as { params?: unknown } | null)?.params
+  const result: Record<string, number> = {}
+  if (!Array.isArray(list)) return result
+  for (const item of list as { id?: unknown; default?: unknown }[]) {
+    if (typeof item?.id === 'string') result[item.id] = typeof item.default === 'number' ? item.default : 0
+  }
+  return result
+}
+
 /**
  * Aliving2D (chaerin-v2) WebGL2 renderer adapter.
  * Loads `engine.js` -> `player.js` dynamically via `<script>`, sizes the canvas with DPR <= 2,
@@ -105,6 +117,13 @@ export class AlivingRenderer implements MateRenderer {
   private talking = false
   private talkStartedAt = 0
   private talkTimer: ReturnType<typeof setTimeout> | undefined
+  /** Around talking the renderer owns her mouth (mate-mouth.ts); null: the player's own. */
+  private mouthPhase: MouthPhase | null = null
+  /** The player's face object this renderer put in (the face without its mouth), and the face it came from. */
+  private mouthFace: object | null = null
+  private mouthOwnFace: Readonly<Record<string, unknown>> = {}
+  private mouthDefaults: Record<string, number> | null = null
+  private mouthLastFrame = 0
 
   constructor(options: {
     modelUrl: string
@@ -225,6 +244,7 @@ export class AlivingRenderer implements MateRenderer {
       try {
         // The mouth moves only by the talk motion (`setTalking`). Nothing is `track`ed here: a tracked pose makes the
         // player stop glancing around by itself for half a second, so a pose sent every frame would freeze her head.
+        this.steerMouth(player, now)
         player.frame(now)
       } catch (error) {
         this.failRendering(error)
@@ -506,9 +526,11 @@ export class AlivingRenderer implements MateRenderer {
     clearTimeout(this.talkTimer)
     this.talkTimer = undefined
     if (active) {
+      this.mouthPhase = 'talking'
       this.talkStartedAt = performance.now()
       this.talkChunk()
     } else {
+      if (this.mouthPhase) this.mouthPhase = 'after'
       try { this.player?.stopMotion?.() } catch { /* The motion ends on its own. */ }
     }
   }
@@ -523,11 +545,53 @@ export class AlivingRenderer implements MateRenderer {
     if (!this.talking || this.destroyed) return
     if (performance.now() - this.talkStartedAt >= TALK_CAP_MS) {
       this.talking = false
+      if (this.mouthPhase) this.mouthPhase = 'after'
       return
     }
     // Before the model is ready the timer keeps time; the first chunk plays once the player exists.
     if (this.status !== 'error') this.player?.talk(TALK_CHUNK_MS)
     this.talkTimer = setTimeout(() => this.talkChunk(), TALK_CHUNK_MS - 150)
+  }
+
+  /**
+   * Before each frame while the renderer owns her mouth (mate-mouth.ts): keeps the face's own `mouthOpen`/`mouthForm`
+   * out of the player's expression and eases the mouth ids to their targets. A new face (any `setExpression`, also one
+   * from a reaction) seen after talking has ended hands the mouth back to the player. Reaches into the player's
+   * `expr` and model parameters; a player without them is left alone.
+   */
+  private steerMouth(player: CapsuleV2PlayerLike, now: number) {
+    if (!this.mouthPhase) return
+    const inner = player as CapsuleV2PlayerLike & { expr?: unknown; model: { params?: unknown; set?: unknown; json?: unknown } }
+    const params = inner.model.params as Record<string, unknown> | undefined
+    const set = inner.model.set
+    if (!params || typeof params !== 'object' || typeof set !== 'function' || !inner.expr || typeof inner.expr !== 'object') return
+    if (inner.expr !== this.mouthFace) {
+      if (this.mouthPhase === 'after' && this.mouthFace) {
+        // A fresh face after talking: hers again, eased from the closed mouth by the player.
+        this.releaseMouth()
+        return
+      }
+      this.mouthOwnFace = inner.expr as Record<string, unknown>
+      this.mouthFace = faceWithoutMouth(this.mouthOwnFace)
+      inner.expr = this.mouthFace
+    }
+    const defaults = this.mouthDefaults ??= modelDefaults(inner.model.json)
+    const open = typeof params.mouthOpen === 'number' ? params.mouthOpen : 0
+    const targets = mouthTargets(this.mouthPhase, this.mouthOwnFace, defaults, open)
+    const dt = this.mouthLastFrame ? (now - this.mouthLastFrame) / 1000 : 1 / 60
+    this.mouthLastFrame = now
+    for (const id of MOUTH_IDS) {
+      const value = params[id]
+      if (typeof value !== 'number' || !Number.isFinite(value)) continue
+      set.call(inner.model, id, easeMouth(value, targets[id], dt))
+    }
+  }
+
+  private releaseMouth() {
+    this.mouthPhase = null
+    this.mouthFace = null
+    this.mouthOwnFace = {}
+    this.mouthLastFrame = 0
   }
 
   /** Plays a reaction from the reaction table; false when the player has no table or no matching trigger. */

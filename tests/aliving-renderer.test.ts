@@ -469,6 +469,49 @@ test('the call stage moves the mouth by the talk motion only: frames never track
   } finally { env.restore() }
 })
 
+test('around talking the renderer owns her mouth: no open smile while or after she talks, the next face hands it back', async () => {
+  const env = await setup()
+  try {
+    const made = fakePlayer(env.main)
+    const happy = { eyeSmile: 1, mouthForm: 1, mouthOpen: 0.4 }
+    const params: Record<string, number> = { mouthOpen: 0.4, mouthForm: 1, mouthWide: 0, eyeSmile: 1 }
+    // Like the real player: the face's ids are written every frame (after anything set before the frame).
+    const inner = made.player as unknown as { expr: Record<string, number>; frame(now: number): void }
+    Object.assign(made.player.model, {
+      params,
+      set(id: string, value: number) { params[id] = value },
+      json: { params: [{ id: 'mouthOpen', default: 0 }, { id: 'mouthForm', default: 0 }, { id: 'mouthWide', default: 0 }] },
+    })
+    inner.expr = happy
+    const frame = made.player.frame
+    inner.frame = (now: number) => { frame(now); for (const [id, value] of Object.entries(inner.expr)) params[id] = value }
+    const renderer = new env.AlivingRenderer({ ...source, loadScript: async () => {}, getPlayer: () => ({ create: async () => made.player as never }) })
+    renderer.attach(new FakeHost(env.mainDoc) as never)
+    await settle()
+    const run = async (frames: number) => { for (let i = 0; i < frames; i++) { env.main.flush(); await new Promise(resolve => setTimeout(resolve, 20)) } }
+
+    await run(3)
+    assert.deepEqual([params.mouthOpen, params.mouthForm], [0.4, 1], 'not talking yet: the face is the player\'s own')
+
+    renderer.setTalking(true)
+    await run(25)
+    assert.equal('mouthOpen' in inner.expr || 'mouthForm' in inner.expr, false, 'the face\'s mouth is taken out while she talks')
+    assert.equal(happy.mouthOpen, 0.4, 'the model\'s expression table is not changed')
+    assert.ok(Math.abs(params.mouthForm) < 0.01, 'flat while talking: 「O」·「o」')
+
+    params.mouthOpen = 0.6 // the talk motion's last 「O」
+    renderer.setTalking(false)
+    await run(50)
+    assert.ok(params.mouthOpen < 0.01, 'closed after talking')
+    assert.ok(params.mouthForm > 0.99, 'with the face\'s own (closed) smile')
+
+    inner.expr = { mouthOpen: 1 } // a new face after talking (a yawn): hers again
+    await run(3)
+    assert.equal(params.mouthOpen, 1)
+    renderer.destroy()
+  } finally { env.restore() }
+})
+
 test('the session stage keeps one model across PiP moves and swaps in the still image if drawing breaks later', async () => {
   const env = await setup()
   try {
