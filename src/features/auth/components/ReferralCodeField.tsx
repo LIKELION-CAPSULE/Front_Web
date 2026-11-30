@@ -2,12 +2,9 @@ import { useId } from 'react'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { Icon } from '@/shared/ui/Icon'
 import { REFERRAL_CODE_MAX_LENGTH } from '../referral-code'
+import { referralFieldView, type ReferralFieldValidationState } from '../referral-field-state'
 
-export interface ReferralFieldValidationState {
-  status: 'idle' | 'checking' | 'valid' | 'invalid'
-  message?: string
-  inviterNickname?: string
-}
+export type { ReferralFieldValidationState }
 
 interface ReferralCodeFieldProps {
   value: string
@@ -42,10 +39,11 @@ export function ReferralCodeField({
   const inputId = `${fieldId}-input`
   const errorId = `${fieldId}-error`
   const helpId = `${fieldId}-help`
-  const isInvalid = validation.status === 'invalid' && Boolean(validation.message)
-  const isValid = validation.status === 'valid'
+  const view = referralFieldView(validation, value, fromInviteLink)
+  const isInvalid = view.error !== undefined
+  const isValid = view.confirmed
   const effectiveInviter = validation.inviterNickname ?? inviterNickname
-  const showInviteChip = fromInviteLink && value.trim().length > 0
+  const showInviteChip = view.chip
 
   const describedBy = [isInvalid ? errorId : null, showHelp ? helpId : null]
     .filter(Boolean)
@@ -93,7 +91,7 @@ export function ReferralCodeField({
       </div>
       {isInvalid && (
         <FeedbackMessage id={errorId} tone="error">
-          {validation.message}
+          {view.error}
         </FeedbackMessage>
       )}
       {isValid && (
