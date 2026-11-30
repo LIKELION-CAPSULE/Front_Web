@@ -99,6 +99,25 @@ export function parseBirthDateParts(raw: string): BirthDateParts | null {
 }
 
 /**
+ * Expand a two-digit year to four digits: up to the current year's last two digits it is 20yy, above that 19yy
+ * (in 2026: 95 -> 1995, 08 -> 2008, 26 -> 2026, 27 -> 1927). Any other length is returned as typed, so one- and
+ * three-digit years stay errors and four-digit years are never touched.
+ */
+export function expandBirthYear(year: string, today = koreaDay()): string {
+  if (!/^\d{2}$/.test(year)) return year
+  return `${Number(year) <= Number(today.slice(2, 4)) ? '20' : '19'}${year}`
+}
+
+/**
+ * Year input while typing: digits only, moves on to the month only after four digits. Two digits stay as typed
+ * (the person may be on the way to 19xx/20xx); they become four digits when the year is left, see expandBirthYear.
+ */
+export function normalizeYearInput(raw: string): { value: string; advance: boolean } {
+  const value = raw.replace(/\D/g, '').slice(0, 4)
+  return { value, advance: value.length === 4 }
+}
+
+/**
  * Combine 3 text parts into YYYY-MM-DD (or '' if all empty, or a non-empty incomplete token if partially filled).
  */
 export function formatBirthDateValue(year: string, month: string, day: string): string {

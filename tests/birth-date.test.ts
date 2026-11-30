@@ -4,10 +4,12 @@ import {
   ageOn,
   birthDateError,
   birthDateErrorField,
+  expandBirthYear,
   formatBirthDateValue,
   koreaDay,
   normalizeDayInput,
   normalizeMonthInput,
+  normalizeYearInput,
   parseBirthDateParts,
   validCalendarDate,
 } from '../src/features/auth/birth-date.ts'
@@ -133,4 +135,53 @@ test('formatBirthDateValue returns empty string when blank, YYYY-MM-DD when comp
   assert.equal(formatBirthDateValue('2005', '03', '14'), '2005-03-14')
   assert.equal(birthDateError(formatBirthDateValue('2005', '', ''), '2026-11-22'), '월을 입력해 주세요')
   assert.equal(birthDateError(formatBirthDateValue('', '', ''), '2026-11-22'), '생년월일을 입력해 주세요.')
+})
+
+test('a two-digit year becomes 20yy up to this year and 19yy after it', () => {
+  const today = '2026-12-01'
+  for (const [typed, full] of [['95', '1995'], ['08', '2008'], ['00', '2000'], ['26', '2026'], ['27', '1927'], ['99', '1999']]) {
+    assert.equal(expandBirthYear(typed, today), full, typed)
+  }
+  // The boundary follows the current year, not a fixed one.
+  assert.equal(expandBirthYear('27', '2027-01-01'), '2027')
+  assert.equal(expandBirthYear('28', '2027-01-01'), '1928')
+})
+
+test('years that are not two digits are left exactly as typed', () => {
+  for (const typed of ['', '1', '9', '199', '202', '1995', '2008']) assert.equal(expandBirthYear(typed, '2026-12-01'), typed)
+})
+
+test('a two-digit year ends up as a four-digit YYYY-MM-DD and goes through the usual checks', () => {
+  const today = '2026-12-01'
+  const sent = formatBirthDateValue(expandBirthYear('95', today), '1', '3')
+  assert.equal(sent, '1995-01-03')
+  assert.equal(birthDateError(sent, today), undefined)
+  assert.equal(formatBirthDateValue(expandBirthYear('08', today), '03', '14'), '2008-03-14')
+  assert.equal(birthDateError(formatBirthDateValue(expandBirthYear('08', today), '03', '14'), today), undefined)
+  // age limit and future dates still apply to the converted year
+  assert.equal(birthDateError(formatBirthDateValue(expandBirthYear('15', today), '1', '1'), today), '만 14세 이상부터 가입할 수 있어요')
+  assert.equal(birthDateError(formatBirthDateValue(expandBirthYear('26', today), '12', '31'), today), '생년월일을 확인해 주세요.')
+  assert.equal(birthDateError(formatBirthDateValue(expandBirthYear('27', today), '1', '1'), today), undefined)
+})
+
+test('one- and three-digit years stay errors and point at the year', () => {
+  for (const typed of ['9', '199']) {
+    const value = formatBirthDateValue(expandBirthYear(typed, '2026-12-01'), '1', '3')
+    assert.equal(birthDateError(value, '2026-12-01'), '연도는 4자리로 입력해 주세요 (예: 2002)', typed)
+    assert.equal(birthDateErrorField(value), 'birthYear', typed)
+  }
+})
+
+test('typing a four-digit year is never interrupted: no jump to the month before the fourth digit', () => {
+  const steps = ['1', '19', '199', '1995'].map((typed) => normalizeYearInput(typed))
+  assert.deepEqual(steps, [
+    { value: '1', advance: false },
+    { value: '19', advance: false },
+    { value: '199', advance: false },
+    { value: '1995', advance: true },
+  ])
+  // two digits are kept as typed (not rewritten while typing)
+  assert.deepEqual(normalizeYearInput('95'), { value: '95', advance: false })
+  assert.deepEqual(normalizeYearInput('19a'), { value: '19', advance: false })
+  assert.deepEqual(normalizeYearInput('19955'), { value: '1995', advance: true })
 })

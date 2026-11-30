@@ -1,9 +1,11 @@
-import { useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import {
+  expandBirthYear,
   formatBirthDateValue,
   normalizeDayInput,
   normalizeMonthInput,
+  normalizeYearInput,
   parseBirthDateParts,
   type BirthDateParts,
 } from '../birth-date'
@@ -18,6 +20,11 @@ function splitInitial(value?: string): BirthDateParts {
     month: m.replace(/\D/g, '').slice(0, 2),
     day: d.replace(/\D/g, '').slice(0, 2),
   }
+}
+
+/** The value shared with the form and the parent: a two-digit year is already four digits here. */
+function combine({ year, month, day }: BirthDateParts) {
+  return formatBirthDateValue(expandBirthYear(year), month, day)
 }
 
 export function BirthDateField({
@@ -39,22 +46,35 @@ export function BirthDateField({
   const yearRef = useRef<HTMLInputElement>(null)
   const monthRef = useRef<HTMLInputElement>(null)
   const dayRef = useRef<HTMLInputElement>(null)
+  const fieldsetRef = useRef<HTMLFieldSetElement>(null)
+
+  // Submitting with the year still focused (Enter) never blurs it, so show the four-digit year as it is sent.
+  useEffect(() => {
+    const form = fieldsetRef.current?.form
+    if (!form) return
+    const showFullYear = () => setParts((previous) => {
+      const year = expandBirthYear(previous.year)
+      return year === previous.year ? previous : { ...previous, year }
+    })
+    form.addEventListener('submit', showFullYear, true)
+    return () => form.removeEventListener('submit', showFullYear, true)
+  }, [])
 
   // Keep internal parts in sync if a controlled parent resets/updates value externally
   if (value !== undefined && value !== syncedValue) {
     setSyncedValue(value)
-    const currentFormatted = formatBirthDateValue(parts.year, parts.month, parts.day)
+    const currentFormatted = combine(parts)
     if (value !== currentFormatted) {
       setParts(splitInitial(value))
     }
   }
 
-  const combined = formatBirthDateValue(parts.year, parts.month, parts.day)
+  const combined = combine(parts)
   const describedBy = error ? `${errorId} ${helpId}` : helpId
 
   function commit(next: BirthDateParts) {
     setParts(next)
-    const formatted = formatBirthDateValue(next.year, next.month, next.day)
+    const formatted = combine(next)
     setSyncedValue(formatted)
     onChange(formatted)
   }
@@ -81,6 +101,12 @@ export function BirthDateField({
     }
   }
 
+  // Leaving the year turns a two-digit year into four digits in the field itself, so it can be checked.
+  function showFullYear() {
+    const year = expandBirthYear(parts.year)
+    if (year !== parts.year) commit({ ...parts, year })
+  }
+
   function padTwoOnBlur(field: 'month' | 'day') {
     const raw = parts[field]
     if (raw.length === 1 && raw !== '0') {
@@ -90,6 +116,7 @@ export function BirthDateField({
 
   return (
     <fieldset
+      ref={fieldsetRef}
       className="mx-0 min-w-0 border-0 p-0"
       aria-invalid={!!error || undefined}
       aria-describedby={describedBy}
@@ -112,10 +139,18 @@ export function BirthDateField({
           value={parts.year}
           className="form-input text-center tabular-nums"
           onPaste={handlePaste}
+          onBlur={showFullYear}
+          onKeyDown={(event) => {
+            // A separator after two digits ("95/") means the year is finished.
+            if (readOnly || parts.year.length !== 2 || !['/', '.', '-', ' '].includes(event.key)) return
+            event.preventDefault()
+            showFullYear()
+            monthRef.current?.focus()
+          }}
           onChange={(event) => {
-            const year = event.target.value.replace(/\D/g, '').slice(0, 4)
+            const { value: year, advance } = normalizeYearInput(event.target.value)
             commit({ ...parts, year })
-            if (year.length === 4) {
+            if (advance) {
               monthRef.current?.focus()
             }
           }}
@@ -169,7 +204,7 @@ export function BirthDateField({
         />
       </div>
       <p id={helpId} className="mt-1.5 text-caption text-muted">
-        예: 2002년 1월 3일 → 2002 / 1 / 3
+        예: 2002년 1월 3일 → 2002 / 1 / 3 (연도는 두 자리로 써도 돼요)
       </p>
       {error && (
         <FeedbackMessage id={errorId} tone="error" className="mt-1.5">
