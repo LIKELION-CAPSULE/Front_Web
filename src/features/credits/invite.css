@@ -54,6 +54,8 @@
 /* The art: the dome in the middle, a mascot either side, all scaled with the box. */
 .invite-art {
   position: relative;
+  -webkit-user-select: none;
+  user-select: none;
   aspect-ratio: 1.75;
   width: 100%;
 }

@@ -253,6 +253,8 @@
 /* ─── The wallet art (CreditArt.tsx): a glow, two orbit rings behind, the wallet with the capsule in its pocket ─── */
 .credit-hero-art {
   position: relative;
+  -webkit-user-select: none;
+  user-select: none;
   z-index: 2;
   grid-column: 2;
   grid-row: 1;

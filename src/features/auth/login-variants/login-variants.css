@@ -14,6 +14,8 @@
 /* ---------- Background layer ---------- */
 .login-variant-bg {
   position: fixed;
+  -webkit-user-select: none;
+  user-select: none;
   inset: 0;
   z-index: 0;
   overflow: hidden;
@@ -30,6 +32,7 @@
   height: 100%;
   object-fit: cover;
   object-position: 35% center;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -63,6 +66,8 @@
 /* ---------- Mate caption (top-left) ---------- */
 .login-variant-mate-caption {
   position: fixed;
+  -webkit-user-select: none;
+  user-select: none;
   top: 24px;
   left: 28px;
   z-index: 3;
@@ -174,6 +179,7 @@
   border: 0;
   border-radius: 20px;
   background: var(--color-panel);
+  -webkit-user-select: text;
   user-select: text;
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

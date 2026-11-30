@@ -5,6 +5,7 @@
   position: absolute;
   inset: 0 var(--login-stage-right, 38%) 0 0;
   overflow: hidden;
+  -webkit-user-select: none;
   user-select: none;
 }
 
