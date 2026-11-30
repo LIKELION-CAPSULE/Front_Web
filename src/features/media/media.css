@@ -1,4 +1,36 @@
 @layer components {
   .device-privacy-info { position: relative; display: flex; flex-shrink: 0; }
   .device-privacy-tooltip { position: absolute; z-index: 40; top: 100%; right: 0; width: min(340px, calc(100vw - 80px)); padding-top: 10px; }
+
+  /* The 「나」 tile's camera (SelfCameraView): the video is the source; with a background the canvas covers it once its
+     first frame is drawn. Until then the camera shows blurred, so choosing a background never flashes the plain room. */
+  .self-camera { position: absolute; inset: 0; overflow: hidden; }
+  .self-camera > :is(video, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .self-camera > canvas { visibility: hidden; }
+  .self-camera[data-background='on'] > canvas { visibility: visible; }
+  .self-camera[data-background='preparing'] > video { filter: blur(12px); scale: 1.08; }
+
+  /* The settings row's picker: native radios (arrow keys for free) as small thumbnails; violet only for the choice. */
+  .self-view-picker { display: flex; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 8px; border: 0; margin: 0; padding: 0; }
+  .self-view-option { display: grid; width: 68px; justify-items: center; gap: 4px; cursor: pointer; }
+  .self-view-thumb {
+    display: grid;
+    width: 68px;
+    height: 46px;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--color-canvas) 70%, transparent);
+    border: 2px solid transparent;
+    color: var(--color-muted);
+  }
+  .self-view-thumb > img { width: 100%; height: 100%; object-fit: cover; }
+  .self-view-thumb[data-kind='blur'] { background: radial-gradient(circle at 50% 38%, var(--color-primary-soft), var(--color-canvas) 78%); color: var(--color-ink); }
+  .self-view-option:hover .self-view-thumb { border-color: var(--color-control-hover); }
+  .self-view-option:has(input:checked) .self-view-thumb { border-color: var(--color-primary); }
+  .self-view-option:has(input:focus-visible) .self-view-thumb { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+  .self-view-label { width: 100%; color: var(--color-muted); font-size: 11px; line-height: 15px; text-align: center; word-break: keep-all; }
+  .self-view-option:has(input:checked) .self-view-label { color: var(--color-ink); font-weight: 600; }
+  .self-view-option:has(input:disabled) { cursor: not-allowed; }
+  .self-view-option:has(input:disabled) :is(.self-view-thumb, .self-view-label) { opacity: 0.5; }
 }

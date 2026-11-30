@@ -1,5 +1,5 @@
 {
-  "reviewedAt": "2026-11-04",
+  "reviewedAt": "2026-12-01",
   "delivery": {
     "self-hosted": "Copied into the build and served from the app origin.",
     "remote": "Kept in the repo for the dev server only; the build drops it and production downloads `source`, accepting it only when `sha256` matches (src/features/media/vision-models.ts)."
@@ -12,6 +12,15 @@
       "license": "Apache-2.0",
       "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
       "bytes": 3758596,
+      "delivery": "self-hosted"
+    },
+    {
+      "file": "selfie_segmenter.tflite",
+      "name": "MediaPipe Selfie Segmenter float16 v1",
+      "source": "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite",
+      "license": "Apache-2.0",
+      "sha256": "191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b",
+      "bytes": 249537,
       "delivery": "self-hosted"
     },
     {
