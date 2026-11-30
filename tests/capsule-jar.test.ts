@@ -81,6 +81,16 @@ test('summary uses the right particle and total time', () => {
   assert.equal(formatTogether(7_200), '2시간')
   // A connection's own time shows its seconds (2026-12-01): 1시간 5분 30초, not 1시간 5분.
   assert.equal(capsuleJarSummary('채린', [capsule('3', NOW, 3_930)], 3), '채린과 연결 1번, 캡슐 3개, 함께한 시간 1시간 5분 30초')
+  // The page's totals win over the scene's newest connections: the jar's 3 connections sum to 420 s (7분), the mate's
+  // 4 connections to 540 s (9분, the page's 「함께한 시간」).
+  const scene = [capsule('a', NOW, 174), capsule('b', NOW - 1, 120), capsule('c', NOW - 2, 126)]
+  assert.equal(capsuleJarSummary('채린', scene, 9), '채린과 연결 3번, 캡슐 9개, 함께한 시간 7분')
+  assert.equal(
+    capsuleJarSummary('채린', scene, 9, { connectionCount: 4, capsuleCount: 12, seconds: 540 }),
+    '채린과 연결 4번, 캡슐 12개, 함께한 시간 9분',
+  )
+  assert.equal(capsuleJarSummary('채린', scene, 9, { seconds: 540 }), '채린과 연결 3번, 캡슐 9개, 함께한 시간 9분', 'a missing total falls back to the scene')
+  assert.equal(capsuleJarSummary('하나', [], 0, { seconds: 540, connectionCount: 4 }), '하나와의 캡슐 보관함, 아직 캡슐이 없어요')
 })
 
 test('groups capsules by Seoul day, newest day first', () => {

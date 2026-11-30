@@ -155,11 +155,26 @@ export function formatCapsuleTimeRange(capsule: CapsuleRecord) {
   return `${partOfDay(seoulParts(start).hour)} · ${clockLabel(start)} – ${clockLabel(capsuleEndedAt(capsule))}`
 }
 
-/** Alternative text for the scene, e.g. `채린과 연결 5번, 캡슐 32개, 함께한 시간 5시간 20분 30초`. */
-export function capsuleJarSummary(mateName: string, capsules: readonly CapsuleRecord[], capsuleCount = capsules.length) {
+/** What a mate has altogether (the server's totals); the scene only holds the newest few connections. */
+export type CapsuleJarTotals = { connectionCount?: number; capsuleCount?: number; seconds?: number }
+
+/**
+ * Alternative text for the scene, e.g. `채린과 연결 5번, 캡슐 32개, 함께한 시간 5시간 20분 30초`. Time, connections and
+ * capsules are the mate's totals when given (the page's 「함께한 시간」 and 「연결 N회 · 캡슐 N개」, 2026-12-01), else the
+ * scene's own: the jar holds only the newest five connections of 60 seconds or more, so its sum alone read 7분 next
+ * to a total of 9분. `capsuleCount` (the scene's drawn capsules) is the fallback when no total is given.
+ */
+export function capsuleJarSummary(
+  mateName: string,
+  capsules: readonly CapsuleRecord[],
+  sceneCapsuleCount = capsules.length,
+  totals: CapsuleJarTotals = {},
+) {
   const withMate = `${mateName}${withParticle(mateName)}`
   if (capsules.length === 0) return `${withMate}의 캡슐 보관함, 아직 캡슐이 없어요`
-  return `${withMate} 연결 ${capsules.length}번, 캡슐 ${capsuleCount}개, 함께한 시간 ${duration(totalCapsuleSeconds(capsules))}`
+  const connections = totals.connectionCount ?? capsules.length
+  const seconds = totals.seconds ?? totalCapsuleSeconds(capsules)
+  return `${withMate} 연결 ${connections}번, 캡슐 ${totals.capsuleCount ?? sceneCapsuleCount}개, 함께한 시간 ${duration(seconds)}`
 }
 
 /** 과 after a final consonant (채린과), 와 otherwise. */

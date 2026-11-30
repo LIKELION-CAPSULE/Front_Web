@@ -396,6 +396,7 @@ export default function MyMatesPage() {
               listView={listView}
               onListViewChange={setListView}
               listSource={listSource}
+              totals={{ connectionCount: previewMate ? undefined : mine?.connectionCount, capsuleCount, seconds: totalSeconds }}
             />
           </Suspense>
         </div>
