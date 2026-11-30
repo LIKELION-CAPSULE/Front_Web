@@ -1,3 +1,5 @@
+import { internalHref, internalUrl } from './internal-path.ts'
+
 export const number = (value: number) => value.toLocaleString('ko-KR')
 
 export function duration(seconds: number) {
@@ -44,8 +46,11 @@ export function dateLabel(timestamp: number, withTime = false) {
   }).format(timestamp)
 }
 
+/** Screens that are never a place to return to after signing in: the API, the sign-in screens, the OAuth callback. */
+const AUTH_ONLY_PATH = /^\/(?:api|login|oauth)(?:\/|$)/i
+
+/** Where to return after signing in: an app path (`internalUrl`, normalised), else `fallback`. */
 export function safeReturnPath(value: string | null, fallback = '/credits') {
-  return value?.startsWith('/') && !value.startsWith('//') && !/[\\\r\n]/.test(value)
-    ? value
-    : fallback
+  const url = internalUrl(value)
+  return url && !AUTH_ONLY_PATH.test(url.pathname) ? internalHref(url) : fallback
 }

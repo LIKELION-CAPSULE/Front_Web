@@ -1,3 +1,4 @@
+import { internalHref, internalUrl } from '../../shared/lib/internal-path.ts'
 import { TOUR_ORIGIN_KEY } from './tour-steps.ts'
 
 /** The first step's address (home). */
@@ -46,11 +47,17 @@ export function takeTourNext(): string | null {
   return path === '/' ? null : path
 }
 
+/** An app path without tour or account state; home for anything else (`internalUrl`). */
 function cleanPath(path: string): string {
-  const url = new URL(path, 'http://capsule.local')
-  url.searchParams.delete('tour')
-  url.searchParams.delete('account')
-  return `${url.pathname}${url.search}${url.hash}`
+  try {
+    const url = internalUrl(path)
+    if (!url) return '/'
+    url.searchParams.delete('tour')
+    url.searchParams.delete('account')
+    return internalHref(url)
+  } catch {
+    return '/'
+  }
 }
 
 export function hasSeenTour(userId: number | string | undefined): boolean {

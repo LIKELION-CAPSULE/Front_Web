@@ -48,3 +48,16 @@ test('the footer’s 「사용법 보기」 keeps its own way: 그만보기 retu
   beginTour('/records?tour=x&account=profile')
   assert.equal(takeTourOrigin(), '/records')
 })
+
+test('a stored origin or next that is not an app path returns home', () => {
+  for (const value of ['https://evil.example/x', '//evil.example', '/\\evil.example', '/%2e%2e//evil.example', 'javascript:alert(1)', '/x\n']) {
+    session.clear()
+    session.setItem('capsule-tour-origin', value)
+    assert.equal(takeTourOrigin(), '/', value)
+    session.setItem('capsule-tour-next', value)
+    assert.equal(takeTourNext(), null, value)
+  }
+  session.clear()
+  session.setItem('capsule-tour-next', '/mates/3?tour=x&account=profile#top')
+  assert.equal(takeTourNext(), '/mates/3#top')
+})
