@@ -35,6 +35,12 @@ export type CapsuleDay = {
    * It says "the day has a record", never how many connections it had: that is `connectionCount`.
    */
   sessions: number
+  /**
+   * Time of a day without any connection of a minute or more (only shorter ones, which the server's sums keep): shown in
+   * the selected day's head, but the day has no record, capsule or count (`sessions` is 0). 0 on every other day.
+   */
+  shortSeconds: number
+  shortCameraSeconds: number
   /** Connections of the day, only when exactly known; null when it is not (then no count is shown). 0 without a record. */
   connectionCount: number | null
   /** Shade of the day in the 2D contribution grid (contribution-grid.ts `gridLevel`). */
@@ -103,12 +109,15 @@ function dayConnectionCount(bucket: DayBucket, known: number | undefined, fromSo
  * `connectionCounts`: the connections per day, for the days where the number is exactly known (records-source.ts
  * `exactConnectionCounts`); a day not in it has no count. Without it (records that are all real connections) a day's
  * count is its number of records unless a day record is among them.
+ * `shortDays`: days with time but no connection of a minute or more (records-source.ts `shortOnlyDays`): no record, so
+ * they stay empty days in the board and grid, and only the selected day's head and summary tell their time.
  */
 export function buildCapsuleCalendar(
   records: readonly StudyRecord[],
   range: RecordRange,
   keepsakes: ReadonlyMap<string, number> = new Map(),
   connectionCounts?: ReadonlyMap<string, number>,
+  shortDays: ReadonlyMap<string, { connectedSeconds: number; presentSeconds: number }> = new Map(),
 ): CapsuleCalendarData {
   const buckets = new Map<string, DayBucket>()
   const ordered = [...records].sort((a, b) => connectionStartedAt(a) - connectionStartedAt(b))
@@ -132,6 +141,7 @@ export function buildCapsuleCalendar(
   const days = keys.map((key): CapsuleDay => {
     const isFuture = key > range.today
     const stats = (!isFuture && buckets.get(key)) || emptyBucket()
+    const short = !isFuture && stats.sessions === 0 ? shortDays.get(key) : undefined
     const weekday = weekdayOf(key)
     const dayNum = Number(key.slice(8, 10))
     return {
@@ -142,6 +152,8 @@ export function buildCapsuleCalendar(
       connectionSeconds: stats.connection,
       cameraSeconds: stats.camera,
       sessions: stats.sessions,
+      shortSeconds: short?.connectedSeconds ?? 0,
+      shortCameraSeconds: short?.presentSeconds ?? 0,
       connectionCount: stats.sessions === 0 ? 0 : dayConnectionCount(stats, connectionCounts?.get(key), connectionCounts !== undefined),
       level: gridLevel(stats.connection),
       band: stats.sessions > 0 ? dominantBand(stats.bands) : null,
@@ -199,6 +211,11 @@ export function capsuleTooltip(day: CapsuleDay): string {
 export function capsuleDaySummary(day: CapsuleDay): string {
   const parts = [day.fullLabel]
   if (day.isToday) parts.push('오늘')
+  if (day.sessions === 0 && day.shortSeconds > 0) {
+    parts.push(`함께한 시간 ${duration(day.shortSeconds)}`)
+    if (day.shortCameraSeconds > 0) parts.push(`카메라로 함께한 시간 ${duration(day.shortCameraSeconds)}`)
+    return parts.join(' · ')
+  }
   if (day.sessions === 0) return `${parts.join(' · ')} · 이날은 기록이 없어요.`
   parts.push(`함께한 시간 ${duration(day.connectionSeconds)}`)
   if (day.connectionCount !== null) parts.push(`연결 ${day.connectionCount}회`)

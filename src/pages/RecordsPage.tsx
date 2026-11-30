@@ -236,8 +236,9 @@ export default function RecordsPage() {
         colorMode: shownMate ? 'band' : 'mate',
         yearColumns,
         connectionCounts: data.data?.connectionCounts,
+        shortDays: data.data?.shortDays,
       }),
-    [shownMate, connectedMates, keepsakes, mateIdOf, periodRecords, shownRange, yearColumns, data.data?.connectionCounts],
+    [shownMate, connectedMates, keepsakes, mateIdOf, periodRecords, shownRange, yearColumns, data.data?.connectionCounts, data.data?.shortDays],
   )
   const capsuleCalendar = board.calendar
 
