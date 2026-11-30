@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { duration } from '@/shared/lib/format'
 import {
   capsuleJarSummary,
   formatCapsuleShortDate,
-  formatTogether,
   totalCapsuleSeconds,
   withParticle,
 } from './capsule-jar-data.ts'
@@ -432,7 +432,7 @@ export default function CapsuleJar({
             <p className="capsule-jar-meta">
               연결 {capsules.length.toLocaleString('ko-KR')}번 · 캡슐 {layout.placements.length.toLocaleString('ko-KR')}개
               <span aria-hidden="true"> · </span>
-              함께한 시간 {formatTogether(totalSeconds)}
+              함께한 시간 {duration(totalSeconds)}
             </p>
           </div>
           <button type="button" className="capsule-jar-toggle" aria-pressed={listView} onClick={() => setListView(!listView)}>
@@ -470,7 +470,7 @@ export default function CapsuleJar({
                   <span className="capsule-jar-tooltip-band" style={{ background: bandGlowOf(hovered.id) }} />
                   {formatCapsuleShortDate(hovered.startedAt)}
                 </span>
-                <span className="capsule-jar-tooltip-time">{formatTogether(hovered.durationSeconds)}</span>
+                <span className="capsule-jar-tooltip-time">{duration(hovered.durationSeconds)}</span>
                 {keepsakeOf(hovered.id) ? (
                   <span className="capsule-jar-tooltip-keepsake">{keepsakeTitle(keepsakeOf(hovered.id))}</span>
                 ) : null}

@@ -1,4 +1,5 @@
-import { formatCapsuleShortDate, formatTogether, partOfDay } from '@/features/mates/capsule-jar/capsule-jar-data'
+import { formatCapsuleShortDate, partOfDay } from '@/features/mates/capsule-jar/capsule-jar-data'
+import { duration } from '@/shared/lib/format'
 import { capsulesForConnection } from '@/features/mates/capsule-jar/capsule-floor-layout'
 import type { CapsuleJarTheme, CapsuleRecord } from '@/features/mates/capsule-jar/capsule-jar-types'
 import { capsuleBandTheme } from '@/features/mates/capsule-jar/capsule-jar-theme'
@@ -73,7 +74,7 @@ export function CapsuleSlot({
             </span>
           )}
           <span className="mate-game-slot-time">
-            {formatTogether(connection.durationSeconds)}
+            {duration(connection.durationSeconds)}
             <span className="mate-game-slot-count"> · 캡슐 {count}개</span>
           </span>
         </span>

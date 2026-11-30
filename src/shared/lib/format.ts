@@ -2,7 +2,23 @@ import { internalHref, internalUrl } from './internal-path.ts'
 
 export const number = (value: number) => value.toLocaleString('ko-KR')
 
+/**
+ * A connection time down to the second (user decision 2026-12-01, so a day's lines add up to its total by eye):
+ * 174 → 「2분 54초」, 540 → 「9분」, 3930 → 「1시간 5분 30초」. A unit that is 0 is left out (3600 → 「1시간」);
+ * nothing at all reads 「0분」. Whole seconds, cut down (the call timer's own count). Connection times only: a target
+ * or reference time (the affinity roadmap's 「약 5시간」, the next stage's 「N분」) stays `durationInMinutes`.
+ */
 export function duration(seconds: number) {
+  const total = Math.floor(Number.isFinite(seconds) ? Math.max(0, seconds) : 0)
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor(total / 60) % 60
+  const rest = total % 60
+  const parts = [hours && `${hours}시간`, minutes && `${minutes}분`, rest && `${rest}초`].filter(Boolean)
+  return parts.length ? parts.join(' ') : '0분'
+}
+
+/** The same without seconds, for target and reference times (what `duration` was before 2026-12-01). */
+export function durationInMinutes(seconds: number) {
   const minutes = Math.floor(Math.max(0, seconds) / 60)
   return minutes >= 60
     ? `${Math.floor(minutes / 60)}시간${minutes % 60 ? ` ${minutes % 60}분` : ''}`

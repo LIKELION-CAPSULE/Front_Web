@@ -77,8 +77,10 @@ test('summary uses the right particle and total time', () => {
   const capsules = [capsule('1', NOW, 3_600), capsule('2', NOW - 1, 1_200)]
   assert.equal(capsuleJarSummary('채린', capsules, 9), '채린과 연결 2번, 캡슐 9개, 함께한 시간 1시간 20분')
   assert.equal(capsuleJarSummary('하나', []), '하나와의 캡슐 보관함, 아직 캡슐이 없어요')
-  assert.equal(formatTogether(59), '0분')
+  assert.equal(formatTogether(59), '0분', 'formatTogether is minutes only (targets, reference times)')
   assert.equal(formatTogether(7_200), '2시간')
+  // A connection's own time shows its seconds (2026-12-01): 1시간 5분 30초, not 1시간 5분.
+  assert.equal(capsuleJarSummary('채린', [capsule('3', NOW, 3_930)], 3), '채린과 연결 1번, 캡슐 3개, 함께한 시간 1시간 5분 30초')
 })
 
 test('groups capsules by Seoul day, newest day first', () => {

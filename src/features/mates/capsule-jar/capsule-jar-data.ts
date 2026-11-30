@@ -1,6 +1,7 @@
 import type { StudyRecord } from '../../demo/types.ts'
 import type { CapsuleRecord } from './capsule-jar-types.ts'
 import { isCompletedRecord } from '../../records/connection-day.ts'
+import { duration, durationInMinutes } from '../../../shared/lib/format.ts'
 
 const finitePositive = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -93,12 +94,12 @@ export function hashId(value: string) {
 
 // ── Formatting ────────────────────────────────────────────────────────────────
 
+/**
+ * Minutes only, for target and reference times (the affinity roadmap, 「다음 단계까지」). A connection's own time shows
+ * its seconds too (`duration`, 2026-12-01), so the lines add up to the total.
+ */
 export function formatTogether(seconds: number) {
-  const minutes = Math.floor(Math.max(0, seconds) / 60)
-  if (minutes < 60) return `${minutes}분`
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  return rest ? `${hours}시간 ${rest}분` : `${hours}시간`
+  return durationInMinutes(seconds)
 }
 
 const seoulParts = (timestamp: number) => {
@@ -154,11 +155,11 @@ export function formatCapsuleTimeRange(capsule: CapsuleRecord) {
   return `${partOfDay(seoulParts(start).hour)} · ${clockLabel(start)} – ${clockLabel(capsuleEndedAt(capsule))}`
 }
 
-/** Alternative text for the scene, e.g. `채린과 연결 5번, 캡슐 32개, 함께한 시간 5시간 20분`. */
+/** Alternative text for the scene, e.g. `채린과 연결 5번, 캡슐 32개, 함께한 시간 5시간 20분 30초`. */
 export function capsuleJarSummary(mateName: string, capsules: readonly CapsuleRecord[], capsuleCount = capsules.length) {
   const withMate = `${mateName}${withParticle(mateName)}`
   if (capsules.length === 0) return `${withMate}의 캡슐 보관함, 아직 캡슐이 없어요`
-  return `${withMate} 연결 ${capsules.length}번, 캡슐 ${capsuleCount}개, 함께한 시간 ${formatTogether(totalCapsuleSeconds(capsules))}`
+  return `${withMate} 연결 ${capsules.length}번, 캡슐 ${capsuleCount}개, 함께한 시간 ${duration(totalCapsuleSeconds(capsules))}`
 }
 
 /** 과 after a final consonant (채린과), 와 otherwise. */
