@@ -8,8 +8,17 @@
 
 export type TrackParams = Partial<
   Record<
-    // `mouthOpen`: the v2 id of ParamMouthOpenY, see tapBurstMouthPose.
-    'ParamEyeLOpen' | 'ParamEyeROpen' | 'ParamAngleX' | 'ParamAngleY' | 'ParamAngleZ' | 'ParamMouthOpenY' | 'mouthOpen',
+    | 'ParamEyeLOpen'
+    | 'ParamEyeROpen'
+    | 'ParamAngleX'
+    | 'ParamAngleY'
+    | 'ParamAngleZ'
+    | 'ParamMouthOpenY'
+    // v2 ids: `mouthOpen` (see tapBurstMouthPose) and the head / body turn of PasswordHead (see passwordShutPose).
+    | 'mouthOpen'
+    | 'angleX'
+    | 'angleY'
+    | 'bodyX',
     number
   >
 >
@@ -179,10 +188,11 @@ export function fallAsleepPose(t: number): TrackParams {
 }
 
 /**
- * Password field focused while she is awake (Live2D): she shuts her eyes ("안 볼게~ 😌") with a small head tilt, over the
- * `happy` expression's smile. The expression alone cannot do it: v2 expressions only set eye *openness* that the
- * player's blink multiplies, and none of them is shut, so the stage drives the eyelids with `track` (as it does for the
- * doze) and hands the face back once they are open again.
+ * Password field focused while she is awake (Live2D): she shuts her eyes ("안 볼게~ 😌") with a small head tilt and turns
+ * her head away from the field (2026-12-01 user decision), over the `happy` expression's smile. The expression alone
+ * cannot do it: v2 expressions only set eye *openness* that the player's blink multiplies, and none of them is shut, so
+ * the stage drives the face with `track` (as it does for the doze) and hands it back once she is facing where she was
+ * with her eyes open.
  *
  * `shut` is a 0…1 weight (1 = shut) that moves at a constant rate, so focusing and leaving the field in quick
  * succession reverses from wherever it is instead of jumping.
@@ -194,7 +204,45 @@ export const PASSWORD_SHUT = {
   openMs: 280,
   /** Head tilt when shut (`ParamAngleZ`, Live2D degrees): mate-reactions' `passwordFocus` `tiltDeg`, as on Cubism. */
   tiltDeg: 9,
+  /**
+   * Turning away (v2 units, ±1 = the model's full range, ±30° for the head and ±10° for the body): clear but keeping
+   * her face on screen — about 21° sideways (a level field: the form beside her) or 10° up (a field below her).
+   */
+  turnX: 0.7,
+  turnY: 0.35,
+  bodyX: 0.4,
 } as const
+
+/** Head / body of PASSWORD_SHUT in the player's own ids and units (AlivingRenderer.readParams gives the same). */
+export interface PasswordHead {
+  angleX: number
+  angleY: number
+  bodyX: number
+}
+
+export const PASSWORD_HEAD_IDS = ['angleX', 'angleY', 'bodyX'] as const
+
+/**
+ * Where she turns, away from the focused field: the opposite of the direction from her face to the field (both in
+ * viewport px, y down). Wide screen: the form is on her right, so she turns to the screen's left (and a little up, the
+ * field being a bit lower than her face). Half screen (≤ 959px, the stage above the form): the field is below her, so
+ * she lifts her chin. Null when the two points coincide or are not finite.
+ */
+export function passwordTurn(face: { x: number; y: number }, field: { x: number; y: number }): PasswordHead | null {
+  const dx = field.x - face.x
+  const dy = field.y - face.y
+  const length = Math.hypot(dx, dy)
+  if (!Number.isFinite(length) || length < 1) return null
+  const ux = dx / length
+  const uy = dy / length
+  // Away: x against the field's side (+angleX looks to the screen's right); y up when the field is lower (+angleY looks
+  // up), never down (a field above her would mean bowing her head, which reads as looking, not looking away).
+  return {
+    angleX: -ux * PASSWORD_SHUT.turnX,
+    angleY: Math.max(0, uy) * PASSWORD_SHUT.turnY,
+    bodyX: -ux * PASSWORD_SHUT.bodyX,
+  }
+}
 
 /** A 0…1 weight after `dtMs` toward `target`, at a constant rate: `riseMs` for 0 → 1, `fallMs` for 1 → 0. */
 function stepWeight(weight: number, target: 0 | 1, dtMs: number, riseMs: number, fallMs: number): number {
@@ -208,16 +256,24 @@ export function stepPasswordShut(shut: number, target: 0 | 1, dtMs: number): num
 }
 
 /**
- * Face for a `shut` weight. Only the eyelids and the head's roll are driven: the player does not move the roll
- * (`ParamAngleZ`) itself, so it starts and ends at 0 without a jump, while the head's turn (X / Y) stays where it is.
+ * Face for a `shut` weight. The eyelids and the head's roll: the player does not move the roll (`ParamAngleZ`) itself,
+ * so it starts and ends at 0 without a jump. The turn (`turn`, see passwordTurn) goes from where her head and body were
+ * when she started (`from`, AlivingRenderer.readParams) and back there, so neither end jumps; the player eases from
+ * there to its own gaze once the face is handed back. Without `from` or `turn` the head is left where it is.
  */
-export function passwordShutPose(shut: number): TrackParams {
+export function passwordShutPose(shut: number, from?: Partial<PasswordHead> | null, turn?: PasswordHead | null): TrackParams {
   const s = easeInOut(shut)
-  return {
+  const pose: TrackParams = {
     ParamEyeLOpen: 1 - s,
     ParamEyeROpen: 1 - s,
     ParamAngleZ: PASSWORD_SHUT.tiltDeg * s,
   }
+  if (!from || !turn) return pose
+  for (const id of PASSWORD_HEAD_IDS) {
+    const start = from[id]
+    if (typeof start === 'number' && Number.isFinite(start)) pose[id] = lerp(start, turn[id], s)
+  }
+  return pose
 }
 
 /**

@@ -75,11 +75,29 @@
   align-items: center;
   gap: 8px;
 }
-/* Her name: a plain one-colour chip like 「AI 캐릭터」 beside it (no status dot, 2026-12-01). */
+/* Her status dot: red (danger, a status) while she dozes, green (success) once awake, cross-fading with the wake-up.
+   Steady here: the shared `.desktop-mate-dot` pulse (desktop.css, still on the call screen's title) is off on /login
+   (2026-12-01 user feedback: the blinking read as AI slop). */
+.login-variant-mate-caption .login-variant-mate-dot {
+  background: var(--color-danger-solid);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-danger-solid) 75%, transparent);
+  animation: none;
+  transition: background-color 300ms ease, box-shadow 300ms ease;
+}
+.login-variant-mate-caption[data-awake='true'] .login-variant-mate-dot {
+  background: var(--color-success);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-success) 75%, transparent);
+}
+.login-variant-mate-caption[data-caption-immediate='true'] .login-variant-mate-dot {
+  transition: none;
+}
 .login-variant-mate-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   border-radius: 999px;
   background: rgba(15, 14, 23, 0.66);
-  padding: 5px 12px;
+  padding: 5px 12px 5px 10px;
   backdrop-filter: blur(12px);
   font-size: 13px;
   font-weight: 600;
@@ -336,6 +354,12 @@
   .login-variant-mate-caption {
     top: 14px;
     left: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-variant-mate-caption .login-variant-mate-dot {
+    transition: none;
   }
 }
 

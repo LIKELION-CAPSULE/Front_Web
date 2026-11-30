@@ -10,6 +10,7 @@ import {
   parseDozeDevQuery,
   PASSWORD_SHUT,
   passwordShutPose,
+  passwordTurn,
   stepPasswordShut,
   TAP_BURST,
   TAP_BURST_RESET,
@@ -254,4 +255,38 @@ test('tap burst mouth: opens and closes at a constant rate, closed and open pose
   const open = tapBurstMouthPose(1)
   close(open.ParamMouthOpenY ?? NaN, TAP_BURST.mouthOpen)
   close(open.mouthOpen ?? NaN, TAP_BURST.mouthOpen)
+})
+
+test('password turn: away from the field — to the screen\'s left for the form on her right, chin up for a field below', () => {
+  // Wide screen: face at the stage's middle, the password field to the right and a little lower.
+  const wide = passwordTurn({ x: 450, y: 300 }, { x: 1100, y: 510 })
+  assert.ok(wide)
+  assert.ok(wide.angleX < -0.6 && wide.angleX >= -PASSWORD_SHUT.turnX, `angleX ${wide.angleX}`)
+  assert.ok(wide.bodyX < 0)
+  assert.ok(wide.angleY > 0 && wide.angleY < 0.15, `angleY ${wide.angleY}`)
+  // Half screen: the form right below her.
+  const stacked = passwordTurn({ x: 410, y: 120 }, { x: 410, y: 770 })
+  assert.ok(stacked)
+  close(stacked.angleX, 0)
+  close(stacked.angleY, PASSWORD_SHUT.turnY)
+  // A field above her never bows her head; no direction, no turn.
+  assert.equal(passwordTurn({ x: 0, y: 500 }, { x: 0, y: 100 })?.angleY, 0)
+  assert.equal(passwordTurn({ x: 5, y: 5 }, { x: 5, y: 5 }), null)
+  assert.equal(passwordTurn({ x: Number.NaN, y: 0 }, { x: 1, y: 1 }), null)
+})
+
+test('password pose turns from where her head was and back there, so neither end jumps', () => {
+  const from = { angleX: 0.32, angleY: -0.2, bodyX: 0.1 }
+  const turn = { angleX: -0.7, angleY: 0.1, bodyX: -0.4 }
+  const start = passwordShutPose(0, from, turn)
+  close(start.angleX ?? NaN, from.angleX)
+  close(start.angleY ?? NaN, from.angleY)
+  close(start.bodyX ?? NaN, from.bodyX)
+  const end = passwordShutPose(1, from, turn)
+  close(end.angleX ?? NaN, turn.angleX)
+  close(end.angleY ?? NaN, turn.angleY)
+  // A parameter the model does not have (no `bodyX` read) is not driven.
+  assert.equal('bodyX' in passwordShutPose(1, { angleX: 0, angleY: 0 }, turn), false)
+  // No reading (the player does not expose its parameters): eyes and tilt only.
+  assert.deepEqual(Object.keys(passwordShutPose(1, null, turn)).sort(), ['ParamAngleZ', 'ParamEyeLOpen', 'ParamEyeROpen'])
 })

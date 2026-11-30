@@ -68,7 +68,9 @@ export function resolveGazeForState(
         },
       }
     case 'passwordFocus':
-      // Confirmed: playful eyes-closed smile with subtle head tilt only (no turning away)
+      // Eyes-closed smile with a head tilt. 2026-12-01 user decision (replaces the old "tilt only, no turning away"):
+      // on /login she also turns her head away from the field (doze-motion PASSWORD_SHUT / passwordTurn, sent by
+      // DozeMateStage with `track`). This fixed gaze, facing front, is where she comes back to when the field is left.
       return {
         kind: 'fixed',
         x: 0,

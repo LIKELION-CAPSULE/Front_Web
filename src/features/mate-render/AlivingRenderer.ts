@@ -439,6 +439,28 @@ export class AlivingRenderer implements MateRenderer {
     }
   }
 
+  /**
+   * Where the player has these parameters now (its own ids, e.g. `angleX`, in its units), without the pose the
+   * current expression adds on top, so a caller can start driving them with `track` (which takes the same ids) from
+   * there instead of jumping. Null before the model is ready, or when the player does not expose its parameters; ids it
+   * does not have are left out.
+   */
+  readParams(ids: readonly string[]): Record<string, number> | null {
+    if (this.destroyed || this.status !== 'ready') return null
+    const player = this.player as (CapsuleV2PlayerLike & { model: { params?: unknown }; poseNow?: unknown }) | null
+    const params = player?.model?.params
+    if (!params || typeof params !== 'object') return null
+    const added = player.poseNow && typeof player.poseNow === 'object' ? (player.poseNow as Record<string, unknown>) : {}
+    const result: Record<string, number> = {}
+    for (const id of ids) {
+      const value = (params as Record<string, unknown>)[id]
+      if (typeof value !== 'number' || !Number.isFinite(value)) continue
+      const pose = added[id]
+      result[id] = value - (typeof pose === 'number' && Number.isFinite(pose) ? pose : 0)
+    }
+    return result
+  }
+
   setExpression(name: string | null): void {
     this.pendingExpression = name
     this.player?.setExpression(name ?? 'neutral')
