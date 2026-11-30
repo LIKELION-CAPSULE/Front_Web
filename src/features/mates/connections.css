@@ -341,19 +341,28 @@
   z-index: 1;
   width: 100%;
   height: 100%;
+  /* Sized by its tile, never by her: the still below measures against it (cqw · cqh). */
+  container-type: size;
 }
 
 .connection-mate-figure .live2d-host {
   background: transparent;
 }
 
+/*
+ * The card still (800 × 600) stands as tall as the tile, centred on its floor, and a narrower window cuts its sides
+ * instead of shrinking her (2026-12-01). Only a tile too narrow for her face (360 model px across, 188.66% of the
+ * tile's width for the whole still) shrinks it. Same box as the live model's camera: aliving-view.ts
+ * `computeCallImageBox` (tests/session-model-v2.test.ts checks these numbers).
+ */
 .connection-mate-fallback-img {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center bottom;
+  bottom: 0;
+  left: calc(50% - min(66.667cqh, 94.33cqw));
+  width: min(133.333cqh, 188.66cqw);
+  max-width: none;
+  height: auto;
+  aspect-ratio: 4 / 3;
   display: block;
 }
 
