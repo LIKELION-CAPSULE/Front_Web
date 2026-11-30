@@ -221,6 +221,18 @@
 /* Left of the titlebar: the CAPSULE logo (home header's, sized to the bar) | the mate's name and the AI badge. */
 .connection-titlebar-brand { display: inline-flex; flex: none; }
 .connection-titlebar-brand .brand-wordmark { width: 92px; }
+/* On the call the logo is a button (ConnectionPage): it opens the 「연결 끊기」 popup. */
+.connection-titlebar-brand--action {
+  padding: 4px;
+  margin: -4px;
+  border-radius: var(--radius-control);
+  background: transparent;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+.connection-titlebar-brand--action:hover { opacity: 0.8; }
+.connection-titlebar-brand--action:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.connection-titlebar-brand--action:disabled { cursor: default; opacity: 1; }
 .connection-titlebar-divider { flex: none; width: 1px; height: 16px; background: color-mix(in srgb, var(--color-ink) 22%, transparent); }
 
 /* The 「?」 note (DevicePrivacyInfo): a small button in the bar, the note below it. */

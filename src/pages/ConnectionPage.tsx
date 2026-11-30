@@ -893,9 +893,19 @@ export default function ConnectionPage() {
       {/* The call "screen": the hang-up switches it off like a TV, so the titlebar and stage collapse as one. */}
       <div className="connection-screen" inert={Boolean(ending)}>
       <header className="desktop-window-titlebar mate-window-titlebar-static connection-titlebar">
-        {/* Left: the CAPSULE logo (not a link: leaving would end the call; 「연결 끊기」 is in the dock) | the mate. */}
+        {/* Left: the CAPSULE logo | the mate. The logo is where one goes "home": leaving ends the call, so it asks first
+            with the same 「연결 끊기」 popup as the dock's button. */}
         <div className="connection-titlebar-left">
-          <span className="connection-titlebar-brand"><Brand /></span>
+          <button
+            type="button"
+            className="connection-titlebar-brand connection-titlebar-brand--action"
+            aria-label="연결 끊기"
+            aria-haspopup="dialog"
+            disabled={finishing}
+            onClick={() => setLeaveOpen(true)}
+          >
+            <Brand />
+          </button>
           <span className="connection-titlebar-divider" aria-hidden="true" />
           {/* Her name, a short relation line and the world the call is in (when it is known: call-world.ts). */}
           <CallMateTitle name={mate.name} tag={mate.callTag} world={headerWorld} dotTitle="연결 중" />
