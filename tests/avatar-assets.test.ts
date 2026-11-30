@@ -1,14 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { AVATAR_ALLOW } from '../server/local-assets.ts'
-import { LOCAL_AVATARS, localAvatarItems, localAvatarImage, resolveLocalAvatarThumbnails } from '../src/features/local-demo/local-avatars.ts'
+import { LOCAL_AVATARS, localAvatarFigure, localAvatarItems, localAvatarImage, resolveLocalAvatarThumbnails } from '../src/features/local-demo/local-avatars.ts'
 
-test('the avatar mount serves only runtime json, moc3 and png of the six chosen models, plus thumbnails', () => {
+test('the avatar mount serves only runtime json, moc3 and png of the five chosen models, plus thumbnails', () => {
   for (const path of [
     '/hiyori_ko/hiyori_pro/runtime/hiyori_pro_t11.model3.json',
     '/hiyori_ko/hiyori_pro/runtime/hiyori_pro_t11.2048/texture_00.png',
-    '/natori_ko/runtime/natori_pro_t06.moc3',
-    '/natori_ko/runtime/exp/Smile.exp3.json',
+    '/chitose_ja/runtime/exp/f01.exp3.json',
     '/epsilon_ja/epsilon_pro/runtime/motion/Epsilon_idle_01.motion3.json',
     '/wanko_ja/runtime/wanko_touch.1024/texture_00.png',
     '/chitose_ja/runtime/chitose.physics3.json',
@@ -36,11 +35,11 @@ test('the avatar mount serves only runtime json, moc3 and png of the six chosen 
   ]) assert.ok(!AVATAR_ALLOW.test(path), path)
 })
 
-test('the local GET /avatars lists six avatars with framing and falls back to silhouettes without thumbnails', async () => {
+test('the local GET /avatars lists five avatars with framing and falls back to silhouettes without thumbnails', async () => {
   const items = localAvatarItems()
-  assert.equal(items.length, 6)
+  assert.equal(items.length, 5)
   for (const [index, item] of items.entries()) {
-    assert.equal(item.id, 990401 + index)
+    assert.equal(item.id, LOCAL_AVATARS[index]!.id)
     assert.ok(item.name)
     assert.match(item.model!.modelJsonUrl!, /^\/__local-assets\/avatars\/[\w/.-]+\.model3\.json$/)
     assert.ok(AVATAR_ALLOW.test(item.model!.modelJsonUrl!.slice('/__local-assets/avatars'.length)))
@@ -53,5 +52,12 @@ test('the local GET /avatars lists six avatars with framing and falls back to si
   assert.equal(localAvatarImage(990402), '/__local-assets/avatars/thumbnails/haru.png')
   assert.match(localAvatarImage(990401), /^data:image\/svg\+xml/)
   assert.match(localAvatarImage(undefined), /^data:image\/svg\+xml/)
-  assert.equal(LOCAL_AVATARS.map(avatar => avatar.key).join(), 'hiyori,haru,natori,chitose,epsilon,wanko')
+  assert.equal(localAvatarImage(990403), localAvatarImage(990401), 'a removed avatar (990403) reads as the first one, the default')
+  assert.equal(LOCAL_AVATARS.map(avatar => avatar.key).join(), 'hiyori,haru,chitose,epsilon,wanko')
+})
+
+test('local avatar ids stay fixed: a removed avatar never hands its id to another', () => {
+  assert.deepEqual(LOCAL_AVATARS.map(avatar => avatar.id), [990401, 990402, 990404, 990405, 990406])
+  assert.equal(localAvatarFigure(990403).id, 990401, 'the connection avatar of an account with the removed one: the default')
+  assert.equal(localAvatarFigure(990404).name, '치토세')
 })

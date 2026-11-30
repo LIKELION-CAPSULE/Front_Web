@@ -463,7 +463,7 @@ POST /api/connections { mateId }
 
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
-| `avatars` | array<[AvatarItem](#avataritem)> | — | 고를 수 있는 아바타. 시드는 3개(Haru · Hiyori · Natori, `db/seed/R__demo_content.sql`). 운영 DB 값은 미확인 |
+| `avatars` | array<[AvatarItem](#avataritem)> | — | 고를 수 있는 아바타. 운영은 2개(2026-12-01: 1 「기본 아바타」 = Haru, 2 Hiyori, 둘 다 scale 1·offset 0). 세 번째 시드 아바타는 Live2D 콜라보레이션 캐릭터라 2026-12-01 제거 요청(목록 제외·기존 사용자 이전) |
 
 ### Background
 

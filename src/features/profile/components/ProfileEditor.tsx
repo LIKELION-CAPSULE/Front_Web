@@ -7,6 +7,7 @@ import { FormField } from '@/shared/ui/FormField'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
 import { AvatarDial } from './AvatarDial'
+import { resolveCurrentAvatar } from '../current-avatar'
 import { ABOUT_ME_MAX_LENGTH, nicknameError } from '../profile-input'
 import { NICKNAME_MAX_INPUT_UNITS } from '@/shared/api/constraints'
 
@@ -60,14 +61,9 @@ export function ProfileEditor({
   const avatarsLoading = !avatarsRead && avatars.length === 0
 
   // Prefer server-provided state.profile.avatarId; fall back to matching the thumbnail URL in loaded choices.
-  // If still unknown, PATCH /me omits avatarId — UpdateMeRequest allows avatarId?: number (optional) so
-  // nickname-only updates never fail or overwrite the user's portrait.
-  const currentAvatar =
-    state.profile.avatarId ?? avatars.find((avatar) => avatar.thumbnailUrl === state.profile.profileImage)?.id
-  const choices =
-    currentAvatar === undefined
-      ? [{ id: 0, name: '현재 아바타', thumbnailUrl: state.profile.profileImage }, ...avatars]
-      : avatars
+  // If still unknown — or no longer listed by the server (shown as the default, the first choice) — PATCH /me omits
+  // avatarId (UpdateMeRequest allows avatarId?: number) so nickname-only updates never fail or overwrite the portrait.
+  const { current: currentAvatar, removed: avatarRemoved, choices } = resolveCurrentAvatar(state.profile.avatarId, avatars, state.profile.profileImage)
 
   const [name, setName] = useState(state.profile.name)
   const [aboutMe, setAboutMe] = useState(accountDetails?.aboutMe ?? '')
@@ -132,7 +128,7 @@ export function ProfileEditor({
               size="compact"
               layout={lowHeight ? 'row' : 'arc'}
               avatars={choices}
-              value={avatarId ?? 0}
+              value={avatarId ?? (avatarRemoved ? choices[0]?.id ?? 0 : 0)}
               disabled={busy}
               previewActive={active}
               onChange={(value) => {

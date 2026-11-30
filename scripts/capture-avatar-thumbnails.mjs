@@ -17,7 +17,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 /** Key → the avatar's name (aria-label on the arc). Same order as src/features/local-demo/local-avatars.ts. */
-const AVATARS = [['hiyori', '히요리'], ['haru', '하루'], ['natori', '나토리'], ['chitose', '치토세'], ['epsilon', '엡실론'], ['wanko', '완코']]
+const AVATARS = [['hiyori', '히요리'], ['haru', '하루'], ['chitose', '치토세'], ['epsilon', '엡실론'], ['wanko', '완코']]
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
 const [origin = 'http://127.0.0.1:5231', out] = process.argv.slice(2)
 const outDir = out ? `${out.replace(/\/$/, '')}/` : fileURLToPath(new URL('../local-assets/avatars/thumbnails/', import.meta.url))
