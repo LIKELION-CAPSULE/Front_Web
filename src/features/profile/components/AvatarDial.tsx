@@ -1,13 +1,15 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { AvatarItem, ModelInfo } from '@/shared/api/types'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { AvatarModelPreview } from './AvatarModelPreview'
 import { AvatarArcRail } from './AvatarArcRail'
 import { Icon } from '@/shared/ui/Icon'
-import { canPrefetchModels, cancelModelPrefetch, prefetchModels, prefetchTargets, whenIdle } from '@/features/live2d/model-prefetch'
+import { canPrefetchModels, cancelModelPrefetch, markModelFetched, pauseModelPrefetch, prefetchModels, prefetchTargets, resumeModelPrefetch, whenIdle } from '@/features/live2d/model-prefetch'
+import { avatarPoster, preloadAvatarPosters, type AvatarPoster } from '../avatar-posters'
 import {
   AVATAR_LEAVE_MS,
+  AVATAR_POSTER_WAIT_MS,
   AVATAR_STILL_FALLBACK_MS,
   AVATAR_WAIT_PULSE_MS,
   awaitingModel,
@@ -54,6 +56,23 @@ function AvatarPortrait({ avatar, fallback, className = 'avatar-picker-image' }:
 }
 
 /**
+ * The stage's still: the avatar's poster (its model's start frame on the whole stage, avatar-posters.ts) when there is
+ * one, else its thumbnail where it was cut from the stage (or the fallback). The poster shows only once it is fully
+ * loaded (never drawn half-way down on a slow link); one that fails to load falls back too. `onDone`: loaded or failed.
+ */
+function StageStill({ avatar, poster, fallback, onDone }: { avatar?: AvatarItem; poster: AvatarPoster | null; fallback: ReactNode; onDone?: (key: string) => void }) {
+  const [failedPoster, setFailedPoster] = useState<string | null>(null)
+  const [loadedPoster, setLoadedPoster] = useState<string | null>(null)
+  if (!poster || failedPoster === poster.key) return <AvatarPortrait avatar={avatar} fallback={<div className="avatar-picker-fallback">{fallback}</div>} />
+  const loaded = () => { setLoadedPoster(poster.key); onDone?.(poster.key) }
+  return <img src={poster.src} srcSet={poster.srcSet} alt="" className="avatar-picker-poster" draggable={false} fetchPriority="high"
+    data-loaded={loadedPoster === poster.key || undefined}
+    // Already in the cache: complete before React could listen.
+    ref={node => { if (node?.complete && node.naturalWidth > 0 && loadedPoster !== poster.key) loaded() }}
+    onLoad={loaded} onError={() => { setFailedPoster(poster.key); onDone?.(poster.key) }} />
+}
+
+/**
  * Picks the user's avatar: a large preview (the chosen avatar as a moving Live2D model on a soft violet halo, fading
  * into the page at the waist), its name, an optional greeting, and a row of round stills whose centre is the choice.
  * Shared by onboarding step 1 and the account settings profile tab.
@@ -65,7 +84,11 @@ function AvatarPortrait({ avatar, fallback, className = 'avatar-picker-image' }:
  *   decision 2026-11-29, replacing 2026-11-26 「only the light」 and 2026-11-28 「what was shown is never swapped」;
  *   avatar-preview-state.ts). A model still not drawn after 10 s is given up and that avatar stays its still while the
  *   dialog is open; a failed model keeps its still with 「다시 시도」; reduced motion or no model shows the still only.
- *   The neighbours' model files are prefetched while idle (live2d/model-prefetch.ts).
+ *   The still is the avatar's poster when it has one (user decision 2026-12-01: the model's own start frame,
+ *   pre-rendered on the whole stage, avatar-posters.ts): the model starts on that very frame, fades in over it in
+ *   160 ms and only then moves, so nothing visibly changes. Without a poster, the thumbnail as above.
+ *   Once the chosen model is on screen, the other choices' model files are prefetched while idle, nearest first, and
+ *   paused while a chosen model loads (live2d/model-prefetch.ts); the posters are preloaded too.
  * - Arrow keys / Home / End on the row, a click on any still, or a horizontal swipe on the preview or the row.
  * - Reduced motion: the row and the preview switch instantly, and the preview is the still image (no live model)
  *   whenever one exists.
@@ -107,10 +130,11 @@ export function AvatarDial({ avatars, value, onChange, disabled = false, size = 
   const selected = choices[selectedIndex]
   const model = selected?.model
   const previewKey = JSON.stringify([selected?.id, model?.modelJsonUrl, model?.scale, model?.offsetX, model?.offsetY])
+  const poster = avatarPoster(model)
   // A model too slow to come (AVATAR_STILL_FALLBACK_MS) is given up for this opening: that avatar stays its still (the
   // model would only fade in much later, out of the blue).
   const [stillKeys, setStillKeys] = useState<ReadonlySet<string>>(() => new Set())
-  const live = Boolean(model?.modelJsonUrl) && previewActive && !(reduced && selected?.thumbnailUrl) && !stillKeys.has(previewKey)
+  const live = Boolean(model?.modelJsonUrl) && previewActive && !(reduced && (poster || selected?.thumbnailUrl)) && !stillKeys.has(previewKey)
   const current: PreviewEntry | null = live && model ? { key: previewKey, model, name: selected?.name || '아바타' } : null
   // The previous model fades out and is released before the chosen one mounts and its still stands in
   // (avatar-preview-state.ts). Never two avatars visible; at most two models exist at once.
@@ -128,7 +152,21 @@ export function AvatarDial({ avatars, value, onChange, disabled = false, size = 
     && failedPreview.generation === previewGeneration
     ? failedPreview
     : null
-  const previews = mountedPreviews(nextView).map(({ entry, leaving }) => ({ entry: !leaving && current && entry.key === current.key ? current : entry, leaving }))
+  // The chosen avatar's poster comes first: its model (and the neighbours' posters) wait until it is in, or
+  // AVATAR_POSTER_WAIT_MS at most, so on a slow link the poster is not starved by the model's much larger files.
+  const posterKey = poster?.key ?? null
+  const [postersDone, setPostersDone] = useState<ReadonlySet<string>>(() => new Set())
+  const [posterWaited, setPosterWaited] = useState<string | null>(null)
+  const posterPending = posterKey !== null && !postersDone.has(posterKey) && posterWaited !== posterKey
+  useEffect(() => {
+    if (!posterPending || !posterKey) return
+    const timer = setTimeout(() => setPosterWaited(posterKey), AVATAR_POSTER_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [posterPending, posterKey])
+  const posterDone = useCallback((key: string) => setPostersDone(previous => previous.has(key) ? previous : new Set(previous).add(key)), [])
+  const previews = mountedPreviews(nextView)
+    .filter(({ leaving }) => leaving || !posterPending)
+    .map(({ entry, leaving }) => ({ entry: !leaving && current && entry.key === current.key ? current : entry, leaving }))
   // Waiting for the chosen model: its still stands in (below), the light pulses softly after AVATAR_WAIT_PULSE_MS. Past
   // AVATAR_STILL_FALLBACK_MS the model is given up and the still is fixed (`stillKeys`).
   const waitingKey = current && awaitingModel(nextView) ? current.key : null
@@ -152,17 +190,36 @@ export function AvatarDial({ avatars, value, onChange, disabled = false, size = 
     const timer = setTimeout(() => setView(previous => keys.reduce((next, key) => previewReleased(next, key), previous)), AVATAR_LEAVE_MS)
     return () => clearTimeout(timer)
   }, [leavingKeys])
-  // Once the chosen model is on screen, the neighbours' model files are fetched while the browser is idle (only into
-  // the HTTP cache: no model, context or texture is created; live2d/model-prefetch.ts). Not under reduced motion (the
-  // stills are shown), on low-end devices or when saving data.
+  // Once the chosen model is on screen, every other choice's model files are fetched while the browser is idle,
+  // nearest first (only into the HTTP cache: no model, context or texture is created; live2d/model-prefetch.ts). While
+  // a chosen model loads the queue waits (and drops a download of another model), so it never slows the one awaited.
+  // Not under reduced motion (the stills are shown), on low-end devices or when saving data.
   const shownKey = current && nextView.settled === current.key ? current.key : null
   const modelUrls = choices.map(avatar => avatar.model?.modelJsonUrl ?? null)
-  const neighbourUrls = prefetchTargets(modelUrls, selectedIndex).join('|')
+  const prefetchOrder = prefetchTargets(modelUrls, selectedIndex, Math.ceil(choices.length / 2)).join('|')
+  const shownUrl = shownKey ? current?.model.modelJsonUrl ?? null : null
   useEffect(() => {
-    if (!shownKey || !neighbourUrls || reduced || !previewActive || !canPrefetchModels()) return
-    return whenIdle(() => prefetchModels(neighbourUrls.split('|')))
-  }, [shownKey, neighbourUrls, reduced, previewActive])
+    if (!shownKey || !prefetchOrder || reduced || !previewActive || !canPrefetchModels()) return
+    return whenIdle(() => {
+      if (shownUrl) markModelFetched(shownUrl)
+      prefetchModels(prefetchOrder.split('|'))
+      resumeModelPrefetch()
+    })
+  }, [shownKey, shownUrl, prefetchOrder, reduced, previewActive])
+  const awaitedUrl = waitingKey ? current?.model.modelJsonUrl ?? null : null
+  useEffect(() => {
+    if (waitingKey) pauseModelPrefetch(awaitedUrl)
+  }, [waitingKey, awaitedUrl])
   useEffect(() => () => cancelModelPrefetch(), [])
+  // Posters: the neighbours' at once (a switch shows its poster without a wait), the rest once the chosen model is in.
+  const posterKeys = choices.map(avatar => avatarPoster(avatar.model)?.key ?? '').join('|')
+  const nearPosters = posterPending ? '' : prefetchTargets(posterKeys.split('|'), selectedIndex).join('|')
+  const allPosters = shownKey || !live ? posterKeys : ''
+  useEffect(() => {
+    const keys = new Set([...nearPosters.split('|'), ...allPosters.split('|')].filter(Boolean))
+    if (!keys.size) return
+    return whenIdle(() => preloadAvatarPosters([...keys]))
+  }, [nearPosters, allPosters])
   const hasLive2D = choices.some(avatar => avatar.model?.modelJsonUrl)
   const root = useRef<HTMLFieldSetElement>(null)
   const rail = useRef<HTMLDivElement>(null)
@@ -272,10 +329,10 @@ export function AvatarDial({ avatars, value, onChange, disabled = false, size = 
           ? <>
             {/* The chosen avatar's still, in the model's place, from the moment nothing else is on the stage; it goes
                 once the model is in (or stays: the model failed). Never under a model that is leaving. */}
-            {standIn && <div key={current.key} className="avatar-picker-still" data-standin data-out={standInOut || undefined} aria-hidden="true">
-              <AvatarPortrait avatar={selected} fallback={<div className="avatar-picker-fallback">{fallback}</div>} />
+            {standIn && <div key={current.key} className="avatar-picker-still" data-standin data-poster={poster ? '' : undefined} data-out={standInOut || undefined} aria-hidden="true">
+              <StageStill avatar={selected} poster={poster} fallback={fallback} onDone={posterDone} />
             </div>}
-            {previews.map(({ entry, leaving }) => <AvatarModelPreview key={entry.key} avatarKey={entry.key} model={entry.model} leaving={leaving}
+            {previews.map(({ entry, leaving }) => <AvatarModelPreview key={entry.key} avatarKey={entry.key} model={entry.model} leaving={leaving} poster={Boolean(avatarPoster(entry.model))}
               onShown={() => {
                 if (leaving) return
                 setFailedPreview(previous => previous?.key === entry.key && previous.generation === previewGeneration ? null : previous)
@@ -288,9 +345,9 @@ export function AvatarDial({ avatars, value, onChange, disabled = false, size = 
               }} />)}
           </>
           : <>
-            {previews.map(({ entry }) => <AvatarModelPreview key={entry.key} avatarKey={entry.key} model={entry.model} leaving />)}
+            {previews.map(({ entry }) => <AvatarModelPreview key={entry.key} avatarKey={entry.key} model={entry.model} leaving poster={Boolean(avatarPoster(entry.model))} />)}
             {/* Not under another avatar's model fading out; under this avatar's own (given up after 10 s) it stays put. */}
-            {previews.every(({ entry }) => entry.key === previewKey) && <div className="avatar-picker-still" aria-hidden="true"><AvatarPortrait avatar={selected} fallback={<div className="avatar-picker-fallback">{fallback}</div>} /></div>}
+            {previews.every(({ entry }) => entry.key === previewKey) && <div className="avatar-picker-still" data-poster={poster ? '' : undefined} aria-hidden="true"><StageStill avatar={selected} poster={poster} fallback={fallback} onDone={posterDone} /></div>}
           </>}
       </figure>
     </div>

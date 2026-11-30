@@ -10,6 +10,7 @@
 | `brand/kakao/` | 카카오 로그인 공식 말풍선 심볼(카카오 디벨로퍼스 리소스, 색·비율 변경 금지) · [출처와 사용 조건](brand/kakao/README.md) | `features/auth/components/KakaoSymbol.tsx` |
 | `characters/chaerin-v2/` | 채린 카드·히어로·전신·졸음·아바타 정지 이미지와 상반신 표정(일부) · [생성 기록](characters/chaerin-v2/README.md) | `features/mates/artwork.ts`, 로그인 졸음 화면(상반신 표정은 지금 안 씀) |
 | `characters/seojin/` | 서도현(서버 이름 서진) 같은 구성 · [생성 기록](characters/seojin/README.md) | 같은 곳 |
+| `avatars/posters/` | 아바타 고르기 무대의 포스터(운영 아바타 하루·히요리 모델의 시작 프레임, 640×800·1280×1600 투명 WebP)와 `posters.json` · [생성 기록](avatars/posters/README.md) | `features/profile/avatar-posters.ts`(가입 1단계, 계정 설정 프로필 탭) |
 | `characters/chaerin-call-bg/` | 채린 통화 배경(가로·세로) | 연결 화면, 홈 히어로 |
 | `connection/` | 통화 종료·전화 받기 연출의 수화기 3D 이미지 · [제작 기록](connection/README.md) | `features/mates/hangup-sequence.ts`, `pickup-sequence.ts` |
 | `attendance/` | 홈 출석 위젯 그림 | `features/attendance/` |

@@ -1,0 +1,24 @@
+{
+  "size": [
+    1280,
+    1600
+  ],
+  "avatars": [
+    {
+      "key": "haru",
+      "avatarId": 1,
+      "model": "haru/v1/Haru.model3.json",
+      "scale": 1,
+      "offsetX": 0,
+      "offsetY": 0
+    },
+    {
+      "key": "hiyori",
+      "avatarId": 2,
+      "model": "hiyori/v1/hiyori_pro_t11.model3.json",
+      "scale": 1,
+      "offsetX": 0,
+      "offsetY": 0
+    }
+  ]
+}
