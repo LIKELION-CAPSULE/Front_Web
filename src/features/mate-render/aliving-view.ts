@@ -146,13 +146,35 @@ export function computePreviewView(cw: number, ch: number): AlivingView {
 }
 
 /**
- * Call camera for the connection screen and its Picture-in-Picture window. Both show the card still (head → chest,
- * the video-call bust) with `object-fit: contain; object-position: center bottom` as their fallback, and the Live2D
- * view reproduces that framing, so the still shown in the main window while the model sits in PiP, the degraded
- * still and the live model all line up.
+ * Model px across her face that a call tile always keeps in view (the face is about 180 wide around x 640; 360 keeps it
+ * with her ears and the hair beside them). Only a tile taller than about 0.7 : 1 is narrow enough to need it.
+ */
+export const CALL_FACE_SPAN = 360
+
+/**
+ * Where the card still (head → chest, the video-call bust) stands in a (cw × ch) call tile: as tall as the tile and
+ * centred, its floor on the tile's floor, whatever the tile's width (2026-12-01: a narrower window no longer shrinks
+ * her; the sides of the picture are cut instead). Only when the tile is so narrow that her face would be cut does it
+ * shrink, to keep `CALL_FACE_SPAN` model px across (still on the floor). On a 4 : 3 or wider tile this is the old
+ * `contain` framing.
+ * The CSS still of the connection screen (`.connection-mate-fallback-img`, connections.css) draws the same box.
+ */
+export function computeCallImageBox(cw: number, ch: number): ScreenBox {
+  const { size, view } = CHAERIN_V2_RENDERS.card
+  const kRender = (Math.min(size.width, size.height) / ALIVING_MODEL_SIZE) * view.zoom
+  const byHeight = Math.max(1, ch) / size.height
+  const byFace = Math.max(1, cw) / (CALL_FACE_SPAN * kRender)
+  const scale = Math.min(byHeight, byFace)
+  const width = size.width * scale
+  const height = size.height * scale
+  return { left: (cw - width) / 2, top: ch - height, width, height }
+}
+
+/**
+ * Call camera for the connection screen and its Picture-in-Picture window: the Live2D view of the card still placed
+ * by `computeCallImageBox`, so the still shown in the main window while the model sits in PiP, the degraded still and
+ * the live model all line up. (The PiP host is a 4 : 3 box, connection-pip.css, so there it is the whole still.)
  */
 export function computeCallView(cw: number, ch: number): AlivingView {
-  const render = CHAERIN_V2_RENDERS.card
-  const box = computeContainedImageBox(cw, ch, render.size.width, render.size.height, 1)
-  return computeStillMatchedView(cw, ch, render, box)
+  return computeStillMatchedView(cw, ch, CHAERIN_V2_RENDERS.card, computeCallImageBox(cw, ch))
 }

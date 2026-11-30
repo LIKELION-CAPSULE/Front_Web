@@ -4,6 +4,7 @@ import { AlivingRenderer, type CapsuleV2PlayerGlobal } from './AlivingRenderer.t
 import type { MateRenderStatus } from './types'
 import {
   CHAERIN_V2_LANDMARKS,
+  computeCallImageBox,
   computeCallView,
   computePointerGaze,
   modelPointToScreen,
@@ -87,6 +88,8 @@ export class AlivingSessionStage implements SessionModelStage {
       reactionsUrl: source.reactionsUrl,
       // Supersample a little: the call tile is large, but PiP is small and hair edges alias without MSAA.
       pixelScale: 1.25,
+      // No half-open smile on the call screen or in PiP, talking or not (mate-mouth.ts `isOpenSmile`).
+      closeOpenSmile: true,
       loadScript: options.loadScript,
       getPlayer: options.getPlayer,
     })
@@ -139,10 +142,19 @@ export class AlivingSessionStage implements SessionModelStage {
       img.alt = ''
       img.setAttribute('aria-hidden', 'true')
       img.dataset.mateStill = 'true'
-      img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom;display:block'
+      img.style.cssText = 'position:absolute;display:block;max-width:none'
       this.still = img
     }
+    this.placeStill(host)
     if (this.still.parentElement !== host) host.append(this.still)
+  }
+
+  /** The still stands where the live model would (`computeCallImageBox`). */
+  private placeStill(host: HTMLElement) {
+    const still = this.still
+    if (!still || !host.clientWidth || !host.clientHeight) return
+    const box = computeCallImageBox(host.clientWidth, host.clientHeight)
+    Object.assign(still.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` })
   }
 
   private get reduced() {
@@ -173,6 +185,9 @@ export class AlivingSessionStage implements SessionModelStage {
     if (this.degraded) {
       this.renderer.detach()
       this.showStill(host)
+      const Observer = (host.ownerDocument?.defaultView as WindowWithObserver | null)?.ResizeObserver ?? ResizeObserver
+      this.observer = new Observer(() => this.placeStill(host))
+      this.observer.observe(host)
       this.syncTracking()
       return
     }

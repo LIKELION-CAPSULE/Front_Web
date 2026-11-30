@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SessionModel, type AlivingSessionSource, type SessionModelStage } from '../src/features/live2d/session-model.ts'
 import { ExpressionDirector } from '../src/features/live2d/expression-director.ts'
-import { CHAERIN_V2_LANDMARKS, CHAERIN_V2_RENDERS, computeCallView, computeContainedImageBox, modelPointToScreen } from '../src/features/mate-render/aliving-view.ts'
+import { readFileSync } from 'node:fs'
+import { ALIVING_MODEL_SIZE, CALL_FACE_SPAN, CHAERIN_V2_LANDMARKS, CHAERIN_V2_RENDERS, computeCallImageBox, computeCallView, computeContainedImageBox, modelPointToScreen } from '../src/features/mate-render/aliving-view.ts'
 
 function fakeStage(extra: Partial<SessionModelStage> = {}) {
   let status: ReturnType<SessionModelStage['getStatus']> = 'loading'
@@ -129,15 +130,50 @@ test('the director keys v2 faces by name and keeps Cubism keyed by file; talking
   }
 })
 
-test('computeCallView matches the card still (contain, bottom) on wide call tiles and small PiP windows', () => {
+test('computeCallView matches the card still (computeCallImageBox) on wide and narrow call tiles and small PiP windows', () => {
   const card = CHAERIN_V2_RENDERS.card
-  for (const [cw, ch] of [[1200, 600], [880, 560], [320, 240], [300, 420]]) {
+  for (const [cw, ch] of [[1200, 600], [880, 560], [320, 240], [300, 420], [626, 858], [240, 700]]) {
     const view = computeCallView(cw!, ch!)
-    const box = computeContainedImageBox(cw!, ch!, card.size.width, card.size.height, 1)
+    const box = computeCallImageBox(cw!, ch!)
     const live = modelPointToScreen(CHAERIN_V2_LANDMARKS.centerX, CHAERIN_V2_LANDMARKS.eyesY, cw!, ch!, view)
     const still = modelPointToScreen(CHAERIN_V2_LANDMARKS.centerX, CHAERIN_V2_LANDMARKS.eyesY, card.size.width, card.size.height, card.view)
     const scale = box.width / card.size.width
     assert.ok(Math.abs(live.x - (box.left + still.x * scale)) < 1e-6, `x ${cw}x${ch}`)
     assert.ok(Math.abs(live.y - (box.top + still.y * scale)) < 1e-6, `y ${cw}x${ch}`)
   }
+})
+
+test('a narrower call tile keeps her height (the sides are cut); only a tile too narrow for her face shrinks her', () => {
+  const card = CHAERIN_V2_RENDERS.card
+  // 4 : 3 or wider (wide tiles, the 4 : 3 PiP host): the old contain framing.
+  for (const [cw, ch] of [[1514, 846], [800, 600], [1200, 600], [320, 240]]) {
+    assert.deepEqual(computeCallImageBox(cw!, ch!), computeContainedImageBox(cw!, ch!, card.size.width, card.size.height, 1), `${cw}x${ch}`)
+  }
+  // The 960 px window (chat open): 626 × 858 used to shrink her to the width; now the still is the tile's height.
+  const narrow = computeCallImageBox(626, 858)
+  assert.equal(narrow.height, 858)
+  assert.equal(narrow.top, 0)
+  assert.ok(narrow.width > 626 && Math.abs(narrow.left + narrow.width / 2 - 313) < 1e-9, 'wider than the tile, centred')
+  const k = (view: ReturnType<typeof computeCallView>, cw: number, ch: number) => (Math.min(cw, ch) / ALIVING_MODEL_SIZE) * view.zoom
+  assert.ok(Math.abs(k(computeCallView(626, 858), 626, 858) - k(computeCallView(1514, 858), 1514, 858)) < 1e-9, 'same size as on a wide tile of that height')
+  // Very narrow and tall: her face (CALL_FACE_SPAN model px) just fits the width, standing on the floor.
+  const thin = computeCallImageBox(240, 700)
+  const thinK = k(computeCallView(240, 700), 240, 700)
+  assert.ok(Math.abs(CALL_FACE_SPAN * thinK - 240) < 1e-9)
+  assert.ok(thin.height < 700 && Math.abs(thin.top + thin.height - 700) < 1e-9)
+})
+
+test('the connection screen\'s CSS still draws computeCallImageBox (connections.css numbers)', () => {
+  const css = readFileSync(new URL('../src/features/mates/connections.css', import.meta.url), 'utf8')
+  const rule = /\.connection-mate-fallback-img \{([^}]*)\}/.exec(css)?.[1] ?? ''
+  const { size, view } = CHAERIN_V2_RENDERS.card
+  const kRender = (Math.min(size.width, size.height) / ALIVING_MODEL_SIZE) * view.zoom
+  const byHeight = (100 * size.width) / size.height
+  const byFace = (100 * size.width) / (CALL_FACE_SPAN * kRender)
+  const num = (value: number, digits: number) => String(Number(value.toFixed(digits)))
+  assert.match(rule, new RegExp(`width: min\\(${num(byHeight, 3)}cqh, ${num(byFace, 2)}cqw\\)`))
+  assert.match(rule, new RegExp(`left: calc\\(50% - min\\(${num(byHeight / 2, 3)}cqh, ${num(byFace / 2, 2)}cqw\\)\\)`))
+  assert.match(rule, /bottom: 0/)
+  assert.match(rule, /aspect-ratio: 4 \/ 3/)
+  assert.match(css, /\.connection-mate-figure \{[^}]*container-type: size/)
 })
