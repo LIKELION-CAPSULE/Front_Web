@@ -156,10 +156,10 @@ export default function MateDetailPage() {
                 {mate.name}
               </h1>
               <div className="mate-hero-chips">
-                <span className="mate-hero-chip" data-tour="mate-detail-age" title="연령 등급">
+                {/* The mark alone (2026-12-01 user decision); its name stays for screen readers and the hover title. */}
+                <span className="mate-hero-chip" data-tour="mate-detail-age" title={`연령 등급 ${ageRatingLabel(ageRating)}`}>
                   <AgeRatingMark rating={ageRating} />
-                  <span className="sr-only">연령 등급 </span>
-                  {ageRatingLabel(ageRating)}
+                  <span className="sr-only">연령 등급 {ageRatingLabel(ageRating)}</span>
                 </span>
                 <div className="mate-hero-chip-slot" data-tour="mate-detail-voice">
                   <VoiceSampleButton

@@ -4,13 +4,13 @@ import type { MateAgeRating } from '../catalog'
 const RATING_MARK: Readonly<Record<MateAgeRating, string>> = { all: 'ALL', 15: '15', adult: '19' }
 
 /**
- * The age rating as a mark: a coloured square with ALL / 15 / 19, like a film rating. Decorative: the rating's name
- * is written beside it.
+ * The age rating as a mark: a flat coloured square with ALL / 15 / 19 in big white letters, in the style of a rating
+ * board's mark. Decorative: the rating's name is given to screen readers beside it (MateDetailPage).
  */
 export function AgeRatingMark({ rating }: { rating: MateAgeRating }) {
   return (
     <span className="mate-age-mark" data-rating={rating} aria-hidden="true">
-      {RATING_MARK[rating]}
+      <span className="mate-age-mark-text">{RATING_MARK[rating]}</span>
     </span>
   )
 }
