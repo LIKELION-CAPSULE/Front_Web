@@ -47,12 +47,28 @@ export const VIEWPORT_SMALL_HEIGHT = 'calc(100svh / var(--app-zoom, 1))'
 /** First enlargement boundary in index.css; smaller windows need no compatibility measurement. */
 export const APP_ZOOM_MEDIA = '(min-width: 2048px) and (min-height: 968px)'
 
+/**
+ * Set on <html> when container query lengths are zoomed twice (index.css then divides them by the zoom once). WebKit 26
+ * resolves `cqw` in screen px and zooms the result again (measured 2026-11-30 in the Safari audit, F1); Chromium does not.
+ */
+export const CQ_ZOOM_FIX = 'data-cq-zoom-fix'
+
+/**
+ * Whether a `100cqw` child (`childWidth`, screen px) of a container `containerWidth` wide is the zoom times too wide.
+ * Half way between 1× and `zoom`× decides, so rounding never flips it; no zoom, nothing to tell apart.
+ */
+export function containerUnitsZoomed(containerWidth: number, childWidth: number, zoom: number): boolean {
+  if (!(zoom > 1) || !(containerWidth > 0) || !Number.isFinite(childWidth)) return false
+  return childWidth / containerWidth > (1 + zoom) / 2
+}
+
 /** Frames the guard waits for the root's zoom to reach `--app-zoom` (a transition, late CSS) before it decides. */
 const SETTLE_FRAMES = 30
 
 /**
  * Run before mounting the app, after global CSS has loaded. One hidden rect read verifies the engine itself,
- * rather than currentCSSZoom availability (older WebKit reports unscaled rects under CSS zoom).
+ * rather than currentCSSZoom availability (older WebKit reports unscaled rects under CSS zoom); a second read in the
+ * same probe tells whether container query lengths are zoomed twice (CQ_ZOOM_FIX).
  * A boot at zoom 1 defers that read until the first enlargement; the result remains valid across later steps.
  *
  * The rect is compared with the zoom the root actually has (computed `zoom`), not only with `--app-zoom`: when the two
@@ -78,12 +94,18 @@ export function installAppZoomGuard(doc: Document = document): void {
       return
     }
     const expected = Number.isFinite(applied) && applied > 0 ? applied : zoom
+    // The probe is also a size container: its `100cqw` child is as wide as it on a standard engine, and the zoom times
+    // as wide on one that multiplies container query lengths by the zoom once more (WebKit 26, CQ_ZOOM_FIX).
     const probe = doc.createElement('div')
-    probe.style.cssText = 'all: initial; position: fixed; left: -10000px; top: 0; width: 100px; height: 0; visibility: hidden; pointer-events: none;'
+    probe.style.cssText = 'all: initial; position: fixed; left: -10000px; top: 0; width: 100px; height: 0; visibility: hidden; pointer-events: none; container-type: inline-size;'
+    const child = doc.createElement('div')
+    child.style.cssText = 'all: initial; display: block; width: 100cqw; height: 0;'
+    probe.appendChild(child)
     root.appendChild(probe)
     try {
       const width = probe.getBoundingClientRect().width
       if (Math.abs(width - 100 * expected) > 0.5) root.setAttribute('data-zoom-legacy', '')
+      else if (containerUnitsZoomed(width, child.getBoundingClientRect().width, expected)) root.setAttribute(CQ_ZOOM_FIX, '')
     } finally {
       probe.remove()
       media.removeEventListener('change', check)

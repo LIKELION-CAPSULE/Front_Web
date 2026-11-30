@@ -131,6 +131,11 @@
   width: 100%;
   height: 100%;
   overflow: visible;
+  /* The rings' neon glow, on the <svg> itself: WebKit (Safari) draws no CSS filter on elements inside an SVG
+     (2026-11-30, Safari audit F3), so a drop-shadow on each <rect> glowed in Chromium only. Both rings glow alike. */
+  filter:
+    drop-shadow(0 0 5px var(--mate-tint, var(--color-primary)))
+    drop-shadow(0 0 14px var(--mate-tint, var(--color-primary)));
 }
 
 .mate-hero-orbit {
@@ -138,9 +143,6 @@
   stroke-width: 2.5;
   transform-box: fill-box;
   transform-origin: center;
-  filter:
-    drop-shadow(0 0 5px var(--mate-tint, var(--color-primary)))
-    drop-shadow(0 0 14px var(--mate-tint, var(--color-primary)));
 }
 
 .mate-hero-orbit--a {

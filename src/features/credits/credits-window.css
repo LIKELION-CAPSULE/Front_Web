@@ -280,6 +280,9 @@
   height: 46%;
   overflow: visible;
   transform: rotate(-8deg);
+  /* The glow on the <svg>, not on each <ellipse>: WebKit (Safari) draws no CSS filter inside an SVG (mate-detail.css
+     `.mate-hero-orbits`). */
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-primary) 80%, transparent));
 }
 
 .credit-hero-orbit {
@@ -287,7 +290,6 @@
   stroke: color-mix(in srgb, var(--color-text-accent) 55%, transparent);
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-primary) 80%, transparent));
 }
 
 .credit-hero-orbit--b {

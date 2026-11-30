@@ -15,6 +15,7 @@ import { CallMateTitle } from '@/features/mates/components/CallMateTitle'
 import { callWorld } from '@/features/mates/call-world'
 import { ChatComposer } from '@/features/session/components/ChatComposer'
 import { GlassDock, type GlassDockItem } from '@/shared/ui/dock/GlassDock'
+import { PIP_UNSUPPORTED, pipSupported } from '@/features/mates/document-pip'
 import { AnimatedClock } from '@/shared/ui/AnimatedClock'
 import { AvatarImage } from '@/shared/ui/AvatarImage'
 import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
@@ -45,6 +46,7 @@ export default function TourCallPage() {
   const backend = useBackend()
   const { state } = useDemo()
   const [draft, setDraft] = useState('')
+  const [pipReady] = useState(() => pipSupported())
   const [bgFailed, setBgFailed] = useState(false)
   // 「말하는 중」 on the box's name tag while her greeting types (as on the call screen).
   const [greeting, setGreeting] = useState(false)
@@ -68,7 +70,8 @@ export default function TourCallPage() {
     // 「메이트 음성」 shown as on the call screen (off, its default); nothing is asked for here.
     { group: '대화', key: 'voice', label: '메이트 음성 켜기', tooltip: '메이트 음성 켜기', icon: 'volumeOff', pressed: false, onAction: NOOP },
     { group: '기기', key: 'camera', label: '카메라 켜기', tooltip: '카메라 켜기', icon: 'videoOff', device: true, onAction: NOOP },
-    { group: '화면', key: 'pip', label: 'PIP로 띄우기', tooltip: 'PIP로 띄우기 · 작은 창으로 곁에 두기', icon: 'pip', secondary: true, onAction: NOOP },
+    // As on the call screen: dimmed, saying where PIP works, in a browser without Document PiP (Safari).
+    { group: '화면', key: 'pip', label: 'PIP로 띄우기', tooltip: pipReady ? 'PIP로 띄우기 · 작은 창으로 곁에 두기' : PIP_UNSUPPORTED, icon: 'pip', unavailable: !pipReady, secondary: true, onAction: NOOP },
     { group: '화면', key: 'fullscreen', label: '전체화면 전환', tooltip: '전체화면', icon: 'expand', secondary: true, onAction: NOOP },
     { group: '화면', key: 'settings', label: '설정', tooltip: '설정', icon: 'sliders', secondary: true, onAction: NOOP },
     { group: '끊기', key: 'leave', label: '연결 끊기', tooltip: '연결 끊기', icon: 'phoneOff', tone: 'danger', onAction: NOOP },

@@ -6,6 +6,7 @@ import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { useConnectionPreferences } from '@/features/mates/connection-preferences-context'
 import { mateVoiceOn, mateVoicePatch, TALK_OPTIONS } from '@/features/mates/connection-preferences'
 import { speechRecognitionFactory } from '@/features/mates/push-to-talk'
+import { PIP_UNSUPPORTED, pipSupported } from '@/features/mates/document-pip'
 import { CREDIT_PRICING } from '@/features/credits/credit-utils'
 import { Icon } from '@/shared/ui/Icon'
 
@@ -55,7 +56,7 @@ function Segment<T extends string>({ label, value, options, onChange, disabled =
   )
 }
 
-function Switch({ labelledBy, describedBy, checked, onChange }: { labelledBy: string; describedBy?: string; checked: boolean; onChange: (value: boolean) => void }) {
+function Switch({ labelledBy, describedBy, checked, onChange, disabled = false }: { labelledBy: string; describedBy?: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
   return (
     <button
       type="button"
@@ -63,6 +64,7 @@ function Switch({ labelledBy, describedBy, checked, onChange }: { labelledBy: st
       aria-checked={checked}
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
       className="connection-settings-switch"
     >
@@ -92,6 +94,8 @@ export function ConnectionSettingsPanel() {
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [speechSupported] = useState(() => typeof window !== 'undefined' && speechRecognitionFactory(window) !== null)
+  // Safari and Firefox have no Document PiP: the PIP rows say so once and read (and are) disabled, keeping their values.
+  const [pipReady] = useState(() => pipSupported())
   const id = useId()
   const voiceOn = mateVoiceOn(settings)
 
@@ -258,17 +262,22 @@ export function ConnectionSettingsPanel() {
         </ul>
       ))}
       {section('pip', 'PIP', (
-        <ul className="settings-rows">
-          {/* T-6 · T-9: 「말풍선」 「창 크기」 under the section's 「PIP」 (user decision 2026-11-29), named in full for
-              screen readers. */}
-          <Row id={`${id}-pip-speech`} label="말풍선">
-            <Switch labelledBy={`${id}-section-pip ${id}-pip-speech`} checked={showPipSpeech} onChange={setShowPipSpeech} />
-          </Row>
-          <Row id={`${id}-pip-size`} label="창 크기">
-            <Segment label="PIP 창 크기" value={settings.pipSize} onChange={(pipSize) => updateSettings({ pipSize })}
-              options={[{ value: 'small', label: '작게' }, { value: 'normal', label: '보통' }, { value: 'large', label: '크게' }]} />
-          </Row>
-        </ul>
+        <>
+          {!pipReady && <p id={`${id}-pip-unsupported`} className="connection-settings-note">{PIP_UNSUPPORTED}</p>}
+          <ul className="settings-rows">
+            {/* T-6 · T-9: 「말풍선」 「창 크기」 under the section's 「PIP」 (user decision 2026-11-29), named in full for
+                screen readers. */}
+            <Row id={`${id}-pip-speech`} label="말풍선" disabled={!pipReady}>
+              <Switch labelledBy={`${id}-section-pip ${id}-pip-speech`} describedBy={pipReady ? undefined : `${id}-pip-unsupported`}
+                checked={showPipSpeech} onChange={setShowPipSpeech} disabled={!pipReady} />
+            </Row>
+            <Row id={`${id}-pip-size`} label="창 크기" disabled={!pipReady}>
+              <Segment label="PIP 창 크기" value={settings.pipSize} onChange={(pipSize) => updateSettings({ pipSize })} disabled={!pipReady}
+                describedBy={pipReady ? undefined : `${id}-pip-unsupported`}
+                options={[{ value: 'small', label: '작게' }, { value: 'normal', label: '보통' }, { value: 'large', label: '크게' }]} />
+            </Row>
+          </ul>
+        </>
       ))}
     </div>
   )

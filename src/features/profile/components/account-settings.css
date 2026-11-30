@@ -452,6 +452,9 @@
   transform: translateX(24px);
   background: var(--color-on-solid);
 }
+.connection-settings-switch:disabled { cursor: not-allowed; }
+.connection-settings-switch:disabled::before { background: color-mix(in srgb, var(--color-control) 42%, transparent); }
+.connection-settings-switch:disabled > span { background: var(--color-text-disabled); }
 
 /* Settings tab rows (T-1…T-10): one item per row card — label left, control right — on the modal's glass, no
    outlines; violet only for what is selected (docs/DESIGN_SYSTEM.md). */
@@ -746,6 +749,15 @@
   padding: 0 4px;
 }
 .connection-settings-sections > .connection-settings-save-error { margin: 0; }
+/* One line under a section's title when this browser cannot use it (PIP outside Chrome · Edge); its rows go disabled. */
+.connection-settings-note {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 18px;
+  word-break: keep-all;
+}
 
 /*
  * Narrow dialogs stack the profile tab: the arc and the stage on top (their own height), the panel below, and the tab
