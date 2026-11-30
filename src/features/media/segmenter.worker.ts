@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision'
-import { sameOriginFetch } from './same-origin-fetch'
+import { sameOriginFetch } from './worker-fetch-guard'
 import type { SegmenterMessage, SegmenterRequest } from './types'
 
 /**

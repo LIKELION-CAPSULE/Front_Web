@@ -2,7 +2,7 @@ import type { StudyRecord } from '../demo/types.ts'
 import type { RecordsRange, ReportResponse } from '../../shared/api/types.ts'
 import { mergeRecords, type RecordsConnectionView, type RecordsView } from '../backend/records-adapters.ts'
 import type { RecordRange } from '../reports/record-period.ts'
-import { connectionDayKey } from './connection-day.ts'
+import { byConnectionStartDesc, connectionDayKey } from './connection-day.ts'
 import { leavesCapsules } from '../mates/capsule-jar/capsule-floor-layout.ts'
 
 /**
@@ -252,6 +252,33 @@ export async function loadRecordsScope(
     matesInRange: parts.filter(part => part.view.connectionCount > 0).length,
     views: Object.fromEntries(parts.map(part => [part.mate.id, part.view])),
   }
+}
+
+/**
+ * The selected day's rows once 54 listed that day's connections (2026-12-01): every listed connection as a real
+ * connection row (it opens its record card), and no day record (「이날 연결 합계」 · 「그 밖의 연결 합계」) — those
+ * stood for the connections 38 does not list. `day`: the day's rows from 38 (`selectCapsuleDay`), kept as they are when
+ * the list has nothing usable (not read yet, failed, or empty: then 38's view stays). A connection of 38's newest five
+ * that 54 also lists is one row (54's, with the server's start); one 54 does not list stays only while more pages may
+ * hold it (`complete` false). Connections of mates outside the scope, or under a minute, add nothing. Newest first.
+ */
+export function dayListRecords(
+  day: { key: string; records: readonly StudyRecord[] },
+  listed: readonly RecordsConnectionView[] | null,
+  mateOf: (serverId: number) => RecordsMate | undefined,
+  complete: boolean,
+): readonly StudyRecord[] {
+  if (!listed) return day.records
+  const rows = listed.flatMap(connection => {
+    const mate = mateOf(connection.mateId)
+    if (!mate || !leavesCapsules(connection.connectedSeconds)) return []
+    const record = connectionRecord(connection, mate)
+    return connectionDayKey(record) === day.key ? [record] : []
+  })
+  if (!rows.length) return day.records
+  const ids = new Set(rows.map(record => record.id))
+  const extra = complete ? [] : day.records.filter(record => !isDayRecord(record) && !ids.has(record.id))
+  return [...rows, ...extra].sort(byConnectionStartDesc)
 }
 
 /** The summary row of the records page from 38's sums. */

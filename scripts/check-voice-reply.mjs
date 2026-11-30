@@ -4,9 +4,10 @@
 //   「끄기」 stops a voice that is playing;
 // - a reply's pieces play back to back on one clock (each part starts where the one before ends, 1.6 s in all), the
 //   turn is charged as a voice turn (20) and `done.voice` is true;
-// - the v2 mouth follows the voice (`ParamMouthOpenY` sent every frame while it plays) — when the dev model is there;
+// - the v2 mouth is the talk motion while the voice plays, and nothing is `track`ed (a tracked pose would stop her
+//   glancing around) — when the dev model is there;
 // - a new reply stops the voice before it; so does pressing to talk (누르고 말하기, a stand-in recognizer);
-// - a hidden tab stops it, unless the PiP window is open: then it plays on and the mouth moves in that window (when
+// - a hidden tab stops it, unless the PiP window is open: then it plays on and the mouth talks in that window (when
 //   the browser offers Document PiP);
 // - the browser's autoplay rule: the voice waits, 「소리 켜기」 shows, and a press lets it play;
 //
@@ -46,7 +47,7 @@ const note = (text) => console.log(`note ${text}`)
  * recognizer lets 누르고 말하기 start without a microphone.
  */
 function instrument() {
-  const log = window.__voice = { starts: [], stops: 0, open: 0, slow: false, block: false, bodies: [] }
+  const log = window.__voice = { starts: [], stops: 0, talks: 0, tracked: 0, slow: false, block: false, bodies: [] }
   const Start = AudioBufferSourceNode.prototype.start
   AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
     if (log.slow) this.playbackRate.value = 0.25
@@ -67,7 +68,9 @@ function instrument() {
     player = { ...value, create: async (...args) => {
       const created = await create(...args)
       const track = created.track?.bind(created)
-      if (track) created.track = (params) => { if ((params.ParamMouthOpenY ?? 0) > 0.05) log.open++; return track(params) }
+      if (track) created.track = (params) => { log.tracked++; return track(params) }
+      const talk = created.talk.bind(created)
+      created.talk = (ms) => { log.talks++; return talk(ms) }
       return created
     } }
   } })
@@ -107,7 +110,7 @@ async function turnVoiceOn(page) {
   await page.getByRole('button', { name: '메이트 음성 켜기' }).click()
   await page.waitForTimeout(300)
 }
-const voice = (page) => page.evaluate(() => ({ starts: window.__voice.starts, stops: window.__voice.stops, open: window.__voice.open, state: window.__voiceContext?.state, bodies: window.__voice.bodies }))
+const voice = (page) => page.evaluate(() => ({ starts: window.__voice.starts, stops: window.__voice.stops, talks: window.__voice.talks, tracked: window.__voice.tracked, state: window.__voiceContext?.state, bodies: window.__voice.bodies }))
 async function say(page, text) {
   const box = page.locator('textarea')
   // The previous reply may still be typing: the composer waits for it.
@@ -126,7 +129,7 @@ async function reply() {
   const before = await page.evaluate(async () => (await (await fetch('/api/backend/credits/transactions?filter=USE')).json()).data.items.length)
   await say(page, '안녕')
   await settle(page)
-  const { starts, open, bodies } = await voice(page)
+  const { starts, talks, tracked, bodies } = await voice(page)
   check('reply: the message asks for voice (tts: true)', bodies[0]?.tts === true, JSON.stringify(bodies[0]))
   const joined = starts.length >= 2 && starts.every((part, index) => index === 0 || Math.abs(part.when - (starts[index - 1].when + starts[index - 1].duration)) < 0.002)
   check('reply: the pieces play back to back (each part starts where the one before ends)', joined, JSON.stringify(starts.map(({ when, duration }) => [when.toFixed(3), duration.toFixed(3)])))
@@ -135,7 +138,7 @@ async function reply() {
   check('reply: all of the voice plays, once (1.6 s, plus the encoder padding WebKit keeps)', total > 1.58 && total < 1.7, total.toFixed(3))
   const items = await page.evaluate(async () => (await (await fetch('/api/backend/credits/transactions?filter=USE')).json()).data.items)
   check('reply: charged as a voice turn (20)', items.length === before + 1 && items[0]?.change === -20, JSON.stringify(items[0]))
-  if (await page.locator('.connection-mate canvas').count()) check('reply: the v2 mouth follows the voice', open > 10, `${open} open frames`)
+  if (await page.locator('.connection-mate canvas').count()) check('reply: the v2 mouth talks with the voice, nothing tracked', talks > 0 && tracked === 0, `${talks} talk chunks, ${tracked} tracked poses`)
   else note('no v2 model on this dev server (local-assets): the mouth is checked by the unit tests only')
   if (process.env.CHECK_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.CHECK_SCREENSHOT_DIR}/voice-reply.png` })
   await context.close()
@@ -206,11 +209,11 @@ async function pip() {
   const after = await voice(page)
   check('PiP: the voice plays with the PiP window open', before.starts.length > 0)
   check('PiP: a hidden tab keeps the voice while PiP is open', after.stops === before.stops, `stops ${before.stops} → ${after.stops}`)
-  // The model moved into the PiP window draws there (its own frames): the mouth keeps following the voice.
-  await page.waitForTimeout(600)
+  // The model moved into the PiP window draws there (its own frames): the mouth keeps talking with the voice.
+  await page.waitForTimeout(1500)
   const later = await voice(page)
   const live = await page.evaluate(() => Boolean(window.documentPictureInPicture?.window?.document.querySelector('canvas')))
-  if (live) check('PiP: the mouth follows the voice in the PiP window, tab hidden', later.open > after.open, `${after.open} → ${later.open} open frames`)
+  if (live) check('PiP: the mouth talks with the voice in the PiP window, tab hidden', later.talks > after.talks && later.tracked === 0, `${after.talks} → ${later.talks} talk chunks, ${later.tracked} tracked`)
   else note('no live model in the PiP window (still image): the PiP mouth is not checked')
   await context.close()
 }

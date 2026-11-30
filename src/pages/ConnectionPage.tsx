@@ -50,7 +50,7 @@ import { PUSH_TO_TALK_STATUS_LABEL, PUSH_TO_TALK_TEXT } from '@/features/mates/p
 import { AFFINITY_STAGE_COUNT, resolveMateFeatures } from '@/features/mates/mate-features'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { DevicePrivacyInfo } from '@/features/media/components/DevicePrivacyInfo'
-import { SelfCameraView } from '@/features/media/components/SelfCameraView'
+import { SelfTileBody } from '@/features/mates/components/SelfTileBody'
 import { CAMERA_BACKGROUND_FALLBACK_NOTICE } from '@/features/media/camera-backgrounds'
 import { Brand } from '@/shared/ui/Brand'
 import { CloseButton } from '@/shared/ui/CloseButton'
@@ -75,6 +75,7 @@ import { ReplyActions, ReportedReply } from '@/features/mates/components/ReplyAc
 import { CreditShortNotice } from '@/features/mates/components/CreditShortNotice'
 import { CREDIT_NOTICE_COPY, creditShortage, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
+import { useMateTalking, VOICE_TALK_RENEW_MS } from '@/features/mate-render/mate-talking'
 import type { VoiceTurn } from '@/features/mates/voice-player'
 import { voiceMayPlayNow, voiceMissing, voiceRequested, voiceStopsForListening, voiceStopsWhenHidden } from '@/features/mates/voice-reply'
 import hangupHandset from '@/assets/connection/hangup-handset-3d.webp'
@@ -330,18 +331,28 @@ export default function ConnectionPage() {
   // The connection ending stops a press and drops what was being heard.
   const cancelTalk = pushToTalk.cancel
   useEffect(() => { if (finishing) cancelTalk() }, [finishing, cancelTalk])
-  // The mouth moves exactly while a line is typing on screen: a chat reply (also while it streams in) or the dialogue
-  // box. v2 stages only; Cubism stages have no `setTalking`. While her voice plays, the voice moves the mouth
-  // instead (its level, every frame; Cubism and v2), so the typing motion steps aside.
+  // A line typing on screen: a chat reply (also while it streams in) or the dialogue box.
   const talking = speaking || lineTyping
+  // Her mouth (v2 stages; Cubism stages have no `setTalking`): only the model's talk motion, decided in one place
+  // (mate-talking.ts) — her voice's span when there is a voice (from the moment it really sounds until the last piece
+  // has played), else while the line types. The same stage moves into the PiP window and the tour uses this screen.
+  const mouthTalking = useMateTalking(voice.speech, talking)
+  const voiceSpeaking = voice.speech === 'speaking'
   useEffect(() => {
     const stage = backend.live2dStage
-    stage?.setTalking?.(talking && !voicePlaying)
+    stage?.setTalking?.(mouthTalking)
     return () => stage?.setTalking?.(false)
-  }, [backend.live2dStage, talking, voicePlaying])
+  }, [backend.live2dStage, mouthTalking])
+  // A voice can run past the stage's talking cap (meant for typing left on in a hidden tab): renewed while it plays.
   useEffect(() => {
     const stage = backend.live2dStage
-    // Reduced motion: no talking mouth (as with typing).
+    if (!mouthTalking || !voiceSpeaking) return
+    const renew = setInterval(() => stage?.setTalking?.(true), VOICE_TALK_RENEW_MS)
+    return () => clearInterval(renew)
+  }, [backend.live2dStage, mouthTalking, voiceSpeaking])
+  useEffect(() => {
+    const stage = backend.live2dStage
+    // Cubism stages only (a v2 stage has no `setMouthSource`): the mouth follows the voice's level. Reduced motion: none.
     stage?.setMouthSource?.(prefersReducedMotion() ? null : () => voice.player.level())
     return () => stage?.setMouthSource?.(null)
   }, [backend.live2dStage, voice.player])
@@ -1058,17 +1069,25 @@ export default function ConnectionPage() {
                 </span>
               </div>
               <div className="connection-self-body">
-                {camera ? (
-                  <SelfCameraView stream={camera} background={settings.cameraBackground} label="내 카메라 미리보기" onFallback={selfViewFallback} />
-                ) : (
-                  <div className="connection-avatar">
-                    {state.profile.profileImage ? (
-                      <AvatarImage src={state.profile.profileImage} alt="내 아바타" placeholder={<AvatarIllustration settings={state.profile.avatar} />} />
-                    ) : (
-                      <Icon name="user" size={32} />
-                    )}
-                  </div>
-                )}
+                {/* Camera on: me (+ background). Camera off: my Live2D avatar over the episode's background, blurred;
+                    the still while it loads, fails, or with reduced motion / a low-end device (self-tile.ts). */}
+                <SelfTileBody
+                  camera={camera}
+                  cameraBackground={settings.cameraBackground}
+                  onBackgroundFallback={selfViewFallback}
+                  avatar={backend.visuals?.avatar}
+                  recording={pushToTalk.snapshot.status === 'listening'}
+                  background={callBackground}
+                  still={
+                    <div className="connection-avatar">
+                      {state.profile.profileImage ? (
+                        <AvatarImage src={state.profile.profileImage} alt="내 아바타" placeholder={<AvatarIllustration settings={state.profile.avatar} />} />
+                      ) : (
+                        <Icon name="user" size={32} />
+                      )}
+                    </div>
+                  }
+                />
               </div>
             </section>
             {/* The dialogue box (C1 「대사창」) over the dock, chat open or closed; 「누르고 말하기」's heard text,

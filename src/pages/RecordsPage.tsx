@@ -8,7 +8,9 @@ import { availableMates, launchMateId } from '@/features/mates/catalog'
 import { useMyMates } from '@/features/mates/use-my-mates'
 import { usePrefetchRecords, useRecordsData } from '@/features/records/use-records-data'
 import { RecordsPeriodTabs } from '@/features/records/RecordsPeriodTabs'
-import { isDayRecord, recordsSummary, type RecordsMate } from '@/features/records/records-source'
+import { dayListRecords, isDayRecord, recordsSummary, type RecordsMate } from '@/features/records/records-source'
+import { useConnectionList } from '@/features/backend/use-connection-list'
+import { DayListMore } from '@/features/records/DayListMore'
 import { mateAvatar } from '@/features/mates/artwork'
 import { MateCommentBubble } from '@/features/records/MateCommentBubble'
 import { collectRecordsFacts, mateCommentFromFacts, voiceFor } from '@/features/records/mate-comment'
@@ -245,7 +247,33 @@ export default function RecordsPage() {
   const activeDay =
     (selectedCellKey ? capsuleCalendar.days.find((d) => d.key === selectedCellKey && !d.isFuture) : undefined) ??
     defaultCapsuleDay(capsuleCalendar.days)
-  const selectedDay = activeDay ? selectCapsuleDay(periodRecords, activeDay) : null
+  const days38 = activeDay ? selectCapsuleDay(periodRecords, activeDay) : null
+  // The year's 2.5D picks months (each opens its month); its days list stays folded.
+  const yearMonths = board.mode === 'year' && !showGrid
+
+  // 54 (2026-12-01): every connection of the selected day, page by page, for the mates the board shows — instead of 38's
+  // newest five and a 「그 밖의 연결 합계」 row. While it is read the 38 rows stay (dimmed); when it fails or lists none
+  // they simply stay (records-source.ts `dayListRecords`). The day's head and sums stay 38's.
+  const dayServerIds = useMemo(
+    () => (shownMate ? [shownMate] : connectedMates ?? []).flatMap((mate) => mate.serverIds),
+    [shownMate, connectedMates],
+  )
+  const dayList = useConnectionList(
+    activeDay && activeDay.sessions > 0 && !yearMonths && dayServerIds.length > 0 ? { serverIds: dayServerIds, date: activeDay.key } : null,
+  )
+  const dayListLoading = Boolean(activeDay && activeDay.sessions > 0 && !yearMonths && dayServerIds.length > 0) && dayList.status === 'loading'
+  const selectedDay = days38
+    ? {
+        ...days38,
+        records: dayListRecords(
+          { key: days38.day.key, records: days38.records },
+          dayList.status === 'ready' ? dayList.items : null,
+          (serverId) => connectedMates?.find((mate) => mate.serverIds.includes(serverId)),
+          dayList.done,
+        ),
+      }
+    : null
+  const dayListShown = Boolean(days38 && selectedDay && selectedDay.records !== days38.records)
   const mateNameOf = (record: (typeof periodRecords)[number]) =>
     mateNameByCharId.get(record.characterIds[0] ?? '') ?? record.serverReport?.mate?.name
 
@@ -385,8 +413,6 @@ export default function RecordsPage() {
   // 「함께한 메이트 n명」: only for 「전체」 with two or more mates.
   const showMateCard = connectedMates.length >= 2 && !activeMate
   const showMateLegend = !shownMate && board.mates.length >= 2 && !showGrid
-  // The year's 2.5D picks months (each opens its month); its days list stays folded.
-  const yearMonths = board.mode === 'year' && !showGrid
   const selectDay = (day: (typeof capsuleCalendar.days)[number]) => {
     setSelectedCellKey(day.key)
     // A day with listed connections opens the same record card as a capsule in 내 메이트.
@@ -608,6 +634,20 @@ export default function RecordsPage() {
                   <CapsuleDayDetail
                     selection={selectedDay}
                     mateNameOf={mateNameOf}
+                    busy={dayListLoading}
+                    footer={
+                      dayListShown ? (
+                        <DayListMore
+                          key={`more:${selectedDay.day.key}`}
+                          hasMore={dayList.hasMore}
+                          more={dayList.more}
+                          added={dayList.added}
+                          done={dayList.done}
+                          rows={selectedDay.records.length}
+                          onMore={dayList.loadMore}
+                        />
+                      ) : undefined
+                    }
                     renderRecord={(record) =>
                       isDayRecord(record) ? (
                         <DayRemainderRow

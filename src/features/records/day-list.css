@@ -1,0 +1,28 @@
+/* The selected day's full list (54, DayListMore): the credits ledger's footer — the failed line over a quiet
+   secondary button, centred under the rows. */
+.records-day-more-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.records-day-more-error {
+  margin: 0;
+  font-size: var(--text-body-compact);
+  color: var(--color-danger);
+}
+
+/* While the day's full list is read, the rows shown stay, a little dimmed (the records page's 「이전 보기 유지」);
+   the dim waits a moment so a quick answer never flashes. */
+[data-records-day-busy] {
+  opacity: 0.6;
+  transition: opacity 0.2s ease 0.15s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-records-day-busy] {
+    transition: none;
+  }
+}

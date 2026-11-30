@@ -1,0 +1,71 @@
+/*
+ * One connection as a row (CapsuleSlot): 내 메이트 「최근 캡슐」 (MateTimeColumn) and the 「목록으로 보기」 list
+ * (CapsuleJar). Moved out of mate-time-column.css unchanged (2026-12-01) so both share it.
+ */
+.mate-game-slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  /* Shared out of the room (MateTimeColumn `fitRecentRows`, 34–48px), so the rows fill the card. */
+  height: var(--slot-h, 40px);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+/* Neutral hover (violet is for selection and the main action). */
+.mate-game-slot:hover,
+.mate-game-slot[data-pointed='true'] { background: rgb(255 255 255 / 0.06); }
+.mate-game-slot:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+.mate-game-slot-item { display: grid; flex: none; place-items: center; width: 26px; height: 26px; }
+.mate-game-slot-text { display: flex; flex: 1; min-width: 0; align-items: baseline; justify-content: space-between; gap: 8px; }
+.mate-game-slot-date { overflow: hidden; color: var(--color-muted); font-size: 13px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.mate-game-slot-end { display: inline-flex; flex: none; align-items: baseline; gap: 6px; }
+.mate-game-slot-time { color: var(--color-ink); font-size: 13px; line-height: 18px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.mate-game-slot-count { color: var(--color-subtle); font-weight: 500; }
+
+/* Keep the date legible when keepsake + NEW tags share the row on tighter columns (drop optional suffixes in order). */
+@container (max-width: 390px) {
+  .mate-game-slot[data-badges='2'] .mate-game-slot-part { display: none; }
+}
+@container (max-width: 340px) {
+  .mate-game-slot[data-badges='2'] .mate-game-slot-weekday { display: none; }
+}
+@container (max-width: 305px) {
+  .mate-game-slot[data-badges='1'] .mate-game-slot-part { display: none; }
+}
+@container (max-width: 295px) {
+  .mate-game-slot[data-badges='2'] .mate-game-slot-count { display: none; }
+  .mate-game-slot[data-badges='1'] .mate-game-slot-weekday { display: none; }
+}
+/* New since the last visit (the newest two): a small violet text tag. */
+.mate-game-new {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgb(124 92 255 / 0.18);
+  color: var(--color-text-accent);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+/* Keepsake (a milestone of the time together): a quiet violet text tag, lighter than NEW. */
+.mate-game-keepsake {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.07);
+  color: var(--color-text-accent);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mate-game-slot { transition: none; }
+}

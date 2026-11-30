@@ -7,7 +7,6 @@ import {
   FrameBudget, frameDue, frameSize, OVERLOAD_AVERAGE_MS, OVERLOAD_STREAK_FRAMES, OVERLOAD_WARMUP_FRAMES, VIRTUAL_BACKGROUND_FRAME_MS,
 } from '../src/features/media/virtual-background-budget.ts'
 import { SegmentationClient } from '../src/features/media/segmentation-client.ts'
-import { sameOriginFetch } from '../src/features/media/same-origin-fetch.ts'
 import { ConnectionSettingsStore, connectionSettingsKey, DEFAULT_CONNECTION_SETTINGS, parseConnectionSettings } from '../src/features/mates/connection-preferences.ts'
 import { toServerSettings } from '../src/features/mates/connection-settings-sync.ts'
 
@@ -61,17 +60,6 @@ test('virtual backgrounds need Worker, OffscreenCanvas and createImageBitmap', (
   assert.equal(virtualBackgroundSupported({ Worker: fn, OffscreenCanvas: fn, createImageBitmap: fn } as unknown as typeof globalThis), true)
   assert.equal(virtualBackgroundSupported({ Worker: fn, createImageBitmap: fn } as unknown as typeof globalThis), false)
   assert.equal(virtualBackgroundSupported({} as typeof globalThis), false)
-})
-
-test('the segmenter worker fetches only from the app origin (MediaPipe usage logs are refused)', async () => {
-  const seen: string[] = []
-  const fetcher = (async (input: string | URL | Request) => { seen.push(String(input)); return new Response('ok') }) as typeof fetch
-  const guarded = sameOriginFetch(fetcher, 'http://app.test')
-  assert.equal(await (await guarded('http://app.test/models/selfie_segmenter.tflite')).text(), 'ok')
-  assert.equal(await (await guarded('/runtime/mediapipe/vision_wasm_internal.wasm')).text(), 'ok')
-  await assert.rejects(guarded('https://odml.pa.googleapis.com/v1/log', { method: 'POST' }), /BLOCKED_OFF_ORIGIN/)
-  await assert.rejects(guarded(new Request('https://example.com/x')), /BLOCKED_OFF_ORIGIN/)
-  assert.deepEqual(seen, ['http://app.test/models/selfie_segmenter.tflite', '/runtime/mediapipe/vision_wasm_internal.wasm'])
 })
 
 test('frame pacing: at most 15 a second, one in flight, nothing while hidden', () => {

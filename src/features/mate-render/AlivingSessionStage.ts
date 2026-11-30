@@ -77,7 +77,6 @@ export class AlivingSessionStage implements SessionModelStage {
   private still: HTMLImageElement | null = null
   private readonly stillImage?: string
   private talkingRequested = false
-  private mouthSource: (() => number | null) | null = null
 
   constructor(source: AlivingSessionSource, options: AlivingSessionStageOptions = {}) {
     this.stillImage = options.stillImage
@@ -326,7 +325,11 @@ export class AlivingSessionStage implements SessionModelStage {
     return toV2ExpressionName(expression?.file) ?? toV2ExpressionName(expression?.name) ?? null
   }
 
-  /** Mouth movement while a line types on screen (chat reply or event bubble); off under reduced motion. */
+  /**
+   * The talk motion, the only thing that moves her mouth: while her voice plays, or her line types when there is no
+   * voice (ConnectionPage, mate-talking.ts). Off under reduced motion and on a degraded device. A v2 stage has no
+   * `setMouthSource`: the voice's loudness never drives the mouth.
+   */
   setTalking(active: boolean) {
     this.talkingRequested = active
     this.syncTalking()
@@ -334,13 +337,6 @@ export class AlivingSessionStage implements SessionModelStage {
 
   private syncTalking() {
     this.renderer.setTalking(this.talkingRequested && !this.reduced && !this.degraded && !this.destroyed)
-    this.renderer.setMouthSource(this.mouthSource && !this.reduced && !this.degraded && !this.destroyed ? this.mouthSource : null)
-  }
-
-  /** The mouth follows a voice while it plays (voice-player.ts `level`); off under reduced motion, like talking. */
-  setMouthSource(source: (() => number | null) | null) {
-    this.mouthSource = source
-    this.syncTalking()
   }
 
   react(trigger: string, intensity = 1) {

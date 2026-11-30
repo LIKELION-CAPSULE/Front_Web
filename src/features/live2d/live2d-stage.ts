@@ -8,6 +8,8 @@ import {
 } from './live2d-constants.ts'
 
 export type Live2DLayout = { scale: number; offsetX: number; offsetY: number }
+/** Limits for a small second model beside the mate (the call screen's 「나」 tile avatar). */
+export type Live2DStageOptions = { maxFps?: number; maxResolution?: number }
 export type Live2DStatus = 'loading' | 'ready' | 'error'
 export type Live2DLookOptions = {
   /** Multiplier for head movement relative to gaze target (default 1). */
@@ -150,10 +152,14 @@ export class Live2DStage {
   private blink: BlinkState = createBlinkState(performance.now())
   private readonly modelJsonUrl: string
   private readonly layout: Live2DLayout
+  private readonly maxResolution: number
+  private readonly maxFps: number
 
-  constructor(modelJsonUrl: string, layout: Live2DLayout, baseUrl: string) {
+  constructor(modelJsonUrl: string, layout: Live2DLayout, baseUrl: string, options: Live2DStageOptions = {}) {
     this.modelJsonUrl = modelJsonUrl
     this.layout = layout
+    this.maxResolution = options.maxResolution ?? MAX_RESOLUTION
+    this.maxFps = options.maxFps ?? 0
     holdModel(modelJsonUrl)
     this.load(baseUrl).catch((error: unknown) => {
       if (this.destroyed) return
@@ -189,9 +195,10 @@ export class Live2DStage {
     await app.init({
       preference: 'webgl', backgroundAlpha: 0, antialias: true, autoDensity: true,
       // Device pixels × the wide-window zoom (app-zoom.ts), so an enlarged tile stays sharp; re-read on every resize.
-      resolution: renderPixelRatio(MAX_RESOLUTION), width: 1, height: 1,
+      resolution: renderPixelRatio(this.maxResolution), width: 1, height: 1,
     })
     if (this.destroyed) { destroyApp(app); return }
+    if (this.maxFps > 0) app.ticker.maxFPS = this.maxFps
     this.app = app
     app.canvas.className = 'live2d-canvas'
     app.canvas.setAttribute('aria-hidden', 'true')
@@ -343,7 +350,7 @@ export class Live2DStage {
     const width = host.clientWidth
     const height = host.clientHeight
     if (!width || !height) return
-    const resolution = renderPixelRatio(MAX_RESOLUTION, host.ownerDocument?.defaultView ?? undefined)
+    const resolution = renderPixelRatio(this.maxResolution, host.ownerDocument?.defaultView ?? undefined)
     if (app.renderer.width !== width || app.renderer.height !== height || app.renderer.resolution !== resolution) {
       clearTimeout(this.settleTimer)
       this.settleTimer = undefined

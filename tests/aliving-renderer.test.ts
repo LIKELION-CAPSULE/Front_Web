@@ -450,6 +450,25 @@ test('talking follows on/off: a chunk plays once ready, turning it off stops the
   } finally { env.restore() }
 })
 
+test('the call stage moves the mouth by the talk motion only: frames never track, so she keeps glancing around', async () => {
+  const env = await setup()
+  try {
+    const made = fakePlayer(env.main)
+    const stage = new env.AlivingSessionStage(source, { loadScript: async () => {}, getPlayer: () => ({ create: async () => made.player as never }) })
+    stage.attach(new FakeHost(env.mainDoc) as never)
+    await settle()
+    assert.equal('setMouthSource' in stage, false, 'a v2 stage has no voice-level mouth (Cubism stages only)')
+    stage.setTalking(true)
+    for (let i = 0; i < 5; i++) env.main.flush()
+    assert.ok(made.calls.frames >= 5)
+    assert.equal(made.calls.talks.length, 1, 'the talk motion plays')
+    assert.deepEqual(made.player.tracked, [], 'no pose is sent: the player\'s own look-around stays on')
+    stage.setTalking(false)
+    assert.equal(made.calls.stops, 1)
+    stage.destroy()
+  } finally { env.restore() }
+})
+
 test('the session stage keeps one model across PiP moves and swaps in the still image if drawing breaks later', async () => {
   const env = await setup()
   try {

@@ -52,7 +52,7 @@ function comment(records: StudyRecord[], now: number, period: RecordPeriod = 'we
 test('each QA record pattern produces its intended comment type for the current week', () => {
   // 'stress' only measures the records board's frame rate (every day of the year) and 'shortOnly' only shows days with
   // connections under a minute on the records page; neither has an intended comment.
-  const expected: Record<Exclude<RecordPattern, 'stress' | 'shortOnly'>, MateCommentKind> = {
+  const expected: Record<Exclude<RecordPattern, 'stress' | 'shortOnly' | 'busyDay'>, MateCommentKind> = {
     steady: 'steady',
     light: 'light',
     returning: 'missed',
@@ -63,7 +63,8 @@ test('each QA record pattern produces its intended comment type for the current 
   }
   for (const now of [TUESDAY, FRIDAY]) {
     for (const pattern of recordPatterns) {
-      if (pattern === 'stress' || pattern === 'shortOnly') continue
+      // QA data for one screen each (performance, short connections, 54's lists): no intended comment.
+      if (pattern === 'stress' || pattern === 'shortOnly' || pattern === 'busyDay') continue
       const result = comment(patternRecords(pattern, now), now)
       assert.equal(result?.kind, expected[pattern], `${pattern} @ ${new Date(now).toISOString()}`)
     }

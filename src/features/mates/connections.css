@@ -417,6 +417,24 @@
   transform: scaleX(-1);
 }
 
+/* Camera off: my Live2D avatar (SelfTileBody) over the episode's background, blurred and a little dimmed so the
+   avatar stands out; the still (.connection-avatar) shows until the model is drawn. */
+.connection-self-avatar-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(6px) brightness(0.8);
+  scale: 1.12;
+  pointer-events: none;
+}
+.connection-self-avatar {
+  position: absolute;
+  inset: 0;
+}
+.connection-self-avatar .live2d-host { background: transparent; }
+
 .connection-stage-wrap { container: connection-stage / inline-size; }
 
 /* The 「나」 tile sits in the stage's top-right corner (call UI step 2, 2026-11-27), across from 「말 걸기」 on the

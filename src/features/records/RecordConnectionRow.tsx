@@ -156,10 +156,16 @@ export function CapsuleDayDetail({
   selection,
   mateNameOf,
   renderRecord,
+  busy = false,
+  footer,
 }: {
   selection: SelectedCapsuleDay
   mateNameOf: (record: StudyRecord) => string | undefined
   renderRecord?: (record: StudyRecord) => ReactNode
+  /** The day's full list is being read (54): the rows shown stay, a little dimmed, until it replaces them. */
+  busy?: boolean
+  /** Under the rows: 「더 보기」 and the list's state (RecordsPage). */
+  footer?: ReactNode
 }) {
   const { day, records } = selection
   return (
@@ -170,7 +176,7 @@ export function CapsuleDayDetail({
         {capsuleDaySummary(day)}
       </p>
       {records.length > 0 && (
-        <ul className="records-row-list records-day-list">
+        <ul className="records-row-list records-day-list" aria-busy={busy || undefined} data-records-day-busy={busy || undefined}>
           {records.map((record) => (
             <li key={record.id}>
               {renderRecord ? renderRecord(record) : <RecordConnectionRow record={record} mateName={mateNameOf(record)} />}
@@ -178,6 +184,7 @@ export function CapsuleDayDetail({
           ))}
         </ul>
       )}
+      {footer}
     </div>
   )
 }

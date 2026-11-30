@@ -4,11 +4,14 @@ import { PHONE_DETECTOR_SCORE } from './behavior-constants'
 import { yawFromMatrix, type FaceSignal, type HandSignal } from './behavior-rules'
 import type { FrameResult, VisionMessage, VisionRequest, VisionTask } from './types'
 import { fetchVerifiedModel, REMOTE_VISION_MODELS } from './vision-models'
+import { blockTelemetryFetch } from './worker-fetch-guard'
 
 type Fileset = Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>
 type StudyTask = Exclude<VisionTask, 'face'>
 
 const scope = self as unknown as DedicatedWorkerGlobalScope
+// MediaPipe's usage statistics never leave the device; the app origin and the remote behavior models still load.
+scope.fetch = blockTelemetryFetch(scope.fetch.bind(scope), scope.location.origin)
 let files: Fileset | undefined
 let modelsUrl = ''
 let face: FaceLandmarker | undefined
