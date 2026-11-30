@@ -49,6 +49,13 @@ export async function proxyBackend(request: Request, env: BackendEnv): Promise<R
   }
   const cookie = request.headers.get('cookie')?.split(';').map(value => value.trim()).find(value => value.startsWith('refresh_token='))
   if (cookie) headers.set('cookie', cookie)
+  const secure = source.protocol === 'https:' || request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() === 'https'
+  const flags = ['HttpOnly', 'SameSite=Lax', ...(secure ? ['Secure'] : [])]
+  const expire = (cookiePath: string) => ['refresh_token=', `Path=${cookiePath}`, 'Max-Age=0', ...flags].join('; ')
+  // Logging out always clears the refresh cookie here, even when the backend call fails, so a shared computer is not
+  // signed back in on reload. Both the current and the legacy scope are cleared.
+  const logout = request.method === 'POST' && path === '/auth/logout'
+  const logoutCookies = logout ? [expire(COOKIE_PATH), expire(PREFIX)] : []
   try {
     const response = await fetch(target, {
       method: request.method,
@@ -60,20 +67,22 @@ export async function proxyBackend(request: Request, env: BackendEnv): Promise<R
     const output = new Headers({ 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
     const contentType = response.headers.get('content-type')
     if (contentType) output.set('content-type', safeContentType(contentType))
-    const secure = source.protocol === 'https:' || request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() === 'https'
-    const flags = ['HttpOnly', 'SameSite=Lax', ...(secure ? ['Secure'] : [])]
     let rotated = false
     for (const value of response.headers.getSetCookie()) {
-      if (!value.startsWith('refresh_token=')) continue
+      // On logout the gateway's own expiry below replaces whatever the backend sent for this cookie.
+      if (logout || !value.startsWith('refresh_token=')) continue
       const parts = value.split(';').map(part => part.trim())
         .filter((part, index) => index === 0 || !/^(domain|path|samesite|secure|httponly)(=|$)/i.test(part))
       output.append('set-cookie', [...parts, `Path=${COOKIE_PATH}`, ...flags].join('; '))
       rotated = true
     }
     // Clears the copy older builds scoped to `/api/backend`, so a stale token never shadows the new one.
-    if (rotated) output.append('set-cookie', ['refresh_token=', `Path=${PREFIX}`, 'Max-Age=0', ...flags].join('; '))
+    if (rotated) output.append('set-cookie', expire(PREFIX))
+    for (const value of logoutCookies) output.append('set-cookie', value)
     return new Response(response.body, { status: response.status, headers: output })
   } catch {
-    return Response.json({ message: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.' }, { status: 502 })
+    const output = new Headers()
+    for (const value of logoutCookies) output.append('set-cookie', value)
+    return Response.json({ message: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.' }, { status: 502, headers: output })
   }
 }

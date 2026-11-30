@@ -232,3 +232,44 @@ test('CSRF checks each signal on its own: a foreign Origin or a cross-site Sec-F
   assert.equal((await send({ 'sec-fetch-site': 'same-origin' })).status, 200)
   assert.equal(fetch.mock.callCount(), 2)
 })
+
+const LOGOUT_EXPIRY = [
+  'refresh_token=; Path=/api/backend/auth; Max-Age=0; HttpOnly; SameSite=Lax; Secure',
+  'refresh_token=; Path=/api/backend; Max-Age=0; HttpOnly; SameSite=Lax; Secure',
+]
+const logoutRequest = () => new Request('https://front.example/api/backend/auth/logout', {
+  method: 'POST', headers: { cookie: 'refresh_token=current', origin: 'https://front.example', 'sec-fetch-site': 'same-origin' },
+})
+
+test('logout clears the refresh cookie on both paths, whether or not the backend expires it', async t => {
+  for (const upstream of [
+    new Response(null, { status: 204 }),
+    new Response(null, { status: 204, headers: { 'set-cookie': 'refresh_token=; Path=/api/auth; Max-Age=0' } }),
+    Response.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+  ]) {
+    t.mock.method(globalThis, 'fetch', async () => upstream)
+    const response = await proxyBackend(logoutRequest(), {})
+    assert.equal(response.status, upstream.status)
+    assert.deepEqual(response.headers.getSetCookie(), LOGOUT_EXPIRY)
+  }
+})
+
+test('logout still clears the refresh cookie when the backend cannot be reached', async t => {
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('network') })
+  const response = await proxyBackend(logoutRequest(), {})
+  assert.equal(response.status, 502)
+  assert.deepEqual(response.headers.getSetCookie(), LOGOUT_EXPIRY)
+  assert.equal(typeof (await response.json()).message, 'string')
+})
+
+test('requests other than POST /auth/logout never get the logout expiry', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: true }))
+  for (const [method, path] of [['POST', '/auth/email/login'], ['POST', '/auth/refresh'], ['GET', '/auth/logout'], ['GET', '/home'], ['POST', '/auth/logout/extra']]) {
+    const response = await proxyBackend(new Request('https://front.example/api/backend' + path, { method }), {})
+    assert.deepEqual(response.headers.getSetCookie(), [], `${method} ${path}`)
+  }
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('network') })
+  const failed = await proxyBackend(new Request('https://front.example/api/backend/auth/refresh', { method: 'POST' }), {})
+  assert.equal(failed.status, 502)
+  assert.deepEqual(failed.headers.getSetCookie(), [])
+})
