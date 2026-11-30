@@ -643,7 +643,13 @@ export type MyMate = {
 export type MyMatesResponse = { mates?: MyMate[] }
 
 export type RecordsRange = 'WEEK' | 'MONTH' | 'YEAR'
-export type RecordBucket = { key?: string; presentSeconds?: number; connectedSeconds?: number }
+export type RecordBucket = {
+  key?: string
+  presentSeconds?: number
+  connectedSeconds?: number
+  /** Not sent yet (requested from the backend): the number of connections of that bucket's day. Read when sent. */
+  connectionCount?: number
+}
 export type RecordMateSummary = {
   mateId?: number
   name?: string
