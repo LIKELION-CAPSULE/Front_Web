@@ -29,7 +29,7 @@ export function birthDateError(value: string, today = koreaDay()): string | unde
   const [rawYear = '', rawMonth = '', rawDay = ''] = segments
   if (!rawYear && !rawMonth && !rawDay) return '생년월일을 입력해 주세요.'
   if (!rawYear) return '연도를 입력해 주세요'
-  if (!/^\d{4}$/.test(rawYear)) return '연도는 4자리로 입력해 주세요 (예: 2002)'
+  if (!/^\d{4}$/.test(rawYear)) return '연도는 2자리나 4자리로 입력해 주세요 (예: 02 또는 2002)'
   const year = Number(rawYear)
   if (year < 1900) return '생년월일을 확인해 주세요.'
   if (!rawMonth) return '월을 입력해 주세요'

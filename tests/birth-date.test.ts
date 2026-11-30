@@ -57,7 +57,7 @@ test('missing, impossible, pre-1900, and future birth dates return specific mess
 
 test('4-digit year error, valid 2002/1/3, and invalid calendar date errors & focus targets', () => {
   const twoDigitYear = formatBirthDateValue('02', '1', '3')
-  assert.equal(birthDateError(twoDigitYear, '2026-11-22'), '연도는 4자리로 입력해 주세요 (예: 2002)')
+  assert.equal(birthDateError(twoDigitYear, '2026-11-22'), '연도는 2자리나 4자리로 입력해 주세요 (예: 02 또는 2002)')
   assert.equal(birthDateErrorField(twoDigitYear), 'birthYear')
 
   const valid = formatBirthDateValue('2002', '1', '3')
@@ -167,7 +167,7 @@ test('a two-digit year ends up as a four-digit YYYY-MM-DD and goes through the u
 test('one- and three-digit years stay errors and point at the year', () => {
   for (const typed of ['9', '199']) {
     const value = formatBirthDateValue(expandBirthYear(typed, '2026-12-01'), '1', '3')
-    assert.equal(birthDateError(value, '2026-12-01'), '연도는 4자리로 입력해 주세요 (예: 2002)', typed)
+    assert.equal(birthDateError(value, '2026-12-01'), '연도는 2자리나 4자리로 입력해 주세요 (예: 02 또는 2002)', typed)
     assert.equal(birthDateErrorField(value), 'birthYear', typed)
   }
 })
