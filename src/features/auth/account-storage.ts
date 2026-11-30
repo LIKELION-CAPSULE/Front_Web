@@ -7,15 +7,20 @@ function removeMatching(storage: SnapshotStorage, matches: (key: string) => bool
   }
 }
 
+/** Where the plain-text conversations and records are kept per account (`connection-cache.ts`, and the legacy keys). */
+const CONVERSATION_PREFIXES = ['capsule-beta-cache:v1:', 'capsule-dummy:v1:', 'capsule-saved-rooms:'] as const
+
 /**
- * The account's conversations and records kept on this browser in plain text (`connection-cache.ts`, and the legacy
- * keys it still migrates from). Removed when the account signs out or its session ends, so the next person on this
- * browser cannot read them; signing in again loads the same history from the server (32 · 38 · 23). Settings and
- * "already shown" marks stay, so signing in again plays exactly as before.
+ * Conversations and records kept on this browser in plain text: one account's (`userId`), or every account's when no
+ * account is known (a session already gone on a fresh page). Removed when an account signs out or its session ends, so
+ * the next person on this browser cannot read them; signing in again loads the same history from the server
+ * (32 · 38 · 23). Settings and "already shown" marks stay, so signing in again plays exactly as before.
  */
-export function removeSignedOutSnapshots(storage: SnapshotStorage, userId: number) {
-  const keys = new Set([`capsule-beta-cache:v1:${userId}`, `capsule-dummy:v1:${userId}`, `capsule-saved-rooms:${userId}`])
-  removeMatching(storage, key => keys.has(key))
+export function removeSignedOutSnapshots(storage: SnapshotStorage, userId?: number) {
+  if (userId) {
+    const keys = new Set(CONVERSATION_PREFIXES.map(prefix => `${prefix}${userId}`))
+    removeMatching(storage, key => keys.has(key))
+  } else removeMatching(storage, key => CONVERSATION_PREFIXES.some(prefix => key.startsWith(prefix)))
 }
 
 /** Remove everything this account kept on this browser (withdrawal) without clearing other accounts. */

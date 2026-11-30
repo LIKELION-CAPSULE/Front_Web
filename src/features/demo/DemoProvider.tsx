@@ -72,6 +72,13 @@ function connectionSummary(active: DemoState['activeSession'] & object, mateName
 }
 const summaryId = (summary: ActiveConnectionSummary | null | undefined) => summary?.connectionId === undefined ? undefined : String(summary.connectionId)
 
+/** Removes the plain-text conversations and records from both storages (`removeSignedOutSnapshots`). */
+function forgetConversations(userId?: number) {
+  for (const getStorage of [() => localStorage, () => sessionStorage]) {
+    try { removeSignedOutSnapshots(getStorage(), userId) } catch { /* Storage unavailable: nothing is kept there either. */ }
+  }
+}
+
 /** Server-backed beta state. Optional UI ports inject isolated local previews; legacy demo saves are never loaded. */
 export function DemoProvider({ children, modelFactory = createLive2DStage, accountPort, matePort, featurePort }: { children: ReactNode; modelFactory?: SessionModelFactory; accountPort?: BetaAccountPort; matePort?: MateContentPort; featurePort?: BetaFeaturePort }) {
   const { pathname } = useLocation()
@@ -190,14 +197,14 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     patch(adapt.emptyState())
     setMeta(previous => ({ ...initialMeta, terms: previous.terms, status: 'ready', signedOutNotice }))
   }, [patch, releaseModel])
-  /** The account signed out or its session ended: `clear`, and its conversations and records leave this browser too. */
+  /**
+   * The account signed out or its session ended (also on a fresh page whose session was already gone): `clear`, and the
+   * conversations and records kept on this browser leave it too — every account's, since which account it was may not
+   * be known any more. Signing in again loads them from the server.
+   */
   const signOutLocally = useCallback(() => {
-    const userId = stateRef.current.profile.userId
     clear()
-    if (!userId) return
-    for (const getStorage of [() => localStorage, () => sessionStorage]) {
-      try { removeSignedOutSnapshots(getStorage(), userId) } catch { /* In-memory account data is cleared either way. */ }
-    }
+    forgetConversations()
   }, [clear])
   const loadAvatars = useCallback(() => queries.current.load('avatars', async () => {
     const value = await api.request<AvatarsResponse>('/avatars')
@@ -293,7 +300,11 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     try {
       if (stateRef.current.profile.loggedIn) await loadUser()
       else if (await account.wait(api.refresh())) await loadUser()
-      else setMeta(previous => ({ ...previous, status: 'ready' }))
+      else {
+        // No session on this browser: nobody's conversations stay behind.
+        forgetConversations()
+        setMeta(previous => ({ ...previous, status: 'ready' }))
+      }
     } catch (error) {
       if (generation !== epoch.current) return
       if (error instanceof ApiError && [401, 403].includes(error.status)) signOutLocally()
@@ -344,6 +355,7 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
   }, [])
   const logout = useCallback(async () => {
     const generation = epoch.current
+    const userId = stateRef.current.profile.userId
     const account = accountScope(() => epoch.current)
     try {
       const pendingWork = [...beforeSignOut.current].map(task => Promise.race([task().catch(() => undefined), new Promise(resolve => setTimeout(resolve, 2000))]))
@@ -351,8 +363,12 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       await account.wait(api.waitForRefresh())
       await account.wait(api.request('/auth/logout', { method: 'POST', auth: false }))
     } catch (error) {
-      // Another sign-in or an ended session took over meanwhile: that state is left as it is.
-      if (generation !== epoch.current) throw error
+      // Another sign-in or an ended session took over meanwhile: that state is left as it is, but the account that
+      // signed out still takes its conversations off this browser (unless it is the one signed in again).
+      if (generation !== epoch.current) {
+        if (userId && stateRef.current.profile.userId !== userId) forgetConversations(userId)
+        throw error
+      }
       // The server could not end its session (network, 5xx): this browser signs out anyway, without a message.
     }
     signOutLocally()

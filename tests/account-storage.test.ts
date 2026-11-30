@@ -48,11 +48,13 @@ test('withdrawal also removes the account’s notes, marks and per-mate state, a
 test('signing out removes only the plain-text conversations and records; settings and marks stay', () => {
   const kept = [
     'capsule-connection-settings:v1:7', 'capsule-pip-speech:v1:7', 'capsule-stt-notice:v1:7', 'capsule-voice-intro:v1:7',
-    'capsule-tour-seen:v1:7', 'capsule-session:7:100', 'capsule-presence:7:100', 'capsule-beta-cache:v1:70', 'capsule-device:v1',
+    'capsule-tour-seen:v1:7', 'capsule-session:7:100', 'capsule-presence:7:100', 'capsule-device:v1',
   ]
-  const storage = memory([['capsule-beta-cache:v1:7', '{}'], ['capsule-dummy:v1:7', '{}'], ['capsule-saved-rooms:7', '[]'], ...kept.map(key => [key, 'x'] as [string, string])])
+  const storage = memory([['capsule-beta-cache:v1:7', '{}'], ['capsule-dummy:v1:7', '{}'], ['capsule-saved-rooms:7', '[]'], ['capsule-beta-cache:v1:70', '{}'], ...kept.map(key => [key, 'x'] as [string, string])])
   removeSignedOutSnapshots(storage, 7)
-  assert.deepEqual([...storage.values.keys()], kept)
+  assert.deepEqual([...storage.values.keys()], ['capsule-beta-cache:v1:70', ...kept], 'one account: only its own')
+  removeSignedOutSnapshots(storage)
+  assert.deepEqual([...storage.values.keys()], kept, 'no account known: every account’s conversations, still no settings')
 })
 
 test('withdrawal clears this tab’s sign-in, signup, tour and call leftovers but keeps the device id', () => {
