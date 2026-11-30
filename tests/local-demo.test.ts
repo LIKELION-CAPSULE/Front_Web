@@ -69,13 +69,13 @@ test('without credits an advanced turn is refused (409) and a voice turn comes a
   assert.equal(store.data.active?.id, id)
   assert.equal(store.data.wallet.attendance + store.data.wallet.invitation, 0)
 })
-test('05:00 expires attendance, preserves invitation credits, resets daily use and grants the new attendance (the server before the attendance API)', () => {
-  let clock = new Date(2026, 10, 22, 4, 59, 59).getTime()
+test('midnight expires attendance, preserves invitation credits, resets daily use and grants the new attendance (the server before the attendance API)', () => {
+  let clock = new Date(2026, 10, 21, 23, 59, 59).getTime()
   const store = new LocalBetaStore(storage(), () => clock, 'credits')
   store.data.wallet.attendance = 120; store.data.wallet.usedToday = 1380
   const expiries = () => store.data.wallet.entries.filter(entry => entry.kind === 'expiration').length
   const seeded = expiries()
-  assert.equal(nextAttendanceExpiry(clock), new Date(2026, 10, 22, 5).getTime())
+  assert.equal(nextAttendanceExpiry(clock), new Date(2026, 10, 22).getTime())
   // The first summary of a fresh account says today's attendance was just granted (8 `/me`), once.
   assert.equal(store.credits().attendanceGrantedNow, true)
   assert.equal(store.credits().attendanceGrantedNow, false)
@@ -89,7 +89,14 @@ test('05:00 expires attendance, preserves invitation credits, resets daily use a
   assert.equal(store.credits().attendanceGrantedNow, true)
   store.expireAttendance()
   assert.equal(expiries(), seeded + 1)
-  assert.equal(nextAttendanceExpiry(clock), new Date(2026, 10, 23, 5).getTime())
+  assert.equal(nextAttendanceExpiry(clock), new Date(2026, 10, 23).getTime())
+})
+test('the attendance part expires at the next local midnight, never at 05:00', () => {
+  assert.equal(nextAttendanceExpiry(new Date(2026, 10, 22, 0, 0, 0).getTime()), new Date(2026, 10, 23).getTime(), '00:00 is the new day: the next midnight')
+  assert.equal(nextAttendanceExpiry(new Date(2026, 10, 22, 3, 0, 0).getTime()), new Date(2026, 10, 23).getTime())
+  assert.equal(nextAttendanceExpiry(new Date(2026, 10, 22, 4, 59, 0).getTime()), new Date(2026, 10, 23).getTime())
+  assert.equal(nextAttendanceExpiry(new Date(2026, 10, 22, 5, 0, 0).getTime()), new Date(2026, 10, 23).getTime())
+  assert.equal(nextAttendanceExpiry(new Date(2026, 10, 22, 23, 59, 0).getTime()), new Date(2026, 10, 23).getTime())
 })
 test('invitation (36) refuses own and unknown codes, takes one, and rewards only after a completed connection', () => {
   const store = new LocalBetaStore(storage(), now)

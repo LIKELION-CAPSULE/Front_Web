@@ -12,6 +12,7 @@ import {
   weekdayOfKey,
   yearWeekdayLabel,
 } from '../src/features/records/contribution-grid.ts'
+import { DAY_START_MS } from '../src/shared/lib/format.ts'
 
 const DAY = 86_400_000
 /** Every day of a calendar year, as keys. */
@@ -79,20 +80,31 @@ test('month: a 7-column calendar (rows = weeks); week: one row of 7', () => {
   ])
 })
 
-test('the day runs from 05:00 Seoul time: 04:30 on New Year’s Day is the last cell of the year before', () => {
-  // The records page reads "today" 5 hours back too (RecordsPage `DAY_START_MS`).
-  const now = Date.parse('2028-01-01T04:40:00+09:00') - 5 * 3600 * 1000
+test('the day runs from midnight Seoul time: 23:59 on New Year’s Eve is the last cell of the year, 00:00 the next', () => {
+  // The records page reads "today" `DAY_START_MS` back (RecordsPage): 0 since 2026-12-01.
+  assert.equal(DAY_START_MS, 0)
+  const now = Date.parse('2027-12-31T23:59:00+09:00') - DAY_START_MS
   const range = getRecordRange('year', now)
   assert.equal(range.startDay, '2027-01-01')
   assert.equal(range.today, '2027-12-31')
-  const calendar = buildCapsuleCalendar([record('2028-01-01T04:30:00', 120, 'late'), record('2028-01-01T05:10:00', 60, 'next')], range)
+  const records = [record('2027-12-31T23:30:00', 120, 'late'), record('2028-01-01T00:00:00', 60, 'next'), record('2028-01-01T04:30:00', 30, 'dawn')]
+  const calendar = buildCapsuleCalendar(records, range)
   const layout = gridLayout('year', calendar.days.map((day) => day.key))
   const last = calendar.days.at(-1)!
   assert.equal(last.key, '2027-12-31')
-  assert.equal(last.connectionSeconds, 7200, 'only the 04:30 connection')
+  assert.equal(last.connectionSeconds, 7200, 'only the 23:30 connection')
   assert.equal(last.level, 4)
   assert.equal(last.isToday, true)
   assert.deepEqual(layout.cells.at(-1), { index: 364, key: '2027-12-31', col: 52, row: 4 })
+
+  // At 00:00 the new year has begun: its first cell is today, with the 00:00 and 04:30 connections.
+  const next = getRecordRange('year', Date.parse('2028-01-01T00:00:00+09:00') - DAY_START_MS)
+  assert.equal(next.startDay, '2028-01-01')
+  assert.equal(next.today, '2028-01-01')
+  const first = buildCapsuleCalendar(records, next).days[0]!
+  assert.equal(first.key, '2028-01-01')
+  assert.equal(first.connectionSeconds, 5400)
+  assert.equal(first.isToday, true)
 })
 
 test('arrow keys: year ↑↓ a day and ←→ a week, month ←→ a day and ↑↓ a week; never onto future days', () => {

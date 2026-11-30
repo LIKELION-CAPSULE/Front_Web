@@ -74,7 +74,7 @@ export const getAttendance = (client: Client) => client.request<AttendanceStatus
 export const checkInAttendance = (client: Client) => client.request<AttendanceCheckInResponse>('/attendance/check-in', { method: 'POST' })
 
 // ── Records ──
-/** [38] `range` is required; `date` is `YYYY-MM-DD` (default: today from 05:00 KST). */
+/** [38] `range` is required; `date` is `YYYY-MM-DD` (default: today, from midnight KST). */
 export const getRecords = (client: Client, input: { range: RecordsRange; date?: string; mateId?: number }) =>
   client.request<RecordsResponse>(`/records${query({ range: input.range, date: input.date, mateId: input.mateId })}`)
 

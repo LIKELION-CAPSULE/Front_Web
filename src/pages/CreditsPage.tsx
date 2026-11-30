@@ -144,7 +144,7 @@ export default function CreditsPage() {
           <p className="credits-intro-sub">CAPSULE에서 모은 크레딧을 확인해 보세요.</p>
         </div>
 
-        {/* What is left: today's attendance part (gone at 5am) plus the invite part (kept), and today's use; the 캡슐
+        {/* What is left: today's attendance part (gone at midnight) plus the invite part (kept), and today's use; the 캡슐
             크레딧 통장 beside it (it falls in, opens and writes the nickname and the balance). */}
         <div className="credits-stage" key={bankbook.replay} style={bankbook.stageStyle}>
           <section className="credits-hero" aria-labelledby="credits-hero-title">
@@ -170,7 +170,7 @@ export default function CreditsPage() {
                 {remainingSeconds !== null && (
                   <>
                     <dd className="credits-stat-note">{clock(remainingSeconds)} 남음</dd>
-                    <dd className="sr-only">오전 5시에 사라져요</dd>
+                    <dd className="sr-only">자정에 사라져요</dd>
                   </>
                 )}
               </div>

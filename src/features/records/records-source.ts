@@ -16,7 +16,7 @@ import { leavesCapsules } from '../mates/capsule-jar/capsule-floor-layout.ts'
  *
  * The day totals are always the server's buckets: a listed connection only takes its share of a bucket, never adds
  * time. 38 `recent[]` has no start yet (requested: `startedAt`, read when sent), and its end minus its connected time is
- * only an estimate — time cut off mid-connection is not connected time, so near the 05:00 day boundary the estimate can
+ * only an estimate — time cut off mid-connection is not connected time, so near the midnight day boundary the estimate can
  * fall on the next day while the server counted the connection on the day it began. A listed connection is therefore
  * shown on its (estimated) day only when that mate's bucket there still has room for it; otherwise its time stays in
  * the bucket's day record, on the day the server put it. Connections of other mates or outside the range add nothing.

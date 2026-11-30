@@ -9,7 +9,7 @@ import { isPatternRecordId, isRecordPattern, PATTERN_ID_BASE, patternSessions, t
 import { attendanceSource, type AttendanceSource } from '../attendance/attendance-source.ts'
 import { attendanceFromDays } from '../attendance/attendance-model.ts'
 import { CYCLE_DAYS, DAILY_ATTENDANCE_CREDIT } from '../attendance/attendance-config.ts'
-import { businessDay } from '../../shared/lib/format.ts'
+import { businessDay, DAY_START_HOUR } from '../../shared/lib/format.ts'
 
 export {
   LOCAL_MODEL_URL,
@@ -101,10 +101,10 @@ type LocalData = {
 }
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
 
-/** Local 05:00 boundary; deliberately independent of a 24-hour interval and DST. */
+/** The next local day start (`DAY_START_HOUR`, midnight); deliberately independent of a 24-hour interval and DST. */
 export function nextAttendanceExpiry(now: number) {
   const boundary = new Date(now)
-  boundary.setHours(5, 0, 0, 0)
+  boundary.setHours(DAY_START_HOUR, 0, 0, 0)
   if (boundary.getTime() <= now) boundary.setDate(boundary.getDate() + 1)
   return boundary.getTime()
 }
@@ -149,7 +149,7 @@ function seed(now: number, recordPattern: RecordPattern = 'steady'): LocalData {
 
 /**
  * A plausible past for 34 (newest first): today's attendance, and over the previous six days attendance on four of
- * them (the home path's check marks), a few uses, the expiries at 05:00 and two invitation rewards. Balances are
+ * them (the home path's check marks), a few uses, the expiries at midnight and two invitation rewards. Balances are
  * worked out from the oldest line, ending at today's 3,500 (1,500 attendance + 2,000 invitation).
  */
 function seedLedger(now: number): BetaWallet['entries'] {
@@ -165,7 +165,7 @@ function seedLedger(now: number): BetaWallet['entries'] {
     lines.push({ at: start + 4 * 3_600_000 + 600_000, kind: 'use', change: -20, description: LOCAL_LEDGER_TITLES.spend('채린', true, false) })
     if (ago === 4) lines.push({ at: start + 6 * 3_600_000, kind: 'invite', change: 1000, description: LOCAL_LEDGER_TITLES.invited(LOCAL_FRIEND_NAMES[0]) })
     if (ago === 2) lines.push({ at: start + 6 * 3_600_000, kind: 'invite', change: 1000, description: LOCAL_LEDGER_TITLES.invited(LOCAL_FRIEND_NAMES[1]) })
-    // The rest of that day's attendance part goes at the next 05:00.
+    // The rest of that day's attendance part goes at the next midnight.
     lines.push({ at: start + DAY_MS, kind: 'expiration', change: -1450, description: LOCAL_LEDGER_TITLES.expiration })
   }
   lines.push({ at: Math.max(today, now - 60_000), kind: 'attendance', change: 1500, description: LOCAL_LEDGER_TITLES.attendance })
@@ -269,7 +269,7 @@ export class LocalBetaStore {
     return { todayRemaining, attendanceRemaining: wallet.attendance, attendanceExpiresAt: new Date(wallet.attendanceExpiresAt).toISOString(),
       inviteBalance: wallet.invitation, low: todayRemaining < 100, exhausted: todayRemaining === 0, attendanceGrantedNow }
   }
-  /** QA: as if the next day's 05:00 had passed — today's attendance part expires and the new day's is granted. */
+  /** QA: as if the next midnight had passed — today's attendance part expires and the new day's is granted. */
   nextAttendanceDay() {
     this.data.wallet.attendanceExpiresAt = this.now() - 1
     this.expireAttendance()

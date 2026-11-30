@@ -7,7 +7,7 @@ import { duration } from '../../shared/lib/format.ts'
  * - Year: columns are weeks (Monday first), rows the weekdays; month names above the column where each month starts,
  *   월 · 수 · 금 at the left.
  * - Month: a calendar of 7 columns (rows = weeks). Week: one row of 7.
- * - A day is the server's day (from 05:00 Seoul time, records/connection-day.ts): the days come in as keys already.
+ * - A day is the server's day (from midnight Seoul time, records/connection-day.ts): the days come in as keys already.
  * - Shade: absolute steps (`GRID_LEVELS`), so a day reads the same in every period and for every mate filter.
  */
 

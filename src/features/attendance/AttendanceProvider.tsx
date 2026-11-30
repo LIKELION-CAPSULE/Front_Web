@@ -17,7 +17,7 @@ import { businessDay } from '@/shared/lib/format'
  * Leaving the home page with the amount still held counts that business day as received (decided 2026-11-27): the hold
  * is released as a landing, so the chip counts up once instead of showing a different number on the next screen, and
  * coming back home the same day shows today 「받음」 (attendance-service.ts `settleAttendanceHold`). A hold left open
- * past 05:00 is simply released without marking the new day as received.
+ * past midnight is simply released without marking the new day as received.
  */
 export function AttendanceProvider({ children }: { children: ReactNode }) {
   const attendance = useAttendance()
