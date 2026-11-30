@@ -12,6 +12,8 @@ export function useVoiceReply({ volume, windows }: { volume: number; windows: re
   const [player] = useState(() => new VoicePlayer())
   const status = useSyncExternalStore(player.subscribe, player.getSnapshot, () => 'idle' as const)
   const availability = useSyncExternalStore(player.subscribe, player.getAvailability, () => 'pending' as const)
+  /** Whether she is audibly speaking (voice-player.ts `VoiceSpeech`): the mouth follows this (mate-talking.ts). */
+  const speech = useSyncExternalStore(player.subscribe, player.getSpeech, () => 'none' as const)
   useEffect(() => { player.setVolume(volume / 100) }, [player, volume])
   useEffect(() => {
     player.prepare()
@@ -23,5 +25,5 @@ export function useVoiceReply({ volume, windows }: { volume: number; windows: re
     for (const surface of surfaces) for (const type of GESTURES) surface.addEventListener(type, player.unlock, { capture: true, passive: true })
     return () => { for (const surface of surfaces) for (const type of GESTURES) surface.removeEventListener(type, player.unlock, { capture: true }) }
   }, [player, first, second])
-  return { player, status, availability }
+  return { player, status, availability, speech }
 }

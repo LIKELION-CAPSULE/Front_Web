@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { VoicePlayer, type VoiceBuffer, type VoiceContext, type VoiceSource, type VoiceSpeech } from '../src/features/mates/voice-player.ts'
+import { mateTalking } from '../src/features/mate-render/mate-talking.ts'
+
+/** Web Audio stand-in: 10 samples per byte at 1 kHz; sources are kept so a test can end them (`onended`). */
+class FakeContext {
+  currentTime = 0
+  state: string
+  destination = {}
+  sources: { source: VoiceSource; when: number; offset: number; duration: number; stopped: boolean }[] = []
+  failOn: (size: number) => boolean = () => false
+  private listener: (() => void) | null = null
+  constructor(state = 'running') { this.state = state }
+  resume = async () => { this.state = 'running'; this.listener?.() }
+  close = async () => { this.state = 'closed' }
+  addEventListener = (_type: 'statechange', listener: () => void) => { this.listener = listener }
+  removeEventListener = () => { this.listener = null }
+  createGain = () => ({ gain: { value: 1 }, connect() {}, disconnect() {} })
+  createAnalyser = () => ({ fftSize: 0, connect() {}, disconnect() {}, getByteTimeDomainData(array: Uint8Array) { array.fill(200) } })
+  createBufferSource = (): VoiceSource => {
+    const source: VoiceSource = {
+      buffer: null, onended: null, connect() {}, disconnect() {},
+      start: (when = 0, offset = 0, duration = 0) => { this.sources.push({ source, when, offset, duration, stopped: false }) },
+      stop: () => { const entry = this.sources.find(value => value.source === source); if (entry) entry.stopped = true },
+    }
+    return source
+  }
+  decodeAudioData = async (data: ArrayBuffer): Promise<VoiceBuffer> => {
+    if (this.failOn(data.byteLength)) throw new Error('cannot decode')
+    return { length: data.byteLength * 10, sampleRate: 1000, duration: data.byteLength / 100 }
+  }
+  /** The browser finishing a source. */
+  end(index: number) { this.sources[index]!.source.onended?.() }
+}
+const settle = async () => { for (let i = 0; i < 4; i++) await new Promise(resolve => setTimeout(resolve, 0)) }
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+/** A whole small mp3 file (ID3 start): each one is its own segment, scheduled back to back. */
+const file = (size: number) => Buffer.from([0x49, 0x44, 0x33, ...new Array(size - 3).fill(7)]).toString('base64')
+
+function setup(state?: string) {
+  const context = new FakeContext(state)
+  let now = 0
+  const voice = new VoicePlayer({ createContext: () => context as unknown as VoiceContext, now: () => now, gapHoldMs: 300 })
+  // The call screen prepares the audio when it opens (use-voice-reply.ts).
+  voice.prepare()
+  const seen: VoiceSpeech[] = []
+  voice.subscribe(() => { if (seen.at(-1) !== voice.getSpeech()) seen.push(voice.getSpeech()) })
+  return { voice, context, seen, tick: (ms: number) => { now += ms } }
+}
+/** Moves the audio clock and lets the player's wake-up timer run. */
+async function clock(context: FakeContext, at: number) {
+  context.currentTime = at
+  await wait(80)
+}
+
+test('voice: speaking starts when the first piece really sounds, not when it is asked for or decoded', async () => {
+  const { voice, context } = setup()
+  assert.equal(voice.getSpeech(), 'none')
+  const turn = voice.begin()
+  assert.equal(voice.getSpeech(), 'waiting', 'asked for: the mouth waits')
+  turn.push({ seq: 0, data: file(40) })
+  await settle()
+  assert.equal(context.sources.length, 1)
+  assert.ok(context.sources[0]!.when > context.currentTime, 'scheduled a moment ahead')
+  assert.equal(voice.getSpeech(), 'waiting', 'decoded and scheduled, not sounding yet')
+  await clock(context, context.sources[0]!.when)
+  assert.equal(voice.getSpeech(), 'speaking', 'on at the moment it sounds')
+})
+
+test('voice: kept on between pieces, off only when the last piece has played — audio_end alone does not end it', async () => {
+  const { voice, context, seen } = setup()
+  const turn = voice.begin()
+  turn.push({ seq: 0, data: file(40) })
+  turn.push({ seq: 1, data: file(40) })
+  // `audio_end` comes as soon as the server has sent every piece, long before they have played.
+  turn.end({ chunks: 2, complete: true })
+  await settle()
+  assert.equal(context.sources.length, 2)
+  const [first, second] = context.sources
+  assert.ok(first && second && Math.abs(second.when - (first.when + first.duration)) < 1e-9, 'back to back')
+  assert.equal(voice.getSpeech(), 'waiting', 'audio_end before anything sounds: still on its way')
+  await clock(context, first.when)
+  assert.equal(voice.getSpeech(), 'speaking', 'audio_end received, the voice plays on')
+  // The first piece ends a hair before the next one is reached on the clock: no off/on between them.
+  context.currentTime = second.when - 0.002
+  context.end(0)
+  assert.equal(voice.getSpeech(), 'speaking', 'the join between pieces stays on')
+  await clock(context, second.when)
+  assert.equal(voice.getSpeech(), 'speaking')
+  context.currentTime = second.when + second.duration
+  context.end(1)
+  assert.equal(voice.getSpeech(), 'none', 'off when the last piece has played')
+  assert.deepEqual(seen, ['waiting', 'speaking', 'none'], 'one on, one off: no flicker')
+})
+
+test('voice: a short gap while the next piece is on its way stays on; a long one waits; a late piece speaks again', async () => {
+  const { voice, context, tick } = setup()
+  const turn = voice.begin()
+  turn.push({ seq: 0, data: file(30) })
+  await settle()
+  await clock(context, context.sources[0]!.when)
+  assert.equal(voice.getSpeech(), 'speaking')
+  context.end(0)
+  assert.equal(voice.getSpeech(), 'speaking', 'more may come (no audio_end yet): held through a short gap')
+  tick(200)
+  turn.push({ seq: 1, data: file(30) })
+  await settle()
+  await clock(context, context.sources[1]!.when)
+  assert.equal(voice.getSpeech(), 'speaking', 'the next piece arrived within the hold')
+  for (let i = 1; i < context.sources.length; i++) context.end(i)
+  assert.equal(voice.getSpeech(), 'speaking')
+  // The hold (300 ms in this test) runs out: the player wakes and says `waiting`.
+  tick(400)
+  await wait(350)
+  assert.equal(voice.getSpeech(), 'waiting', 'a gap past the hold: the mouth stops while the voice is still expected')
+  turn.end(null)
+  await settle()
+  // The stream closed: the held-back tail of the last cut still plays, then nothing is left.
+  for (let i = 0; i < context.sources.length; i++) context.end(i)
+  assert.equal(voice.getSpeech(), 'none', 'the stream closed and everything played')
+})
+
+test('voice: stop, cut, release, a failed decode, a voice that never came and a held (blocked) voice are all off', async () => {
+  {
+    const { voice, context } = setup()
+    voice.play(file(20))
+    await settle()
+    await clock(context, context.sources[0]!.when)
+    assert.equal(voice.getSpeech(), 'speaking')
+    voice.stop()
+    assert.equal(voice.getSpeech(), 'none', 'stopped (a new reply, the user talking)')
+  }
+  {
+    const { voice, context } = setup()
+    voice.play(file(20))
+    await settle()
+    await clock(context, context.sources[0]!.when)
+    voice.cut()
+    assert.equal(voice.getSpeech(), 'none', 'cut (muted, hidden tab, call ending)')
+  }
+  {
+    const { voice, context } = setup()
+    voice.play(file(20))
+    await settle()
+    await clock(context, context.sources[0]!.when)
+    voice.release()
+    assert.equal(voice.getSpeech(), 'none', 'released (the call screen going away)')
+  }
+  {
+    const { voice, context } = setup()
+    context.failOn = () => true
+    voice.play(file(20))
+    assert.equal(voice.getSpeech(), 'waiting')
+    await settle()
+    assert.equal(voice.getSpeech(), 'none', 'a voice that cannot be decoded ends quietly')
+  }
+  {
+    const { voice } = setup()
+    const turn = voice.begin()
+    turn.end({ chunks: 0, complete: false })
+    await settle()
+    assert.equal(voice.getSpeech(), 'none', 'a voice turn whose speech failed (no piece)')
+  }
+  {
+    const { voice, context } = setup('suspended')
+    context.resume = async () => { /* held until a gesture */ }
+    voice.play(file(20))
+    await settle()
+    assert.equal(voice.getSnapshot(), 'blocked')
+    assert.equal(voice.getSpeech(), 'none', 'held by the browser: nothing is heard')
+  }
+})
+
+/** Runs `mateTalking` over steps of [voice, typing] and returns the mouth at each step. */
+function run(steps: [VoiceSpeech, boolean][]) {
+  let claimed = false
+  return steps.map(([voice, typing]) => {
+    const next = mateTalking({ voice, typing, claimed })
+    claimed = next.claimed
+    return next.talking
+  })
+}
+/** Times the mouth turned on. */
+const starts = (talking: boolean[]) => talking.filter((value, index) => value && !talking[index - 1]).length
+
+test('no voice: the mouth talks exactly while the line types', () => {
+  assert.deepEqual(run([['none', false], ['none', true], ['none', true], ['none', false]]), [false, true, true, false])
+})
+
+test('with a voice: the voice span decides, the typing text does not', () => {
+  // Asked for at send; the line types while the voice is decoded; it sounds; the text ends first; the voice ends.
+  const talking = run([['waiting', false], ['waiting', true], ['speaking', true], ['speaking', false], ['none', false]])
+  assert.deepEqual(talking, [false, false, true, true, false])
+  // The voice ends first while the line still types: off, and not on again for the rest of that line.
+  assert.deepEqual(run([['waiting', true], ['speaking', true], ['none', true], ['none', true], ['none', false]]), [false, true, false, false, false])
+  // The next line without a voice talks again.
+  assert.deepEqual(run([['speaking', true], ['none', true], ['none', false], ['none', true]]), [true, false, false, true])
+})
+
+test('both together never flicker: one start per line', () => {
+  // The line was typing (no voice yet: held by the browser), then the voice sounds: stays on.
+  assert.equal(starts(run([['none', true], ['speaking', true], ['speaking', true], ['speaking', false], ['none', false]])), 1)
+  // A voice that speaks across two typing lines.
+  assert.equal(starts(run([['waiting', true], ['speaking', true], ['speaking', false], ['speaking', true], ['none', true], ['none', false]])), 1)
+  // A voice that fails before it sounds: the typing line takes the mouth from then on.
+  assert.deepEqual(run([['waiting', true], ['waiting', true], ['none', true], ['none', false]]), [false, false, true, false])
+  // A stall between pieces past the hold: off while it waits; the voice resumes: on again (two real spans of speech).
+  assert.deepEqual(run([['speaking', true], ['waiting', true], ['speaking', true], ['none', false]]), [true, false, true, false])
+})
