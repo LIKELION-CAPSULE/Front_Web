@@ -50,7 +50,7 @@ import { PUSH_TO_TALK_STATUS_LABEL, PUSH_TO_TALK_TEXT } from '@/features/mates/p
 import { AFFINITY_STAGE_COUNT, resolveMateFeatures } from '@/features/mates/mate-features'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { DevicePrivacyInfo } from '@/features/media/components/DevicePrivacyInfo'
-import { SelfCameraView } from '@/features/media/components/SelfCameraView'
+import { SelfTileBody } from '@/features/mates/components/SelfTileBody'
 import { CAMERA_BACKGROUND_FALLBACK_NOTICE } from '@/features/media/camera-backgrounds'
 import { Brand } from '@/shared/ui/Brand'
 import { CloseButton } from '@/shared/ui/CloseButton'
@@ -1058,17 +1058,25 @@ export default function ConnectionPage() {
                 </span>
               </div>
               <div className="connection-self-body">
-                {camera ? (
-                  <SelfCameraView stream={camera} background={settings.cameraBackground} label="내 카메라 미리보기" onFallback={selfViewFallback} />
-                ) : (
-                  <div className="connection-avatar">
-                    {state.profile.profileImage ? (
-                      <AvatarImage src={state.profile.profileImage} alt="내 아바타" placeholder={<AvatarIllustration settings={state.profile.avatar} />} />
-                    ) : (
-                      <Icon name="user" size={32} />
-                    )}
-                  </div>
-                )}
+                {/* Camera on: me (+ background). Camera off: my Live2D avatar over the episode's background, blurred;
+                    the still while it loads, fails, or with reduced motion / a low-end device (self-tile.ts). */}
+                <SelfTileBody
+                  camera={camera}
+                  cameraBackground={settings.cameraBackground}
+                  onBackgroundFallback={selfViewFallback}
+                  avatar={backend.visuals?.avatar}
+                  recording={pushToTalk.snapshot.status === 'listening'}
+                  background={callBackground}
+                  still={
+                    <div className="connection-avatar">
+                      {state.profile.profileImage ? (
+                        <AvatarImage src={state.profile.profileImage} alt="내 아바타" placeholder={<AvatarIllustration settings={state.profile.avatar} />} />
+                      ) : (
+                        <Icon name="user" size={32} />
+                      )}
+                    </div>
+                  }
+                />
               </div>
             </section>
             {/* The dialogue box (C1 「대사창」) over the dock, chat open or closed; 「누르고 말하기」's heard text,
