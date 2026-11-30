@@ -198,7 +198,7 @@ export default function OnboardingPage() {
   }, [])
   const shownStep = useRef(step)
   useEffect(() => {
-    document.title = step === 2 ? 'CAPSULE · 초대 코드' : 'CAPSULE · 프로필 만들기'
+    document.title = step === 2 ? '캡슐 CAPSULE · 초대 코드' : '캡슐 CAPSULE · 프로필 만들기'
     if (shownStep.current === step) return
     shownStep.current = step
     focusHeadingNext.current = true
