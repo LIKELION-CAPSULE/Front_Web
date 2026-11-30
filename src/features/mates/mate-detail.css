@@ -266,10 +266,13 @@
 }
 
 .mate-hero-chips {
+  /* The chips' height (2026-12-01, a little taller than the 36px they had): the voice button and the rating mark
+     share it, so their top and bottom edges line up. */
+  --mate-hero-chip-height: 44px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   /* The name's line box reaches a little under its letters: lift the chips onto the letters' bottom line. */
   margin-bottom: calc(clamp(56px, 6vw, 92px) * 0.1);
 }
@@ -281,9 +284,9 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
+  height: var(--mate-hero-chip-height);
   min-height: 0;
-  padding: 0 14px 0 8px;
+  padding: 0 16px 0 10px;
   border: 1px solid var(--mate-hero-line);
   border-radius: 999px;
   background: linear-gradient(
@@ -296,7 +299,7 @@
     inset 0 1px 0 color-mix(in srgb, var(--color-ink) 12%, transparent);
   backdrop-filter: blur(10px);
   color: var(--color-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -304,7 +307,7 @@
    a button, keeps the pill). */
 .mate-hero-chip {
   padding: 0;
-  border-color: transparent;
+  border: 0;
   background: none;
   box-shadow: none;
   backdrop-filter: none;
@@ -339,17 +342,26 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%) scaleX(0.78);
+  transform: translate(calc(-50% + var(--age-mark-shift, 0em)), -50%) scaleX(var(--age-mark-squeeze, 0.75));
   white-space: nowrap;
 }
-/* In the chip: the same mark, small. */
-.mate-hero-chip .mate-age-mark { --age-mark-size: 24px; }
+/* The numbers have fewer glyphs than ALL: they are set bigger (and squeezed less) so they fill a width close to
+   ALL's and the margins either side look alike. */
+.mate-age-mark[data-rating='15'],
+.mate-age-mark[data-rating='adult'] {
+  font-size: calc(var(--age-mark-size) * 0.8);
+  --age-mark-squeeze: 0.88;
+  /* The ink of 1 · 5 · 8 sits a hair right of the box's middle; measured, then nudged back. */
+  --age-mark-shift: -0.012em;
+}
+/* In the chip: the mark as tall as the voice button beside it. */
+.mate-hero-chip .mate-age-mark { --age-mark-size: var(--mate-hero-chip-height); }
 
 /* The voice chip is the voice-sample button itself; while it plays, its bars move beside it. */
 .mate-hero-chip-slot { position: relative; }
 .mate-hero-voice.mate-voice-sample { display: block; }
 .mate-hero-voice .mate-voice-sample-row { display: inline-flex; align-items: center; gap: 8px; }
-.mate-hero-voice .mate-voice-sample-btn.ui-button { padding-left: 12px; }
+.mate-hero-voice .mate-voice-sample-btn.ui-button { padding-left: 14px; }
 .mate-hero-voice .mate-voice-sample-btn.ui-button .app-icon { color: var(--color-text-accent); }
 .mate-hero-voice .mate-voice-sample-btn.ui-button:hover:not(:disabled) {
   background: linear-gradient(
