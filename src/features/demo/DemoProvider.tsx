@@ -9,7 +9,7 @@ import type { ConnectionModeChoice, MessageVoice } from '@/features/backend/back
 import { normalizeFocusTotals } from '@/features/session/focus'
 import { api, ApiError } from '@/shared/api/client'
 import { QueryCache } from '@/shared/api/query-cache'
-import { removeAccountSnapshots } from '@/features/auth/account-storage'
+import { removeAccountSnapshots, removeSignedOutSnapshots, removeTabAccountState } from '@/features/auth/account-storage'
 import type { ActiveConnectionSummary, AffinityChange, AvatarsResponse, ConnectionTotals, EndType, HomeResponse, MeResponse, LoginResponse, StartRequest, StartResponse, ResumeResponse, EndRequest, MessageStreamAudio, MessageStreamAudioEnd, ReportResponse, TermsResponse } from '@/shared/api/types'
 import { BackendContext } from '@/features/backend/backend-context'
 import { streamMessage } from '@/features/backend/message-stream'
@@ -190,6 +190,15 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     patch(adapt.emptyState())
     setMeta(previous => ({ ...initialMeta, terms: previous.terms, status: 'ready', signedOutNotice }))
   }, [patch, releaseModel])
+  /** The account signed out or its session ended: `clear`, and its conversations and records leave this browser too. */
+  const signOutLocally = useCallback(() => {
+    const userId = stateRef.current.profile.userId
+    clear()
+    if (!userId) return
+    for (const getStorage of [() => localStorage, () => sessionStorage]) {
+      try { removeSignedOutSnapshots(getStorage(), userId) } catch { /* In-memory account data is cleared either way. */ }
+    }
+  }, [clear])
   const loadAvatars = useCallback(() => queries.current.load('avatars', async () => {
     const value = await api.request<AvatarsResponse>('/avatars')
     if (!Array.isArray(value.avatars)) throw new ApiError('아바타 정보를 확인하지 못했어요.', 502)
@@ -287,16 +296,16 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       else setMeta(previous => ({ ...previous, status: 'ready' }))
     } catch (error) {
       if (generation !== epoch.current) return
-      if (error instanceof ApiError && [401, 403].includes(error.status)) clear()
+      if (error instanceof ApiError && [401, 403].includes(error.status)) signOutLocally()
       else setMeta(previous => ({ ...previous, status: 'error', error: errorMessage(error) }))
     }
-  }, [clear, loadUser])
+  }, [signOutLocally, loadUser])
   useEffect(() => {
-    api.onExpired(clear)
+    api.onExpired(signOutLocally)
     setMateRooms([])
     if (!bootstrap.current) bootstrap.current = reload()
     return () => api.onExpired(null)
-  }, [clear, reload])
+  }, [signOutLocally, reload])
   useEffect(() => {
     // Terms are used on authentication screens, not on every authenticated page reload; once loaded they are kept.
     if (pathname !== '/login' || termsLoaded.current) return
@@ -334,13 +343,20 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     return () => { tasks.delete(task) }
   }, [])
   const logout = useCallback(async () => {
+    const generation = epoch.current
     const account = accountScope(() => epoch.current)
-    const pendingWork = [...beforeSignOut.current].map(task => Promise.race([task().catch(() => undefined), new Promise(resolve => setTimeout(resolve, 2000))]))
-    if (pendingWork.length) await account.wait(Promise.all(pendingWork))
-    await account.wait(api.waitForRefresh())
-    await account.wait(api.request('/auth/logout', { method: 'POST', auth: false }))
-    clear()
-  }, [clear])
+    try {
+      const pendingWork = [...beforeSignOut.current].map(task => Promise.race([task().catch(() => undefined), new Promise(resolve => setTimeout(resolve, 2000))]))
+      if (pendingWork.length) await account.wait(Promise.all(pendingWork))
+      await account.wait(api.waitForRefresh())
+      await account.wait(api.request('/auth/logout', { method: 'POST', auth: false }))
+    } catch (error) {
+      // Another sign-in or an ended session took over meanwhile: that state is left as it is.
+      if (generation !== epoch.current) throw error
+      // The server could not end its session (network, 5xx): this browser signs out anyway, without a message.
+    }
+    signOutLocally()
+  }, [signOutLocally])
   const withdrawAccount = useCallback(async () => {
     const operations = pending.current
     if (operations.has('withdraw')) throw new ApiError('회원탈퇴를 처리하고 있어요.', 409)
@@ -356,7 +372,7 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       for (const getStorage of [() => localStorage, () => sessionStorage]) {
         try { removeAccountSnapshots(getStorage(), userId) } catch { /* In-memory account data is still cleared below. */ }
       }
-      try { sessionStorage.removeItem('capsule-login-provider'); sessionStorage.removeItem('capsule-kakao') } catch { /* Storage may be unavailable. */ }
+      try { removeTabAccountState(sessionStorage) } catch { /* Storage may be unavailable. */ }
       clear('account-withdrawn')
     } finally { operations.delete('withdraw') }
   }, [clear])

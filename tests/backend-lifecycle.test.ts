@@ -88,6 +88,60 @@ test('provider ignores an old logout response instead of clearing the new accoun
   assert.ok(paths.includes('/me'), 'the new account remains authenticated')
 })
 
+class MemoryStorage {
+  values = new Map<string, string>()
+  get length() { return this.values.size }
+  key(index: number) { return [...this.values.keys()][index] ?? null }
+  getItem(key: string) { return this.values.get(key) ?? null }
+  setItem(key: string, value: string) { this.values.set(key, String(value)) }
+  removeItem(key: string) { this.values.delete(key) }
+}
+async function withStorage(run: (local: MemoryStorage, session: MemoryStorage) => Promise<void>) {
+  const saved = { local: Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), session: Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage') }
+  const local = new MemoryStorage(), session = new MemoryStorage()
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: local })
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: session })
+  try { await run(local, session) } finally {
+    for (const [name, descriptor] of [['localStorage', saved.local], ['sessionStorage', saved.session]] as const) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else delete (globalThis as Record<string, unknown>)[name]
+    }
+  }
+}
+
+test('a failed server logout still signs this browser out and removes the account’s conversations, keeping its settings', async () => {
+  await withStorage(async local => {
+    local.setItem('capsule-beta-cache:v1:7', '{}')
+    local.setItem('capsule-connection-settings:v1:7', '{}')
+    local.setItem('capsule-beta-cache:v1:8', '{}')
+    const paths: string[] = [], backend = mount()
+    transport(paths, Promise.reject(new ServerApiError('서버 오류', 503)))
+    api.waitForRefresh = async () => {}
+    await backend.authenticate({ accessToken: 'logout-fails' })
+    await backend.logout()
+    assert.ok(paths.includes('/auth/logout'))
+    assert.equal(local.getItem('capsule-beta-cache:v1:7'), null)
+    assert.ok(local.getItem('capsule-connection-settings:v1:7'), 'settings are not conversations')
+    assert.ok(local.getItem('capsule-beta-cache:v1:8'), 'another account is untouched')
+    let refreshes = 0
+    api.refresh = async () => { refreshes++; return false }
+    await backend.reload()
+    assert.equal(refreshes, 1, 'signed out: the next load asks for a new session')
+  })
+})
+
+test('an expired session (401 on reload) removes the account’s conversations too', async () => {
+  await withStorage(async local => {
+    local.setItem('capsule-beta-cache:v1:7', '{}')
+    const backend = mount()
+    transport([])
+    await backend.authenticate({ accessToken: 'expires' })
+    api.request = async () => { throw new ServerApiError('로그인이 필요해요.', 401) }
+    await backend.reload()
+    assert.equal(local.getItem('capsule-beta-cache:v1:7'), null)
+  })
+})
+
 test('provider cancels a resume after the account changes during the event flush', async () => {
   const paths: string[] = [], backend = mount()
   transport(paths)
