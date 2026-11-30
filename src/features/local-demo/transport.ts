@@ -2,7 +2,7 @@ import { mateArtwork } from '../mates/artwork'
 import { sampleMateWorlds } from '../mates/mate-world-samples'
 import { businessDay } from '../../shared/lib/format'
 import { mateLine } from '../mates/mate-lines'
-import { localAvatarImage, localAvatarItems, resolveLocalAvatarThumbnails } from './local-avatars'
+import { localAvatarFigure, localAvatarImage, localAvatarItems, resolveLocalAvatarThumbnails } from './local-avatars'
 import terms from '../auth/data/legal/terms.md?raw'
 import privacy from '../auth/data/legal/privacy.md?raw'
 
@@ -151,7 +151,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
   }
   const figures = () => {
     const mate = store.activeMate()
-    return { connectionId: store.data.active!.id, mate: figure(mate),
+    return { connectionId: store.data.active!.id, mate: figure(mate), avatar: localAvatarFigure(store.data.avatarId),
       me: { nickname: store.data.nickname, honorific: null, profileImageUrl: image() },
       serverTime: new Date().toISOString(), minorRemainingSeconds: minorRemaining(), ...scene(mate, store.data.active!.episode) }
   }

@@ -66,3 +66,10 @@ export function localAvatarImage(avatarId: number | undefined): string {
   const index = avatarId === undefined ? 0 : avatarId - LOCAL_AVATAR_FIRST_ID
   return localAvatarThumbnail(index >= 0 && index < LOCAL_AVATARS.length ? index : 0)
 }
+
+/** 16 · 17 `avatar` (the connection's avatar figure, as the backend sends it): the chosen avatar's model. */
+export function localAvatarFigure(avatarId: number | undefined) {
+  const index = avatarId === undefined ? 0 : avatarId - LOCAL_AVATAR_FIRST_ID
+  const item = localAvatarItems()[index >= 0 && index < LOCAL_AVATARS.length ? index : 0]!
+  return { id: item.id, name: item.name, profileImageUrl: item.thumbnailUrl, ...item.model }
+}
