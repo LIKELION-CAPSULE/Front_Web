@@ -65,6 +65,11 @@
   .avatar-picker-model .live2d-host { background: transparent; }
   /* The model fades in over the still in its place (opacity only: same size and position, nothing jumps). */
   .avatar-picker-model .live2d-host[data-status='ready'] { animation: avatar-model-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  /* Over its poster (the same picture: the model holds that frame meanwhile) a short, even fade is enough. */
+  .avatar-picker-figure:has(> .avatar-picker-still[data-poster]) .avatar-picker-model:not([data-leaving]) .live2d-host[data-status='ready'] {
+    animation-duration: 160ms;
+    animation-timing-function: linear;
+  }
   /* A slow model: the light behind the stage breathes a little faster (the only loading sign; AvatarDial). */
   .avatar-picker-stage[data-waiting] .avatar-picker-halo { animation: avatar-halo-wait 1.2s ease-in-out infinite alternate; }
   /* The previous model leaves quickly before the next one mounts (AVATAR_LEAVE_MS): never two avatars at once. */
@@ -110,6 +115,15 @@
   /* `backwards` only: a kept end state would override the exit transition and drop the still at once. */
   .avatar-picker-still[data-standin] { animation: avatar-still-in 150ms ease-out backwards; transition: opacity 200ms ease 260ms; }
   .avatar-picker-still[data-standin][data-out] { opacity: 0; }
+  /* A poster goes as soon as the model is fully over it (160 ms), before the model starts moving (AVATAR_POSTER_HOLD_MS). */
+  .avatar-picker-still[data-standin][data-poster] { transition: opacity 40ms linear 170ms; }
+  /*
+   * Poster: the model's start frame rendered on the whole 4:5 stage with the same framing (avatar-posters.ts), so it
+   * fills the stage exactly where the model will be drawn; the stage's waist fade applies to both alike.
+   */
+  .avatar-picker-still > .avatar-picker-poster { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: fill; opacity: 0; transition: opacity 150ms ease-out; }
+  /* Only a fully loaded poster (a slow link would otherwise draw it top-down). */
+  .avatar-picker-still > .avatar-picker-poster[data-loaded] { opacity: 1; }
   /* The square still ends above the stage's waist fade: give its own bottom edge the same soft fade. */
   .avatar-picker-still > .avatar-picker-image {
     -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
@@ -440,4 +454,5 @@
 @media (prefers-reduced-motion: reduce) {
   .avatar-picker-model[data-leaving] { animation: none; transition: none; }
   .avatar-picker-still[data-standin] { animation: none; transition: none; }
+  .avatar-picker-poster { transition: none; }
 }

@@ -19,6 +19,8 @@ export type SessionModelStage = Pick<Live2DStage, 'subscribe' | 'getStatus' | 'a
    * while no voice plays. v2 stages have none (their mouth is the talk motion only).
    */
   setMouthSource?(source: (() => number | null) | null): void
+  /** Cubism stages made with `holdStart` (the avatar picker): leave the held start frame and begin moving. */
+  play?(): void
   /** A small nod (a tap on the mate); v2 stages only. */
   nudge?(): void
   /** v2 only: plays a backend trigger from the model's reaction table (`reactionsUrl`). False when it has none. */

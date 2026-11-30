@@ -31,7 +31,15 @@ await page.goto(`${origin}/login`, { waitUntil: 'networkidle' })
 await page.evaluate(() => { localStorage.clear(); sessionStorage.clear() })
 await page.goto(`${origin}/login`, { waitUntil: 'networkidle' })
 await page.locator('button.kakao-button').first().click()
-await page.waitForURL(/onboarding/, { timeout: 15000 })
+// A first sign-in goes through the terms first.
+await page.waitForURL(/kakao-terms|onboarding/, { timeout: 15000 })
+if (/kakao-terms/.test(page.url())) {
+  await page.locator('input[type="checkbox"]').first().waitFor({ state: 'attached', timeout: 15000 })
+  await page.waitForTimeout(500)
+  for (const box of await page.locator('input[type="checkbox"]:visible').all()) if (!(await box.isChecked())) await box.check({ force: true }).catch(() => {})
+  await page.locator('button:visible', { hasText: '동의하고 시작하기' }).click()
+  await page.waitForURL(/onboarding/, { timeout: 15000 })
+}
 // Only the model: no page colours, no halo, no fade at the waist.
 await page.addStyleTag({ content: `
   html, body, #root, .app-surface, .auth-panel-layout, .onboarding, .onboarding::before { background: transparent !important; }
