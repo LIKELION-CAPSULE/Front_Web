@@ -179,7 +179,7 @@ export default function MyMatesPage() {
   }, [previewMate, devSamples, mine])
   const visit = useCapsuleVisit(capsuleVisitKey(state.profile.userId, selectedId ?? 'none'), capsules)
 
-  // 「목록으로 보기」 (2026-12-01): every connection with the mate from 54, page by page, read only once the list opens.
+  // 「전체 보기」 (2026-12-01): every connection with the mate from 54, page by page, read only once the list opens.
   // The scene keeps 37's newest five. Keepsakes stay those of the scene's connections (CapsuleList): a keepsake is the
   // milestone of the time together from the very first connection, which is certain only for those five as the scene
   // counts them; an older row would need every page before it, so the list shows none rather than a wrong one.
@@ -336,11 +336,11 @@ export default function MyMatesPage() {
   const capsuleCount = previewMate || !mine
     ? capsules.reduce((sum, capsule) => sum + capsulesForConnection(capsule.durationSeconds), 0)
     : estimatedCapsuleCount(mine)
-  // The list toggle sits in the recent block's title row; the main action takes the column's full width. While the
-  // column holds fewer rows than the list has, it says how many more the list shows (the column never scrolls).
-  const listToggle = (hidden: number) => (
+  // The list toggle sits in the recent block's title row; the main action takes the column's full width. The
+  // column never scrolls, so the button always reads 「전체 보기」 however many rows it holds.
+  const listToggle = () => (
     <button type="button" className="my-mates-list-toggle" aria-pressed={listView} onClick={() => setListView(!listView)}>
-      {listView ? '장면으로 보기' : hidden > 0 ? `나머지 ${hidden}개 · 목록 보기` : '목록으로 보기'}
+      {listView ? '장면으로 보기' : '전체 보기'}
     </button>
   )
   const actions = (

@@ -168,7 +168,7 @@ export function withParticle(name: string) {
   return (code - 0xac00) % 28 === 0 ? '와' : '과'
 }
 
-/** Groups capsules by Seoul calendar day, newest day first, for the 「목록으로 보기」 list. */
+/** Groups capsules by Seoul calendar day, newest day first, for the 「전체 보기」 list. */
 export function groupCapsulesByDay(capsules: readonly CapsuleRecord[]) {
   const groups: { day: string; capsules: CapsuleRecord[] }[] = []
   for (const capsule of sortCapsules(capsules).reverse()) {

@@ -18,7 +18,7 @@ import { capsulesFromConnections, listCapsules } from '../src/features/mates/my-
 import { LocalBetaStore, LOCAL_CHARACTER_ID } from '../src/features/local-demo/store.ts'
 import { businessDay } from '../src/shared/lib/format.ts'
 
-// 54 끝난 연결 목록 (2026-12-01): the adapter, paging, 내 기록's day list and 내 메이트's 「목록으로 보기」.
+// 54 끝난 연결 목록 (2026-12-01): the adapter, paging, 내 기록's day list and 내 메이트's 「전체 보기」.
 
 const iso = (value: string) => new Date(`${value}+09:00`).toISOString()
 const item = (id: number, mateId: number, start: string, minutes: number) => ({
@@ -165,7 +165,7 @@ test('day list: a 38 connection not in the pages read yet stays only while more 
   assert.deepEqual(dayListRecords(day, listed, mateOf, true).map(record => record.id), ['300'])
 })
 
-// ── 내 메이트: 「목록으로 보기」 ──
+// ── 내 메이트: 「전체 보기」 ──
 
 test('mate list: 37\'s five and 54\'s pages as one list, each connection once, the next page adds below', () => {
   const recent37 = capsulesFromConnections([
