@@ -173,6 +173,29 @@
 .capsule-jar-list-text { flex: 1; min-width: 0; color: var(--color-muted); }
 .capsule-jar-list-duration { flex: none; color: var(--color-ink); font-variant-numeric: tabular-nums lining-nums; }
 .capsule-jar-list-empty { min-height: 220px; padding: 32px 16px; }
+/* 「목록으로 보기」 (CapsuleList): the 「최근 캡슐」 rows (CapsuleSlot), divided by thin lines; the end of the list keeps
+   the credits ledger's footer (the failed line over a quiet secondary button) and one quiet line once all are seen. */
+.capsule-jar-slots { container-type: inline-size; }
+.capsule-jar-slots > li + li { border-top: 1px solid rgb(255 255 255 / 0.06); }
+.capsule-jar-list-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0 8px;
+}
+.capsule-jar-list-status {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.capsule-jar-list-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 13px;
+  line-height: 20px;
+}
 
 @keyframes capsule-jar-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes capsule-jar-fade-out { from { opacity: 1; } to { opacity: 0; } }

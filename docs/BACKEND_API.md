@@ -8,6 +8,7 @@
 - **2026-11-29 추가 (출석 API):** [OpenAPI 2026-11-29 출석 스냅샷](BACKEND_OPENAPI_2026-11-29-attendance.json) (SHA-256 `0bb818d7482bcfab8adeedcb6e47a0c83ece3f89adc0cea7326cadbeef5333ce`, `GET /v3/api-docs`만 호출)에서 52 · 53과 스키마 [AttendanceResponse](#attendanceresponse) · [CheckInResponse](#checkinresponse)를 확인해 반영했다. 프런트는 이날부터 이 API를 쓴다(`attendance-source.ts` `attendance-api`). 33 [CreditSummaryResponse](#creditsummaryresponse)에는 `attendanceGrantedNow`가 아직 남아 있다.
 - **2026-12-01 변경 (하루 기준):** PM · 백엔드 결정으로 하루가 바뀌는 시각을 **한국 시간 오전 5시(05:00) → 자정(00:00)**으로 옮겼다. 38 · 52 · 53 · 오늘 쓴 양 · 청소년 하루 한도 · 친밀도 하루 한도 · 베타 평가 하루 1번이 모두 00:00 기준이다. 프런트는 `src/shared/lib/format.ts` `DAY_START_HOUR`(= 0) 한 곳에서 맞춘다.
 - **2026-12-01 정정 (출석분 소멸, 운영 배포 확인):** 하루 경계는 00:00이지만 **출석 크레딧 소멸만 받은 다음 날 오전 5시(KST)**로 남았다 (`Backend_lab` `CreditService.ATTENDANCE_EXPIRES_AT`). 그래서 00:00~05:00에는 어제 출석분이 남아 있는 채로 오늘 출석(53)을 할 수 있고, 33 `attendanceRemaining`은 둘의 합, `attendanceExpiresAt`은 먼저 사라지는 쪽이다. 운영 33 예: `attendanceExpiresAt: "2026-11-30T20:00:00Z"`(= 12/1 05:00 KST). 크레딧 화면은 이 값을 서울 시각으로 읽어 「오늘 오전 5시에 사라져요」처럼 말한다(`credit-utils.ts` `attendanceExpiryText`).
+- **2026-12-01 추가 (54 끝난 연결 목록, 운영에서 확인):** `GET /api/connections`로 끝난 연결을 전부 페이지 단위로 받는다. 프런트는 내 기록 날짜 목록과 내 메이트 「목록으로 보기」에 쓴다(`server-api.ts` `getConnections`, `records-adapters.ts` `connectionPage`, `connection-list.ts`). **OpenAPI의 항목 스키마는 이름 충돌로 에피소드 [Item](#item)(code · title …)으로 잘못 나온다.** 실제 모양은 [ConnectionListResponse](#connectionlistresponse) · [ConnectionListItem](#connectionlistitem)이다.
 - 프런트가 지금 무엇을 부르고, 무엇이 깨지고, 어떤 순서로 연결할지: [프런트 연결 갭 분석](API_FRONT_GAP_2026-11-25.md)
 
 ## 1. 출처와 확인 범위
@@ -147,6 +148,7 @@
 |---|---|---|---|---|
 | 22 | `POST /api/connections/{connectionId}/end` | 연결 끊기 + 정산 + 친밀도 · 초대 보상. 이미 끝났으면 같은 결과 | [EndRequest](#endrequest) (필수) | `200` → [ReportResponse](#reportresponse) |
 | 23 | `GET /api/connections/{connectionId}` | 연결 기록 다시 불러오기 (22와 같은 응답) | 없음 | `200` → [ReportResponse](#reportresponse) |
+| 54 | `GET /api/connections` | 끝난 연결 목록, 시작 시각 최신순 커서. **60초 미만 연결은 빠짐**, 하루는 자정(KST) 기준 (2026-12-01) | query `mateId` · `date` 또는 `from` · `to` · `cursor` · `size` (모두 선택) | `200` → [ConnectionListResponse](#connectionlistresponse) |
 | 42 | `POST /api/feedback` | 베타 피드백: 연결 기록 위 평가(하루 1번) · 의견 보내기 | [FeedbackRequest](#feedbackrequest) (필수) | `201` → [FeedbackCreated](#feedbackcreated) |
 
 ### 3.6. 크레딧 · 초대
@@ -177,6 +179,11 @@
 | 38 | query `date` | string | 아니요 | 기준 날짜 `YYYY-MM-DD`. 기본 오늘(자정 기준) |
 | 38 | query `mateId` | integer | 아니요 | 주면 그 메이트 연결만 |
 | 39 | path `code` | string | 예 | 대소문자 무시 |
+| 54 | query `mateId` | integer | 아니요 | 주면 그 메이트 연결만. 프런트는 한 사람이 id 둘(서진 2 · 3)이거나 「전체」면 빼고 부르고 받은 뒤 런치 메이트만 남긴다 |
+| 54 | query `date` | string | 아니요 | 그날(`YYYY-MM-DD`, 자정 KST 기준) 시작한 연결만 |
+| 54 | query `from` · `to` | string | 아니요 | 기간(`YYYY-MM-DD`). 프런트는 아직 안 씀 |
+| 54 | query `cursor` | string | 아니요 | 앞 응답의 `nextCursor` |
+| 54 | query `size` | integer | 아니요 | 한 쪽의 개수. 프런트는 20 |
 | 40 · 41 | path `requestId` | string | 예 | 32 `messages[].requestId` (내 대화방의 답장) |
 | 43 | query `before` | integer (int64) | 아니요 | 이 id보다 오래된 것부터 |
 | 43 | query `size` | integer | 아니요 | 1~50, 기본 20 |
@@ -496,6 +503,29 @@ POST /api/connections { mateId }
 |---|---|---|---|
 | `messages` | array<[Message](#message)> | — | 최신순 [Message](#message). 신고(41) · 초기화(47)한 메시지는 빠짐 |
 | `nextCursor` | string | — | 다음 요청 `cursor`. 더 없으면 null |
+
+### ConnectionListItem
+
+54 `connections[]` (운영 응답 기준. OpenAPI에는 에피소드 [Item](#item)으로 잘못 나옴). 프런트는 아래 필수값이 없거나 이상한 항목을 버린다(`records-adapters.ts` `connectionPage`)
+
+| 필드 | 타입 | 프런트 필수 | 의미 · 값 |
+|---|---|---|---|
+| `connectionId` | integer (int64) | 예 | 연결 id(23으로) |
+| `mateId` | integer (int64) | 예 | 메이트 id |
+| `mateName` | string | — | 메이트 이름 |
+| `startedAt` | string (date-time) | 예 | 시작 시각. 이날로 센다(자정 KST) |
+| `endedAt` | string (date-time) | 예 | 끝난 시각(`startedAt` 이후) |
+| `connectedSeconds` | integer (int32) | 예 | 연결 시간(60 이상만 옴) |
+| `presentSeconds` | integer (int32) | — | 카메라로 함께한 시간. 없으면 0 |
+
+### ConnectionListResponse
+
+54 응답. 예(운영 2026-12-01): 채린 `mateId=4&size=3` → #300 · #280 · #274 + `nextCursor` → 다음 쪽 #273. `date=2026-11-30` → 3건, `date=2026-12-01` → 0건(짧은 연결만 있던 날)
+
+| 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
+|---|---|---|---|
+| `connections` | array<[ConnectionListItem](#connectionlistitem)> | — | 시작 시각 최신순. 없으면 프런트는 응답 오류로 본다 |
+| `nextCursor` | string | — | 다음 쪽 커서. 마지막 쪽이면 null |
 
 ### ConfirmRequest
 

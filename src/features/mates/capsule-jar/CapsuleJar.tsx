@@ -3,9 +3,7 @@ import { cn } from '@/shared/lib/cn'
 import {
   capsuleJarSummary,
   formatCapsuleShortDate,
-  formatCapsuleTimeRange,
   formatTogether,
-  groupCapsulesByDay,
   totalCapsuleSeconds,
   withParticle,
 } from './capsule-jar-data.ts'
@@ -16,8 +14,8 @@ import { keepsakeTitle } from './capsule-moments.ts'
 import type { CapsuleJarTheme, CapsuleRecord } from './capsule-jar-types.ts'
 import type { JarBenchmark, JarSceneController, JarScenePoint } from './capsule-jar-scene.ts'
 import { Button } from '@/shared/ui/Button'
-import { CapsuleEmptyState } from '@/shared/ui/CapsuleEmptyState'
 import { CapsuleRecordCard } from './CapsuleRecordCard.tsx'
+import { CapsuleList, type CapsuleListSource } from './CapsuleList.tsx'
 import './capsule-jar.css'
 
 /**
@@ -70,8 +68,13 @@ export type CapsuleJarProps = {
   /** Controlled 「목록으로 보기」. */
   listView?: boolean
   onListViewChange?: (listView: boolean) => void
+  /** The 「목록으로 보기」 rows beyond `capsules` (54, page by page); without it the list is `capsules`. */
+  listSource?: CapsuleListSource
   ref?: Ref<CapsuleJarHandle>
 }
+
+/** NEW marks only the newest connections since the last visit (MateTimeColumn's rule). */
+const MAX_NEW = 2
 
 type RenderMode = 'pending' | 'webgl' | 'fallback'
 type CardPlacement = 'beside' | 'sheet' | 'center'
@@ -115,6 +118,7 @@ export default function CapsuleJar({
   showHeader = true,
   listView: listViewProp,
   onListViewChange,
+  listSource,
   ref,
 }: CapsuleJarProps) {
   const theme = useMemo(() => themeOverride ?? capsuleJarTheme(mateId, mateName), [themeOverride, mateId, mateName])
@@ -161,8 +165,17 @@ export default function CapsuleJar({
     onListViewChange?.(value)
   }
 
+  // The list's rows (newest first): the full list when the page reads it, else the scene's connections. A row of the
+  // list beyond the scene's opens its record card as well.
+  const listRows = useMemo(() => listSource?.rows ?? capsules.slice().reverse(), [listSource, capsules])
+  const recordById = useMemo(() => new Map([...listRows, ...capsules].map((capsule) => [capsule.id, capsule])), [listRows, capsules])
+  const freshIds = useMemo(
+    () => new Set(capsules.filter((capsule) => dropIds.includes(capsule.id)).slice(-MAX_NEW).map((capsule) => capsule.id)),
+    [capsules, dropIds],
+  )
+
   // The record's connection disappeared (records changed): the card closes with it.
-  if (recordCard && !byId.has(recordCard.id)) setRecordCard(null)
+  if (recordCard && !recordById.has(recordCard.id)) setRecordCard(null)
 
   // The overlay follows the scene every rendered frame without React re-renders.
   const syncOverlay = useCallback(() => {
@@ -392,9 +405,8 @@ export default function CapsuleJar({
   }, [recordCard, reducedMotion])
 
   const hovered = hoveredId ? byId.get(hoveredId) : undefined
-  const selected = recordCard ? byId.get(recordCard.id) : undefined
+  const selected = recordCard ? recordById.get(recordCard.id) : undefined
   const totalSeconds = totalCapsuleSeconds(capsules)
-  const days = useMemo(() => groupCapsulesByDay(capsules), [capsules])
 
   const stageStyle = {
     '--jar-glow': theme.glow,
@@ -477,40 +489,19 @@ export default function CapsuleJar({
         </div>
 
         {listView && (
-          <div className="capsule-jar-list">
-            {days.length === 0 ? (
-              <CapsuleEmptyState
-                className="capsule-jar-list-empty"
-                message="아직 모인 캡슐이 없어요."
-                action={
-                  <Button size="sm" variant="secondary" onClick={() => setListView(false)}>
-                    장면으로 돌아가기
-                  </Button>
-                }
-              />
-            ) : (
-              days.map((group) => (
-                <section key={group.day} className="capsule-jar-list-day" aria-label={group.day}>
-                  <h3 className="capsule-jar-list-date">{group.day}</h3>
-                  <ul>
-                    {group.capsules.map((capsule) => (
-                      <li key={capsule.id}>
-                        <button
-                          type="button"
-                          className="capsule-jar-list-item"
-                          onClick={() => openRecord(capsule.id, null, false, placementFor())}
-                        >
-                          <span className="capsule-jar-pill" aria-hidden="true" />
-                          <span className="capsule-jar-list-text">{formatCapsuleTimeRange(capsule)}</span>
-                          <span className="capsule-jar-list-duration">{formatTogether(capsule.durationSeconds)}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))
-            )}
-          </div>
+          <CapsuleList
+            rows={listRows}
+            source={listSource}
+            theme={theme}
+            keepsakeOf={keepsakeOf}
+            freshIds={freshIds}
+            emptyAction={
+              <Button size="sm" variant="secondary" onClick={() => setListView(false)}>
+                장면으로 돌아가기
+              </Button>
+            }
+            onOpen={(id) => openRecord(id, null, false, placementFor())}
+          />
         )}
 
         {recordCard && selected && (

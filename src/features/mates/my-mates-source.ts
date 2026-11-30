@@ -35,6 +35,17 @@ export function capsulesFromConnections(connections: readonly MyMateConnection[]
 }
 
 /**
+ * The 「목록으로 보기」 rows (newest first): 54's connections read so far as capsules, with the scene's connections (37's
+ * newest five, `recent`, oldest first as the scene has them) that the list does not hold yet — each connection once
+ * (54's when both have it: the server's own start). Under a minute leaves no capsule and is left out.
+ */
+export function listCapsules(recent: readonly CapsuleRecord[], listed: readonly MyMateConnection[]): CapsuleRecord[] {
+  const byId = new Map(capsulesFromConnections(listed).map(capsule => [capsule.id, capsule]))
+  for (const capsule of recent) if (!byId.has(capsule.id)) byId.set(capsule.id, capsule)
+  return [...byId.values()].sort((a, b) => b.startedAt - a.startedAt || b.id.localeCompare(a.id))
+}
+
+/**
  * Capsules of all of a mate's connections. 37 lists only the newest five, so the rest is estimated from the totals with
  * the jar's own rule (capsule-floor-layout.ts): one per `minutesPerCapsule` of their time, at least `min` per connection.
  */

@@ -26,7 +26,7 @@ import { LOCAL_V2_MODELS } from './local-asset-urls'
 import { LOCAL_VOICE_TONE_MP3, localVoicePieces } from './voice-tone'
 import type {
   BackgroundView, ChatMessage, ConnectionTotals, CreditTransaction, EndType, EpisodeItem, EpisodesResponse, MateCard, MateDetailResponse, MyMate,
-  OutfitView, RecordsResponse, UserSettings,
+  ConnectionListResponse, OutfitView, RecordsResponse, UserSettings,
 } from '../../shared/api/types'
 
 /**
@@ -207,6 +207,36 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       recent: counted.slice(0, 5).map(record => ({ connectionId: Number(record.id), mateId: Number(record.characterIds[0]), mateName: record.characterName, endedAt: new Date(record.endedAt).toISOString(), presentSeconds: record.focusSeconds, connectedSeconds: record.studySeconds })),
     }
   }
+  /**
+   * 54 by the server's rules (2026-12-01): ended connections of a minute or more, newest start first; `mateId`, `date`
+   * (a day from midnight Seoul) or `from`·`to`, `cursor` (opaque: the start and id of the page's last item), `size` 1–50
+   * (default 20). Null for a malformed query (400).
+   */
+  const connectionList = (params: URLSearchParams): ConnectionListResponse | null => {
+    const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/
+    const mateId = params.get('mateId'), date = params.get('date'), from = params.get('from'), to = params.get('to'), cursor = params.get('cursor')
+    const size = Number(params.get('size') ?? 20)
+    if ((mateId !== null && !/^\d+$/.test(mateId)) || [date, from, to].some(value => value !== null && !DAY_KEY.test(value)) ||
+      !Number.isInteger(size) || size < 1 || size > 50 || (cursor !== null && !/^\d+_\d+$/.test(cursor))) return null
+    const day = (time: number) => businessDay(time)
+    const now = Date.now()
+    const order = (record: { startedAt: number; id: string }) => [record.startedAt, Number(record.id)] as const
+    const [cursorStart, cursorId] = cursor ? cursor.split('_').map(Number) as [number, number] : [Infinity, Infinity]
+    const matching = store.data.records
+      .filter(record => record.endedAt <= now && record.studySeconds >= 60 &&
+        (mateId === null || record.characterIds[0] === mateId) &&
+        (date === null || day(record.startedAt) === date) && (from === null || day(record.startedAt) >= from) && (to === null || day(record.startedAt) <= to))
+      .sort((a, b) => b.startedAt - a.startedAt || Number(b.id) - Number(a.id))
+      .filter(record => { const [start, id] = order(record); return start < cursorStart || (start === cursorStart && id < cursorId) })
+    const page = matching.slice(0, size)
+    const last = page.at(-1)
+    return {
+      connections: page.map(record => ({ connectionId: Number(record.id), mateId: Number(record.characterIds[0]), mateName: record.characterName ?? null,
+        startedAt: new Date(record.startedAt).toISOString(), endedAt: new Date(record.endedAt).toISOString(),
+        connectedSeconds: record.studySeconds, presentSeconds: record.focusSeconds })),
+      nextCursor: matching.length > size && last ? `${last.startedAt}_${last.id}` : null,
+    }
+  }
   return async (input, options) => {
     const url = new URL(input instanceof Request ? input.url : String(input), origin)
     const method = (options?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
@@ -226,7 +256,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
     const reply = (body: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(status >= 400 ? { success: false, ...body as object } : { success: true, data: body }), { status, headers: { 'content-type': 'application/json' } })
     const error = (code: string, status: number, detail: Record<string, unknown> = {}) => reply({ code, message: code, detail }, status)
     const faultKey = `${method}:${path.replace(/\/\d+/g, '/id')}`
-    const canFail = path === '/home' || path === '/connections' || path.endsWith('/messages/stream') || /^\/connections\/\d+$/.test(path) || path === '/me' && method === 'PATCH'
+    const canFail = path === '/home' || path === '/connections' && method === 'POST' || path.endsWith('/messages/stream') || /^\/connections\/\d+$/.test(path) || path === '/me' && method === 'PATCH'
     if (store.data.scenario === 'failure' && canFail && !failures.has(faultKey)) { failures.add(faultKey); return error('LOCAL_TEST_FAILURE', 503) }
     let body: Record<string, unknown> = {}
     try { body = JSON.parse(typeof options?.body === 'string' ? options.body : input instanceof Request ? await input.clone().text() : '{}') as Record<string, unknown> } catch { /* GET/empty body. */ }
@@ -382,6 +412,14 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       const slow = Number(qa('capsule-local-records-delay'))
       if (slow > 0) await new Promise(resolve => setTimeout(resolve, Math.min(slow, 15_000)))
       return reply(records(range, url.searchParams.get('date'), mateId ? Number(mateId) : null))
+    }
+    if (path === '/connections' && method === 'GET') {
+      // QA: `capsule-local-connections` = `error` makes 54 answer 503; `capsule-local-connections-delay` = ms slows it.
+      if (qa('capsule-local-connections') === 'error') return error('LOCAL_TEST_FAILURE', 503)
+      const slow = Number(qa('capsule-local-connections-delay'))
+      if (slow > 0) await new Promise(resolve => setTimeout(resolve, Math.min(slow, 15_000)))
+      const answer = connectionList(url.searchParams)
+      return answer ? reply(answer) : error('INVALID_REQUEST', 400)
     }
     // 43 · 44. QA: `sessionStorage['capsule-local-notifications']` = `empty` (none) or `error` (43 answers 503).
     if (path === '/notifications' || path === '/notifications/read') {

@@ -1,6 +1,6 @@
 import { ApiError } from '../../shared/api/client.ts'
 import type {
-  MateUnlock, MyMate, MyMateRecent, MyMatesResponse, RecordBucket, RecordMateSummary, RecordRecent, RecordsResponse,
+  ConnectionListItem, ConnectionListResponse, MateUnlock, MyMate, MyMateRecent, MyMatesResponse, RecordBucket, RecordMateSummary, RecordRecent, RecordsResponse,
   StudySettlement,
 } from '../../shared/api/types.ts'
 import { settlement } from './adapters.ts'
@@ -272,4 +272,48 @@ function sumBuckets(buckets: readonly RecordsBucketView[]): RecordsBucketView[] 
       : item)
   }
   return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key))
+}
+
+// ── 54 ────────────────────────────────────────────────────────────────────────────────────────
+
+/** One page of 54: its connections (newest start first) and the cursor of the next page (null: the last page). */
+export type ConnectionPageView = { connections: readonly RecordsConnectionView[]; nextCursor: string | null }
+
+/**
+ * One 54 item, or null when it is malformed (skipped, never fatal — like 37 `unlocks[]`): an id, a mate id, a start and an
+ * end (the start not after the end) and the connected time are required; 54 always sends the start, so an item without
+ * one is not guessed. The present time defaults to 0, the mate name to ''.
+ */
+function listedConnection(value: ConnectionListItem): RecordsConnectionView | null {
+  const startedAt = time(value?.startedAt)
+  const endedAt = time(value?.endedAt)
+  if (!isId(value?.connectionId) || !isId(value.mateId) || startedAt === null || endedAt === null || startedAt <= 0 ||
+    startedAt > endedAt || !isSeconds(value.connectedSeconds)) return null
+  return {
+    connectionId: String(value.connectionId), mateId: value.mateId, mateName: text(value.mateName) ?? '',
+    startedAt, endedAt, connectedSeconds: value.connectedSeconds,
+    presentSeconds: isSeconds(value.presentSeconds) ? value.presentSeconds : 0,
+  }
+}
+
+/**
+ * 54 → one page. The OpenAPI document shows the episode `Item` for the items (a name clash); the real shape is
+ * `ConnectionListItem`. A missing `connections` array fails the page (502); a malformed item is left out; the same
+ * connection twice is kept once; newest start first. `nextCursor`: a non-empty string or a number, else none.
+ */
+export function connectionPage(dto: ConnectionListResponse | null | undefined): ConnectionPageView {
+  if (!dto || !Array.isArray(dto.connections)) throw invalid('연결 목록')
+  const seen = new Set<string>()
+  const connections = dto.connections
+    .map(listedConnection)
+    .filter((item): item is RecordsConnectionView => {
+      if (!item || seen.has(item.connectionId)) return false
+      seen.add(item.connectionId)
+      return true
+    })
+    .sort((a, b) => b.startedAt! - a.startedAt! || Number(b.connectionId) - Number(a.connectionId))
+  const cursor = dto.nextCursor
+  const nextCursor = typeof cursor === 'string' && cursor.trim() ? cursor.trim()
+    : typeof cursor === 'number' && Number.isFinite(cursor) ? String(cursor) : null
+  return { connections, nextCursor }
 }

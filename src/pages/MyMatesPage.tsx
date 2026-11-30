@@ -6,7 +6,9 @@ import { useDemo } from '@/features/demo/demo-context'
 import { availableMates, selectedCatalogMate, type AvailableMate } from '@/features/mates/catalog'
 import { chaerinArtwork, mateArtwork, matePortrait } from '@/features/mates/artwork'
 import { formatFirstMetDate } from '@/features/mates/my-mates-utils'
-import { capsulesFromConnections, estimatedCapsuleCount, useMyMates } from '@/features/mates/use-my-mates'
+import { capsulesFromConnections, estimatedCapsuleCount, listCapsules, useMyMates } from '@/features/mates/use-my-mates'
+import { useConnectionList } from '@/features/backend/use-connection-list'
+import type { CapsuleListSource } from '@/features/mates/capsule-jar/CapsuleList'
 import { AFFINITY_STAGE_COUNT, resolveMateFeatures } from '@/features/mates/mate-features'
 import { MatePreview } from '@/features/mates/components/MatePreview'
 import { MateSwitcher, type MateSwitcherItem } from '@/features/mates/components/MateSwitcher'
@@ -176,6 +178,29 @@ export default function MyMatesPage() {
     return capsulesFromConnections(mine?.recent ?? [])
   }, [previewMate, devSamples, mine])
   const visit = useCapsuleVisit(capsuleVisitKey(state.profile.userId, selectedId ?? 'none'), capsules)
+
+  // 「목록으로 보기」 (2026-12-01): every connection with the mate from 54, page by page, read only once the list opens.
+  // The scene keeps 37's newest five. Keepsakes stay those of the scene's connections (CapsuleList): a keepsake is the
+  // milestone of the time together from the very first connection, which is certain only for those five as the scene
+  // counts them; an older row would need every page before it, so the list shows none rather than a wrong one.
+  const listMate = !previewMate && mine && mine.connectionCount > 0 ? mine : null
+  const fullList = useConnectionList(listView && listMate ? { serverIds: listMate.serverIds } : null)
+  const listSource = useMemo<CapsuleListSource | undefined>(
+    () =>
+      listMate
+        ? {
+            rows: listCapsules(capsules, fullList.items),
+            status: fullList.status,
+            hasMore: fullList.hasMore,
+            more: fullList.more,
+            added: fullList.added,
+            done: fullList.done,
+            onMore: fullList.loadMore,
+            onRetry: fullList.retry,
+          }
+        : undefined,
+    [listMate, capsules, fullList.items, fullList.status, fullList.hasMore, fullList.more, fullList.added, fullList.done, fullList.loadMore, fullList.retry],
+  )
 
   if (CapsuleJarPreview && searchParams.get('capsules') === 'preview') {
     return (
@@ -370,6 +395,7 @@ export default function MyMatesPage() {
               showHeader={false}
               listView={listView}
               onListViewChange={setListView}
+              listSource={listSource}
             />
           </Suspense>
         </div>

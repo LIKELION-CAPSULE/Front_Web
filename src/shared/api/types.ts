@@ -673,3 +673,21 @@ export type RecordsResponse = {
   mates?: RecordMateSummary[]
   recent?: RecordRecent[]
 }
+
+/**
+ * 54 `connections[]` (2026-12-01): one ended connection of a minute or more. The real shape, checked in production —
+ * the OpenAPI document shows the episode `Item` (code · title …) here, a name clash.
+ */
+export type ConnectionListItem = {
+  connectionId?: number
+  mateId?: number
+  mateName?: string | null
+  startedAt?: string
+  endedAt?: string
+  connectedSeconds?: number
+  presentSeconds?: number
+}
+/** 54 answer: newest start first; `nextCursor` null on the last page. */
+export type ConnectionListResponse = { connections?: ConnectionListItem[]; nextCursor?: string | number | null }
+/** 54 query, every key optional: `date` (`YYYY-MM-DD`, a day from midnight Seoul) or `from`·`to`; `cursor` from the page before. */
+export type ConnectionListQuery = { mateId?: number; date?: string; from?: string; to?: string; cursor?: string | null; size?: number }
