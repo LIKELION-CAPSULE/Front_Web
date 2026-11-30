@@ -235,8 +235,9 @@ export default function RecordsPage() {
         mateNames: new Map((connectedMates ?? []).map((mate) => [mate.id, mate.name])),
         colorMode: shownMate ? 'band' : 'mate',
         yearColumns,
+        connectionCounts: data.data?.connectionCounts,
       }),
-    [shownMate, connectedMates, keepsakes, mateIdOf, periodRecords, shownRange, yearColumns],
+    [shownMate, connectedMates, keepsakes, mateIdOf, periodRecords, shownRange, yearColumns, data.data?.connectionCounts],
   )
   const capsuleCalendar = board.calendar
 

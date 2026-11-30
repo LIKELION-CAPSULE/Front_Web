@@ -145,7 +145,13 @@ export function mergeMyMates(entries: readonly MyMateView[]): MyMateView {
 
 // ── 38 ────────────────────────────────────────────────────────────────────────────────────────
 
-export type RecordsBucketView = { key: string; presentSeconds: number; connectedSeconds: number }
+export type RecordsBucketView = {
+  key: string
+  presentSeconds: number
+  connectedSeconds: number
+  /** The connections of that day, only when the server sends it (otherwise the day's count is not known: 38 has the sums alone). */
+  connectionCount?: number
+}
 export type RecordsMateView = { mateId: number; name: string; presentSeconds: number; connectedSeconds: number; connectionCount: number; stage: number | null }
 export type RecordsConnectionView = MyMateConnection & { mateId: number; mateName: string }
 export type RecordsView = {
@@ -165,7 +171,11 @@ export type RecordsView = {
 function bucket(value: RecordBucket): RecordsBucketView {
   if (typeof value?.key !== 'string' || !(DAY_KEY.test(value.key) || MONTH_KEY.test(value.key)) ||
     !isSeconds(value.presentSeconds) || !isSeconds(value.connectedSeconds)) throw invalid('내 기록')
-  return { key: value.key, presentSeconds: value.presentSeconds, connectedSeconds: value.connectedSeconds }
+  return {
+    key: value.key, presentSeconds: value.presentSeconds, connectedSeconds: value.connectedSeconds,
+    // Optional: a malformed count is left out (the day's count is then not known), never fatal.
+    ...(isCount(value.connectionCount) ? { connectionCount: value.connectionCount } : {}),
+  }
 }
 function recordMate(value: RecordMateSummary): RecordsMateView {
   if (!isId(value?.mateId) || !text(value.name) || !isSeconds(value.presentSeconds) || !isSeconds(value.connectedSeconds) ||
@@ -247,8 +257,12 @@ function sumBuckets(buckets: readonly RecordsBucketView[]): RecordsBucketView[] 
   const byKey = new Map<string, RecordsBucketView>()
   for (const item of buckets) {
     const previous = byKey.get(item.key)
+    // The merged day's count is known only when every part knows its own.
     byKey.set(item.key, previous
-      ? { key: item.key, presentSeconds: previous.presentSeconds + item.presentSeconds, connectedSeconds: previous.connectedSeconds + item.connectedSeconds }
+      ? {
+          key: item.key, presentSeconds: previous.presentSeconds + item.presentSeconds, connectedSeconds: previous.connectedSeconds + item.connectedSeconds,
+          ...(previous.connectionCount !== undefined && item.connectionCount !== undefined ? { connectionCount: previous.connectionCount + item.connectionCount } : {}),
+        }
       : item)
   }
   return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key))
