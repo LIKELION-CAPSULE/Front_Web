@@ -153,7 +153,8 @@
   height: var(--my-mates-height);
 }
 .my-mates-switcher-slot { grid-area: switcher; min-width: 0; }
-.my-mates-scene { grid-area: scene; min-width: 0; min-height: 0; }
+/* The scene (capsules, mate, the caption over them) never takes a selection (selection.css). */
+.my-mates-scene { grid-area: scene; min-width: 0; min-height: 0; -webkit-user-select: none; user-select: none; }
 .my-mates-info { grid-area: info; min-height: 0; }
 
 /* The panel: one tall rounded panel straight on the page background — the side-on capsule pile (three.js) at the

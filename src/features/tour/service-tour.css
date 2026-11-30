@@ -96,6 +96,7 @@
   height: var(--tour-mascot-height);
   object-fit: contain;
   filter: drop-shadow(0 14px 22px rgb(0 0 0 / 45%));
+  -webkit-user-select: none;
   user-select: none;
   animation: tour-mascot-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both, tour-mascot-bob 3.2s 420ms ease-in-out infinite;
 }

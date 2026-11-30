@@ -201,6 +201,8 @@
   .home-mate-card-link:focus-visible { outline: none; }
   .home-mate-card:has(> .home-mate-card-link:focus-visible) { outline: 2px solid var(--color-focus-ring); outline-offset: 3px; }
 
+  /* The art and the chips over it never take a selection (selection.css); the name and line below stay copyable. */
+  .home-mate-card-art, .home-mate-chips, .home-mate-badge { -webkit-user-select: none; user-select: none; }
   .home-mate-card-art { position: absolute; inset: 0; z-index: 0; }
   .home-mate-card-art::after {
     position: absolute;
@@ -302,7 +304,7 @@
    * 「?」 card (HomeMateSection): the real card's size and corners one step quieter — no art, no outline, no purple
    * (purple is for what can be pressed or picked), no hover. A dark silhouette with a large 「?」, grey copy.
    */
-  .home-mate-card--mystery { cursor: default; user-select: none; }
+  .home-mate-card--mystery { cursor: default; -webkit-user-select: none; user-select: none; }
   .home-mate-mystery-figure { position: absolute; inset: 0; width: 100%; height: 100%; }
   .home-mate-mystery-body { fill: color-mix(in srgb, var(--color-surface) 55%, var(--color-panel)); }
   .home-mate-mystery-shine { transform: translateX(-120px); animation: home-mate-shine 9s ease-in-out infinite; }

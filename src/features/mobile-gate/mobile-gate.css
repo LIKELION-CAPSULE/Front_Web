@@ -37,6 +37,7 @@
     position: relative;
     overflow: hidden;
     isolation: isolate;
+    -webkit-user-select: none;
     user-select: none;
     pointer-events: none;
   }

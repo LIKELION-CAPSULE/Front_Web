@@ -23,6 +23,8 @@
 /* ─── Backdrop: faint stars and the outline name ─── */
 .mate-hero-backdrop {
   position: absolute;
+  -webkit-user-select: none;
+  user-select: none;
   inset: 0;
   z-index: -1;
   pointer-events: none;
@@ -64,6 +66,7 @@
   white-space: nowrap;
   color: transparent;
   -webkit-text-stroke: 2px color-mix(in srgb, var(--color-text-accent) 50%, transparent);
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -78,6 +81,8 @@
 /* ─── The mate ─── */
 .mate-hero-figure {
   position: absolute;
+  -webkit-user-select: none;
+  user-select: none;
   top: 0;
   right: 0;
   bottom: 0;
@@ -106,6 +111,7 @@
   width: clamp(150px, 15vw, 250px);
   height: auto;
   pointer-events: none;
+  -webkit-user-select: none;
   user-select: none;
 }
 

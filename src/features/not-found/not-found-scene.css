@@ -6,6 +6,7 @@
   aspect-ratio: 2.2;
   margin-inline: auto;
   container-type: inline-size;
+  -webkit-user-select: none;
   user-select: none;
   pointer-events: none;
 }

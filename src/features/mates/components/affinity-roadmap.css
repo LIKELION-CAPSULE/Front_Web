@@ -3,7 +3,7 @@
  * the progress (the road so far and the current stage), reached stages keep a soft violet, locked ones stay neutral.
  * The surface comes from the caller (내 메이트: the column's glass block).
  */
-.affinity-roadmap { position: relative; }
+.affinity-roadmap { position: relative; -webkit-user-select: none; user-select: none; } /* A dragged card row: no selection paint (selection.css). */
 .affinity-roadmap-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .affinity-roadmap-head > .mate-game-label { margin: 0; }
 

@@ -11,6 +11,7 @@
     aspect-ratio: 1600 / 1000;
     container-type: inline-size;
     overflow-x: clip;
+    -webkit-user-select: none;
     user-select: none;
   }
   .attendance-path-scroller {
