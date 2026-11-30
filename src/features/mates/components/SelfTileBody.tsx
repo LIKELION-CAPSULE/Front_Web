@@ -8,7 +8,7 @@ import type { SessionModelFactory } from '@/features/live2d/session-model'
 import { useAvatarModel } from '@/features/live2d/use-avatar-model'
 import { canPrefetchModels } from '@/features/live2d/model-prefetch'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
-import { applyRecordingMouth, SELF_AVATAR_STAGE_OPTIONS, selfAvatarWanted, selfTileFraming, selfTileView } from '../self-tile'
+import { applyRecordingMouth, SELF_AVATAR_STAGE_OPTIONS, selfAvatarWanted, selfTileView } from '../self-tile'
 
 /** The 「나」 avatar's own stage: capped frames and pixels, so it costs little beside the mate. */
 const createSelfAvatarStage: SessionModelFactory = (url, layout) =>
@@ -36,7 +36,7 @@ export function SelfTileBody({ camera, cameraBackground, onBackgroundFallback, a
   const reducedMotion = useReducedMotion()
   const [lowEnd] = useState(() => !canPrefetchModels())
   const wanted = selfAvatarWanted({ cameraOn: !!camera, reducedMotion, lowEnd })
-  const { stage, status } = useAvatarModel(wanted && avatar ? selfTileFraming(avatar) : undefined, 'self-tile', createSelfAvatarStage)
+  const { stage, status } = useAvatarModel(wanted ? avatar : undefined, 'self-tile', createSelfAvatarStage)
   const view = selfTileView({ cameraOn: !!camera, avatarWanted: wanted, avatarStatus: status })
 
   useEffect(() => applyRecordingMouth(stage, recording), [stage, recording])
