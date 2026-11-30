@@ -3,20 +3,20 @@ import { spotSpring } from './tour-motion.ts'
 import { appZoom } from '../../shared/lib/app-zoom.ts'
 
 /**
- * The tour's dim with its lit hole, moved on the compositor only (user decision 2026-11-26: the old hole animated
- * top/left/width/height with a full-screen `box-shadow` and a glow, repainting the whole screen every frame).
+ * The tour's dim with its lit hole (user decision 2026-11-26: the old hole animated top/left/width/height with a
+ * full-screen `box-shadow` and a glow, repainting the whole screen every frame; 2026-11-30: the rest of the screen is
+ * blurred and only a little darkened, so its context stays readable).
  *
  * A move (user decision 2026-11-26, 「좀 더 자연스럽게」): the hole rides a spring (motion's `spring`, tour-motion.ts) that
- * chases the cursor's own progress — the target box slides from where the hole is to where it goes on the arrow's
- * speed profile, and each edge follows it on the spring, so the light trails the arrow a little and settles onto the
- * target just after it lands, without a bounce. A scroll mid-move moves the target (the spring keeps its velocity).
+ * chases the move's own progress — the target box slides from where the hole is to where it goes on a minimum-jerk
+ * profile, and each edge follows it on the spring, so the light trails a little and settles onto the target without a
+ * bounce. A scroll mid-move moves the target (the spring keeps its velocity).
  *
- * Pieces (tour-layer.css), all `transform` only (a move writes transforms each frame, on whole pixels — no layout, no
- * paint; whole pixels keep the pieces' edges joined without seams):
- * - four flat shades around the hole: top and bottom are full-screen sheets moved up/down (translate), left and right
- *   are 100px-tall strips moved and stretched to the hole's height (translate + scaleY — a flat colour stretches
- *   without any visible change). Every edge follows the same eased transform, so they stay joined while moving.
- * - four 18px corner caps (the hole's rounded corners), moved only.
+ * Pieces (tour-layer.css), on whole pixels (fractional edges would show seams between them):
+ * - four shades around the hole, each with the blur (`backdrop-filter`) — only the area outside the hole is blurred,
+ *   never one full-screen layer under a mask: top and bottom are full-screen sheets moved up/down (translate), left and
+ *   right are strips moved there and as tall as the hole (their `height`; a scale would stretch the blur too).
+ * - four 18px corner caps (the hole's rounded corners), moved only; masked to the corner, blurred the same.
  * - the lit ring (the violet edge and glow): painted once at the hole's size; hidden while the hole moves and shown
  *   again where it lands (opacity only), so the glow is never repainted per frame.
  *
@@ -24,7 +24,7 @@ import { appZoom } from '../../shared/lib/app-zoom.ts'
  */
 
 export type SpotRect = { left: number; top: number; width: number; height: number }
-/** A move: the cursor's length (ms) and its progress over time (`t` 0–1 → 0–1), which the spring chases. */
+/** A move: its length (ms) and its progress over time (`t` 0–1 → 0–1), which the spring chases. */
 export type SpotMotion = { duration: number; ease: (t: number) => number }
 
 /** A hole between two holes, on whole pixels (fractional edges would show seams between the pieces). */
@@ -86,8 +86,6 @@ export class SpotSpring {
   }
 }
 
-/** The strips' own height; scaleY stretches them to the hole. */
-export const STRIP_PX = 100
 /** The hole's corner radius (tour-layer.css corner caps). */
 export const SPOT_RADIUS = 18
 
@@ -118,6 +116,8 @@ export type SpotTransforms = {
   tr: string
   bl: string
   br: string
+  /** The left and right strips' height (the hole's, in px). */
+  strip: number
   /** The corner caps fit inside the hole (it is at least two radii wide and tall). */
   corners: boolean
 }
@@ -127,13 +127,13 @@ export function spotlightTransforms(spot: SpotRect, width: number, height: numbe
   const { left, top } = spot
   const right = left + spot.width
   const bottom = top + spot.height
-  const scale = Math.max(0, spot.height) / STRIP_PX
   const at = (x: number, y: number) => `translate3d(${x}px, ${y}px, 0)`
   return {
     top: at(0, top - height),
     bottom: at(0, bottom),
-    left: `${at(left - width, top)} scaleY(${scale})`,
-    right: `${at(right, top)} scaleY(${scale})`,
+    left: at(left - width, top),
+    right: at(right, top),
+    strip: Math.max(0, spot.height),
     tl: at(left, top),
     tr: at(right - SPOT_RADIUS, top),
     bl: at(left, bottom - SPOT_RADIUS),
@@ -168,7 +168,7 @@ export class Spotlight {
    */
   private origin = { x: 0, y: 0 }
 
-  constructor(root: HTMLElement, ring: HTMLElement) {
+  constructor(root: HTMLElement, ring: HTMLElement, start: SpotRect | null = null) {
     this.root = root
     this.ring = ring
     const piece = (selector: string) => root.querySelector<HTMLElement>(selector)!
@@ -176,25 +176,36 @@ export class Spotlight {
       top: piece('[data-side="top"]'), bottom: piece('[data-side="bottom"]'), left: piece('[data-side="left"]'), right: piece('[data-side="right"]'),
       tl: piece('[data-corner="tl"]'), tr: piece('[data-corner="tr"]'), bl: piece('[data-corner="bl"]'), br: piece('[data-corner="br"]'),
     }
-    const closed = closedSpot(innerWidth, innerHeight)
-    this.spring = new SpotSpring(closed)
-    this.draw(closed)
+    // `start`: where the last mount's hole was (the account modal moves the tour layer), so it carries on from there.
+    const first = start ?? closedSpot(innerWidth, innerHeight)
+    this.spring = new SpotSpring(first)
+    this.draw(first)
   }
 
   /** The hole now (null: none). */
   get spot() { return this.current }
+  /** Where the hole is drawn now (mid-move too). */
+  get drawn(): SpotRect { return roundSpot(this.spring.now) }
   get moving() { return this.move !== null }
 
   /**
-   * Lights `spot` (null: no hole). With `motion` the hole follows the cursor's move on its spring (it starts on the
-   * same frame as the arrow); without, it is placed at once (a scroll or a resize at rest, reduced motion).
+   * Lights `spot` (null: no hole). With `motion` the hole moves there on its spring; without, it is placed at once (a
+   * scroll or a resize at rest, reduced motion). `from`: the hole starts there (a new step's area opening onto its
+   * targets). The ring (`ring`): `after` the move (hidden meanwhile; the default), shown at its end place `now`, or
+   * `glide` there with the hole (a short settle, so the ring never blinks).
    */
-  place(spot: SpotRect | null, motion: SpotMotion | null = null) {
+  place(spot: SpotRect | null, motion: SpotMotion | null = null, { from = null, ring = 'after' }: { from?: SpotRect | null; ring?: 'after' | 'now' | 'glide' } = {}) {
     const box = this.root.getBoundingClientRect()
     this.origin = { x: Math.round(box.left), y: Math.round(box.top) }
     const target = spot ?? closedSpot(innerWidth, innerHeight)
     this.current = spot
-    this.placeRing(motion)
+    this.ring.toggleAttribute('data-glide', Boolean(motion) && ring === 'glide' && this.ring.hasAttribute('data-spot'))
+    if (motion && ring !== 'after') { window.clearTimeout(this.ringTimer); this.showRing() }
+    else this.placeRing(motion)
+    if (from && motion) {
+      this.spring.jump(from)
+      this.draw(roundSpot(from))
+    }
     if (!motion || typeof requestAnimationFrame !== 'function') {
       cancelAnimationFrame(this.frame)
       this.frame = 0
@@ -205,8 +216,6 @@ export class Spotlight {
     }
     this.spring.tune(motion.duration)
     this.move = { from: this.spring.now, to: target, actual: null, motion, start: -1, last: -1 }
-    // Counted for check-service-tour.mjs (each move's start against the arrow's): one attribute write per move.
-    this.root.dataset.moves = String(Number(this.root.dataset.moves ?? 0) + 1)
     if (!this.frame) this.frame = requestAnimationFrame(this.step)
   }
 
@@ -218,7 +227,7 @@ export class Spotlight {
     if (!this.move) { this.place(spot); return }
     this.current = spot
     this.move.actual = spot ?? closedSpot(innerWidth, innerHeight)
-    // The edge, once shown (the arrow has landed), stays on the target.
+    // The edge, once shown (the move has ended), stays on the target.
     if (this.ring.hasAttribute('data-spot')) this.showRing()
   }
 
@@ -243,7 +252,7 @@ export class Spotlight {
     const progress = move.motion.duration > 0 ? Math.min(1, (time - move.start) / move.motion.duration) : 1
     let target = mixSpot(move.from, move.to, move.motion.ease(progress))
     if (move.actual) {
-      // The same cubic weight as the arrow's follow (showcase-pointer `follow`): the end bends onto the target.
+      // A cubic weight: the end of the move bends onto where the target is now.
       const weight = progress * progress * progress
       const actual = move.actual
       const shift = (edge: Edge) => target[edge] + (actual[edge] - move.to[edge]) * weight
@@ -265,10 +274,17 @@ export class Spotlight {
     const { x, y } = this.origin
     const next = spotlightTransforms(cssSpot({ ...spot, left: spot.left - x, top: spot.top - y }, zoom), innerWidth / zoom, innerHeight / zoom)
     this.root.toggleAttribute('data-corners', next.corners)
+    // No hole: one sheet blurs the whole screen (two sheets meeting would show a seam in the blur).
+    this.root.toggleAttribute('data-closed', spot.width <= 0 || spot.height <= 0)
     for (const name of PIECES) this.pieces[name].style.transform = next[name]
+    const strip = `${next.strip}px`
+    if (this.pieces.left.style.height !== strip) {
+      this.pieces.left.style.height = strip
+      this.pieces.right.style.height = strip
+    }
   }
 
-  /** The violet edge: shown at once without motion; mid-move it fades out and comes back where the arrow lands. */
+  /** The violet edge: shown at once without motion; mid-move it fades out and comes back where the move ends. */
   private placeRing(motion: SpotMotion | null) {
     window.clearTimeout(this.ringTimer)
     if (!motion) { this.showRing(); return }

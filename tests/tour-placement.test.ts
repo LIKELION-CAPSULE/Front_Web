@@ -1,111 +1,81 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chooseLabelSide, chooseLineBox, chooseRestingPlace, cost, labelBox, labelShift, overlap } from '../src/features/tour/tour-placement.ts'
+import { chooseGuidePlace, guideSize, overlap, type Box, type GuideInput, type GuidePlace, type GuideRoom, type Size } from '../src/features/tour/tour-placement.ts'
 import { insideScreen } from '../src/features/tour/tour-spotlight.ts'
 
-const viewport = { width: 1440, height: 900 }
-const size = { width: 240, height: 30 }
+// Where the tour's mascot and bubble go (user decision 2026-11-30): tour-placement.ts.
 
-test('label boxes sit where the cursor anchor puts them', () => {
-  const tip = { x: 500, y: 400 }
-  assert.deepEqual(labelBox('right-down', tip, size), { left: 519, top: 427, right: 759, bottom: 457 })
-  assert.deepEqual(labelBox('left-down', tip, size), { left: 252, top: 427, right: 492, bottom: 457 })
-  // Above: clear of the target's row (the tip is 40px below the target's top edge).
-  assert.deepEqual(labelBox('right-up', tip, size, 40), { left: 519, top: 324, right: 759, bottom: 354 })
+const mascot = (height: number): Size => ({ width: Math.round((height * 400) / 504), height })
+const SIZES = [320, 275, 237, 200, 180].map(mascot)
+const PARTS: GuideInput = { bubble: { width: 360, height: 140 }, gap: 4, mascots: SIZES }
+const NARROW: GuideInput = { bubble: { width: 256, height: 190 }, gap: 4, mascots: SIZES }
+const room = (avoid: Box[] = [], width = 1440, height = 900): GuideRoom => ({ viewport: { width, height }, avoid, margin: 16, top: 72, gap: 20 })
+const boxOf = (place: GuidePlace, input: GuideInput): Box => {
+  const size = guideSize(place.layout, { bubble: input.bubble, gap: input.gap, mascot: place.size })
+  return { left: place.left, top: place.top, right: place.left + size.width, bottom: place.top + size.height }
+}
+const inside = (box: Box, width: number, height: number) => box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height
+
+test('the guide is the bubble and the mascot side by side, or the bubble over the mascot', () => {
+  const parts = { bubble: { width: 360, height: 140 }, mascot: { width: 160, height: 200 }, gap: 4 }
+  assert.deepEqual(guideSize('row', parts), { width: 524, height: 200 })
+  assert.deepEqual(guideSize('stack', parts), { width: 360, height: 344 })
 })
 
-test('the preferred side stays when it covers nothing', () => {
-  const avoid = { controls: [{ left: 0, top: 0, right: 100, bottom: 40 }], viewport }
-  assert.equal(chooseLabelSide({ x: 500, y: 400 }, size, avoid), 'right-down')
-  assert.equal(chooseLabelSide({ x: 500, y: 400 }, size, avoid, 'left-down'), 'left-down')
+test('the mascot is large where there is room, and shrinks (to 180 at least) only where it is tight', () => {
+  const card: Box = { left: 80, top: 306, right: 398, bottom: 774 }
+  assert.equal(chooseGuidePlace(card, PARTS, room()).size.height, 320, 'home: the largest')
+  // A lit area leaving a short band only (a 1280×800 window with a wide, tall area): smaller, never under 180.
+  const tall: Box = { left: 40, top: 80, right: 1240, bottom: 520 }
+  const place = chooseGuidePlace(tall, PARTS, room([], 1280, 800))
+  assert.ok(place.size.height < 320 && place.size.height >= 180, JSON.stringify(place))
+  assert.equal(overlap(boxOf(place, PARTS), tall), 0)
 })
 
-test('a control under the line (the records period tabs and the mate chips below) moves it', () => {
-  // Tabs at the top left; the mate filter chips just under them, where the default label would go.
-  const tip = { x: 240, y: 180 }
-  const chips = [{ left: 120, top: 196, right: 170, bottom: 220 }, { left: 180, top: 196, right: 230, bottom: 220 }, { left: 240, top: 196, right: 300, bottom: 220 }]
-  const side = chooseLabelSide(tip, size, { controls: chips, viewport })
-  const box = labelBox(side, tip, size)
-  assert.ok(chips.every((chip) => overlap(box, chip) === 0), side)
+test('beside a card on the left (home): right of it, the mascot on the outer side, on screen, clear of the card', () => {
+  const card: Box = { left: 80, top: 306, right: 398, bottom: 774 }
+  const place = chooseGuidePlace(card, PARTS, room())
+  const box = boxOf(place, PARTS)
+  assert.equal(place.layout, 'row')
+  assert.equal(place.mascot, 'right')
+  assert.ok(box.left >= card.right, JSON.stringify(place))
+  assert.equal(overlap(box, card), 0)
+  assert.ok(inside(box, 1440, 900))
 })
 
-test('a dock along the bottom: the label goes above the row, not over the next buttons', () => {
-  const button = (left: number) => ({ left, top: 810, right: left + 44, bottom: 854 })
-  const dock = [button(380), button(432), button(484), button(536), button(588)]
-  const target = button(432)
-  const tip = { x: target.left + 44 * 0.9, y: target.top + 44 * 0.94 }
-  const lift = tip.y - target.top
-  const side = chooseLabelSide(tip, size, { controls: dock.filter((value) => value !== target), viewport }, 'right-down', lift)
-  assert.match(side, /-up$/)
-  const box = labelBox(side, tip, size, lift)
-  assert.ok(dock.every((value) => overlap(box, value) === 0))
+test('a lit area at the right goes to its left, the mascot on the left facing it', () => {
+  const column: Box = { left: 925, top: 257, right: 1333, bottom: 785 }
+  const place = chooseGuidePlace(column, PARTS, room())
+  assert.equal(place.mascot, 'left')
+  assert.ok(boxOf(place, PARTS).right <= column.left)
 })
 
-test('off screen and the tour panel cost more than open space', () => {
-  const avoid = { controls: [], panel: { left: 500, top: 820, right: 940, bottom: 876 }, viewport }
-  assert.ok(cost({ left: 1300, top: 100, right: 1540, bottom: 130 }, avoid) > 0)
-  assert.ok(cost({ left: 520, top: 800, right: 760, bottom: 830 }, avoid) > 0)
-  assert.equal(cost({ left: 300, top: 300, right: 540, bottom: 330 }, avoid), 0)
+test('a wide lit area (the records board) leaves room only below it: the guide goes there', () => {
+  const board: Box = { left: 66, top: 130, right: 1194, bottom: 560 }
+  const place = chooseGuidePlace(board, PARTS, room([], 1280, 800))
+  const box = boxOf(place, PARTS)
+  assert.ok(box.top >= board.bottom, JSON.stringify(place))
+  assert.ok(inside(box, 1280, 800))
 })
 
-test('reduced motion: the line goes below the target, else where it covers nothing — inside a target too large to leave room', () => {
-  const line = { width: 320, height: 60 }
-  const below = chooseLineBox({ left: 100, top: 100, right: 400, bottom: 160 }, line, { controls: [], viewport })
-  assert.equal(below.top, 172)
-  // A tall card filling the height next to another card, the header above: just inside its top edge.
-  const card = { left: 80, top: 60, right: 500, bottom: 890 }
-  const avoid = { controls: [{ left: 80, top: 0, right: 600, bottom: 50 }, { left: 520, top: 60, right: 940, bottom: 890 }], viewport }
-  const inside = chooseLineBox(card, line, avoid)
-  assert.equal(inside.top, 72)
-  assert.equal(avoid.controls.every((control) => overlap(inside, control) === 0), true)
+test('the practice call: never over the dock, the chat, the face, the 「나」 tile or her line (1440 and 1280)', () => {
+  for (const [width, height, stage, chat, self, line, dock, mode] of [
+    [1440, 900, { left: 16, top: 64, right: 1050, bottom: 884 }, { left: 1064, top: 64, right: 1424, bottom: 884 }, { left: 821, top: 76, right: 1038, bottom: 232 }, { left: 153, top: 678, right: 913, bottom: 792 }, { left: 310, top: 804, right: 757, bottom: 868 }, { left: 1015, top: 16, right: 1208, bottom: 48 }],
+    [1280, 800, { left: 16, top: 64, right: 930, bottom: 784 }, { left: 944, top: 64, right: 1264, bottom: 784 }, { left: 726, top: 76, right: 918, bottom: 213 }, { left: 93, top: 578, right: 853, bottom: 692 }, { left: 250, top: 704, right: 697, bottom: 768 }, { left: 855, top: 16, right: 1048, bottom: 48 }],
+  ] as const) {
+    const w = stage.right - stage.left, h = stage.bottom - stage.top
+    const face: Box = { left: stage.left + w * 0.29, top: stage.top + h * 0.2, right: stage.left + w * 0.73, bottom: stage.top + h * 0.72 }
+    const avoid = [dock, chat, face, self, line]
+    for (const spot of [dock, mode]) {
+      const place = chooseGuidePlace(spot, NARROW, room(avoid, width, height))
+      const box = boxOf(place, NARROW)
+      for (const part of [...avoid, spot]) assert.equal(overlap(box, part), 0, `${width}: ${JSON.stringify(place)} over ${JSON.stringify(part)}`)
+      assert.ok(inside(box, width, height))
+    }
+  }
 })
 
-test('reduced motion: a small target at the right of its card gets the line ending at its right edge (home card arrow)', () => {
-  const line = { width: 320, height: 64 }
-  // The arrow at the card's lower right, the next card starting just right of it, the tour panel below in the middle.
-  const spot = { left: 324, top: 698, right: 380, bottom: 754 }
-  const avoid = { controls: [{ left: 410, top: 405, right: 710, bottom: 765 }], panel: { left: 513, top: 812, right: 927, bottom: 876 }, viewport }
-  const box = chooseLineBox(spot, line, avoid)
-  assert.equal(box.right, 380)
-  assert.equal(cost(box, avoid), 0)
-})
-
-test('UX 9-1: a label past the screen side slides back inside, above or below the arrow row', () => {
-  const tip = { x: 1380, y: 400 }
-  // Right of the tip would end at 1639: slid left to end 16px inside the 1440 screen.
-  assert.equal(labelShift('right-down', tip, size, viewport.width), 1440 - 16 - 240 - 1399)
-  assert.deepEqual(labelBox('right-down', tip, size, 0, viewport.width), { left: 1184, top: 427, right: 1424, bottom: 457 })
-  // Left of a tip at the left edge slides right; inside the screen nothing moves.
-  assert.equal(labelBox('left-up', { x: 60, y: 400 }, size, 0, viewport.width).left, 16)
-  assert.equal(labelShift('right-down', { x: 500, y: 400 }, size, viewport.width), 0)
-  // Without the screen width (the old callers) the box stays where the anchor puts it.
-  assert.equal(labelBox('right-down', tip, size).left, 1399)
-})
-
-test('UX 9-1: among places covering no control, the one leaving the subjects (target, other targets, headings) clear wins', () => {
-  const tip = { x: 1300, y: 340 }
-  // The affinity title just under the 함께한 시간 card (a subject, no control): below-left would cover it.
-  const affinity = { left: 930, top: 380, right: 1320, bottom: 440 }
-  const side = chooseLabelSide(tip, size, { controls: [], subjects: [affinity], viewport }, 'left-down', 40)
-  assert.equal(overlap(labelBox(side, tip, size, 40, viewport.width), affinity), 0)
-  // A control still costs first: a subject never pushes the line onto a control.
-  const control = { left: 1000, top: 250, right: 1440, bottom: 300 }
-  const forced = chooseLabelSide(tip, size, { controls: [control], subjects: [affinity], viewport }, 'left-down', 40)
-  assert.equal(overlap(labelBox(forced, tip, size, 40, viewport.width), control), 0)
-})
-
-test('UX 9-1: the outro line rests where it covers neither the hero subject nor the panel', () => {
-  const hero = { left: 585, top: 155, right: 1440, bottom: 695 }
-  const panel = { left: 475, top: 815, right: 965, bottom: 875 }
-  const points = [{ x: 720, y: 378 }, { x: 432, y: 675 }]
-  const { tip, side } = chooseRestingPlace(points, { width: 180, height: 36 }, { controls: [], panel, subjects: [hero], viewport })
-  assert.deepEqual(tip, { x: 432, y: 675 })
-  assert.equal(overlap(labelBox(side, tip, { width: 180, height: 36 }, 0, viewport.width), hero), 0)
-  // Nothing in the way: the first point (the middle) keeps the line.
-  assert.deepEqual(chooseRestingPlace(points, { width: 180, height: 36 }, { controls: [], viewport }).tip, { x: 720, y: 378 })
-})
-
-test('UX 9-1: the lit area stays inside the screen sides so its ring shows (home hero path past the right edge)', () => {
+test('the lit area stays inside the screen sides so its ring shows (home hero path past the right edge)', () => {
   assert.deepEqual(insideScreen({ left: 577, top: 147, width: 900, height: 556 }, 1440), { left: 577, top: 147, width: 1434 - 577, height: 556 })
   assert.deepEqual(insideScreen({ left: -20, top: 0, width: 200, height: 50 }, 1440), { left: 6, top: 0, width: 174, height: 50 })
   const inside = { left: 100, top: 100, width: 300, height: 80 }
