@@ -1,7 +1,7 @@
 /*
- * 서비스 투어의 바탕 (TourLayer.tsx, main bundle): the top-layer sheet, the dim with its lit hole and the glass
- * panel — also the 「사용법 불러오는 중」 panel shown while the controller's chunk loads. No outlines; violet only for the
- * main action and the cursor (docs/DESIGN_SYSTEM.md). Every layer except the panel lets pointers through.
+ * 서비스 투어의 바탕 (TourLayer.tsx, main bundle): the top-layer sheet, the dim with its lit hole, and the glass panel
+ * of the 「사용법 불러오는 중」 / no-mate states (the steps' guide is in service-tour.css). No outlines; violet only for the
+ * main action and the lit edge (docs/DESIGN_SYSTEM.md). Every layer except the panel and the guide lets pointers through.
  */
 /* The layer is a manual popover (top layer): reset the UA popover box to a full-viewport, see-through sheet. */
 .service-tour-layer {
@@ -23,22 +23,30 @@
 .service-tour { position: fixed; inset: 0; z-index: 70; pointer-events: none; }
 
 /*
- * The dim. Alone (loading, no mate): one flat sheet. With a lit hole (ServiceTour, tour-spotlight.ts): four flat shades
- * around the hole and four corner caps, moved by `transform` only, so a move is composited and never repaints the
- * screen; the violet edge and glow are a separate ring painted once per size and shown with opacity.
+ * The dim (user decision 2026-11-30): the screen outside the lit area is blurred and only a little darkened, so its
+ * context stays readable. Alone (loading, no mate): one sheet. With a lit hole (ServiceTour, tour-spotlight.ts): four
+ * shades around the hole and four corner caps, each carrying the blur itself (only the area outside the hole is
+ * blurred, never one full-screen layer under a mask); top and bottom move by `transform`, left and right also take the
+ * hole's height. The violet edge and glow are a separate ring painted once per size and shown with opacity. Reduced
+ * motion: no blur, a darker dim.
  */
 .service-tour {
-  --tour-dim: color-mix(in srgb, var(--color-canvas) 62%, transparent);
+  --tour-dim: color-mix(in srgb, var(--color-canvas) 34%, transparent);
+  --tour-blur: blur(5px) saturate(115%);
 }
+/* The last card sits in the middle of a fully dimmed screen: a little deeper there. */
+.service-tour[data-outro] { --tour-dim: color-mix(in srgb, var(--color-canvas) 48%, transparent); }
 .service-tour-dim {
   position: fixed;
   z-index: 1;
   inset: 0;
   background: var(--tour-dim);
+  -webkit-backdrop-filter: var(--tour-blur);
+  backdrop-filter: var(--tour-blur);
   pointer-events: none;
   transition: background 240ms ease;
 }
-.service-tour-dim[data-shades] { overflow: hidden; background: transparent; contain: strict; transition: none; }
+.service-tour-dim[data-shades] { overflow: hidden; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; contain: strict; transition: none; }
 .service-tour-shade {
   position: absolute;
   top: 0;
@@ -46,24 +54,41 @@
   width: 100vw;
   height: 100vh;
   background: var(--tour-dim);
+  -webkit-backdrop-filter: var(--tour-blur);
+  backdrop-filter: var(--tour-blur);
   transform-origin: 0 0;
+  transition: background 240ms ease;
   will-change: transform;
 }
-/* Left and right of the hole: strips as tall as STRIP_PX, stretched to the hole by scaleY. */
-.service-tour-shade[data-side='left'], .service-tour-shade[data-side='right'] { height: 100px; }
-.service-tour-corner { position: absolute; top: 0; left: 0; width: 18px; height: 18px; opacity: 0; will-change: transform; }
+/* No hole (the last card, a new screen under reduced motion): the dim itself is the one blurred sheet. */
+.service-tour-dim[data-shades][data-closed] { background: var(--tour-dim); -webkit-backdrop-filter: var(--tour-blur); backdrop-filter: var(--tour-blur); }
+.service-tour-dim[data-closed] > * { visibility: hidden; }
+/* Left and right of the hole: as tall as the hole (tour-spotlight.ts writes the height). */
+.service-tour-shade[data-side='left'], .service-tour-shade[data-side='right'] { height: 0; }
+.service-tour-corner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  background: var(--tour-dim);
+  -webkit-backdrop-filter: var(--tour-blur);
+  backdrop-filter: var(--tour-blur);
+  opacity: 0;
+  will-change: transform;
+}
 .service-tour-dim[data-corners] .service-tour-corner { opacity: 1; }
-.service-tour-corner[data-corner='tl'] { background: radial-gradient(circle at 100% 100%, transparent 17.5px, var(--tour-dim) 18px); }
-.service-tour-corner[data-corner='tr'] { background: radial-gradient(circle at 0 100%, transparent 17.5px, var(--tour-dim) 18px); }
-.service-tour-corner[data-corner='bl'] { background: radial-gradient(circle at 100% 0, transparent 17.5px, var(--tour-dim) 18px); }
-.service-tour-corner[data-corner='br'] { background: radial-gradient(circle at 0 0, transparent 17.5px, var(--tour-dim) 18px); }
+.service-tour-corner[data-corner='tl'] { -webkit-mask: radial-gradient(circle at 100% 100%, transparent 17.5px, #000 18px); mask: radial-gradient(circle at 100% 100%, transparent 17.5px, #000 18px); }
+.service-tour-corner[data-corner='tr'] { -webkit-mask: radial-gradient(circle at 0 100%, transparent 17.5px, #000 18px); mask: radial-gradient(circle at 0 100%, transparent 17.5px, #000 18px); }
+.service-tour-corner[data-corner='bl'] { -webkit-mask: radial-gradient(circle at 100% 0, transparent 17.5px, #000 18px); mask: radial-gradient(circle at 100% 0, transparent 17.5px, #000 18px); }
+.service-tour-corner[data-corner='br'] { -webkit-mask: radial-gradient(circle at 0 0, transparent 17.5px, #000 18px); mask: radial-gradient(circle at 0 0, transparent 17.5px, #000 18px); }
 .service-tour-spot {
   position: fixed;
   z-index: 1;
   top: 0;
   left: 0;
   border-radius: 18px;
-  box-shadow: 0 0 0 2px color-mix(in srgb, #8053F2 55%, transparent), 0 0 32px 4px color-mix(in srgb, #8053F2 35%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, #8053F2 60%, transparent), 0 0 32px 4px color-mix(in srgb, #8053F2 35%, transparent);
   opacity: 0;
   pointer-events: none;
   transition: opacity 90ms ease-out;
@@ -95,41 +120,9 @@
     backdrop-filter: blur(18px) saturate(140%);
   }
 }
-.service-tour-panel[data-place='top'] { top: 156px; bottom: auto; }
-.service-tour-title { margin: 0; color: var(--color-ink); font-size: var(--text-body-compact); line-height: var(--text-body-compact--line-height); font-weight: 600; white-space: nowrap; }
-.service-tour-count { margin-left: 8px; color: var(--color-subtle); font-weight: 500; font-variant-numeric: tabular-nums; }
-.service-tour-screen {
-  margin-left: 10px;
-  border-radius: 999px;
-  background: var(--color-selected);
-  padding: 2px 10px;
-  color: var(--color-selected-text);
-  font-size: var(--text-caption);
-  line-height: var(--text-caption--line-height);
-  font-weight: 600;
-}
 .service-tour-actions { display: flex; gap: 8px; }
-/* A label never breaks inside its button (900px: 「이 화면 / 건너뛰기」 took two lines, UX review 9-2). */
+/* A label never breaks inside its button. */
 .service-tour-actions > * { white-space: nowrap; }
-
-/* Narrower windows: 「이 화면 건너뛰기」 shows as 「건너뛰기」 (its accessible name stays whole) and the gaps tighten. */
-@media (max-width: 1100px) {
-  .service-tour-panel { gap: 14px; padding: 10px 10px 10px 16px; }
-  .service-tour-wide { display: none; }
-}
-
-/* The practice call keeps its chat open on the right: the panel centres over the stage, not the window, so it never
-   covers the chat's first lines (connections.css: the stage is the content box less the chat column and the gap). */
-@media (min-width: 961px) {
-  .service-tour-panel[data-place='top'] { left: calc(16px + (100vw - 46px - clamp(310px, 25vw, 360px)) / 2); }
-}
-@media (min-width: 861px) and (max-width: 960px) {
-  .service-tour-panel[data-place='top'] { left: calc(12px + (100vw - 36px - clamp(280px, 31vw, 312px)) / 2); }
-}
-/* A stage narrower than the panel's single row: the title above the buttons. */
-@media (min-width: 861px) and (max-width: 1100px) {
-  .service-tour-panel[data-place='top'] { flex-direction: column; gap: 8px; padding: 10px 12px; }
-}
 
 .service-tour-loading-text { margin: 0; color: var(--color-ink); font-size: var(--text-body-compact); line-height: var(--text-body-compact--line-height); font-weight: 600; white-space: nowrap; }
 
@@ -139,5 +132,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .service-tour-dim, .service-tour-spot { transition: none; }
+  .service-tour { --tour-dim: color-mix(in srgb, var(--color-canvas) 62%, transparent); --tour-blur: none; }
+  .service-tour-dim, .service-tour-shade, .service-tour-spot { transition: none; }
 }

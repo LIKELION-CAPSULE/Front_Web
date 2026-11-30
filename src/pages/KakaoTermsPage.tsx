@@ -6,6 +6,7 @@ import { deviceHash } from '@/shared/api/device-hash'
 import type { KakaoResponse, TermsResponse, TermVersion } from '@/shared/api/types'
 import { rememberLoginProvider } from '@/features/auth/auth-storage'
 import { postAuthDestination } from '@/features/auth/post-auth'
+import { afterSignup } from '@/features/tour/tour-start'
 import { legalTermsReady } from '@/features/auth/legal-terms-ready'
 import { legalDocumentTitle, type LegalDocumentId } from '@/features/auth/data/legal-documents'
 import { startKakaoLogin } from '@/features/auth/kakao-start'
@@ -164,7 +165,8 @@ export default function KakaoTermsPage() {
       rememberLoginProvider('KAKAO')
       window.dispatchEvent(new CustomEvent('capsule-desktop:login-success', { detail: { onboardingRequired: Boolean(me.onboardingRequired) } }))
       navigate(
-        me.onboardingRequired ? `/onboarding?next=${encodeURIComponent(next)}` : postAuthDestination({ next, newAccount: true }),
+        // A new account: onboarding next (it starts the service tour when done); one that needs none starts the tour now.
+        me.onboardingRequired ? `/onboarding?next=${encodeURIComponent(next)}` : afterSignup(postAuthDestination({ next, newAccount: true }), me.userId),
         { replace: true },
       )
     } catch {

@@ -1,108 +1,145 @@
 /*
- * 서비스 투어 (ServiceTour.tsx, 홈 「사용법 보기」): 채린's cursor (Showcase Pointer), the press previews, the reduced-motion
- * line and the practice call. The layer, dim and panel are in tour-layer.css (main bundle: shown while this loads).
+ * 서비스 투어 (ServiceTour.tsx, 홈 「사용법 보기」): the guide — the 캡슐 마스코트, large, with a large dark speech bubble
+ * (user decision 2026-11-30) — and the practice call's badge. The layer, the blurred dim and the loading panel are in
+ * tour-layer.css (main bundle: shown while this loads).
  */
-/* 채린's cursor: lines wrap instead of running off screen; her avatar sits in the name pill. */
-.service-tour-pointer .showcase-pointer-cursor-label {
-  /* The anchor is a point: without max-content the pill would shrink to one character per line. */
-  width: max-content;
-  max-width: min(300px, calc(100vw - 48px));
-  align-items: center;
-  gap: 6px;
-  white-space: normal;
-  word-break: keep-all;
-  font-family: var(--font-sans);
-  font-size: 13.5px;
-  line-height: 1.45;
-}
-.service-tour-pointer .showcase-pointer-cursor-label::before {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--service-tour-avatar) center / cover no-repeat, color-mix(in srgb, #fff 24%, transparent);
-  content: '';
-}
+
 /*
- * 채린's line: hidden while the cursor heads for the step's first mark, then it rises in as the arrow lands (opacity and
- * 5px, on the compositor); on a new step the old line fades out quickly first. The pointer's own label animations are
- * off (labelAnimation="none"); its text changes only while hidden.
+ * The guide: placed by the controller (transform, screen place ÷ zoom; tour-placement.ts). `row`: the bubble and the
+ * mascot side by side, the mascot on the outer side; `stack`: the bubble over the mascot; `center`: the last card.
  */
-.service-tour-pointer .showcase-pointer-cursor-label {
+.tour-guide {
+  --tour-bubble-width: min(360px, calc(100vw - 32px));
+  /* The controller writes the mascot's size with the place (280–320px, down to 180 where it is tight). */
+  --tour-mascot-height: 280px;
+  position: fixed;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   opacity: 0;
-  translate: 0 5px;
-  animation: none;
-  transition: opacity 140ms ease-in, translate 140ms ease-in;
+  pointer-events: none;
+  transition: opacity 160ms ease-in;
 }
-.service-tour-pointer--line .showcase-pointer-cursor-label {
-  opacity: 1;
-  translate: 0 0;
-  transition: opacity 220ms ease-out, translate 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
+.tour-guide[data-shown] { opacity: 1; transition: opacity 240ms ease-out; }
+.tour-guide[data-shown] > * { pointer-events: auto; }
+/* Moving from step to step on the same screen: a glide (the dim's light moves on its own spring). */
+.tour-guide[data-glide] { transition: opacity 240ms ease-out, transform 460ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tour-guide[data-layout='row'][data-mascot='left'] { flex-direction: row-reverse; }
+.tour-guide[data-layout='stack'] { flex-direction: column; align-items: flex-end; }
+.tour-guide[data-layout='stack'][data-mascot='left'] { align-items: flex-start; }
 
-/* The cursor carries on after a remount (new screen): a short fade in place of the pointer's bouncy entrance. */
-.service-tour-pointer .showcase-pointer-cursor[data-visible] .showcase-pointer-cursor-body {
-  animation: service-tour-cursor-in 180ms ease-out;
-}
-@keyframes service-tour-cursor-in {
-  from { opacity: 0; }
-}
-
-/* Targets at the right edge (credits, profile): the label opens to the left of the arrow. */
-.service-tour-pointer--label-left .showcase-pointer-cursor-label-anchor { right: 8px; left: auto; }
-/* Slid sideways to stay on screen (tour-placement.ts labelShift; above or below the arrow's row, never over it). */
-.service-tour-pointer .showcase-pointer-cursor-label-anchor { translate: var(--service-tour-label-shift, 0px) 0; }
-
-/* What the real hover / press would show, driven by the cursor's state attributes. */
-a.mate-card[data-cursor-hover] { transform: translateY(-4px); }
-.account-settings-tab[data-cursor-hover] { color: var(--color-ink); }
-.app-nav-item[data-cursor-hover] { color: var(--color-text-accent); }
-.credit-chip[data-cursor-hover] { color: var(--color-ink); }
-[data-cursor-press] { transform: scale(0.97); transition: transform 90ms ease-out; }
-
-/* The visual press of 「연결하기」: a local preview of what a connection has (nothing starts). */
-.service-tour-preview {
-  position: fixed;
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-width: 320px;
-  animation: service-tour-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.service-tour-preview > span {
-  border-radius: 999px;
-  background: var(--color-selected);
-  padding: 6px 12px;
-  color: var(--color-selected-text);
-  font-size: var(--text-caption);
-  line-height: var(--text-caption--line-height);
-  font-weight: 600;
-}
-
-/* Reduced motion: 채린's line next to the target. */
-.service-tour-line {
-  position: fixed;
-  z-index: 3;
-  top: 40%;
-  left: 50%;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  max-width: 320px;
-  border-radius: 14px 14px 14px 4px;
-  background: #8053F2;
-  padding: 8px 12px;
+/* The bubble: a dark card, white text (contrast first: it sits on a blurred, busy screen). */
+.tour-guide-bubble {
+  position: relative;
+  width: var(--tour-bubble-width);
+  border: 1px solid color-mix(in srgb, #fff 10%, transparent);
+  border-radius: 22px;
+  background: #15111F;
+  padding: 18px 18px 14px 20px;
   color: #fff;
-  font-size: 13.5px;
-  line-height: 1.45;
-  word-break: keep-all;
+  box-shadow: 0 18px 48px -12px rgb(0 0 0 / 60%), 0 0 0 1px rgb(0 0 0 / 30%);
 }
-.service-tour-line img { flex: none; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
-.service-tour-line b { display: block; font-size: 12px; font-weight: 700; }
+.tour-guide-say {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  animation: tour-guide-say-in 260ms ease-out both;
+}
+@keyframes tour-guide-say-in {
+  from { opacity: 0; translate: 0 4px; }
+}
+/* The tail, toward the mascot: beside it in a row, under the bubble in a stack. */
+.tour-guide-bubble::after {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: #15111F;
+  content: '';
+  rotate: 45deg;
+}
+.tour-guide[data-layout='row'][data-mascot='right'] .tour-guide-bubble::after { right: -7px; bottom: 40%; border-top: 1px solid color-mix(in srgb, #fff 10%, transparent); border-right: 1px solid color-mix(in srgb, #fff 10%, transparent); }
+.tour-guide[data-layout='row'][data-mascot='left'] .tour-guide-bubble::after { bottom: 40%; left: -7px; border-bottom: 1px solid color-mix(in srgb, #fff 10%, transparent); border-left: 1px solid color-mix(in srgb, #fff 10%, transparent); }
+.tour-guide[data-layout='stack'][data-mascot='right'] .tour-guide-bubble::after { right: 56px; bottom: -7px; border-right: 1px solid color-mix(in srgb, #fff 10%, transparent); border-bottom: 1px solid color-mix(in srgb, #fff 10%, transparent); }
+.tour-guide[data-layout='stack'][data-mascot='left'] .tour-guide-bubble::after { bottom: -7px; left: 56px; border-right: 1px solid color-mix(in srgb, #fff 10%, transparent); border-bottom: 1px solid color-mix(in srgb, #fff 10%, transparent); }
+.tour-guide[data-layout='center'] .tour-guide-bubble::after { display: none; }
 
-@keyframes service-tour-pop {
-  from { opacity: 0; transform: translateY(-4px); }
+/* Under the line: the progress dots, then 「그만보기 · 이전 · 다음」. */
+.tour-guide-foot { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.tour-guide-dots { display: flex; flex: 1; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.tour-guide-dots > li { width: 6px; height: 6px; border-radius: 999px; background: color-mix(in srgb, #fff 22%, transparent); transition: width 240ms ease, background 240ms ease; }
+.tour-guide-dots > li[data-state='done'] { background: color-mix(in srgb, #fff 55%, transparent); }
+.tour-guide-dots > li[data-state='current'] { width: 18px; background: #8053F2; }
+.tour-guide-actions { display: flex; gap: 6px; }
+.tour-guide-actions > * { white-space: nowrap; }
+/* Ghost buttons on the dark card: light text. */
+.tour-guide-actions .button-ghost { color: color-mix(in srgb, #fff 72%, transparent); }
+.tour-guide-actions .button-ghost:hover { color: #fff; }
+
+/* A narrower bubble (the practice call, beside the mate's face): the dots get a line of their own. */
+.tour-guide[data-narrow] { --tour-bubble-width: min(256px, calc(100vw - 32px)); }
+.tour-guide[data-narrow] .tour-guide-foot { flex-wrap: wrap; row-gap: 8px; }
+.tour-guide[data-narrow] .tour-guide-dots { flex-basis: 100%; }
+.tour-guide[data-narrow] .tour-guide-actions { margin-left: auto; }
+
+/* The mascot: large, a slow bob; a short pop when its pose changes. Flipped to face its bubble. */
+.tour-guide-mascot {
+  flex: none;
+  width: auto;
+  height: var(--tour-mascot-height);
+  object-fit: contain;
+  filter: drop-shadow(0 14px 22px rgb(0 0 0 / 45%));
+  user-select: none;
+  animation: tour-mascot-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both, tour-mascot-bob 3.2s 420ms ease-in-out infinite;
+}
+.tour-guide-mascot[data-flip] { scale: -1 1; }
+/* Under the bubble in a stack: tucked in from the side, under the tail. */
+.tour-guide[data-layout='stack'] .tour-guide-mascot { margin-inline: 12px; }
+@keyframes tour-mascot-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+}
+@keyframes tour-mascot-bob {
+  50% { translate: 0 -6px; }
+}
+
+/* The last card, in the middle of the screen: the mascot cheering over the line and 「메이트 만나러 가기」. */
+.tour-guide[data-layout='center'] {
+  inset: 0;
+  flex-direction: column-reverse;
+  justify-content: center;
+  gap: 0;
+  padding: 24px 16px;
+  transform: none;
+}
+.tour-guide[data-layout='center'] .tour-guide-mascot { position: relative; z-index: 1; height: clamp(220px, 36vh, 320px); margin-bottom: -32px; }
+.tour-guide[data-layout='center'] .tour-guide-bubble {
+  width: min(440px, calc(100vw - 32px));
+  border-radius: 28px;
+  padding: 44px 28px 24px;
+  text-align: center;
+}
+.tour-guide[data-layout='center'] .tour-guide-say { font-size: 22px; line-height: 1.45; font-weight: 700; }
+.tour-guide-note { margin: 10px 0 0; color: color-mix(in srgb, #fff 66%, transparent); font-size: 14px; line-height: 1.5; word-break: keep-all; }
+.tour-guide[data-layout='center'] .tour-guide-foot { margin-top: 22px; }
+.tour-guide[data-layout='center'] .tour-guide-actions { flex: 1; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* Narrow windows: the bubble's buttons share the row; the dots take a line of their own. */
+@media (max-width: 479px) {
+  .tour-guide-foot { flex-wrap: wrap; }
+  .tour-guide-dots { flex-basis: 100%; }
+  .tour-guide-actions { flex: 1; justify-content: flex-end; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-guide, .tour-guide[data-shown], .tour-guide[data-glide] { transition: none; }
+  .tour-guide-mascot, .tour-guide-say { animation: none; }
+  .tour-guide-dots > li { transition: none; }
 }
 
 /* 연습 통화: the real call screen's look; the badge says it is a practice. */
@@ -127,13 +164,3 @@ a.mate-card[data-cursor-hover] { transform: translateY(-4px); }
   transform: translateX(-50%);
   box-shadow: var(--floating-shadow);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .service-tour-preview { animation: none; }
-  .service-tour-pointer .showcase-pointer-cursor-label { transition: none; }
-  [data-cursor-press] { transition: none; }
-}
-
-/* Above the arrow when below would cover a control (tour-placement.ts chooses; the anchor ends 6px over the tip). */
-/* --service-tour-label-lift: how far the tip sits below the target's top edge, so the label clears the target's row. */
-.service-tour-pointer--label-up .showcase-pointer-cursor-label-anchor { top: auto; bottom: calc(6px + var(--service-tour-label-lift, 0px)); }
