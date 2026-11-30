@@ -56,7 +56,7 @@ test('짧은 연결만 있는 날(12-01, 0회/71초)에는 「이날 연결 합�
   const normal = dayOf(calendar, '2026-11-30')
   assert.equal(normal.sessions, 1)
   assert.equal(normal.connectionCount, 1)
-  assert.equal(capsuleDaySummary(normal), '11월 30일 · 함께한 시간 1분 · 연결 1회')
+  assert.equal(capsuleDaySummary(normal), '11월 30일 · 함께한 시간 1분 8초 · 연결 1회')
 
   // 12-01 (오늘): 기록 있음이 아니다 — 칸은 비어 있고(음영·시간대 색 없음), 고르면 함께한 시간만 보인다.
   const short = dayOf(calendar, '2026-12-01')
@@ -67,7 +67,7 @@ test('짧은 연결만 있는 날(12-01, 0회/71초)에는 「이날 연결 합�
   assert.equal(short.band, null)
   assert.equal(short.connectionCount, 0)
   assert.equal(short.shortSeconds, 71)
-  assert.equal(capsuleDaySummary(short), '12월 1일 · 오늘 · 함께한 시간 1분')
+  assert.equal(capsuleDaySummary(short), '12월 1일 · 오늘 · 함께한 시간 1분 11초')
   assert.equal(capsuleTooltip(short), '12월 1일 (오늘) · 기록 없음')
   // 오늘이 기본 선택 날짜다(기록 있는 날 규칙과 무관하게 오늘): 연결 줄·횟수 없이 시간만 보인다.
   assert.equal(defaultCapsuleDay(calendar.days)?.key, '2026-12-01')

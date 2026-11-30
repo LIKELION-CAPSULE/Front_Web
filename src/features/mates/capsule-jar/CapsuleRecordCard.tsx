@@ -3,11 +3,12 @@ import { Link } from 'react-router'
 import { Icon } from '@/shared/ui/Icon'
 import { capsuleLogo } from '@/shared/design/brand-logo'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
+import { duration } from '@/shared/lib/format'
 import { appZoom, VIEWPORT_HEIGHT, VIEWPORT_WIDTH } from '@/shared/lib/app-zoom'
 import { capsuleFoil, capsulePaletteFoil, capsulePaletteFoilGradient } from '@/features/reports/capsule-card-material'
 import { useCapsuleCardTilt } from '@/features/reports/capsule-card-tilt'
 import '@/features/reports/capsule-card-effects.css'
-import { formatCapsuleClockRange, formatCapsuleDate, formatTogether, withParticle } from './capsule-jar-data.ts'
+import { formatCapsuleClockRange, formatCapsuleDate, withParticle } from './capsule-jar-data.ts'
 import { capsulesForConnection } from './capsule-floor-layout.ts'
 import { capsuleBandTheme, capsuleJarTheme } from './capsule-jar-theme.ts'
 import { capsuleBand, keepsakeTitle } from './capsule-moments.ts'
@@ -263,7 +264,7 @@ export function CapsuleRecordCard({
                 </div>
                 <div>
                   <dt>함께한 시간</dt>
-                  <dd>{formatTogether(capsule.durationSeconds)}</dd>
+                  <dd>{duration(capsule.durationSeconds)}</dd>
                 </div>
                 <div>
                   <dt>캡슐</dt>

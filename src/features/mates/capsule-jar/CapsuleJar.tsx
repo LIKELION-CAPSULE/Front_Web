@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { duration } from '@/shared/lib/format'
 import {
   capsuleJarSummary,
+  type CapsuleJarTotals,
   formatCapsuleShortDate,
-  formatTogether,
   totalCapsuleSeconds,
   withParticle,
 } from './capsule-jar-data.ts'
@@ -68,6 +69,8 @@ export type CapsuleJarProps = {
   /** Controlled 「전체 보기」. */
   listView?: boolean
   onListViewChange?: (listView: boolean) => void
+  /** The mate's totals (time, connections) for the scene's accessible name; `capsules` holds only the newest few. */
+  totals?: CapsuleJarTotals
   /** The 「전체 보기」 rows beyond `capsules` (54, page by page); without it the list is `capsules`. */
   listSource?: CapsuleListSource
   ref?: Ref<CapsuleJarHandle>
@@ -119,6 +122,7 @@ export default function CapsuleJar({
   listView: listViewProp,
   onListViewChange,
   listSource,
+  totals,
   ref,
 }: CapsuleJarProps) {
   const theme = useMemo(() => themeOverride ?? capsuleJarTheme(mateId, mateName), [themeOverride, mateId, mateName])
@@ -128,7 +132,7 @@ export default function CapsuleJar({
   const [halfWidth, setHalfWidth] = useState<number>(PILE.defaultHalfWidth)
   const layout = useMemo(() => layoutFloor(capsules, { halfWidth }), [capsules, halfWidth])
   const byId = useMemo(() => new Map(capsules.map((capsule) => [capsule.id, capsule])), [capsules])
-  const summary = capsuleJarSummary(mateName, capsules, layout.placements.length)
+  const summary = capsuleJarSummary(mateName, capsules, totals?.capsuleCount ?? layout.placements.length, totals)
   // Per connection: its time band's light colour and its keepsake milestone (hours, 0 = none), from the layout.
   const groupById = useMemo(() => new Map(layout.groups.map((group) => [group.id, group])), [layout])
   const keepsakeOf = (id: string) => groupById.get(id)?.keepsake ?? 0
@@ -432,7 +436,7 @@ export default function CapsuleJar({
             <p className="capsule-jar-meta">
               연결 {capsules.length.toLocaleString('ko-KR')}번 · 캡슐 {layout.placements.length.toLocaleString('ko-KR')}개
               <span aria-hidden="true"> · </span>
-              함께한 시간 {formatTogether(totalSeconds)}
+              함께한 시간 {duration(totalSeconds)}
             </p>
           </div>
           <button type="button" className="capsule-jar-toggle" aria-pressed={listView} onClick={() => setListView(!listView)}>
@@ -470,7 +474,7 @@ export default function CapsuleJar({
                   <span className="capsule-jar-tooltip-band" style={{ background: bandGlowOf(hovered.id) }} />
                   {formatCapsuleShortDate(hovered.startedAt)}
                 </span>
-                <span className="capsule-jar-tooltip-time">{formatTogether(hovered.durationSeconds)}</span>
+                <span className="capsule-jar-tooltip-time">{duration(hovered.durationSeconds)}</span>
                 {keepsakeOf(hovered.id) ? (
                   <span className="capsule-jar-tooltip-keepsake">{keepsakeTitle(keepsakeOf(hovered.id))}</span>
                 ) : null}

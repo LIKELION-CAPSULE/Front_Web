@@ -132,6 +132,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The week's time shows its seconds (「10시간 28분 48초」, 2026-12-01): where the cell is wide enough it wraps to a second line
+   instead of cutting the seconds off; in a narrow cell (a phone) it stays one clipped line as before. */
+@media (min-width: 640px) {
+  .contribution-grid[data-mode='week'] .contribution-time {
+    white-space: normal;
+    word-break: keep-all;
+    text-overflow: clip;
+  }
+}
+
 /* Today: a dot in the corner, in the cell's text colour (no border). */
 .contribution-today {
   position: absolute;

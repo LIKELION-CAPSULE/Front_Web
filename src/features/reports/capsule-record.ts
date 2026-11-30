@@ -81,9 +81,33 @@ export function recordAmount(seconds: number): { value: string; unit: string } {
   return { value: Math.floor(total / 60).toLocaleString('ko-KR'), unit: '분' }
 }
 
+/** For the next stage's 「N분」 (a target time, minutes only; a connection's own time is `recordTime`). */
 export function recordAmountText(seconds: number) {
   const { value, unit } = recordAmount(seconds)
   return `${value}${unit}`
+}
+
+/**
+ * A connection's time down to the second as number and unit pairs for the hero (「2분 54초」, 「1시간 5분 30초」; user
+ * decision 2026-12-01, the same words as `duration`). A unit of 0 is left out; nothing at all reads 「0분」.
+ */
+export function recordTime(seconds: number): { value: string; unit: string }[] {
+  const total = Math.floor(Number.isFinite(seconds) ? Math.max(0, seconds) : 0)
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor(total / 60) % 60
+  const rest = total % 60
+  const parts = [
+    { value: hours, unit: '시간' },
+    { value: minutes, unit: '분' },
+    { value: rest, unit: '초' },
+  ]
+    .filter((part) => part.value > 0)
+    .map((part) => ({ value: String(part.value), unit: part.unit }))
+  return parts.length ? parts : [{ value: '0', unit: '분' }]
+}
+
+export function recordTimeText(seconds: number) {
+  return recordTime(seconds).map(({ value, unit }) => `${value}${unit}`).join(' ')
 }
 
 export function recordModeLabel(mode: string | undefined) {
