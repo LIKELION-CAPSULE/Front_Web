@@ -21,7 +21,8 @@
   gap: 4px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 160ms ease-in;
+  /* Hidden at once on a new step (never left half-faded over the next screen); shown with a short fade. */
+  transition: none;
 }
 .tour-guide[data-shown] { opacity: 1; transition: opacity 240ms ease-out; }
 .tour-guide[data-shown] > * { pointer-events: auto; }

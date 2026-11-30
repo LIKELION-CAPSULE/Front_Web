@@ -11,7 +11,7 @@ import { SCREEN_LABELS, tourHref, tourSteps, type TourAvoid, type TourStep } fro
 import { focusTourTrigger, markTourSeen, takeTourNext, takeTourOrigin } from './tour-start'
 import { chooseGuidePlace, type Box, type Size } from './tour-placement'
 import { Spotlight, insideScreen, type SpotRect } from './tour-spotlight'
-import { moveDuration, reachProgress } from './tour-motion'
+import { reachProgress } from './tour-motion'
 import { mascotArt } from './tour-mascot'
 import { TourGuide } from './TourGuide'
 import './service-tour.css'
@@ -45,6 +45,17 @@ import './service-tour.css'
 
 const PAD = 8
 const DEFAULT_WAIT_MS = 4000
+/**
+ * A step's targets must hold the same place and size this many frames in a row (~130 ms) before anything shows: a page
+ * still drawing its skeleton, a board settling or a number rolling in would otherwise get the light first and the
+ * mascot then jumping (2026-11-30 transition frames).
+ */
+const STABLE_FRAMES = 8
+/** The lit area opening on a new step: from this much larger (CSS px) onto the targets, briefly (a focus pull). */
+const REVEAL_GROW_PX = 28
+const REVEAL_MS = 300
+/** The lit area following its targets when they change size at rest: a short move, not a jump. */
+const SETTLE_MS = 220
 /** The guide keeps below the app header and this far from the screen's sides and from the lit area (CSS px). */
 const HEADER_PX = 72
 const SIDE_PX = 16
@@ -153,13 +164,6 @@ function animationsAround(element: Element): Animation[] {
   return running
 }
 
-/** How far the light travels between two holes (their middles, and how much their size changes). */
-function travel(from: SpotRect, to: SpotRect): number {
-  const dx = to.left + to.width / 2 - (from.left + from.width / 2)
-  const dy = to.top + to.height / 2 - (from.top + from.height / 2)
-  return Math.hypot(dx, dy) + (Math.abs(to.width - from.width) + Math.abs(to.height - from.height)) / 2
-}
-
 /** Is the app already showing the step's screen? */
 function onScreen(step: TourStep, pathname: string, search: URLSearchParams, mateId: string): boolean {
   switch (step.screen) {
@@ -205,10 +209,21 @@ export default function ServiceTour() {
   const previous = steps[index - 1]
   const outro = step.screen === 'outro'
 
+  /** The light and what it follows; one per tour mount (a plain object, so effects can hold it). */
+  const [light] = useState(() => new TourLight())
+  /**
+   * The step being left: the router moves on in a transition (the old screen stays until the next one has loaded), so
+   * the guide and the light go at once on 다음/이전 rather than when the address changes.
+   */
+  const [leaving, setLeaving] = useState<string | null>(null)
+  // Arrived on another step: nothing is being left any more.
+  if (leaving !== null && leaving !== step.id) setLeaving(null)
   const go = useCallback((to: TourStep, toWay: 1 | -1) => {
     if (!context.mateId) return
+    setLeaving(step.id)
+    light.clear()
     navigate(tourHref(to, context), { replace: true, state: { tourWay: toWay } })
-  }, [navigate, context])
+  }, [navigate, context, step.id, light])
 
   // Ending the tour either way (stopped or finished) marks it seen: it no longer starts by itself after a signup.
   const skip = useCallback(() => {
@@ -257,17 +272,21 @@ export default function ServiceTour() {
         setTarget({ id: step.id, element: found })
       })
     }
-    // Found, it must also hold still for two frames (a modal opening, a board settling): the light then aims at where
-    // it stays. Only this short check runs per frame, and only until it holds.
+    // Found, the step's targets (all of them that are drawn) must also hold still for STABLE_FRAMES frames in a row (a
+    // page past its skeleton, a modal opened, a board settled): the light then aims at where they stay. Only this short
+    // check runs per frame, and only until it holds.
     let last: string | null = null
+    let stable = 0
     const check = () => {
       frame = 0
       const found = findTarget(first)
-      if (!found || done) { last = null; return }
-      const rect = found.getBoundingClientRect()
-      const place = `${Math.round(rect.left)},${Math.round(rect.top)},${Math.round(rect.width)},${Math.round(rect.height)}`
-      if (place === last) { settle(found); return }
+      if (!found || done) { last = null; stable = 0; return }
+      const others = step.marks.slice(1).map((mark) => findTarget(mark.targets)).filter((node): node is Element => node !== null)
+      const box = spotOf([found, ...others])
+      const place = box && box.width > 1 && box.height > 1 ? `${others.length}:${box.left},${box.top},${box.width},${box.height}` : null
+      stable = place !== null && place === last ? stable + 1 : 0
       last = place
+      if (stable >= STABLE_FRAMES) { settle(found); return }
       frame = requestAnimationFrame(check)
     }
     const observer = new MutationObserver(() => { if (!done && !frame) frame = requestAnimationFrame(check) })
@@ -286,8 +305,6 @@ export default function ServiceTour() {
   // ── The light ──
   const dimRef = useRef<HTMLDivElement>(null)
   const ringRef = useRef<HTMLDivElement>(null)
-  /** The light and what it follows; one per tour mount (a plain object, so effects can hold it). */
-  const [light] = useState(() => new TourLight())
   /** The step's lit box and what the guide keeps clear (screen px), as they will be once any scroll ends. */
   const [aim, setAim] = useState<{ id: string; spot: SpotRect | null; avoid: Box[] } | null>(null)
   const stepRef = useRef(step)
@@ -301,9 +318,10 @@ export default function ServiceTour() {
     })
   }, [light, mateId])
 
-  // A new screen under reduced motion: dark until its area is lit (there is no move to make). With motion the light
-  // stays where it was until the new screen's first mark shows up, then moves there.
-  useEffect(() => { if (reduced) light.clear() }, [light, step.screen, reduced])
+  // A new step: the old light and its ring go at once (the whole screen evenly blurred), so nothing lights where the
+  // last screen was while the next one draws; the new area opens once its targets hold still.
+  useLayoutEffect(() => { light.clear() }, [light, step.id])
+  useLayoutEffect(() => { light.setReduced(reduced) }, [light, reduced])
 
   /** The step's marks that are on screen now, in order (the first is `element`). */
   const marks = useMemo(() => {
@@ -331,8 +349,7 @@ export default function ServiceTour() {
       return () => { alive = false; cancelAnimationFrame(frame) }
     }
     const measured = scrollingInto(marks[0]!, !reduced, () => ({ spot: spotOf(marks), avoid: avoidBoxes(step.avoid) }))
-    const motion = reduced || !measured.spot ? null : { duration: moveDuration(travel(light.drawn, measured.spot)), ease: (t: number) => reachProgress(t) }
-    light.lightUp(marks, motion, measured.spot)
+    light.reveal(marks, measured.spot)
     aimAt(measured)
     if (reduced) {
       // Reduced motion: what moves around it (a rail turning, a panel sliding in) settles, then it is placed again.
@@ -366,7 +383,7 @@ export default function ServiceTour() {
   // ── The guide ──
   const [bubble, setBubble] = useState<{ bubble: Size; gap: number } | null>(null)
   const place = useMemo(() => {
-    if (outro || !aim || aim.id !== step.id || !aim.spot || !bubble) return null
+    if (outro || leaving === step.id || !aim || aim.id !== step.id || !aim.spot || !bubble) return null
     const zoom = appZoom()
     return chooseGuidePlace(boxOf(aim.spot), { ...bubble, mascots: mascotSizes(zoom) }, {
       viewport: { width: window.innerWidth, height: window.innerHeight },
@@ -375,8 +392,8 @@ export default function ServiceTour() {
       top: HEADER_PX * zoom,
       gap: SPOT_GAP_PX * zoom,
     })
-  }, [outro, aim, step.id, bubble])
-  const centred = outro && aim?.id === step.id
+  }, [outro, leaving, aim, step.id, bubble])
+  const centred = outro && leaving !== step.id && aim?.id === step.id
   const art = mascotArt(step.pose)
 
   const live = `${index + 1}/${steps.length}, ${SCREEN_LABELS[step.screen]}. ${step.say}${outro ? ' 메이트 만나러 가기 또는 다시 보기를 고를 수 있어요.' : ''}`
@@ -445,6 +462,9 @@ export default function ServiceTour() {
  * (once per frame at most), never per frame otherwise.
  */
 class TourLight {
+  /** Reduced motion: the light is placed at once, never moved. */
+  private reduced = false
+  setReduced(reduced: boolean) { this.reduced = reduced }
   private spotlight: Spotlight | null = null
   private lit: readonly Element[] = []
   private resize: ResizeObserver | null = null
@@ -473,8 +493,10 @@ class TourLight {
         // Lit elements taken out of the page (the screen changed): the hole stays where it is until the next lightUp.
         if (!this.lit.length || !this.lit.some((node) => node.isConnected)) return
         const box = spotOf(this.lit)
-        // At rest the hole moves there at once; mid-move the move bends onto it (tour-spotlight.ts).
-        spotlight.follow(box)
+        // A size change at rest: a short move there (never a jump). A scroll, or mid-move: it follows at once / the move
+        // bends onto it (tour-spotlight.ts).
+        if (tell && box && !spotlight.moving && !this.reduced) spotlight.place(box, { duration: SETTLE_MS, ease: (t) => reachProgress(t) }, { ring: 'glide' })
+        else spotlight.follow(box)
         if (tell) onChange(box)
       })
     }
@@ -518,6 +540,21 @@ class TourLight {
     this.resize?.disconnect()
     for (const node of elements) this.resize?.observe(node)
     this.spotlight?.place(aim ?? spotOf(elements), motion)
+  }
+
+  /**
+   * A new step's area opens: from a little larger onto `aim` (where `elements` will be once a scroll that has just
+   * started ends), its ring shown at once; under reduced motion it is simply placed.
+   */
+  reveal(elements: readonly Element[], aim: SpotRect | null) {
+    this.lit = elements
+    this.resize?.disconnect()
+    for (const node of elements) this.resize?.observe(node)
+    const spot = aim ?? spotOf(elements)
+    if (!spot || this.reduced) { this.spotlight?.place(spot, null); return }
+    const grow = REVEAL_GROW_PX * appZoom()
+    const from = insideScreen({ left: spot.left - grow, top: spot.top - grow, width: spot.width + grow * 2, height: spot.height + grow * 2 }, window.innerWidth)
+    this.spotlight?.place(spot, { duration: REVEAL_MS, ease: (t) => reachProgress(t) }, { from, ring: 'now' })
   }
 
   /** Dark again: nothing lit. */

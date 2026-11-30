@@ -190,14 +190,22 @@ export class Spotlight {
 
   /**
    * Lights `spot` (null: no hole). With `motion` the hole moves there on its spring; without, it is placed at once (a
-   * scroll or a resize at rest, reduced motion).
+   * scroll or a resize at rest, reduced motion). `from`: the hole starts there (a new step's area opening onto its
+   * targets). The ring (`ring`): `after` the move (hidden meanwhile; the default), shown at its end place `now`, or
+   * `glide` there with the hole (a short settle, so the ring never blinks).
    */
-  place(spot: SpotRect | null, motion: SpotMotion | null = null) {
+  place(spot: SpotRect | null, motion: SpotMotion | null = null, { from = null, ring = 'after' }: { from?: SpotRect | null; ring?: 'after' | 'now' | 'glide' } = {}) {
     const box = this.root.getBoundingClientRect()
     this.origin = { x: Math.round(box.left), y: Math.round(box.top) }
     const target = spot ?? closedSpot(innerWidth, innerHeight)
     this.current = spot
-    this.placeRing(motion)
+    this.ring.toggleAttribute('data-glide', Boolean(motion) && ring === 'glide' && this.ring.hasAttribute('data-spot'))
+    if (motion && ring !== 'after') { window.clearTimeout(this.ringTimer); this.showRing() }
+    else this.placeRing(motion)
+    if (from && motion) {
+      this.spring.jump(from)
+      this.draw(roundSpot(from))
+    }
     if (!motion || typeof requestAnimationFrame !== 'function') {
       cancelAnimationFrame(this.frame)
       this.frame = 0

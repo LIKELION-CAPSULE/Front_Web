@@ -91,10 +91,15 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, #8053F2 60%, transparent), 0 0 32px 4px color-mix(in srgb, #8053F2 35%, transparent);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 90ms ease-out;
+  /* Gone at once when a step ends (never an empty ring over the next screen); it fades in where it lands. */
+  transition: none;
   will-change: transform, opacity;
 }
-.service-tour-spot[data-spot] { opacity: 1; transition-duration: 220ms; }
+.service-tour-spot[data-spot] { opacity: 1; transition: opacity 220ms ease-out; }
+/* A short settle at rest (the lit targets changed size): the ring moves with the hole instead of blinking. */
+.service-tour-spot[data-spot][data-glide] { transition: opacity 220ms ease-out, transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+/* While the tour shows, the home attendance path's own 채린 line stays hidden: the mascot's bubble is the one speaking. */
+:root:has(.service-tour-layer) .attendance-path-dialogue { visibility: hidden; }
 
 /* Panel: the home speech bubble's glass, bottom centre. */
 .service-tour-panel {

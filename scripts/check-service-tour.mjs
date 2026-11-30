@@ -22,7 +22,7 @@
 //
 // Scenarios: full slow wrong-step empty guest steps leave signup (default: all). Prints one line per check and exits
 // with 1 when any fails.
-/* global window, document, location, innerWidth, innerHeight, PopStateEvent, HTMLVideoElement, getComputedStyle -- page.evaluate / init script bodies run in the browser */
+/* global window, document, location, innerWidth, innerHeight, requestAnimationFrame, PopStateEvent, HTMLVideoElement, getComputedStyle -- page.evaluate / init script bodies run in the browser */
 
 import { startWatchdog, warmUpDevServer } from './lib/browser-check-guard.mjs'
 
@@ -252,6 +252,12 @@ async function steps() {
   check('steps: the first step lights its target', parts.lit)
   check('steps: 이전 is not offered on the first step', (await page.locator(`${guide} [data-tour-prev]`).count()) === 0)
   await page.locator(`${guide} [data-tour-next]`).click()
+  // Right after 다음: the last step's ring, bubble and mascot are gone at once (none over the next screen while it draws).
+  const between = await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve({
+    ring: getComputedStyle(document.querySelector('.service-tour-spot')).opacity,
+    guide: getComputedStyle(document.querySelector('.tour-guide')).opacity,
+  }))))
+  check('steps: on 다음 the old ring and guide vanish at once', Number(between.ring) === 0 && Number(between.guide) === 0, JSON.stringify(between))
   await page.waitForTimeout(1500)
   check('steps: 다음 goes on to the practice call', new URL(page.url()).pathname.startsWith('/tour/call/') && new URL(page.url()).searchParams.get('tour') === 'call-talk', page.url())
   await page.waitForTimeout(800)
@@ -261,6 +267,12 @@ async function steps() {
   await page.locator(`${guide} [data-tour-prev]`).click()
   await page.waitForTimeout(1500)
   check('steps: 이전 comes back to the first step', new URL(page.url()).pathname === '/' && new URL(page.url()).searchParams.get('tour') === 'home-mates', page.url())
+  // The home attendance step: the attendance path's own line stays hidden (one bubble only).
+  await nextUntil(page, (url) => url.searchParams.get('tour') === 'home-attendance')
+  await page.waitForSelector('.tour-guide[data-shown]', { timeout: 10000 }).catch(() => {})
+  await page.waitForTimeout(600)
+  const pathLine = await page.evaluate(() => [...document.querySelectorAll('.attendance-path-dialogue')].some((node) => node.checkVisibility({ visibilityProperty: true })))
+  check('steps: on the attendance step only the mascot speaks (the path’s 채린 line is hidden)', !pathLine)
   await nothingReal(page, 'steps', since)
   await context.close()
 }
