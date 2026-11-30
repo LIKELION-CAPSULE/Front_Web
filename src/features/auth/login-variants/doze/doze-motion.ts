@@ -177,6 +177,45 @@ export function fallAsleepPose(t: number): TrackParams {
   }
 }
 
+/**
+ * Password field focused while she is awake (Live2D): she shuts her eyes ("안 볼게~ 😌") with a small head tilt, over the
+ * `happy` expression's smile. The expression alone cannot do it: v2 expressions only set eye *openness* that the
+ * player's blink multiplies, and none of them is shut, so the stage drives the eyelids with `track` (as it does for the
+ * doze) and hands the face back once they are open again.
+ *
+ * `shut` is a 0…1 weight (1 = shut) that moves at a constant rate, so focusing and leaving the field in quick
+ * succession reverses from wherever it is instead of jumping.
+ */
+export const PASSWORD_SHUT = {
+  /** Open → shut. */
+  closeMs: 220,
+  /** Shut → open again. */
+  openMs: 280,
+  /** Head tilt when shut (`ParamAngleZ`, Live2D degrees): mate-reactions' `passwordFocus` `tiltDeg`, as on Cubism. */
+  tiltDeg: 9,
+} as const
+
+/** Next `shut` weight after `dtMs` toward `target` (0 open, 1 shut). */
+export function stepPasswordShut(shut: number, target: 0 | 1, dtMs: number): number {
+  const dt = Math.max(0, dtMs)
+  return target === 1
+    ? Math.min(1, shut + dt / PASSWORD_SHUT.closeMs)
+    : Math.max(0, shut - dt / PASSWORD_SHUT.openMs)
+}
+
+/**
+ * Face for a `shut` weight. Only the eyelids and the head's roll are driven: the player does not move the roll
+ * (`ParamAngleZ`) itself, so it starts and ends at 0 without a jump, while the head's turn (X / Y) stays where it is.
+ */
+export function passwordShutPose(shut: number): TrackParams {
+  const s = easeInOut(shut)
+  return {
+    ParamEyeLOpen: 1 - s,
+    ParamEyeROpen: 1 - s,
+    ParamAngleZ: PASSWORD_SHUT.tiltDeg * s,
+  }
+}
+
 /** Expression cues of the Live2D wake-up (v2 expression names; `null` = neutral). */
 export const WAKE_EXPRESSION_CUES: ReadonlyArray<{ at: number; expression: string | null }> = [
   { at: DOZE_TIMINGS_MS.wakeYawnAt, expression: 'yawn' },

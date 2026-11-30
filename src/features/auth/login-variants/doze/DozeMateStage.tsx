@@ -28,6 +28,8 @@ import {
   dozePose,
   fallAsleepPose,
   parseDozeDevQuery,
+  passwordShutPose,
+  stepPasswordShut,
   wakeGreetDelay,
   wakePose,
   recoverFromLiveLoss,
@@ -61,13 +63,16 @@ const STILLS: Record<StillName, string> = {
   shy: shyStillUrl,
 }
 
-/** Login reaction → v2 expression once she is awake. */
+/**
+ * Login reaction → v2 expression once she is awake. Password: the smile under her shut eyes (desktop-config's
+ * `passwordFocus` is the Cubism file of `happy`); the eyes themselves are shut by the pose loop (PASSWORD_SHUT).
+ */
 function reactionExpression(state: MateReactionState): string | null {
   switch (state) {
     case 'greet':
+    case 'passwordFocus':
       return 'happy'
     case 'emailFocus':
-    case 'passwordFocus':
       return 'focus'
     case 'error':
       return 'sulky'
@@ -145,6 +150,9 @@ export default function DozeMateStage({
   const nodStartRef = useRef(0)
   const wakeStartRef = useRef(0)
   const fallStartRef = useRef(0)
+  /** Password field (awake, live): eyes-shut weight, 0 open … 1 shut, and where it is heading (PASSWORD_SHUT). */
+  const shutRef = useRef(0)
+  const shutTargetRef = useRef<0 | 1>(0)
   const wakeFromRef = useRef<TrackParams>(DOZE_STILL_POSE)
   const lastPoseRef = useRef<TrackParams>(DOZE_STILL_POSE)
   const lastPointerRef = useRef<{ x: number; y: number } | null>(null)
@@ -261,14 +269,28 @@ export default function DozeMateStage({
     return () => window.clearTimeout(id)
   }, [showAllStills, liveShown])
 
-  // Pose loop: while the model is ready it gets a dozing / waking / falling-asleep pose every frame.
+  // Pose loop: while the model is ready it gets a dozing / waking / falling-asleep pose every frame, and while she is
+  // awake, her shut eyes for a focused password field.
   useEffect(() => {
     if (!engineReady) return
     const lean = engineHostRef.current
+    let lastFrame: number | null = null
     return startFrameLoop(window, (now) => {
+      const dt = lastFrame === null ? 0 : now - lastFrame
+      lastFrame = now
       const renderer = rendererRef.current
       if (!renderer?.canTrack()) return
       const current = phaseRef.current
+      if (current !== 'awake') shutRef.current = 0
+      if (current === 'awake' && liveShownRef.current) {
+        // Sent only while the eyes are (or are getting) shut: the last pose is fully open and level, then the player
+        // has the face again (blinks, gaze, expressions).
+        const target = shutTargetRef.current
+        if (target === 1 || shutRef.current > 0) {
+          shutRef.current = reducedMotion ? target : stepPasswordShut(shutRef.current, target, dt)
+          renderer.track(passwordShutPose(shutRef.current))
+        }
+      }
       let params: TrackParams | null = null
       let leanValue = 0
       if (current === 'dozing') {
@@ -502,6 +524,11 @@ export default function DozeMateStage({
       off()
     }
   }, [phase, fallAsleep])
+
+  // Awake + live, password field focused: she shuts her eyes (the pose loop eases them shut and open again).
+  useEffect(() => {
+    shutTargetRef.current = phase === 'awake' && liveShown && !shy && reactionState === 'passwordFocus' ? 1 : 0
+  }, [phase, liveShown, shy, reactionState])
 
   // Awake + live: expressions follow the login reactions (and a tap makes her shy for a moment).
   useEffect(() => {

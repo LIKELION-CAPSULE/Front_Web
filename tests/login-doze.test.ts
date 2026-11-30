@@ -8,6 +8,9 @@ import {
   fallAsleepPose,
   dozeCallLine,
   parseDozeDevQuery,
+  PASSWORD_SHUT,
+  passwordShutPose,
+  stepPasswordShut,
   wakeGreetDelay,
   wakePose,
 } from '../src/features/auth/login-variants/doze/doze-motion.ts'
@@ -170,4 +173,30 @@ test('lid icon keystone: on screen its sides run parallel to the lid sides; bott
   // Bottom corners, height and centre unchanged by the keystone.
   assert.deepEqual(key(w / 2, 0), { x: w / 2, y: 0 })
   assert.ok(Math.abs(key(0, -h).y + h) < 1e-9 && key(0, -h).x === 0)
+})
+
+test('password focus: the eyes shut within closeMs and open again within openMs, reversing from wherever they are', () => {
+  let shut = 0
+  for (let t = 0; t < PASSWORD_SHUT.closeMs; t += 16) shut = stepPasswordShut(shut, 1, 16)
+  close(stepPasswordShut(shut, 1, 16), 1)
+  assert.equal(stepPasswordShut(1, 1, 1000), 1, 'never past shut')
+  // Leaving halfway: it opens from the middle, no jump.
+  const half = stepPasswordShut(0, 1, PASSWORD_SHUT.closeMs / 2)
+  close(half, 0.5)
+  assert.ok(stepPasswordShut(half, 0, 16) < half)
+  close(stepPasswordShut(1, 0, PASSWORD_SHUT.openMs), 0)
+  assert.equal(stepPasswordShut(0.3, 0, 10_000), 0, 'never past open')
+  assert.equal(stepPasswordShut(0.4, 1, -50), 0.4, 'a negative frame step does nothing')
+})
+
+test('password focus pose: fully open and level at 0 (a seamless hand-back), shut and tilted at 1', () => {
+  assert.deepEqual(passwordShutPose(0), { ParamEyeLOpen: 1, ParamEyeROpen: 1, ParamAngleZ: 0 })
+  const shut = passwordShutPose(1)
+  close(shut.ParamEyeLOpen ?? NaN, 0)
+  close(shut.ParamEyeROpen ?? NaN, 0)
+  close(shut.ParamAngleZ ?? NaN, PASSWORD_SHUT.tiltDeg)
+  // Only the eyelids and the roll: the head's turn stays with the player.
+  assert.deepEqual(Object.keys(shut).sort(), ['ParamAngleZ', 'ParamEyeLOpen', 'ParamEyeROpen'])
+  const mid = passwordShutPose(0.5)
+  close(mid.ParamEyeLOpen ?? NaN, 0.5)
 })

@@ -166,20 +166,9 @@ export default function LoginVariantLayout() {
   const [config, setConfig] = useState<DesktopShellWindowConfig | null>(null)
   const reactions = useMateReactions()
   const { apply, setAwake } = reactions
-  /** Mate caption (top left): her status dot is red while she dozes, green once awake; `immediate` skips the fade. */
-  const [caption, setCaption] = useState<{ awake: boolean; immediate: boolean }>({ awake: false, immediate: true })
-  const handleAwakeChange = useCallback(
-    (awake: boolean, immediate: boolean) => {
-      setAwake(awake)
-      setCaption({ awake, immediate })
-    },
-    [setAwake],
-  )
   /** Where the stage draws her (stage px): the dialogue box centres on it (login-variants.css `--login-mate-*`). */
   const [mateFrame, setMateFrame] = useState<{ cx: number; width: number } | null>(null)
   const handleGreet = useCallback((line: string) => apply('greet', { line, revertAfterMs: 4600 }), [apply])
-  const captionAwake = caption.awake
-  const captionImmediate = caption.immediate || reducedMotion
 
   const hasError = config?.hasErrorNotification ?? false
   useEffect(() => {
@@ -217,25 +206,17 @@ export default function LoginVariantLayout() {
             reactionState={reactions.state}
             reactionNonce={reactions.nonce}
             onGreet={handleGreet}
-            onAwakeChange={handleAwakeChange}
+            onAwakeChange={setAwake}
             onMateFrame={setMateFrame}
           />
           <div className="login-variant-scrim" />
         </div>
 
-        {/* Her name, status and the AI disclosure from the start. The dot is red while she dozes and green once she is
-            awake (status colours); the state is also in words for screen readers, so colour never carries it alone.
-            The stage announces the change itself, so this is not a live region. */}
-        <div
-          className="login-variant-mate-caption"
-          data-awake={captionAwake ? 'true' : 'false'}
-          data-caption-immediate={captionImmediate ? 'true' : undefined}
-        >
-          <span className="login-variant-mate-name">
-            <span className="desktop-mate-dot login-variant-mate-dot" aria-hidden="true" />
-            {mate.name}
-            <span className="sr-only"> · {captionAwake ? '깨어 있음' : '자는 중'}</span>
-          </span>
+        {/* Her name and the AI disclosure from the start: plain one-colour chips, no status dot (2026-12-01 user
+            feedback: the red → green blinking dot read as AI slop; the home cards' chips have none either). Whether she
+            dozes or is awake is announced by the stage (its live region) and its button's name, not here. */}
+        <div className="login-variant-mate-caption">
+          <span className="login-variant-mate-name">{mate.name}</span>
           <span className="login-variant-ai-badge">AI 캐릭터</span>
         </div>
         {/* Laid over the bottom of the stage (same geometry as the stage), never over the form panel. */}
