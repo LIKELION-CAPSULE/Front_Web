@@ -115,7 +115,7 @@ function RecordTime({ stats }: { stats: CapsuleRecordStats }) {
         <span className="capsule-record-hero-value">
           {time.map(({ value, unit }, index) => (
             <Fragment key={unit}>
-              {index > 0 && ' '}
+              {index > 0 && <small> </small>}
               {value}<small>{unit}</small>
             </Fragment>
           ))}
