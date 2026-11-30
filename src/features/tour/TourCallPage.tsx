@@ -125,8 +125,8 @@ export default function TourCallPage() {
                   <img src={matePortrait(mate.id, mate.image)} width={800} height={600} alt="" className="connection-mate-fallback-img" />
                 </div>
               </section>
-              {/* `call-self` (top-right) and `call-line` (the dialogue box): kept clear by 채린's line (tour subjects,
-                  ServiceTour avoidAround). */}
+              {/* `call-self` (top-right) and `call-line` (the dialogue box): kept clear by the tour mascot (tour-steps.ts
+                  CALL_AVOID). */}
               <section className="connection-self desktop-window" aria-label="내 화면" data-tour="call-self">
                 <div className="connection-self-titlebar">
                   <span className="connection-self-title">나</span>

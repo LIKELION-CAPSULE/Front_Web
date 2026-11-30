@@ -6,6 +6,7 @@ import { useDemo } from '@/features/demo/demo-context'
 import { useBackend } from '@/features/backend/backend-context'
 import { AvatarDial } from '@/features/profile/components/AvatarDial'
 import { postAuthDestination } from '@/features/auth/post-auth'
+import { afterSignup } from '@/features/tour/tour-start'
 import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
 import { NotificationStack } from '@/shared/ui/NotificationStack'
@@ -448,8 +449,9 @@ export default function OnboardingPage() {
           if (desktopShell && !reduced) await new Promise((resolve) => setTimeout(resolve, 180))
           // reload() shows the route loading screen, which unmounts this page for a moment: navigate regardless.
           await backend.reload()
-          // Just signed up: home, unless `next` is a link someone sent (post-auth.ts).
-          navigate(postAuthDestination({ next: params.get('next'), newAccount: true }), { replace: true })
+          // Just signed up: home, unless `next` is a link someone sent (post-auth.ts) — by way of the service tour the
+          // first time (tour-start.ts afterSignup; 그만보기 and its end lead there).
+          navigate(afterSignup(postAuthDestination({ next: params.get('next'), newAccount: true }), owner), { replace: true })
         },
       })
       if (result === 'invalid') referralInputRef.current?.focus()

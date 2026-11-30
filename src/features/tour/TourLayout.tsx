@@ -2,9 +2,10 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useState, useSyncExternalSt
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { Button } from '@/shared/ui/Button'
 import { TourLayer } from './TourLayer'
-import { focusTourTrigger, takeTourOrigin } from './tour-start'
+import { focusTourTrigger, markTourSeen, takeTourOrigin } from './tour-start'
+import { useDemo } from '@/features/demo/demo-context'
 
-/** The tour controller (and the cursor library with gsap) is its own chunk, loaded only while `?tour=` is in the address. */
+/** The tour controller (with the mascot guide) is its own chunk, loaded only while `?tour=` is in the address. */
 const ServiceTour = lazy(() => import('./ServiceTour'))
 const TourCallPage = lazy(() => import('./TourCallPage'))
 
@@ -34,7 +35,7 @@ export function TourLayout() {
 /**
  * Runs the tour over the screens while `?tour=` is in the address (App renders it beside the route Suspense, not inside
  * it). It starts only on a TourLayout screen — a guest or a still-loading app never sees it — and then stays mounted
- * while `?tour=` stays, also between screens: the dim, the lit area and 채린's cursor keep their places while the next
+ * while `?tour=` stays, also between screens: the dim and the lit area keep their places while the next
  * page loads (user decision 2026-11-26; it used to vanish for ~300 ms on every new address). The lock (TourLayer) is
  * synchronous: the real screen is inert from the first frame, also while the controller's chunk loads, when a small
  * panel says so and can already skip.
@@ -60,8 +61,10 @@ export function TourOverlay() {
 /** While the controller loads: the page is dimmed and locked; 「그만보기」 (or Esc) ends the tour already. */
 function TourLoading() {
   const navigate = useNavigate()
+  const userId = useDemo().state.profile.userId
   useEffect(() => {
     const skip = () => {
+      markTourSeen(userId)
       navigate(takeTourOrigin(), { replace: true })
       focusTourTrigger()
     }
@@ -73,14 +76,14 @@ function TourLoading() {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [navigate])
+  }, [navigate, userId])
   return (
     <div className="service-tour service-tour-loading">
       <div className="service-tour-dim" aria-hidden="true" />
       <div className="service-tour-panel" role="dialog" aria-modal="true" aria-label="캡슐 사용법" aria-busy="true">
         <p className="service-tour-loading-text" role="status">사용법 불러오는 중</p>
         <div className="service-tour-actions">
-          <Button variant="ghost" size="sm" autoFocus onClick={() => { navigate(takeTourOrigin(), { replace: true }); focusTourTrigger() }}>그만보기</Button>
+          <Button variant="ghost" size="sm" autoFocus onClick={() => { markTourSeen(userId); navigate(takeTourOrigin(), { replace: true }); focusTourTrigger() }}>그만보기</Button>
         </div>
       </div>
     </div>
