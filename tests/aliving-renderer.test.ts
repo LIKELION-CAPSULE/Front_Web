@@ -253,6 +253,36 @@ test('track forwards a pose to the player only while ready, and never after dest
   }
 })
 
+test('readParams: the player\'s current values without the expression\'s added pose, only while ready', async () => {
+  const env = await setup()
+  try {
+    const made = fakePlayer(env.main)
+    const player = made.player as typeof made.player & { model: { params?: Record<string, unknown> }; poseNow?: Record<string, number> }
+    player.model.params = { angleX: 0.3, angleY: -0.1, junk: 'x' }
+    player.poseNow = { angleY: -0.35 }
+    let resolveCreate: (player: never) => void = () => {}
+    const renderer = new env.AlivingRenderer({
+      ...source, loadScript: async () => {}, getPlayer: () => ({ create: () => new Promise(resolve => { resolveCreate = resolve }) }),
+    })
+    renderer.attach(new FakeHost(env.mainDoc) as never)
+    await settle()
+    assert.equal(renderer.readParams(['angleX']), null, 'nothing while loading')
+    resolveCreate(player as never)
+    await settle()
+    const read = renderer.readParams(['angleX', 'angleY', 'bodyX', 'junk'])
+    assert.ok(read)
+    assert.equal(read.angleX, 0.3)
+    assert.ok(Math.abs((read.angleY ?? NaN) - 0.25) < 1e-9, 'the added pose is taken off')
+    assert.deepEqual(Object.keys(read).sort(), ['angleX', 'angleY'], 'missing and non-numeric ids are left out')
+    delete player.model.params
+    assert.equal(renderer.readParams(['angleX']), null, 'a player without parameters')
+    renderer.destroy()
+    assert.equal(renderer.readParams(['angleX']), null)
+  } finally {
+    env.restore()
+  }
+})
+
 test('outfitNameFor: the outfit whose label is the server code, else default (null, unknown label, no list, junk)', () => {
   const outfits = [{ name: 'default', label: '기본' }, { name: 'oc4ad1', label: 'NAVY_CARDIGAN' }]
   assert.equal(outfitNameFor(outfits, 'NAVY_CARDIGAN'), 'oc4ad1')

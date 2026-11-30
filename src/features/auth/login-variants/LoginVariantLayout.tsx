@@ -18,6 +18,7 @@ import { Icon } from '@/shared/ui/Icon'
 import { ScrollMoreHint } from '@/shared/ui/ScrollMoreHint'
 import { chaerinArtwork } from '@/features/mates/artwork'
 import DozeMateStage from './doze/DozeMateStage'
+import { TAP_BURST } from './doze/doze-motion'
 import { MateDialogue } from './MateDialogue'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import './login-variants.css'
@@ -178,6 +179,7 @@ export default function LoginVariantLayout() {
   /** Where the stage draws her (stage px): the dialogue box centres on it (login-variants.css `--login-mate-*`). */
   const [mateFrame, setMateFrame] = useState<{ cx: number; width: number } | null>(null)
   const handleGreet = useCallback((line: string) => apply('greet', { line, revertAfterMs: 4600 }), [apply])
+  const handleTapBurst = useCallback(() => apply('tapBurst', { revertAfterMs: TAP_BURST.holdMs }), [apply])
   const captionAwake = caption.awake
   const captionImmediate = caption.immediate || reducedMotion
 
@@ -217,6 +219,7 @@ export default function LoginVariantLayout() {
             reactionState={reactions.state}
             reactionNonce={reactions.nonce}
             onGreet={handleGreet}
+            onTapBurst={handleTapBurst}
             onAwakeChange={handleAwakeChange}
             onMateFrame={setMateFrame}
           />
@@ -224,8 +227,9 @@ export default function LoginVariantLayout() {
         </div>
 
         {/* Her name, status and the AI disclosure from the start. The dot is red while she dozes and green once she is
-            awake (status colours); the state is also in words for screen readers, so colour never carries it alone.
-            The stage announces the change itself, so this is not a live region. */}
+            awake (status colours), steady: it does not pulse here (2026-12-01 user feedback: the blinking read as AI
+            slop). The state is also in words for screen readers, so colour never carries it alone. The stage announces
+            the change itself, so this is not a live region. */}
         <div
           className="login-variant-mate-caption"
           data-awake={captionAwake ? 'true' : 'false'}

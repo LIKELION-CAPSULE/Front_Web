@@ -8,7 +8,17 @@
 
 export type TrackParams = Partial<
   Record<
-    'ParamEyeLOpen' | 'ParamEyeROpen' | 'ParamAngleX' | 'ParamAngleY' | 'ParamAngleZ' | 'ParamMouthOpenY',
+    | 'ParamEyeLOpen'
+    | 'ParamEyeROpen'
+    | 'ParamAngleX'
+    | 'ParamAngleY'
+    | 'ParamAngleZ'
+    | 'ParamMouthOpenY'
+    // v2 ids: `mouthOpen` (see tapBurstMouthPose) and the head / body turn of PasswordHead (see passwordShutPose).
+    | 'mouthOpen'
+    | 'angleX'
+    | 'angleY'
+    | 'bodyX',
     number
   >
 >
@@ -175,6 +185,147 @@ export function fallAsleepPose(t: number): TrackParams {
     ParamAngleZ: lerp(0, DOZE_STILL_POSE.ParamAngleZ, sink),
     ParamMouthOpenY: lerp(0, DOZE_STILL_POSE.ParamMouthOpenY, sink),
   }
+}
+
+/**
+ * Password field focused while she is awake (Live2D): she shuts her eyes ("안 볼게~ 😌") with a small head tilt and turns
+ * her head away from the field (2026-12-01 user decision), over the `happy` expression's smile. The expression alone
+ * cannot do it: v2 expressions only set eye *openness* that the player's blink multiplies, and none of them is shut, so
+ * the stage drives the face with `track` (as it does for the doze) and hands it back once she is facing where she was
+ * with her eyes open.
+ *
+ * `shut` is a 0…1 weight (1 = shut) that moves at a constant rate, so focusing and leaving the field in quick
+ * succession reverses from wherever it is instead of jumping.
+ */
+export const PASSWORD_SHUT = {
+  /** Open → shut. */
+  closeMs: 220,
+  /** Shut → open again. */
+  openMs: 280,
+  /** Head tilt when shut (`ParamAngleZ`, Live2D degrees): mate-reactions' `passwordFocus` `tiltDeg`, as on Cubism. */
+  tiltDeg: 9,
+  /**
+   * Turning away (v2 units, ±1 = the model's full range, ±30° for the head and ±10° for the body): clear but keeping
+   * her face on screen — about 21° sideways (a level field: the form beside her) or 10° up (a field below her).
+   */
+  turnX: 0.7,
+  turnY: 0.35,
+  bodyX: 0.4,
+} as const
+
+/** Head / body of PASSWORD_SHUT in the player's own ids and units (AlivingRenderer.readParams gives the same). */
+export interface PasswordHead {
+  angleX: number
+  angleY: number
+  bodyX: number
+}
+
+export const PASSWORD_HEAD_IDS = ['angleX', 'angleY', 'bodyX'] as const
+
+/**
+ * Where she turns, away from the focused field: the opposite of the direction from her face to the field (both in
+ * viewport px, y down). Wide screen: the form is on her right, so she turns to the screen's left (and a little up, the
+ * field being a bit lower than her face). Half screen (≤ 959px, the stage above the form): the field is below her, so
+ * she lifts her chin. Null when the two points coincide or are not finite.
+ */
+export function passwordTurn(face: { x: number; y: number }, field: { x: number; y: number }): PasswordHead | null {
+  const dx = field.x - face.x
+  const dy = field.y - face.y
+  const length = Math.hypot(dx, dy)
+  if (!Number.isFinite(length) || length < 1) return null
+  const ux = dx / length
+  const uy = dy / length
+  // Away: x against the field's side (+angleX looks to the screen's right); y up when the field is lower (+angleY looks
+  // up), never down (a field above her would mean bowing her head, which reads as looking, not looking away).
+  return {
+    angleX: -ux * PASSWORD_SHUT.turnX,
+    angleY: Math.max(0, uy) * PASSWORD_SHUT.turnY,
+    bodyX: -ux * PASSWORD_SHUT.bodyX,
+  }
+}
+
+/** A 0…1 weight after `dtMs` toward `target`, at a constant rate: `riseMs` for 0 → 1, `fallMs` for 1 → 0. */
+function stepWeight(weight: number, target: 0 | 1, dtMs: number, riseMs: number, fallMs: number): number {
+  const dt = Math.max(0, dtMs)
+  return target === 1 ? Math.min(1, weight + dt / riseMs) : Math.max(0, weight - dt / fallMs)
+}
+
+/** Next `shut` weight after `dtMs` toward `target` (0 open, 1 shut). */
+export function stepPasswordShut(shut: number, target: 0 | 1, dtMs: number): number {
+  return stepWeight(shut, target, dtMs, PASSWORD_SHUT.closeMs, PASSWORD_SHUT.openMs)
+}
+
+/**
+ * Face for a `shut` weight. The eyelids and the head's roll: the player does not move the roll (`ParamAngleZ`) itself,
+ * so it starts and ends at 0 without a jump. The turn (`turn`, see passwordTurn) goes from where her head and body were
+ * when she started (`from`, AlivingRenderer.readParams) and back there, so neither end jumps; the player eases from
+ * there to its own gaze once the face is handed back. Without `from` or `turn` the head is left where it is.
+ */
+export function passwordShutPose(shut: number, from?: Partial<PasswordHead> | null, turn?: PasswordHead | null): TrackParams {
+  const s = easeInOut(shut)
+  const pose: TrackParams = {
+    ParamEyeLOpen: 1 - s,
+    ParamEyeROpen: 1 - s,
+    ParamAngleZ: PASSWORD_SHUT.tiltDeg * s,
+  }
+  if (!from || !turn) return pose
+  for (const id of PASSWORD_HEAD_IDS) {
+    const start = from[id]
+    if (typeof start === 'number' && Number.isFinite(start)) pose[id] = lerp(start, turn[id], s)
+  }
+  return pose
+}
+
+/**
+ * Poking her eight times in a row while she is awake (2026-12-01 user request): the tap's shy face with her mouth
+ * open, and 「왜..왜그래」. Only taps less than `maxGapMs` apart count; after the reaction, taps during `cooldownMs`
+ * are not counted, so a long burst sets it off again only after another full eight.
+ */
+export const TAP_BURST = {
+  taps: 8,
+  maxGapMs: 700,
+  /** How long the reaction (shy face, open mouth) holds before she goes back to how she was. */
+  holdMs: 2200,
+  cooldownMs: 3000,
+  /** Mouth: closed → open, and back. */
+  openMs: 120,
+  closeMs: 220,
+  /** How far the mouth opens (`ParamMouthOpenY`, 0…1). */
+  mouthOpen: 0.75,
+} as const
+
+export interface TapBurstCounter {
+  count: number
+  lastAt: number
+  cooldownUntil: number
+}
+
+export const TAP_BURST_RESET: TapBurstCounter = { count: 0, lastAt: Number.NEGATIVE_INFINITY, cooldownUntil: Number.NEGATIVE_INFINITY }
+
+/** Counts a tap at `now` (ms). `fired` is true on the tap that completes the burst. */
+export function countTap(counter: TapBurstCounter, now: number): { counter: TapBurstCounter; fired: boolean } {
+  if (now < counter.cooldownUntil) return { counter: { ...counter, count: 0, lastAt: now }, fired: false }
+  const count = now - counter.lastAt <= TAP_BURST.maxGapMs ? counter.count + 1 : 1
+  if (count >= TAP_BURST.taps) {
+    return { counter: { count: 0, lastAt: now, cooldownUntil: now + TAP_BURST.cooldownMs }, fired: true }
+  }
+  return { counter: { ...counter, count, lastAt: now }, fired: false }
+}
+
+/** Next mouth weight after `dtMs` toward `target` (0 closed, 1 open). */
+export function stepTapBurstMouth(open: number, target: 0 | 1, dtMs: number): number {
+  return stepWeight(open, target, dtMs, TAP_BURST.openMs, TAP_BURST.closeMs)
+}
+
+/**
+ * Mouth for a weight. No v2 expression opens the mouth with the shy face, so it is tracked like the eyelids. Sent
+ * under both ids: `ParamMouthOpenY` is the contract's (Live2D standard), and the v2 id `mouthOpen` keeps the player's
+ * expression cross-fade (which writes `mouthOpen` after tracking for 0.3 s whenever the expression is set again) from
+ * closing it over; a player that knows only one of them sets the same parameter.
+ */
+export function tapBurstMouthPose(open: number): TrackParams {
+  const value = TAP_BURST.mouthOpen * easeInOut(open)
+  return { ParamMouthOpenY: value, mouthOpen: value }
 }
 
 /** Expression cues of the Live2D wake-up (v2 expression names; `null` = neutral). */
