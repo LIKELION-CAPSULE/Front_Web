@@ -65,10 +65,10 @@ export type CapsuleJarProps = {
   className?: string
   /** Standalone header with the list toggle (preview). The page renders its own controls beside the scene. */
   showHeader?: boolean
-  /** Controlled 「목록으로 보기」. */
+  /** Controlled 「전체 보기」. */
   listView?: boolean
   onListViewChange?: (listView: boolean) => void
-  /** The 「목록으로 보기」 rows beyond `capsules` (54, page by page); without it the list is `capsules`. */
+  /** The 「전체 보기」 rows beyond `capsules` (54, page by page); without it the list is `capsules`. */
   listSource?: CapsuleListSource
   ref?: Ref<CapsuleJarHandle>
 }
@@ -460,7 +460,7 @@ export default function CapsuleJar({
             </div>
           )}
           {caption && <div className="capsule-jar-caption">{caption}</div>}
-          <p className="sr-only">키보드로는 「목록으로 보기」에서 날짜별 기록을 열 수 있어요.</p>
+          <p className="sr-only">키보드로는 「전체 보기」에서 날짜별 기록을 열 수 있어요.</p>
 
           {mode === 'webgl' && hovered && !recordCard && (
             <div ref={tooltipRef} className="capsule-jar-tooltip-anchor" aria-hidden="true">
@@ -579,7 +579,7 @@ function useMateSilhouette(mateRef: { current: HTMLElement | null }) {
 
 /**
  * Still 2D pile for browsers without WebGL: the same side-on pile as the scene, drawn as SVG at the bottom of the
- * panel (the mate layer and caption stay as they are). Decorative: hidden from assistive technology; 「목록으로 보기」
+ * panel (the mate layer and caption stay as they are). Decorative: hidden from assistive technology; 「전체 보기」
  * lists the records.
  */
 function FloorFallback({

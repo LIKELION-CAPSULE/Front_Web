@@ -14,7 +14,7 @@ const seoulDate = (timestamp: number) => {
 
 /**
  * One connection as a row: its capsules' tint, 「11.30 (월) · 저녁」, the keepsake and NEW tags, 「50분 · 캡슐 5개」.
- * 내 메이트 「최근 캡슐」 (MateTimeColumn) and the 「목록으로 보기」 list (CapsuleJar) share it. A connection
+ * 내 메이트 「최근 캡슐」 (MateTimeColumn) and the 「전체 보기」 list (CapsuleJar) share it. A connection
  * of another year than `thisYear` shows its year first (the list reaches back further than the recent rows).
  */
 export function CapsuleSlot({

@@ -35,7 +35,7 @@ export function capsulesFromConnections(connections: readonly MyMateConnection[]
 }
 
 /**
- * The 「목록으로 보기」 rows (newest first): 54's connections read so far as capsules, with the scene's connections (37's
+ * The 「전체 보기」 rows (newest first): 54's connections read so far as capsules, with the scene's connections (37's
  * newest five, `recent`, oldest first as the scene has them) that the list does not hold yet — each connection once
  * (54's when both have it: the server's own start). Under a minute leaves no capsule and is left out.
  */

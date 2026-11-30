@@ -6,7 +6,7 @@ import { CapsuleSlot } from '@/features/mates/components/CapsuleSlot'
 import type { CapsuleJarTheme, CapsuleRecord } from './capsule-jar-types.ts'
 
 /**
- * Where the 「목록으로 보기」 rows come from: 54 끝난 연결 목록 for the mate (2026-12-01), page by page, merged with the
+ * Where the 「전체 보기」 rows come from: 54 끝난 연결 목록 for the mate (2026-12-01), page by page, merged with the
  * scene's connections (37's newest five, which show at once). Without it the list is the scene's connections alone.
  */
 export type CapsuleListSource = {
@@ -38,7 +38,7 @@ export const CAPSULE_LIST_COPY = {
 const ROW_STYLE = { '--slot-h': '44px' } as CSSProperties
 
 /**
- * 「목록으로 보기」 of 내 메이트 (CapsuleJar's list mode): every connection with the mate as the 「최근 캡슐」 rows
+ * 「전체 보기」 of 내 메이트 (CapsuleJar's list mode): every connection with the mate as the 「최근 캡슐」 rows
  * (date · time band, keepsake and NEW tags, 「50분 · 캡슐 5개」; a row opens its record card), newest first. The next
  * page loads when 「캡슐 더 보기」 at the end scrolls into view, or when it is pressed; rows are only added below, so the
  * scroll position stays. Keepsakes (`keepsakeOf`) are the scene's: only its connections have one (see MyMatesPage).

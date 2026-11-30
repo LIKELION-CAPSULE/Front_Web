@@ -204,7 +204,7 @@ export function BirthDateField({
         />
       </div>
       <p id={helpId} className="mt-1.5 text-caption text-muted">
-        예: 2002년 1월 3일 → 2002 / 1 / 3 (연도는 두 자리로 써도 돼요)
+        예: 2002년 1월 3일 → 02 / 1 / 3
       </p>
       {error && (
         <FeedbackMessage id={errorId} tone="error" className="mt-1.5">
