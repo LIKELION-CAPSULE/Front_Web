@@ -117,7 +117,7 @@ function slots(pattern: RecordPattern, weekday: number, dayOfYear: number): Slot
       return [[0, '00:01', 0.5], [0, '00:03', 0.6], [0, '00:05', 0.7], [1, '20:00', 40], [1, '20:50', 0.5], [2, '19:00', 50], [2, '21:00', 60], [3, '22:00', 0.4], [5, '20:00', 45]]
     case 'busyDay': {
       // Yesterday seven connections (more than 38's newest five), today one; then about three weeks of one or two a day,
-      // so each mate has more connections than one page of 54 (내 기록 day list, 내 메이트 「목록으로 보기」).
+      // so each mate has more connections than one page of 54 (내 기록 day list, 내 메이트 「전체 보기」).
       const list: Slot[] = [[0, '07:10', 35]]
       for (const [start, length] of [['08:00', 40], ['10:00', 30], ['12:30', 45], ['14:00', 25], ['16:00', 50], ['19:00', 60], ['21:30', 40]] as const) list.push([1, start, length])
       for (let d = 2; d <= 24; d++) {
@@ -149,7 +149,10 @@ export function patternSessions(pattern: RecordPattern, now: number): PatternSes
     .map(([daysAgo, start, minutes]) => {
       const [hour, minute] = start.split(':').map(Number) as [number, number]
       const startedAt = midnight - daysAgo * DAY + (hour * 60 + minute) * 60_000
-      return { id: slotId(pattern, startedAt), startedAt, endedAt: startedAt + minutes * 60_000, seconds: minutes * 60 }
+      // Whole minutes plus a deterministic few seconds (0–54, by start), so the mock shows 「N분 M초」 like the server's
+      // exact seconds do (연결 시간은 초까지, 2026-12-01).
+      const seconds = minutes * 60 + ((hour * 60 + minute + minutes) % 10) * 6
+      return { id: slotId(pattern, startedAt), startedAt, endedAt: startedAt + seconds * 1000, seconds }
     })
     .filter((session) => session.endedAt <= now)
     .sort((a, b) => b.endedAt - a.endedAt)

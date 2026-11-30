@@ -1,5 +1,5 @@
 /*
- * One connection as a row (CapsuleSlot): 내 메이트 「최근 캡슐」 (MateTimeColumn) and the 「목록으로 보기」 list
+ * One connection as a row (CapsuleSlot): 내 메이트 「최근 캡슐」 (MateTimeColumn) and the 「전체 보기」 list
  * (CapsuleJar). Moved out of mate-time-column.css unchanged (2026-12-01) so both share it.
  */
 .mate-game-slot {

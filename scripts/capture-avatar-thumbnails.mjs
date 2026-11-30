@@ -17,7 +17,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 /** Key → the avatar's name (aria-label on the arc). Same order as src/features/local-demo/local-avatars.ts. */
-const AVATARS = [['hiyori', '히요리'], ['haru', '하루'], ['natori', '나토리'], ['chitose', '치토세'], ['epsilon', '엡실론'], ['wanko', '완코']]
+const AVATARS = [['hiyori', '히요리'], ['haru', '하루'], ['chitose', '치토세'], ['epsilon', '엡실론'], ['wanko', '완코']]
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
 const [origin = 'http://127.0.0.1:5231', out] = process.argv.slice(2)
 const outDir = out ? `${out.replace(/\/$/, '')}/` : fileURLToPath(new URL('../local-assets/avatars/thumbnails/', import.meta.url))
@@ -31,7 +31,15 @@ await page.goto(`${origin}/login`, { waitUntil: 'networkidle' })
 await page.evaluate(() => { localStorage.clear(); sessionStorage.clear() })
 await page.goto(`${origin}/login`, { waitUntil: 'networkidle' })
 await page.locator('button.kakao-button').first().click()
-await page.waitForURL(/onboarding/, { timeout: 15000 })
+// A first sign-in goes through the terms first.
+await page.waitForURL(/kakao-terms|onboarding/, { timeout: 15000 })
+if (/kakao-terms/.test(page.url())) {
+  await page.locator('input[type="checkbox"]').first().waitFor({ state: 'attached', timeout: 15000 })
+  await page.waitForTimeout(500)
+  for (const box of await page.locator('input[type="checkbox"]:visible').all()) if (!(await box.isChecked())) await box.check({ force: true }).catch(() => {})
+  await page.locator('button:visible', { hasText: '동의하고 시작하기' }).click()
+  await page.waitForURL(/onboarding/, { timeout: 15000 })
+}
 // Only the model: no page colours, no halo, no fade at the waist.
 await page.addStyleTag({ content: `
   html, body, #root, .app-surface, .auth-panel-layout, .onboarding, .onboarding::before { background: transparent !important; }

@@ -242,7 +242,7 @@
 }
 .my-mates-profile-link:hover { color: var(--color-ink); }
 .my-mates-profile-link:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-/* 「목록으로 보기」 in the recent block's title row: a small neutral pill (violet only when pressed). */
+/* 「전체 보기」 in the recent block's title row: a small neutral pill (violet only when pressed). */
 .my-mates-list-toggle {
   height: 26px;
   padding: 0 10px;

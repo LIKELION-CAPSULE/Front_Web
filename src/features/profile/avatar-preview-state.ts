@@ -25,6 +25,13 @@ export type PreviewView<E extends PreviewEntry> = {
 
 /** How long the previous model takes to fade out before it is released (avatar-dial.css). */
 export const AVATAR_LEAVE_MS = 150
+/**
+ * With a poster (the model's own start frame, pre-rendered): the model fades in over it in 160 ms on that same frame
+ * (avatar-dial.css), the poster goes, and only then the model starts moving (AvatarModelPreview `play`).
+ */
+export const AVATAR_POSTER_HOLD_MS = 240
+/** The chosen avatar's model waits this long at most for its poster to load (the poster first on a slow link). */
+export const AVATAR_POSTER_WAIT_MS = 1500
 /** A model still loading after this long: the stage's light pulses softly behind the still. */
 export const AVATAR_WAIT_PULSE_MS = 600
 /** A model still loading after this long is given up: the avatar's still stays for that opening. */

@@ -15,7 +15,7 @@ import './mate-time-column.css'
 
 /**
  * Recent connections shown: as many rows as the room left in the column holds (the column never scrolls; the rest
- * are in 「목록으로 보기」), at least one and at most `RECENT_MAX`. With the affinity card off the list simply gets
+ * are in 「전체 보기」), at least one and at most `RECENT_MAX`. With the affinity card off the list simply gets
  * more rows.
  */
 const RECENT_MAX = 10
@@ -48,7 +48,7 @@ function useFittingRows(fallback: number) {
  * 「함께한 시간」 column beside the mate panel. Plain blocks on the report panel's glass (my-mates.css), one title style
  * (small icon + title): the total with one line of counts, the 친밀도 로드맵 (the five stages and the worlds they open,
  * AffinityRoadmap.tsx; 2026-11-29 it replaced the separate 친밀도 and 세계관 cards), the latest connections
- * (each opens its record card and lights its capsules in the scene; its title row holds 「목록으로 보기」) and the main
+ * (each opens its record card and lights its capsules in the scene; its title row holds 「전체 보기」) and the main
  * action.
  * No badges, ribbons or stickers.
  */
@@ -87,7 +87,7 @@ export function MateTimeColumn({
   /** The pointer / focus is on a connection in the list (null: left). */
   onPoint: (id: string | null) => void
   /**
-   * 「목록으로 보기」 in the recent block's title row, given how many listed connections the column could not show (the
+   * 「전체 보기」 in the recent block's title row, given how many listed connections the column could not show (the
    * column never scrolls), so the button can say there are more.
    */
   listToggle?: (hidden: number) => ReactNode
@@ -99,7 +99,7 @@ export function MateTimeColumn({
   const [roomRef, { rows: limit, height: rowHeight }] = useFittingRows(3)
   const recent = connections.slice(-limit).reverse()
   // The title's count is every connection with the mate: the server's (37 `connectionCount`; since 2026-12-01 it counts
-  // only connections of a minute or more, those that leave capsules, as 54's full list in 「목록으로 보기」 does), else
+  // only connections of a minute or more, those that leave capsules, as 54's full list in 「전체 보기」 does), else
   // the rows the column was given.
   const listed = connectionCount ?? connections.length
   // Keepsakes (milestones of the time together) by connection, the same rule as the capsules in the scene.

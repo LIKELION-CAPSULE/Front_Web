@@ -9,14 +9,14 @@ export const V2_MATE_ALLOW = /^\/(model\/model\.json|model\/parts\/\d{3}_[\w@-]+
 
 /** Exported for tests: the avatar mount's allowlist (paths relative to `/__local-assets/avatars`). */
 export const AVATAR_ALLOW =
-  /^\/(?:(?:chitose_ja|haru_greeter_ja|natori_ko|wanko_ja|epsilon_ja\/epsilon_pro|hiyori_ko\/hiyori_pro)\/runtime\/(?:[A-Za-z0-9_][\w.-]*\/)?[A-Za-z0-9_][\w.-]*\.(?:json|moc3|png)|thumbnails\/[a-z]+\.png)$/
+  /^\/(?:(?:chitose_ja|haru_greeter_ja|wanko_ja|epsilon_ja\/epsilon_pro|hiyori_ko\/hiyori_pro)\/runtime\/(?:[A-Za-z0-9_][\w.-]*\/)?[A-Za-z0-9_][\w.-]*\.(?:json|moc3|png)|thumbnails\/[a-z]+\.png)$/
 
 /**
  * Runtime files only. Names are restricted to [\w@.-] segments, so no path can leave the folder.
  * - chaerin: Cubism bundle (legacy)
  * - chaerin-v3 (current 채린), seojin: Aliving2D bundles (model.json + part PNGs) and their engine scripts. The
  *   previous chaerin-v2 mount was removed (2026-11-25 cleanup); its local-assets folder may stay, nothing serves it.
- * - avatars: the six Live2D sample avatars (Cubism). Only each model's `runtime/` folder (json, moc3, png; at most one
+ * - avatars: the five Live2D sample avatars (Cubism). Only each model's `runtime/` folder (json, moc3, png; at most one
  *   sub-folder deep) and the generated thumbnails; never the editor sources (cmo3, can3, psd) next to it. Every segment
  *   starts with a letter, digit or `_`, so `.` and `..` cannot match.
  */

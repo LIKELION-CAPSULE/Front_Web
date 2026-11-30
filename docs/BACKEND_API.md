@@ -8,7 +8,7 @@
 - **2026-11-29 추가 (출석 API):** [OpenAPI 2026-11-29 출석 스냅샷](BACKEND_OPENAPI_2026-11-29-attendance.json) (SHA-256 `0bb818d7482bcfab8adeedcb6e47a0c83ece3f89adc0cea7326cadbeef5333ce`, `GET /v3/api-docs`만 호출)에서 52 · 53과 스키마 [AttendanceResponse](#attendanceresponse) · [CheckInResponse](#checkinresponse)를 확인해 반영했다. 프런트는 이날부터 이 API를 쓴다(`attendance-source.ts` `attendance-api`). 33 [CreditSummaryResponse](#creditsummaryresponse)에는 `attendanceGrantedNow`가 아직 남아 있다.
 - **2026-12-01 변경 (하루 기준):** PM · 백엔드 결정으로 하루가 바뀌는 시각을 **한국 시간 오전 5시(05:00) → 자정(00:00)**으로 옮겼다. 38 · 52 · 53 · 오늘 쓴 양 · 청소년 하루 한도 · 친밀도 하루 한도 · 베타 평가 하루 1번이 모두 00:00 기준이다. 프런트는 `src/shared/lib/format.ts` `DAY_START_HOUR`(= 0) 한 곳에서 맞춘다.
 - **2026-12-01 정정 (출석분 소멸, 운영 배포 확인):** 하루 경계는 00:00이지만 **출석 크레딧 소멸만 받은 다음 날 오전 5시(KST)**로 남았다 (`Backend_lab` `CreditService.ATTENDANCE_EXPIRES_AT`). 그래서 00:00~05:00에는 어제 출석분이 남아 있는 채로 오늘 출석(53)을 할 수 있고, 33 `attendanceRemaining`은 둘의 합, `attendanceExpiresAt`은 먼저 사라지는 쪽이다. 운영 33 예: `attendanceExpiresAt: "2026-11-30T20:00:00Z"`(= 12/1 05:00 KST). 크레딧 화면은 이 값을 서울 시각으로 읽어 「오늘 오전 5시에 사라져요」처럼 말한다(`credit-utils.ts` `attendanceExpiryText`).
-- **2026-12-01 추가 (54 끝난 연결 목록, 운영에서 확인):** `GET /api/connections`로 끝난 연결을 전부 페이지 단위로 받는다. 프런트는 내 기록 날짜 목록과 내 메이트 「목록으로 보기」에 쓴다(`server-api.ts` `getConnections`, `records-adapters.ts` `connectionPage`, `connection-list.ts`). **OpenAPI의 항목 스키마는 이름 충돌로 에피소드 [Item](#item)(code · title …)으로 잘못 나온다.** 실제 모양은 [ConnectionListResponse](#connectionlistresponse) · [ConnectionListItem](#connectionlistitem)이다.
+- **2026-12-01 추가 (54 끝난 연결 목록, 운영에서 확인):** `GET /api/connections`로 끝난 연결을 전부 페이지 단위로 받는다. 프런트는 내 기록 날짜 목록과 내 메이트 「전체 보기」에 쓴다(`server-api.ts` `getConnections`, `records-adapters.ts` `connectionPage`, `connection-list.ts`). **OpenAPI의 항목 스키마는 이름 충돌로 에피소드 [Item](#item)(code · title …)으로 잘못 나온다.** 실제 모양은 [ConnectionListResponse](#connectionlistresponse) · [ConnectionListItem](#connectionlistitem)이다.
 - 프런트가 지금 무엇을 부르고, 무엇이 깨지고, 어떤 순서로 연결할지: [프런트 연결 갭 분석](API_FRONT_GAP_2026-11-25.md)
 
 ## 1. 출처와 확인 범위
@@ -463,7 +463,7 @@ POST /api/connections { mateId }
 
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
-| `avatars` | array<[AvatarItem](#avataritem)> | — | 고를 수 있는 아바타. 시드는 3개(Haru · Hiyori · Natori, `db/seed/R__demo_content.sql`). 운영 DB 값은 미확인 |
+| `avatars` | array<[AvatarItem](#avataritem)> | — | 고를 수 있는 아바타. 운영은 2개(2026-12-01: 1 「기본 아바타」 = Haru, 2 Hiyori, 둘 다 scale 1·offset 0). 세 번째 시드 아바타는 Live2D 콜라보레이션 캐릭터라 2026-12-01 제거 요청(목록 제외·기존 사용자 이전) |
 
 ### Background
 

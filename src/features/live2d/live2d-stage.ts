@@ -8,8 +8,53 @@ import {
 } from './live2d-constants.ts'
 
 export type Live2DLayout = { scale: number; offsetX: number; offsetY: number }
-/** Limits for a small second model beside the mate (the call screen's 「나」 tile avatar). */
-export type Live2DStageOptions = { maxFps?: number; maxResolution?: number }
+/**
+ * Where a model's figure sits on its own canvas (model canvas units, y down), measured from its drawables once it has
+ * loaded. `head` is the hit area named 「Head」 when the model declares one.
+ */
+export type Live2DFigureBounds = {
+  canvasWidth: number
+  canvasHeight: number
+  /** The topmost and bottommost drawn point (crown and feet; may overflow the canvas). */
+  top: number
+  bottom: number
+  head: { top: number; height: number; centerX: number } | null
+}
+/** A placement on the tile: the model's scale and where (tile px) its canvas center goes. */
+export type Live2DFramePlacement = { scale: number; centerX: number; centerY: number }
+
+/** The parts of the engine's internal model read to measure a figure. */
+export type FigureSource = {
+  originalWidth: number
+  originalHeight: number
+  getDrawableIDs(): string[]
+  getDrawableBounds(index: number): { x: number; y: number; width: number; height: number }
+  hitAreas?: Record<string, { name?: string; index: number }>
+}
+
+/** Measures a model's figure (drawables' union, 「Head」 hit area); null when nothing usable is drawn. */
+export function measureFigure(model: FigureSource): Live2DFigureBounds | null {
+  try {
+    const count = model.getDrawableIDs().length
+    let top = Infinity
+    let bottom = -Infinity
+    for (let index = 0; index < count; index++) {
+      const box = model.getDrawableBounds(index)
+      if (!(box.height > 0) || !Number.isFinite(box.y)) continue
+      top = Math.min(top, box.y)
+      bottom = Math.max(bottom, box.y + box.height)
+    }
+    if (!(bottom > top) || !(model.originalWidth > 0) || !(model.originalHeight > 0)) return null
+    const area = Object.values(model.hitAreas ?? {}).find(value => value.name?.trim().toLowerCase() === 'head')
+    const box = area ? model.getDrawableBounds(area.index) : null
+    const head = box && box.height > 0 && Number.isFinite(box.y) && Number.isFinite(box.x)
+      ? { top: box.y, height: box.height, centerX: box.x + box.width / 2 }
+      : null
+    return { canvasWidth: model.originalWidth, canvasHeight: model.originalHeight, top, bottom, head }
+  } catch {
+    return null
+  }
+}
 export type Live2DStatus = 'loading' | 'ready' | 'error'
 export type Live2DLookOptions = {
   /** Multiplier for head movement relative to gaze target (default 1). */
@@ -121,6 +166,32 @@ function destroyApp(app: Application) {
 
 const clamp = (value: number) => Math.max(-1, Math.min(1, value))
 /**
+ * A held start (`holdStart`, the avatar picker's poster frame): the model's first idle motion (not a random one) is
+ * started and the model is stepped this many frames of this length, with no blink and the face forward, before it is
+ * first drawn. The idle motion has faded in (the library's default is 2 s) and pose, physics and breathing have settled,
+ * into the same picture every time (scripts/capture-avatar-posters.mjs renders exactly this frame). `play()` carries on
+ * with that same motion, so the model never changes pose right after it appears.
+ */
+export const START_POSE_FRAMES = 150
+export const START_POSE_FRAME_MS = 1000 / 60
+/** The library's idle priority (MotionPriority.IDLE). */
+const IDLE_PRIORITY = 1
+export type Live2DStageOptions = {
+  /** Limits for a small second model beside the mate (the call screen's 「나」 tile avatar). */
+  maxFps?: number
+  maxResolution?: number
+  /**
+   * Draw a fixed start frame (first idle motion stepped a fixed time; no blink, no ticker) until `play()`: the avatar picker cross-fades a
+   * pre-rendered poster of exactly this frame into the model, then lets it move.
+   */
+  holdStart?: boolean
+  /**
+   * Places the model from its measured figure instead of the layout's scale and offsets (the 「나」 tile frames the
+   * head and shoulders). The layout is used only when the figure cannot be measured.
+   */
+  frame?: (tileWidth: number, tileHeight: number, figure: Live2DFigureBounds) => Live2DFramePlacement
+}
+/**
  * While a tile keeps changing size (the chat panel sliding open), the drawing buffer is reallocated once this long
  * after the last change instead of on every frame. Reallocating a full-screen buffer each frame stutters.
  */
@@ -154,12 +225,19 @@ export class Live2DStage {
   private readonly layout: Live2DLayout
   private readonly maxResolution: number
   private readonly maxFps: number
+  /** Showing the start frame until `play()` (`holdStart`). */
+  private held: boolean
+  private readonly frame: Live2DStageOptions['frame']
+  /** Measured on the first placement with a frame (undefined: not yet; null: unmeasurable, use the layout). */
+  private figure: Live2DFigureBounds | null | undefined
 
   constructor(modelJsonUrl: string, layout: Live2DLayout, baseUrl: string, options: Live2DStageOptions = {}) {
     this.modelJsonUrl = modelJsonUrl
     this.layout = layout
     this.maxResolution = options.maxResolution ?? MAX_RESOLUTION
     this.maxFps = options.maxFps ?? 0
+    this.held = Boolean(options.holdStart)
+    this.frame = options.frame
     holdModel(modelJsonUrl)
     this.load(baseUrl).catch((error: unknown) => {
       if (this.destroyed) return
@@ -200,6 +278,8 @@ export class Live2DStage {
     if (this.destroyed) { destroyApp(app); return }
     if (this.maxFps > 0) app.ticker.maxFPS = this.maxFps
     this.app = app
+    // Held: nothing may step the model before its start frame is set (the app's ticker starts on init).
+    if (this.held) app.ticker.stop()
     app.canvas.className = 'live2d-canvas'
     app.canvas.setAttribute('aria-hidden', 'true')
     await unloading.get(this.modelJsonUrl)
@@ -225,6 +305,10 @@ export class Live2DStage {
     this.model = model
     app.stage.addChild(model)
     this.startBlinking(model, settings)
+    if (this.held) {
+      await this.settleStartPose(model)
+      if (this.destroyed) return
+    }
     this.mount()
     if (this.lookOverride) {
       this.look(
@@ -292,6 +376,37 @@ export class Live2DStage {
     })
   }
 
+  /**
+   * The held start frame: idle motions are kept from starting and the model is stepped a fixed number of fixed-length
+   * frames from its defaults (pose, physics and breathing settle), face forward and eyes open. The same steps give the
+   * same picture every time, so the pre-rendered poster and the first drawn frame match.
+   */
+  private async settleStartPose(model: Live2DModel) {
+    type Motions = { groups: { idle: string }; startMotion(group: string, index: number, priority: number): Promise<boolean> }
+    const motions = model.internalModel.motionManager as unknown as Motions
+    // Time the ticker may have counted before the hold took over is dropped.
+    const clock = model as unknown as { deltaTime: number; elapsedTime: number }
+    clock.deltaTime = 0
+    // The first idle motion, always (left alone, the library picks one at random). A model without one starts still.
+    await motions.startMotion(motions.groups.idle, 0, IDLE_PRIORITY).catch(() => false)
+    this.blink = createBlinkState(performance.now())
+    for (let frame = 1; frame <= START_POSE_FRAMES; frame++) {
+      model.internalModel.update(START_POSE_FRAME_MS, frame * START_POSE_FRAME_MS)
+    }
+    // The model's own clock goes on from the start frame (motions are timed by it).
+    clock.deltaTime = 0
+    clock.elapsedTime = START_POSE_FRAMES * START_POSE_FRAME_MS
+  }
+
+  /** Ends a held start: the ticker and blinking go on from the start frame, in the same idle motion (no jump). */
+  play() {
+    if (!this.held) return
+    this.held = false
+    this.blink = createBlinkState(performance.now())
+    const app = this.app
+    if (app && this.model && this.hosts.length && !this.paused && !this.frameWindow) app.ticker.start()
+  }
+
   /** The most recently mounted tile shows the model; earlier tiles keep their place in line. */
   attach(host: HTMLElement) {
     this.hosts = [...this.hosts.filter((value) => value !== host), host]
@@ -328,7 +443,7 @@ export class Live2DStage {
         this.externalFrame = view.requestAnimationFrame(tick)
       }
       this.externalFrame = view.requestAnimationFrame(tick)
-    } else if (!this.paused) app.ticker.start()
+    } else if (!this.paused && !this.held) app.ticker.start()
     this.place()
   }
 
@@ -361,18 +476,21 @@ export class Live2DStage {
         this.settleTimer = setTimeout(() => { this.settleTimer = undefined; this.place(true) }, RESIZE_SETTLE_MS)
       }
     }
+    if (this.frame && this.figure === undefined) this.figure = measureFigure(model.internalModel as unknown as FigureSource)
     const { originalWidth, originalHeight } = model.internalModel
     const isCallTile =
       typeof host.closest === 'function' &&
       Boolean(host.closest('.connection-mate, .desktop-mate-stage, .mate-detail-portrait, .mate-welcome-stage'))
-    const placement = computeStagePlacement(
-      width,
-      height,
-      originalWidth,
-      originalHeight,
-      this.layout,
-      isCallTile ? 'call-height' : 'contain',
-    )
+    const placement = this.frame && this.figure
+      ? this.frame(width, height, this.figure)
+      : computeStagePlacement(
+        width,
+        height,
+        originalWidth,
+        originalHeight,
+        this.layout,
+        isCallTile ? 'call-height' : 'contain',
+      )
     model.scale.set(placement.scale)
     model.anchor.set(0.5, 0.5)
     // Canvas coordinates: the canvas is centered on the tile, so its center is the tile's center.
@@ -424,7 +542,7 @@ export class Live2DStage {
     const app = this.app
     if (!app || !this.hosts.length || this.frameWindow) return
     if (paused) app.ticker.stop()
-    else app.ticker.start()
+    else if (!this.held) app.ticker.start()
   }
 
   private onPointerMove = (event: PointerEvent) => {

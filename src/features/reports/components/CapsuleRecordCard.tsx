@@ -1,14 +1,14 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { Fragment, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { capsuleLogo } from '@/shared/design/brand-logo'
 import { Icon } from '@/shared/ui/Icon'
 import { StageDialogueBox } from '@/features/mates/components/StageDialogueBox'
 import {
   CAPSULE_RECORD_COPY as COPY,
-  recordAmount,
-  recordAmountText,
   recordEndedStamp,
   recordStageLine,
+  recordTime,
+  recordTimeText,
   type CapsuleRecordCardProps,
   type CapsuleRecordStats,
   type CapsuleRecordUnlock,
@@ -105,14 +105,21 @@ function RecordHeader({ titleId, mateName, modeLabel, levelUp }: CapsuleRecordCa
  * when the server did not count it).
  */
 function RecordTime({ stats }: { stats: CapsuleRecordStats }) {
-  const { value, unit } = recordAmount(stats.connectionSeconds)
+  const time = recordTime(stats.connectionSeconds)
   const ratio = stats.togetherSeconds !== null && stats.connectionSeconds > 0
     ? Math.min(1, Math.max(0, stats.togetherSeconds / stats.connectionSeconds))
     : null
   return (
     <div className="capsule-record-time" {...reveal(2)}>
       <p className="capsule-record-hero">
-        <span className="capsule-record-hero-value">{value}<small>{unit}</small></span>
+        <span className="capsule-record-hero-value">
+          {time.map(({ value, unit }, index) => (
+            <Fragment key={unit}>
+              {index > 0 && <small> </small>}
+              {value}<small>{unit}</small>
+            </Fragment>
+          ))}
+        </span>
         <span className="capsule-record-hero-text">{COPY.together}</span>
       </p>
       <ul className="capsule-record-chips">
@@ -124,7 +131,7 @@ function RecordTime({ stats }: { stats: CapsuleRecordStats }) {
         ) : (
           <li className="capsule-record-chip">
             <MiniRing value={ratio} />
-            {COPY.camera} {recordAmountText(stats.togetherSeconds)} · {Math.round(ratio * 100)}%
+            {COPY.camera} {recordTimeText(stats.togetherSeconds)} · {Math.round(ratio * 100)}%
             <span className="sr-only"> ({COPY.togetherRing})</span>
           </li>
         )}

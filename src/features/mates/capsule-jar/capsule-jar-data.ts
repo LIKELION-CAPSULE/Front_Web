@@ -1,6 +1,7 @@
 import type { StudyRecord } from '../../demo/types.ts'
 import type { CapsuleRecord } from './capsule-jar-types.ts'
 import { isCompletedRecord } from '../../records/connection-day.ts'
+import { duration, durationInMinutes } from '../../../shared/lib/format.ts'
 
 const finitePositive = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -93,12 +94,12 @@ export function hashId(value: string) {
 
 // ── Formatting ────────────────────────────────────────────────────────────────
 
+/**
+ * Minutes only, for target and reference times (the affinity roadmap, 「다음 단계까지」). A connection's own time shows
+ * its seconds too (`duration`, 2026-12-01), so the lines add up to the total.
+ */
 export function formatTogether(seconds: number) {
-  const minutes = Math.floor(Math.max(0, seconds) / 60)
-  if (minutes < 60) return `${minutes}분`
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  return rest ? `${hours}시간 ${rest}분` : `${hours}시간`
+  return durationInMinutes(seconds)
 }
 
 const seoulParts = (timestamp: number) => {
@@ -154,11 +155,26 @@ export function formatCapsuleTimeRange(capsule: CapsuleRecord) {
   return `${partOfDay(seoulParts(start).hour)} · ${clockLabel(start)} – ${clockLabel(capsuleEndedAt(capsule))}`
 }
 
-/** Alternative text for the scene, e.g. `채린과 연결 5번, 캡슐 32개, 함께한 시간 5시간 20분`. */
-export function capsuleJarSummary(mateName: string, capsules: readonly CapsuleRecord[], capsuleCount = capsules.length) {
+/** What a mate has altogether (the server's totals); the scene only holds the newest few connections. */
+export type CapsuleJarTotals = { connectionCount?: number; capsuleCount?: number; seconds?: number }
+
+/**
+ * Alternative text for the scene, e.g. `채린과 연결 5번, 캡슐 32개, 함께한 시간 5시간 20분 30초`. Time, connections and
+ * capsules are the mate's totals when given (the page's 「함께한 시간」 and 「연결 N회 · 캡슐 N개」, 2026-12-01), else the
+ * scene's own: the jar holds only the newest five connections of 60 seconds or more, so its sum alone read 7분 next
+ * to a total of 9분. `capsuleCount` (the scene's drawn capsules) is the fallback when no total is given.
+ */
+export function capsuleJarSummary(
+  mateName: string,
+  capsules: readonly CapsuleRecord[],
+  sceneCapsuleCount = capsules.length,
+  totals: CapsuleJarTotals = {},
+) {
   const withMate = `${mateName}${withParticle(mateName)}`
   if (capsules.length === 0) return `${withMate}의 캡슐 보관함, 아직 캡슐이 없어요`
-  return `${withMate} 연결 ${capsules.length}번, 캡슐 ${capsuleCount}개, 함께한 시간 ${formatTogether(totalCapsuleSeconds(capsules))}`
+  const connections = totals.connectionCount ?? capsules.length
+  const seconds = totals.seconds ?? totalCapsuleSeconds(capsules)
+  return `${withMate} 연결 ${connections}번, 캡슐 ${totals.capsuleCount ?? sceneCapsuleCount}개, 함께한 시간 ${duration(seconds)}`
 }
 
 /** 과 after a final consonant (채린과), 와 otherwise. */
@@ -168,7 +184,7 @@ export function withParticle(name: string) {
   return (code - 0xac00) % 28 === 0 ? '와' : '과'
 }
 
-/** Groups capsules by Seoul calendar day, newest day first, for the 「목록으로 보기」 list. */
+/** Groups capsules by Seoul calendar day, newest day first, for the 「전체 보기」 list. */
 export function groupCapsulesByDay(capsules: readonly CapsuleRecord[]) {
   const groups: { day: string; capsules: CapsuleRecord[] }[] = []
   for (const capsule of sortCapsules(capsules).reverse()) {

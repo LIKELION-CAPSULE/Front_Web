@@ -8,7 +8,17 @@
   --capsule-record-glass: color-mix(in srgb, var(--color-ink) 8%, transparent);
   --capsule-record-glass-line: color-mix(in srgb, var(--color-ink) 10%, transparent);
   --capsule-record-gradient-text: linear-gradient(180deg, var(--color-text-accent-hover) 0%, var(--color-text-accent) 45%, var(--color-primary) 100%);
-  --capsule-record-height: max(640px, calc(100dvh - var(--site-header-height, 83px)));
+  /* One screen below the header, */
+  --capsule-record-screen: max(640px, calc(100dvh - var(--site-header-height, 83px)));
+  /* but no taller than the mate column can use: the mate is drawn "contain" (width-limited) at the column's bottom,
+     so on a tall, narrow window (1280 × 1400) a full-screen frame leaves it small in a tall empty column. The frame
+     stops at 1.4 × the column's width (46vw; the hero picture is 760 × 900, plus room for the closing line) and the
+     page centres it (.connection-record-page below), so mate and card stay one bundle. Normal windows
+     (1440 × 900, 1920 × 1080, 2560 × 1440 enlarged to 1920 × 1080) are shorter than that and unchanged. */
+  --capsule-record-height: min(var(--capsule-record-screen), max(640px, calc(46vw * 1.4)));
+  /* A frame shorter than the screen has a top edge in the middle of the page: the mate fades in there (0 otherwise,
+     where the header covers the edge). The gap is 0 or at least a pixel, so ×100 reaches the clamp. */
+  --capsule-record-top-fade: clamp(0px, calc((var(--capsule-record-screen) - var(--capsule-record-height)) * 100), 96px);
   display: grid;
   grid-template-columns: 46fr 54fr;
   align-items: start;
@@ -48,11 +58,11 @@
 .capsule-record-mate .mate-detail-portrait > :not(.mate-preview-status) {
   -webkit-mask-image:
     linear-gradient(90deg, #000 58%, transparent 100%),
-    linear-gradient(180deg, #000 70%, transparent 100%);
+    linear-gradient(180deg, transparent 0, #000 var(--capsule-record-top-fade), #000 70%, transparent 100%);
   -webkit-mask-composite: source-in;
   mask-image:
     linear-gradient(90deg, #000 58%, transparent 100%),
-    linear-gradient(180deg, #000 70%, transparent 100%);
+    linear-gradient(180deg, transparent 0, #000 var(--capsule-record-top-fade), #000 70%, transparent 100%);
   mask-composite: intersect;
 }
 
@@ -124,9 +134,24 @@
   width: 100%;
 }
 
+/* Side by side (1024px and up): a window taller than the frame centres the frame, so the mate and the card sit in the
+   middle of the screen instead of at its top with the rest empty. */
+@media (min-width: 1024px) {
+  .connection-record-page {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: calc(100dvh - var(--site-header-height, 83px));
+  }
+
+  .connection-record-page[data-bare] {
+    min-height: 100dvh;
+  }
+}
+
 /* Right after hanging up there is no site header (ConnectionRecordPage `data-bare`): the frame is the whole screen. */
 .connection-record-page[data-bare] .capsule-record {
-  --capsule-record-height: max(640px, 100dvh);
+  --capsule-record-screen: max(640px, 100dvh);
 }
 .connection-record-page[data-bare] .capsule-record-mate {
   top: 0;
