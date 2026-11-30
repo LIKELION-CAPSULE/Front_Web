@@ -1,6 +1,6 @@
 import { withParticle } from '../shared/lib/korean.ts'
 
-/** The browser tab title for each route: 「CAPSULE · 화면」. Pages with their own steps (로그인 · 온보딩 · 비밀번호) refine it. */
+/** The browser tab title for each route: 「캡슐 CAPSULE · 화면」. Pages with their own steps (로그인 · 온보딩 · 비밀번호) refine it. */
 const titles: Record<string, string> = {
   '/': '홈',
   '/records': '내 기록',
@@ -24,7 +24,7 @@ const titles: Record<string, string> = {
 }
 
 /** The 404 screen's title: unknown addresses here, and the pages that show the 404 screen set it themselves (NotFoundPage). */
-export const NOT_FOUND_TITLE = 'CAPSULE · 페이지를 찾을 수 없어요'
+export const NOT_FOUND_TITLE = '캡슐 CAPSULE · 페이지를 찾을 수 없어요'
 
 /**
  * The mate id of a page titled by the mate's name: 메이트 상세 (/mates/:id), 연결 (/connect/:id) and the service tour's
@@ -36,13 +36,13 @@ export function titledMateId(pathname: string) {
 }
 
 /**
- * 메이트 상세 is 「CAPSULE · 채린」 and the call 「CAPSULE · 채린과 연결 중」 once the mate is known (/home); until then
+ * 메이트 상세 is 「캡슐 CAPSULE · 채린」 and the call 「캡슐 CAPSULE · 채린과 연결 중」 once the mate is known (/home); until then
  * 「메이트」 and 「연결」. After hanging up, the record page (/connections/:id) has its own title.
  */
 export function pageTitle(pathname: string, mateName?: string) {
   const name = titledMateId(pathname) ? mateName : undefined
-  if (name && pathname.startsWith('/mates/')) return `CAPSULE · ${name}`
-  if (name && (pathname.startsWith('/connect/') || pathname.startsWith('/tour/call/'))) return `CAPSULE · ${withParticle(name, '과', '와')} 연결 중`
+  if (name && pathname.startsWith('/mates/')) return `캡슐 CAPSULE · ${name}`
+  if (name && (pathname.startsWith('/connect/') || pathname.startsWith('/tour/call/'))) return `캡슐 CAPSULE · ${withParticle(name, '과', '와')} 연결 중`
   const fallback = pathname.startsWith('/rooms/') || pathname.startsWith('/mates/')
     ? '메이트'
     : pathname.startsWith('/study/') || pathname.startsWith('/connect/') || pathname.startsWith('/tour/call/')
@@ -53,5 +53,5 @@ export function pageTitle(pathname: string, mateName?: string) {
           ? '내 메이트'
           : null
   const title = titles[pathname] ?? fallback
-  return title ? `CAPSULE · ${title}` : NOT_FOUND_TITLE
+  return title ? `캡슐 CAPSULE · ${title}` : NOT_FOUND_TITLE
 }

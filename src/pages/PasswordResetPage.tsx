@@ -23,7 +23,7 @@ export default function PasswordResetPage() {
   }, [navigate, reset])
 
   useEffect(() => {
-    document.title = `CAPSULE · ${done ? '비밀번호 변경 완료' : '비밀번호 재설정'}`
+    document.title = `캡슐 CAPSULE · ${done ? '비밀번호 변경 완료' : '비밀번호 재설정'}`
     if (done) heading.current?.focus({ preventScroll: true })
   }, [done])
 
