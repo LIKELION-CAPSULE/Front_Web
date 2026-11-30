@@ -7,15 +7,22 @@ const COOKIE_PATH = `${PREFIX}/auth`
 const ACTIVE_CONTENT = ['text/html', 'application/xhtml+xml', 'image/svg+xml']
 const MUTATION_SITES = ['same-origin', 'none']
 
-/** Rejects encoded or literal traversal (`%2e`, `%2f`, `%5c`, `\\`, `.`/`..` segments) a URL parser would leave in place. */
+/**
+ * Rejects traversal a URL parser would leave in place: encoded dots and slashes (`%2e`, `%2f`, `%5c`), double encoding
+ * (`%25`), path parameters (`;`, `%3b`, e.g. `..;/`), backslashes and `.`/`..` segments. Only the pathname is checked;
+ * the query string is forwarded separately.
+ */
 function isUnsafePath(path: string) {
-  return path.startsWith('//') || /%2e|%2f|%5c|\\/i.test(path) || path.split('/').some(segment => segment === '.' || segment === '..')
+  return path.startsWith('//') || /%2e|%2f|%5c|%25|%3b|;|\\/i.test(path) || path.split('/').some(segment => segment === '.' || segment === '..')
 }
 
-/** HTML/XHTML/SVG from the backend would run on the app origin; serve it as inert bytes instead. */
+/**
+ * HTML/XHTML/SVG from the backend would run on the app origin; serve it as inert bytes instead. A combined value
+ * (`application/json, text/html`) is checked piece by piece, since a browser may honour the active one.
+ */
 function safeContentType(value: string) {
-  const type = value.split(';')[0]!.trim().toLowerCase()
-  return ACTIVE_CONTENT.includes(type) ? 'application/octet-stream' : value
+  const active = value.split(',').some(piece => ACTIVE_CONTENT.includes(piece.split(';')[0]!.trim().toLowerCase()))
+  return active ? 'application/octet-stream' : value
 }
 
 /** Same-origin gateway: the browser keeps the backend refresh cookie HttpOnly. */

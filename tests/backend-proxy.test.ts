@@ -168,3 +168,67 @@ test('same-origin, direct and header-less mutations still reach the backend', as
   await proxyBackend(new Request('https://front.example/api/backend/terms', { headers: { 'sec-fetch-site': 'cross-site' } }), {})
   assert.equal(fetch.mock.callCount(), 4)
 })
+
+test('double-encoded and semicolon path tricks are rejected, while query strings stay free', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (url: URL) => Response.json({ url: String(url) }))
+  for (const path of ['/%252e%252e/%252e%252e/admin', '/me/%252F', '/..;/..;/admin', '/me;jsessionid=x', '/me%3bx', '/me%3Bx']) {
+    const response = await proxyBackend(new Request('https://front.example/api/backend' + path), {})
+    assert.equal(response.status, 400, path)
+  }
+  assert.equal(fetch.mock.callCount(), 0)
+  const response = await proxyBackend(new Request('https://front.example/api/backend/me/memories?q=a;b%25c'), {})
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { url: 'https://api.capsule.ai.kr/api/me/memories?q=a;b%25c' })
+})
+
+test('combined Content-Type values naming an active type are neutralised; normal single types are not', async t => {
+  const cases: [string, string][] = [
+    ['application/json, text/html', 'application/octet-stream'],
+    ['text/plain;charset=utf-8, text/html', 'application/octet-stream'],
+    ['text/event-stream, image/svg+xml', 'application/octet-stream'],
+    ['application/json; charset=utf-8', 'application/json; charset=utf-8'],
+    ['text/event-stream; charset=utf-8', 'text/event-stream; charset=utf-8'],
+    ['application/problem+json', 'application/problem+json'],
+  ]
+  for (const [upstream, expected] of cases) {
+    t.mock.method(globalThis, 'fetch', async () => new Response('{}', { headers: { 'content-type': upstream } }))
+    const response = await proxyBackend(new Request('https://front.example/api/backend/terms'), {})
+    assert.equal(response.headers.get('content-type'), expected, upstream)
+  }
+})
+
+test('a legacy /api/backend cookie still refreshes, then is replaced by the /api/backend/auth cookie', async t => {
+  let sent: string | null = null
+  t.mock.method(globalThis, 'fetch', async (_url: URL, init: RequestInit) => {
+    sent = new Headers(init.headers).get('cookie')
+    return Response.json({ accessToken: 'access' }, { headers: { 'set-cookie': 'refresh_token=rotated; Path=/api/auth; HttpOnly; Max-Age=3600' } })
+  })
+  // The browser sends the old Path=/api/backend cookie to /api/backend/auth/refresh as well.
+  const response = await proxyBackend(new Request('https://front.example/api/backend/auth/refresh', {
+    method: 'POST', headers: { cookie: 'refresh_token=legacy', origin: 'https://front.example', 'sec-fetch-site': 'same-origin' },
+  }), {})
+  assert.equal(sent, 'refresh_token=legacy')
+  assert.equal(response.status, 200)
+  assert.deepEqual(response.headers.getSetCookie(), [
+    'refresh_token=rotated; Max-Age=3600; Path=/api/backend/auth; HttpOnly; SameSite=Lax; Secure',
+    'refresh_token=; Path=/api/backend; Max-Age=0; HttpOnly; SameSite=Lax; Secure',
+  ])
+  // Responses that do not rotate the cookie leave the browser's cookies alone.
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ code: 'REFRESH_TOKEN_INVALID' }, { status: 401 }))
+  const failed = await proxyBackend(new Request('https://front.example/api/backend/auth/refresh', { method: 'POST' }), {})
+  assert.deepEqual(failed.headers.getSetCookie(), [])
+})
+
+test('CSRF checks each signal on its own: a foreign Origin or a cross-site Sec-Fetch-Site is enough', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: true }))
+  const send = (headers: Record<string, string>) =>
+    proxyBackend(new Request('https://front.example/api/backend/auth/logout', { method: 'POST', headers }), {})
+  assert.equal((await send({ origin: 'https://attacker.example' })).status, 403)
+  assert.equal((await send({ origin: 'https://attacker.example', 'sec-fetch-site': 'same-origin' })).status, 403)
+  assert.equal((await send({ 'sec-fetch-site': 'cross-site' })).status, 403)
+  assert.equal((await send({ origin: 'https://front.example', 'sec-fetch-site': 'cross-site' })).status, 403)
+  assert.equal(fetch.mock.callCount(), 0)
+  assert.equal((await send({ origin: 'https://front.example' })).status, 200)
+  assert.equal((await send({ 'sec-fetch-site': 'same-origin' })).status, 200)
+  assert.equal(fetch.mock.callCount(), 2)
+})
