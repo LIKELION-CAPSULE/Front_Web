@@ -104,6 +104,7 @@ export function EmailAuthForm({
       if (res.valid) {
         setReferralValidation({
           status: 'valid',
+          code,
           ...(res.inviterNickname ? { inviterNickname: res.inviterNickname } : {}),
         })
         onReferralValid?.()
@@ -111,6 +112,7 @@ export function EmailAuthForm({
       }
       setReferralValidation({
         status: 'invalid',
+        code,
         message:
           res.reason === 'self' || res.reason === 'already_registered'
             ? res.message
@@ -120,6 +122,7 @@ export function EmailAuthForm({
     } catch {
       setReferralValidation({
         status: 'invalid',
+        code,
         message: forSubmit
           ? '확인할 수 없는 코드예요. 지우거나 고쳐 주세요'
           : '초대 코드를 확인하지 못했어요.',
@@ -139,11 +142,12 @@ export function EmailAuthForm({
       if (res.valid) {
         setReferralValidation({
           status: 'valid',
+          code: storedRef.code,
           ...(res.inviterNickname ? { inviterNickname: res.inviterNickname } : {}),
         })
         onReferralValid?.()
       } else {
-        setReferralValidation({ status: 'invalid', message: res.message })
+        setReferralValidation({ status: 'invalid', code: storedRef.code, message: res.message })
       }
     }).catch(() => {})
     return () => {

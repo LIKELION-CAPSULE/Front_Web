@@ -297,6 +297,7 @@ export default function OnboardingPage() {
         if (res.valid) {
           setReferralValidation({
             status: 'valid',
+            code,
             ...(res.inviterNickname ? { inviterNickname: res.inviterNickname } : {}),
           })
           desktopShell?.triggerReaction('referralValid', { revertAfterMs: 4600 })
@@ -304,6 +305,7 @@ export default function OnboardingPage() {
         }
         setReferralValidation({
           status: 'invalid',
+          code,
           message:
             res.reason === 'self' || res.reason === 'already_registered'
               ? res.message
@@ -313,6 +315,7 @@ export default function OnboardingPage() {
       } catch {
         setReferralValidation({
           status: 'invalid',
+          code,
           message: forSubmit
             ? '확인할 수 없는 코드예요. 지우거나 고쳐 주세요'
             : '초대 코드를 확인하지 못했어요.',
@@ -338,6 +341,7 @@ export default function OnboardingPage() {
         if (res.valid) {
           setReferralValidation({
             status: 'valid',
+            code: storedRef.code,
             ...(res.inviterNickname ? { inviterNickname: res.inviterNickname } : {}),
           })
           desktopShell?.triggerReaction('referralValid', {
@@ -347,6 +351,7 @@ export default function OnboardingPage() {
         } else {
           setReferralValidation({
             status: 'invalid',
+            code: storedRef.code,
             message:
               res.reason === 'self' || res.reason === 'already_registered'
                 ? res.message

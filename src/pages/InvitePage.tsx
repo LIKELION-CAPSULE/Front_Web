@@ -167,14 +167,15 @@ export default function InvitePage() {
       if (res.valid) {
         setValidation({
           status: 'valid',
+          code: norm,
           ...(res.inviterNickname ? { inviterNickname: res.inviterNickname } : {}),
         })
         return true
       }
-      setValidation({ status: 'invalid', message: res.message })
+      setValidation({ status: 'invalid', code: norm, message: res.message })
       return false
     } catch {
-      setValidation({ status: 'invalid', message: '초대 코드를 확인하지 못했어요.' })
+      setValidation({ status: 'invalid', code: norm, message: '초대 코드를 확인하지 못했어요.' })
       return false
     }
   }
