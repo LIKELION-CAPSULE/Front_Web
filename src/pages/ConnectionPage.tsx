@@ -44,7 +44,8 @@ import '@/features/mates/connections.css'
 import { useConnectionPreferences } from '@/features/mates/connection-preferences-context'
 import { startModeToApply } from '@/features/mates/connection-start-mode'
 import { withConnectionCharacter } from '@/features/mates/connected-mate'
-import { mateVoiceOn, mateVoicePatch, PIP_WINDOW_SIZE, QUICK_REPLIES, TALK_OPTIONS, voiceIntroKey } from '@/features/mates/connection-preferences'
+import { mateVoiceOn, mateVoicePatch, mateVoicePlayback, PIP_WINDOW_SIZE, QUICK_REPLIES, TALK_OPTIONS, voiceIntroKey } from '@/features/mates/connection-preferences'
+import { SampleAudioPlayer } from '@/features/mates/sample-audio'
 import { usePushToTalk } from '@/features/mates/use-push-to-talk'
 import { PUSH_TO_TALK_STATUS_LABEL, PUSH_TO_TALK_TEXT } from '@/features/mates/push-to-talk'
 import { AFFINITY_STAGE_COUNT, resolveMateFeatures } from '@/features/mates/mate-features'
@@ -173,8 +174,12 @@ export default function ConnectionPage() {
   }
   const stageWrapRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
-  // A tap on the mate (mate-tap.ts): her face for a moment, a nod and one of her lines; no server, no credits.
+  // A tap on the mate (mate-tap.ts): her face for a moment, a nod and one of her scene's lines in her pre-made voice;
+  // no server, no credits. The voice plays at the settings' volume and speed (T-3, T-4), like the voice sample.
   const [tapper] = useState(() => new MateTap())
+  const [tapVoice] = useState(() => new SampleAudioPlayer())
+  useEffect(() => { tapVoice.setPlayback(mateVoicePlayback(settings)) }, [tapVoice, settings])
+  useEffect(() => () => tapVoice.stop(), [tapVoice])
   const [stillBounce, setStillBounce] = useState(0)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
@@ -205,6 +210,8 @@ export default function ConnectionPage() {
   // there). The volume is this browser's; the speed is the server's TTS.
   const voice = useVoiceReply({ volume: settings.volume, windows: [typeof window === 'undefined' ? null : window, pip.window] })
   const voicePlaying = voice.status === 'playing'
+  // A reply (or its voice) takes over from a tap line still playing.
+  useEffect(() => { if (sending || voicePlaying) tapVoice.stop() }, [tapVoice, sending, voicePlaying])
   const voiceOn = mateVoiceOn(settings)
   // Asked for (and paid) only once this browser really prepared the audio (context and graph made: use-voice-reply.ts).
   const voiceReady = voice.availability === 'ready'
@@ -412,8 +419,9 @@ export default function ConnectionPage() {
   }, [navigate])
   const tapMate = () => {
     if (!mate || finishing) return
-    // Not while a reply is on its way, typing in the chat, or a line is typing in her bubble (it would be cut off).
-    const reaction = tapper.tap(mate.id, sending || talking)
+    // Not while a reply is on its way, typing in the chat, a line is typing in her bubble (it would be cut off), or her
+    // reply voice is playing. The lines are the connection's scene's (16 `episode`).
+    const reaction = tapper.tap(mate.id, scene?.episode ?? null, sending || talking || voicePlaying)
     if (!reaction) return
     const reduced = prefersReducedMotion()
     const stage = backend.live2dStage
@@ -424,6 +432,7 @@ export default function ConnectionPage() {
       setStillBounce((value) => value + 1)
     }
     setSpeech((previous) => ({ id: previous.id + 1, at: Date.now(), text: reaction.line }))
+    if (reaction.audio) void tapVoice.play(reaction.audio)
   }
   // The stage no longer changes its layout on a click (user decision): a click on the mate herself is a tap.
   const onStageClick = (event: MouseEvent<HTMLDivElement>) => {
