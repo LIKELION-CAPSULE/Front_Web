@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { showConnectionNotice } from './connection-notice.ts'
 
 /**
- * Under-19 daily connection limit (API 16 · 17 · 21 `minorRemainingSeconds`, 3 hours a day from 05:00 KST). The call
+ * Under-19 daily connection limit (API 16 · 17 · 21 `minorRemainingSeconds`, 3 hours a day from midnight KST). The call
  * screen ends the connection itself when the time runs out (22 `endType: MINOR_LIMIT`); the server does not.
  */
 /**

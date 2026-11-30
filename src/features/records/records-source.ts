@@ -16,13 +16,17 @@ import { leavesCapsules } from '../mates/capsule-jar/capsule-floor-layout.ts'
  *
  * The day totals are always the server's buckets: a listed connection only takes its share of a bucket, never adds
  * time. 38 `recent[]` has no start yet (requested: `startedAt`, read when sent), and its end minus its connected time is
- * only an estimate — time cut off mid-connection is not connected time, so near the 05:00 day boundary the estimate can
+ * only an estimate — time cut off mid-connection is not connected time, so near the midnight day boundary the estimate can
  * fall on the next day while the server counted the connection on the day it began. A listed connection is therefore
  * shown on its (estimated) day only when that mate's bucket there still has room for it; otherwise its time stays in
  * the bucket's day record, on the day the server put it. Connections of other mates or outside the range add nothing.
  *
  * Day records start at noon of their day (38 has no time of day): they never open a record card, and the time-band
  * tint of those days is the day band. See docs in the report (`API wiring 1`).
+ *
+ * How many connections a day had is NOT in 38 (a bucket has time only; `recent[]` is the newest five). A day record is
+ * a sum of several connections, so the number of records is not the number of connections: `connectionCounts` holds
+ * only the days whose count is exactly known (see `exactConnectionCounts`); the screen hides the count of any other day.
  */
 
 /** A launch mate on the records page, with its server mate id(s) (one persona may have two: 서진 id 2 · 3). */
@@ -40,6 +44,8 @@ export type RecordsData = {
   matesInRange: number
   /** Each read mate's own 38 answer for the range (by mate id): the records comment speaks from these sums. */
   views: Readonly<Record<string, RecordsView>>
+  /** Connections per day (`YYYY-MM-DD`), only for the days where the number is exactly known. */
+  connectionCounts: ReadonlyMap<string, number>
 }
 
 /** The 38 reads for a range: one WEEK / MONTH read, or the started months of a year. */
@@ -107,13 +113,21 @@ export function connectionRecord(connection: RecordsConnectionView, mate: Record
 /** A record built from a day bucket (no single connection behind it): never opens a record card. */
 export const isDayRecord = (value: Pick<StudyRecord, 'id'>) => value.id.startsWith('day:')
 
-/**
- * Day records of each mate's buckets, with the real connections put in their place (see the module comment).
- * `parts`: each mate's own 38 answer for the range; `recent`: the scope's newest connections (newest first).
- * The board's day totals are the buckets', whatever `recent` holds.
- */
-export function boardRecords(parts: readonly { mate: RecordsMate; view: RecordsView }[], recent: readonly StudyRecord[]): StudyRecord[] {
+/** One second of slack for the server's rounding between a bucket and its connections. */
+const ROUNDING_SECONDS = 1
+
+type DayAllocation = {
+  records: StudyRecord[]
+  /** Real connections listed on each day (day key → number). */
+  listed: Map<string, number>
+  /** Days whose bucket time is not all explained by listed connections: connections of that day are not listed. */
+  unlisted: Set<string>
+}
+
+function allocateDays(parts: readonly { mate: RecordsMate; view: RecordsView }[], recent: readonly StudyRecord[]): DayAllocation {
   const result: StudyRecord[] = []
+  const listed = new Map<string, number>()
+  const unlisted = new Set<string>()
   for (const { mate, view } of parts) {
     /** What is left of each day's bucket once its listed connections took their share. */
     const left = new Map(view.buckets.filter(bucket => bucket.key.length === 10).map(bucket => [bucket.key, { connected: bucket.connectedSeconds, present: bucket.presentSeconds, real: 0 }]))
@@ -124,19 +138,62 @@ export function boardRecords(parts: readonly { mate: RecordsMate; view: RecordsV
       const day = left.get(connectionDayKey(item))
       // No bucket (another range) or no room for it there (the server counted it on another day): its time is in the
       // buckets already, so it is not shown on its own. One second of slack for the server's rounding.
-      if (!day || item.studySeconds > day.connected + 1) continue
+      if (!day || item.studySeconds > day.connected + ROUNDING_SECONDS) continue
       day.connected = Math.max(0, day.connected - item.studySeconds)
       day.present = Math.max(0, day.present - item.focusSeconds)
       day.real++
+      const dayKey = connectionDayKey(item)
+      listed.set(dayKey, (listed.get(dayKey) ?? 0) + 1)
       result.push(item)
     }
     for (const [key, day] of left) {
+      // Time the listed connections do not explain: connections of that day that are not listed (an older one, or one
+      // under a minute). It decides whether the day's number of connections is known, even when it is too short to be shown.
+      if (day.connected > ROUNDING_SECONDS) unlisted.add(key)
       // The day's time beyond its listed connections (older ones of the same day). Under a minute is not a capsule.
       if (!leavesCapsules(day.connected)) continue
       result.push(record(`day:${mate.id}:${key}`, mate, Date.parse(`${key}${NOON}`), day.connected, day.present))
     }
   }
-  return result.sort((a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id))
+  return { records: result.sort((a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id)), listed, unlisted }
+}
+
+/**
+ * Day records of each mate's buckets, with the real connections put in their place (see the module comment).
+ * `parts`: each mate's own 38 answer for the range; `recent`: the scope's newest connections (newest first).
+ * The board's day totals are the buckets', whatever `recent` holds.
+ */
+export function boardRecords(parts: readonly { mate: RecordsMate; view: RecordsView }[], recent: readonly StudyRecord[]): StudyRecord[] {
+  return allocateDays(parts, recent).records
+}
+
+/**
+ * The days whose number of connections is exactly known (a day left out is not known: the screen shows its time alone).
+ * In this order:
+ * 1. the server's own count of that day, when it sends `buckets[].connectionCount`;
+ * 2. the connected time of the whole scope is on one day: that day had all the scope's connections (`connectionCount`);
+ * 3. every connection of the day is listed (no time left over, see `DayAllocation.unlisted`): the listed ones are all of
+ *    them. A connection of 0 seconds leaves no time, so it cannot be seen this way; when every day of the scope is known
+ *    only this way, the listed ones must add up to the server's total, otherwise something is hidden and none is shown.
+ */
+export function exactConnectionCounts(totals: RecordsView, { listed, unlisted }: Pick<DayAllocation, 'listed' | 'unlisted'>): Map<string, number> {
+  const counts = new Map<string, number>()
+  const days = totals.buckets.filter(bucket => bucket.key.length === 10 && bucket.connectedSeconds > 0)
+  const onlyDay = days.length === 1 && totals.connectedDays === 1
+  const derived = new Map<string, number>()
+  for (const { key, connectionCount } of days) {
+    const known = connectionCount !== undefined ? connectionCount : onlyDay ? totals.connectionCount : undefined
+    if (known !== undefined) {
+      // A day with time has at least one connection: 0 is not an answer.
+      if (known > 0) counts.set(key, known)
+    } else if (!unlisted.has(key) && listed.has(key)) {
+      derived.set(key, listed.get(key)!)
+    }
+  }
+  const everyDayDerived = days.length > 0 && derived.size === days.length
+  if (everyDayDerived && [...derived.values()].reduce((sum, count) => sum + count, 0) !== totals.connectionCount) return counts
+  for (const [key, count] of derived) counts.set(key, count)
+  return counts
 }
 
 /**
@@ -163,11 +220,13 @@ export async function loadRecordsScope(
       return mate ? connectionRecord(connection, mate) : null
     })
     .filter((item): item is StudyRecord => item !== null)
+  const allocation = allocateDays(parts, recent)
   return {
     range,
     mateId: selected?.id ?? null,
     totals,
-    records: boardRecords(parts, recent),
+    records: allocation.records,
+    connectionCounts: exactConnectionCounts(totals, allocation),
     matesInRange: parts.filter(part => part.view.totalConnectedSeconds > 0).length,
     views: Object.fromEntries(parts.map(part => [part.mate.id, part.view])),
   }

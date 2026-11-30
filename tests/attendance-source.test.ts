@@ -25,7 +25,7 @@ test('credits source: today granted, not yet received → not checked in, 1,500 
   assert.deepEqual([after.cycleDay, after.checkedToday, after.totalDays, after.pendingCredit], [5, true, 5, 0])
   // The flag says granted before 34 shows it.
   assert.equal(attendanceFromDays(earlier, TODAY, { grantedToday: true }).pendingCredit, 1500)
-  // Nothing granted today (the page stayed open past 05:00): nothing pending, not checked in.
+  // Nothing granted today (the page stayed open past midnight): nothing pending, not checked in.
   const stale = attendanceFromDays(earlier, TODAY, { received: true })
   assert.deepEqual([stale.cycleDay, stale.checkedToday, stale.pendingCredit], [4, false, 0])
   // A first day ever.

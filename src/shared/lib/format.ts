@@ -33,8 +33,18 @@ export function dayKey(timestamp = Date.now()) {
   return SEOUL_DAY.format(timestamp)
 }
 
+/**
+ * The hour (Seoul time) the service's day begins — the server's day for 16 today's time, the under-19 daily limit,
+ * attendance (52 · 53) and the attendance part's expiry, the affinity daily limit, the beta review once a day and 38.
+ * 2026-12-01 (PM · backend): 05:00 → 00:00, so a day is the Seoul calendar date. Change it here only.
+ */
+export const DAY_START_HOUR = 0
+/** `DAY_START_HOUR` in ms: a timestamp moved back by it falls on its service day's calendar date. */
+export const DAY_START_MS = DAY_START_HOUR * 60 * 60 * 1000
+
+/** The service day (`YYYY-MM-DD`, Seoul) of a timestamp: the day that began at the last `DAY_START_HOUR`. */
 export function businessDay(timestamp = Date.now()) {
-  return dayKey(timestamp - 5 * 60 * 60 * 1000)
+  return dayKey(timestamp - DAY_START_MS)
 }
 
 export function dateLabel(timestamp: number, withTime = false) {

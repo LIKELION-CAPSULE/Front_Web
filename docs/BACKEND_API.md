@@ -6,6 +6,7 @@
 - 11-22 대비 바뀐 점: [OpenAPI 변경표](BACKEND_OPENAPI_DIFF_2026-11-25.md)
 - **2026-11-29 추가 (연결 에피소드 · 의상):** [OpenAPI 2026-11-29 스냅샷](BACKEND_OPENAPI_2026-11-29.json) (SHA-256 `8fc6000cc3fcce2f2ff18a1e7036e9841cbccd0ed3a7b9fc4aa1b3f6895929c5`, `GET /v3/api-docs`만 호출)에서 16 · 17 `episode` · `outfit`, 50 · 51을 확인해 이 문서에 반영했다([4.2](#42-연결-시작--진행--끊기) '에피소드', 스키마 [StartResponse](#startresponse) · [OutfitView](#outfitview) · [EpisodesResponse](#episodesresponse)). 같은 스냅샷의 다른 변경(카카오 가입 단계, `narration`, 38 `Recent.startedAt`)은 이 판에서 다루지 않았다.
 - **2026-11-29 추가 (출석 API):** [OpenAPI 2026-11-29 출석 스냅샷](BACKEND_OPENAPI_2026-11-29-attendance.json) (SHA-256 `0bb818d7482bcfab8adeedcb6e47a0c83ece3f89adc0cea7326cadbeef5333ce`, `GET /v3/api-docs`만 호출)에서 52 · 53과 스키마 [AttendanceResponse](#attendanceresponse) · [CheckInResponse](#checkinresponse)를 확인해 반영했다. 프런트는 이날부터 이 API를 쓴다(`attendance-source.ts` `attendance-api`). 33 [CreditSummaryResponse](#creditsummaryresponse)에는 `attendanceGrantedNow`가 아직 남아 있다.
+- **2026-12-01 변경 (하루 기준):** PM · 백엔드 결정으로 하루가 바뀌는 시각을 **한국 시간 오전 5시(05:00) → 자정(00:00)**으로 옮겼다. 38 · 52 · 53 · 출석분 소멸 · 청소년 하루 한도 · 친밀도 하루 한도 · 베타 평가 하루 1번이 모두 00:00 기준이다. 프런트는 `src/shared/lib/format.ts` `DAY_START_HOUR`(= 0) 한 곳에서 맞춘다.
 - 프런트가 지금 무엇을 부르고, 무엇이 깨지고, 어떤 순서로 연결할지: [프런트 연결 갭 분석](API_FRONT_GAP_2026-11-25.md)
 
 ## 1. 출처와 확인 범위
@@ -70,7 +71,7 @@
 ### 데이터 규칙
 
 - 시각(`startedAt` 등)은 UTC ISO-8601. 날짜(`birthDate`, 38 `date`)는 한국 날짜.
-- **하루는 한국 시간 오전 5시에 바뀐다.** 홈의 오늘 시간, 청소년 하루 3시간, 출석 크레딧, 친밀도 하루 한도, 베타 평가 하루 1번, 38 내 기록이 모두 이 기준이다 (`api.md` 16 '하루 기준').
+- **하루는 한국 시간 자정(00:00)에 바뀐다** (2026-12-01 결정, 그 전에는 오전 5시). 홈의 오늘 시간, 청소년 하루 3시간, 출석 크레딧(52 · 53, 출석분 소멸), 친밀도 하루 한도, 베타 평가 하루 1번, 38 내 기록이 모두 이 기준이다 (`api.md` 16 '하루 기준'). 프런트: `format.ts` `DAY_START_HOUR`.
 - id는 모두 `integer(int64)`. `requestId`는 UUID 문자열. **`mateId` = 캐릭터 id**라서 20 · 28의 `characterId`와 같은 값이다.
 - OpenAPI의 `required`는 4개 스키마(`MessageRequest`, `MessageReportRequest`, `ReactionRequest`, `StartRequest`)에만 있다. 나머지 필수 여부는 서버 검증을 따른다(스키마 사전의 "의미 · 값" 열).
 - 응답 필드는 대부분 null일 수 있다. OpenAPI에 nullable 표시가 없으니 스키마 사전의 "없으면 null"을 따른다.
@@ -171,7 +172,7 @@
 | 34 | query `filter` | string | 아니요 | `ALL`(기본) · `ATTENDANCE` · `USE` · `INVITE` |
 | 34 | query `cursor` | string | 아니요 | 앞 응답의 `nextCursor` |
 | 38 | query `range` | string | **예** (OpenAPI는 선택) | `WEEK`(월~일) · `MONTH` · `YEAR`. 없으면 400 |
-| 38 | query `date` | string | 아니요 | 기준 날짜 `YYYY-MM-DD`. 기본 오늘(오전 5시 기준) |
+| 38 | query `date` | string | 아니요 | 기준 날짜 `YYYY-MM-DD`. 기본 오늘(자정 기준) |
 | 38 | query `mateId` | integer | 아니요 | 주면 그 메이트 연결만 |
 | 39 | path `code` | string | 예 | 대소문자 무시 |
 | 40 · 41 | path `requestId` | string | 예 | 32 `messages[].requestId` (내 대화방의 답장) |
@@ -274,7 +275,7 @@ POST /api/connections { mateId }
 
 | 항목 | 값 |
 |---|---|
-| 출석분 | 하루 1,500. 다음 오전 5시에 남은 만큼 사라짐. **2026-11-29부터 53 출석 체크인으로 지급**(14칸을 다 채우면 더 지급 없음). 그 전에는 배치 없이 그날 처음 크레딧을 읽거나 쓸 때 지급했다(8 · 16 · 33 · 34 · 차감; 이 자동 지급이 서버에 남아 있으면 53은 409 `ALREADY_CHECKED_IN`) |
+| 출석분 | 하루 1,500. 다음 자정(00:00)에 남은 만큼 사라짐. **2026-11-29부터 53 출석 체크인으로 지급**(14칸을 다 채우면 더 지급 없음). 그 전에는 배치 없이 그날 처음 크레딧을 읽거나 쓸 때 지급했다(8 · 16 · 33 · 34 · 차감; 이 자동 지급이 서버에 남아 있으면 53은 409 `ALREADY_CHECKED_IN`) |
 | 초대분 | 친구 초대 보상 1,000. 사라지지 않음 |
 | 쓰는 순서 | 출석분부터 |
 | 기본 모드 대화 | 0 (크레딧이 0이어도 계속) |
@@ -388,7 +389,7 @@ POST /api/connections { mateId }
 | 안전 탐지 기준 | 판정 자리만 있고 아무것도 잡지 않음. 정지 횟수 · 기간 (20 '안전') |
 | 말 걸기 조건 · 말투 | 간격은 확정(3분 · 1분), 조건 · 말투는 J-20 임시 (18) |
 | 메이트 목소리 | 메이트별 목소리 선택 J-10 (28 '음성') |
-| 친밀도 수치 | 하루 한도 · 단계 기준은 베타 데이터로 조정. 오전 5시를 넘긴 연결의 21 미리보기와 22 정산 차이 (21 · 22) |
+| 친밀도 수치 | 하루 한도 · 단계 기준은 베타 데이터로 조정. 자정을 넘긴 연결의 21 미리보기와 22 정산 차이 (21 · 22) |
 | 대화 초기화 성격 | 사용자 버튼인지, 안전 제재 단계인지 (47) |
 | 운영 공지 알림 | 43에 운영 공지 · `MATE_OPEN` 알림은 아직 없음 (43 · 46) |
 | 초대 11번째 | 받은 사람 몫도 막을지 (36) |
@@ -516,7 +517,7 @@ POST /api/connections { mateId }
 | `low` | boolean | — | Credits와 같음 |
 | `exhausted` | boolean | — | Credits와 같음 |
 | `attendanceGrantedNow` | boolean | — | Credits와 같음 |
-| `todayUsed` | integer (int32) | — | 오늘(오전 5시부터) 쓴 크레딧 |
+| `todayUsed` | integer (int32) | — | 오늘(자정부터) 쓴 크레딧 |
 | `invitedFriends` | integer (int32) | — | 초대 보상을 받은 횟수 |
 
 ### AttendanceResponse
@@ -525,7 +526,7 @@ POST /api/connections { mateId }
 
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
-| `checkedToday` | boolean | — | 오늘(오전 5시 기준) 출석했는지 |
+| `checkedToday` | boolean | — | 오늘(자정 기준) 출석했는지 |
 | `cycleDay` | integer (int32) | — | 채운 칸 0 ~ `cycleLength` |
 | `totalDays` | integer (int32) | — | 지금까지 출석한 날 |
 | `cycleLength` | integer (int32) | — | 칸 수(서버 설정, 베타 14). 없으면 프런트는 `CYCLE_DAYS`(14) |
@@ -558,7 +559,7 @@ POST /api/connections { mateId }
 |---|---|---|---|
 | `todayRemaining` | integer (int32) | — | 지금 쓸 수 있는 양 = 출석분 + 초대분 |
 | `attendanceRemaining` | integer (int32) | — | 오늘 출석분 남은 양 (하루 1,500) |
-| `attendanceExpiresAt` | string (date-time) | — | 출석분이 사라지는 시각(다음 오전 5시 KST) |
+| `attendanceExpiresAt` | string (date-time) | — | 출석분이 사라지는 시각(다음 자정 00:00 KST) |
 | `inviteBalance` | integer (int32) | — | 초대분 남은 양 (사라지지 않음) |
 | `low` | boolean | — | `todayRemaining` < 100 |
 | `exhausted` | boolean | — | `todayRemaining` = 0 |
@@ -720,7 +721,7 @@ POST /api/connections { mateId }
 
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
-| `todayPresentSeconds` | integer (int32) | — | 오늘(오전 5시 기준) 끝낸 연결의 함께한 시간 합 |
+| `todayPresentSeconds` | integer (int32) | — | 오늘(자정 기준) 끝낸 연결의 함께한 시간 합 |
 | `todayConnectedSeconds` | integer (int32) | — | 오늘 끝낸 연결의 연결 시간 합 |
 | `activeConnection` | [ActiveSessionSummary](#activesessionsummary) | — | [ActiveSessionSummary](#activesessionsummary). 없으면 null |
 | `lastMate` | [LastMate](#lastmate) | — | [LastMate](#lastmate). 연결한 적 없으면 null(첫 방문) |
@@ -1162,7 +1163,7 @@ POST /api/connections { mateId }
 
 ### RecordsResponse
 
-38 응답. 연결은 시작한 날(오전 5시 기준)에 세고, 끝난 연결만
+38 응답. 연결은 시작한 날(자정 기준)에 세고, 끝난 연결만
 
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|

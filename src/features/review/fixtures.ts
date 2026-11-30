@@ -65,7 +65,7 @@ const HOUR = 3_600_000, DAY = 86_400_000
 /** Where record `index` of the scenario starts (ms) and how long it ran (seconds). */
 function recordSlot(scenario: ReviewScenario, index: number, now: number): { startedAt: number; seconds: number } {
   if (RECORDS_SET.has(scenario.id)) {
-    // This week (from Monday 05:00, the records page's day line) three days, two a day, then six over the four weeks before.
+    // This week (from Monday midnight, the records page's day line) three days, two a day, then six over the four weeks before.
     const today = new Date(now)
     const weekday = (today.getDay() + 6) % 7
     const day = index < 6 ? Math.min(Math.floor(index / 2), weekday) : weekday + [2, 5, 9, 13, 20, 27][index - 6]!

@@ -110,10 +110,12 @@ function DayHead({ day }: { day: SelectedCapsuleDay['day'] }) {
             <span className="records-day-stat-label">함께한 시간</span>
             <span className="records-day-stat-value">{duration(day.connectionSeconds)}</span>
           </span>
-          <span className="records-day-stat">
-            <span className="records-day-stat-label">연결</span>
-            <span className="records-day-stat-value">{day.sessions}회</span>
-          </span>
+          {day.connectionCount !== null && (
+            <span className="records-day-stat">
+              <span className="records-day-stat-label">연결</span>
+              <span className="records-day-stat-value">{day.connectionCount}회</span>
+            </span>
+          )}
           {cameraSeconds > 0 && (
             <span className="records-day-stat">
               <span className="records-day-stat-label">카메라</span>

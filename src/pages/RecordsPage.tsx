@@ -45,13 +45,13 @@ import {
 import { parseRecordsParams } from '@/features/reports/records-view-utils'
 import { Button, ButtonLink } from '@/shared/ui/Button'
 import { Icon, type IconName } from '@/shared/ui/Icon'
-import { duration } from '@/shared/lib/format'
+import { DAY_START_MS, duration } from '@/shared/lib/format'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
 import '@/features/reports/records-window.css'
 
-/** The server counts a day from 05:00 Seoul time (38): "today" is the day that began at the last 05:00. */
-const DAY_START_MS = 5 * 3600 * 1000
+/* The server's day (38) begins at `DAY_START_HOUR` Seoul time (format.ts): "today" is the day that began at the last one,
+ * so the ranges are read from `now - DAY_START_MS`. */
 /** 38 has no keepsakes (they need every connection of a mate): the board shows none. */
 const NO_KEEPSAKES: ReadonlyMap<string, CapsuleKeepsake> = new Map()
 
@@ -235,8 +235,9 @@ export default function RecordsPage() {
         mateNames: new Map((connectedMates ?? []).map((mate) => [mate.id, mate.name])),
         colorMode: shownMate ? 'band' : 'mate',
         yearColumns,
+        connectionCounts: data.data?.connectionCounts,
       }),
-    [shownMate, connectedMates, keepsakes, mateIdOf, periodRecords, shownRange, yearColumns],
+    [shownMate, connectedMates, keepsakes, mateIdOf, periodRecords, shownRange, yearColumns, data.data?.connectionCounts],
   )
   const capsuleCalendar = board.calendar
 

@@ -5,6 +5,7 @@ import { timeBand, timeBandLabels, type TimeBand } from './mate-comment.ts'
 import { focusDetectedSeconds } from '../session/focus.ts'
 import { periodDays, type RecordRange } from '../reports/record-period.ts'
 import { gridLevel, gridNeighbor, type GridLevel } from './contribution-grid.ts'
+import { isDayRecord } from './records-source.ts'
 
 /**
  * The days of a /records period: each day's connection time ("함께한 시간"), camera time, connections, its main time
@@ -13,6 +14,10 @@ import { gridLevel, gridNeighbor, type GridLevel } from './contribution-grid.ts'
  *
  * A day with connections in several time bands (`timeBand` of a connection's start) takes the band where the most time
  * was spent (ties: the band of the earlier connection); the tooltip names it.
+ *
+ * The number of connections of a day is shown only when it is exactly known (`connectionCount`, else null: the time
+ * alone is shown). A day record (records-source.ts `isDayRecord`) is the sum of several connections, so the number of
+ * records of a day (`sessions`) is not its number of connections.
  */
 
 export type CapsuleDay = {
@@ -25,7 +30,13 @@ export type CapsuleDay = {
   weekday: number
   connectionSeconds: number
   cameraSeconds: number
+  /**
+   * Records of the day (rows of its list — a day record is one row for several connections): 0 = no record that day.
+   * It says "the day has a record", never how many connections it had: that is `connectionCount`.
+   */
   sessions: number
+  /** Connections of the day, only when exactly known; null when it is not (then no count is shown). 0 without a record. */
+  connectionCount: number | null
   /** Shade of the day in the 2D contribution grid (contribution-grid.ts `gridLevel`). */
   level: GridLevel
   /** Time band whose tint the day's light takes (null without a record). */
@@ -57,12 +68,15 @@ type DayBucket = {
   connection: number
   camera: number
   sessions: number
+  /** Records that are real connections, and whether a day record (several connections in one) is among them. */
+  realConnections: number
+  hasDayRecord: boolean
   /** Seconds per band, in the order the bands first appeared that day (by start). */
   bands: Map<TimeBand, number>
   keepsake: number | null
 }
 
-const emptyBucket = (): DayBucket => ({ connection: 0, camera: 0, sessions: 0, bands: new Map(), keepsake: null })
+const emptyBucket = (): DayBucket => ({ connection: 0, camera: 0, sessions: 0, realConnections: 0, hasDayRecord: false, bands: new Map(), keepsake: null })
 
 /** The band with the most time; ties keep the band that appeared first (the earlier connection). */
 function dominantBand(bands: ReadonlyMap<TimeBand, number>): TimeBand | null {
@@ -77,14 +91,24 @@ function dominantBand(bands: ReadonlyMap<TimeBand, number>): TimeBand | null {
   return best
 }
 
+/** Exactly known connections of a day, else null. `known`: the count the source gives (when the source gives counts). */
+function dayConnectionCount(bucket: DayBucket, known: number | undefined, fromSource: boolean): number | null {
+  const count = fromSource ? known : bucket.hasDayRecord ? undefined : bucket.realConnections
+  return count !== undefined && count > 0 ? count : null
+}
+
 /**
  * `keepsakes`: milestone hours by record id (capsule-moments.ts `capsuleKeepsakes`, counted over each mate's whole
  * history, so a period shows the milestones passed inside it).
+ * `connectionCounts`: the connections per day, for the days where the number is exactly known (records-source.ts
+ * `exactConnectionCounts`); a day not in it has no count. Without it (records that are all real connections) a day's
+ * count is its number of records unless a day record is among them.
  */
 export function buildCapsuleCalendar(
   records: readonly StudyRecord[],
   range: RecordRange,
   keepsakes: ReadonlyMap<string, number> = new Map(),
+  connectionCounts?: ReadonlyMap<string, number>,
 ): CapsuleCalendarData {
   const buckets = new Map<string, DayBucket>()
   const ordered = [...records].sort((a, b) => connectionStartedAt(a) - connectionStartedAt(b))
@@ -95,6 +119,8 @@ export function buildCapsuleCalendar(
     bucket.connection += record.studySeconds
     bucket.camera += record.cameraFocus ? focusDetectedSeconds(record) : 0
     bucket.sessions += 1
+    if (isDayRecord(record)) bucket.hasDayRecord = true
+    else bucket.realConnections += 1
     const band = timeBand(connectionStartedAt(record))
     bucket.bands.set(band, (bucket.bands.get(band) ?? 0) + seconds)
     const keepsake = keepsakes.get(record.id)
@@ -116,6 +142,7 @@ export function buildCapsuleCalendar(
       connectionSeconds: stats.connection,
       cameraSeconds: stats.camera,
       sessions: stats.sessions,
+      connectionCount: stats.sessions === 0 ? 0 : dayConnectionCount(stats, connectionCounts?.get(key), connectionCounts !== undefined),
       level: gridLevel(stats.connection),
       band: stats.sessions > 0 ? dominantBand(stats.bands) : null,
       mixedBands: stats.bands.size > 1,
@@ -155,24 +182,26 @@ export function capsuleKeepsakeLabel(hours: number): string {
   return `함께한 지 ${hours}시간`
 }
 
-/** Tooltip: date, 함께한 시간, count, time band, keepsake. */
+/** Tooltip: date, 함께한 시간, count (only when known), time band, keepsake. */
 export function capsuleTooltip(day: CapsuleDay): string {
   const date = day.isToday ? `${day.fullLabel} (오늘)` : day.fullLabel
   if (day.isFuture) return `${date} · 아직 오지 않은 날`
   if (day.sessions === 0) return `${date} · 기록 없음`
-  const parts = [date, `함께한 시간 ${duration(day.connectionSeconds)}`, `${day.sessions}회`]
+  const parts = [date, `함께한 시간 ${duration(day.connectionSeconds)}`]
+  if (day.connectionCount !== null) parts.push(`${day.connectionCount}회`)
   const band = capsuleBandLabel(day)
   if (band) parts.push(band)
   if (day.keepsakeHours) parts.push(capsuleKeepsakeLabel(day.keepsakeHours))
   return parts.join(' · ')
 }
 
-/** Summary line for the selected day. Camera time appears only when it was measured. */
+/** Summary line for the selected day. The count appears only when known; camera time only when it was measured. */
 export function capsuleDaySummary(day: CapsuleDay): string {
   const parts = [day.fullLabel]
   if (day.isToday) parts.push('오늘')
   if (day.sessions === 0) return `${parts.join(' · ')} · 이날은 기록이 없어요.`
-  parts.push(`함께한 시간 ${duration(day.connectionSeconds)}`, `연결 ${day.sessions}회`)
+  parts.push(`함께한 시간 ${duration(day.connectionSeconds)}`)
+  if (day.connectionCount !== null) parts.push(`연결 ${day.connectionCount}회`)
   if (day.cameraSeconds > 0) parts.push(`카메라로 함께한 시간 ${duration(day.cameraSeconds)}`)
   if (day.keepsakeHours) parts.push(capsuleKeepsakeLabel(day.keepsakeHours))
   return parts.join(' · ')

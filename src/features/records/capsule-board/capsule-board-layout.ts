@@ -320,6 +320,8 @@ export function boardCell(mode: BoardMode, key: string, index: number, monthRows
 
 export type BuildBoardOptions = StackOptions & {
   yearColumns?: number
+  /** Connections per day where the number is exactly known (records-source.ts `RecordsData.connectionCounts`). */
+  connectionCounts?: ReadonlyMap<string, number>
   /** Names and colours for the legend. */
   mateNames?: ReadonlyMap<string, string>
 }
@@ -332,7 +334,7 @@ export function buildCapsuleBoard(
   const { keepsakes = new Map(), mateOf = () => 'chaerin', colorMode = 'band', yearColumns = 4 } = options
   const mateOrder = options.mateOrder ?? []
   const keepsakeHours = new Map([...keepsakes].map(([id, keepsake]) => [id, keepsake.hours]))
-  const calendar = buildCapsuleCalendar(records, range, keepsakeHours)
+  const calendar = buildCapsuleCalendar(records, range, keepsakeHours, options.connectionCounts)
   const byDay = new Map<string, StudyRecord[]>()
   for (const record of records) {
     const key = connectionDayKey(record)

@@ -6,9 +6,9 @@ import {
 } from '../src/features/credits/credits-data.ts'
 
 test('33: the summary card from the server sample; a balance is required, the rest defaults', () => {
-  const summary = creditSummary({ todayRemaining: 3500, attendanceRemaining: 1500, attendanceExpiresAt: '2026-11-28T05:00:00+09:00', inviteBalance: 2000,
+  const summary = creditSummary({ todayRemaining: 3500, attendanceRemaining: 1500, attendanceExpiresAt: '2026-11-28T00:00:00+09:00', inviteBalance: 2000,
     low: false, exhausted: false, attendanceGrantedNow: true, todayUsed: 320, invitedFriends: 2 })
-  assert.deepEqual(summary, { remaining: 3500, attendance: 1500, invite: 2000, attendanceExpiresAt: Date.parse('2026-11-28T05:00:00+09:00'), todayUsed: 320, invitedFriends: 2 })
+  assert.deepEqual(summary, { remaining: 3500, attendance: 1500, invite: 2000, attendanceExpiresAt: Date.parse('2026-11-28T00:00:00+09:00'), todayUsed: 320, invitedFriends: 2 })
   // Only the balance: the invitation part is what the attendance part does not explain; counts are 0; no expiry.
   assert.deepEqual(creditSummary({ todayRemaining: 700 }), { remaining: 700, attendance: 0, invite: 700, attendanceExpiresAt: null, todayUsed: 0, invitedFriends: 0 })
   assert.equal(creditSummary({ todayRemaining: 10, attendanceExpiresAt: 'not a date' }).attendanceExpiresAt, null)
@@ -21,8 +21,8 @@ test('34: items as the activity list, the screen names 「보이스 대화」 �
   const page = creditPage({
     items: [
       { id: 12, type: 'USE', title: '고급 모드 · 보이스 대화 · 채린', change: -50, balanceAfter: 3450, createdAt: '2026-11-27T10:00:00+09:00' },
-      { id: 11, type: 'ATTENDANCE', title: '출석', change: 1500, balanceAfter: 3500, createdAt: '2026-11-27T05:10:00+09:00' },
-      { id: 10, type: 'EXPIRE', title: '출석분 소멸', change: -320, balanceAfter: 2000, createdAt: '2026-11-27T05:00:00+09:00' },
+      { id: 11, type: 'ATTENDANCE', title: '출석', change: 1500, balanceAfter: 3500, createdAt: '2026-11-27T00:10:00+09:00' },
+      { id: 10, type: 'EXPIRE', title: '출석분 소멸', change: -320, balanceAfter: 2000, createdAt: '2026-11-27T00:00:00+09:00' },
       { id: 9, type: 'INVITE', title: '친구 초대 · 민지님 첫 연결', change: 1000, createdAt: '2026-11-26T21:00:00+09:00' },
       { id: 8, type: 'GIFT', change: 5, createdAt: '2026-11-26T20:00:00+09:00' },
       { id: 7, type: 'USE', title: '빠진 변동', createdAt: '2026-11-26T19:00:00+09:00' },
