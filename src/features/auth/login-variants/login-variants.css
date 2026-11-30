@@ -75,15 +75,21 @@
   align-items: center;
   gap: 8px;
 }
-/* Her status dot: red (danger, a status) while she dozes, green (success) once awake, cross-fading with the wake-up. */
+/* Her status dot: red (danger, a status) while she dozes, green (success) once awake, cross-fading with the wake-up.
+   Same dot as the home mate card's 「연결 가능」 (home.css `.home-mate-badge--online::before`): 7px, one flat colour,
+   no glow and no pulse (2026-12-01 user feedback: the blinking glow read as AI slop). The shared `.desktop-mate-dot`
+   (8px, glow, pulse; desktop.css) stays as it is on the call screen's title. */
 .login-variant-mate-caption .login-variant-mate-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
   background: var(--color-danger-solid);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--color-danger-solid) 75%, transparent);
-  transition: background-color 300ms ease, box-shadow 300ms ease;
+  box-shadow: none;
+  animation: none;
+  transition: background-color 300ms ease;
 }
 .login-variant-mate-caption[data-awake='true'] .login-variant-mate-dot {
   background: var(--color-success);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--color-success) 75%, transparent);
 }
 .login-variant-mate-caption[data-caption-immediate='true'] .login-variant-mate-dot {
   transition: none;

@@ -9,11 +9,13 @@ import { speechRecognitionFactory } from '@/features/mates/push-to-talk'
 import { PIP_UNSUPPORTED, pipSupported } from '@/features/mates/document-pip'
 import { CREDIT_PRICING } from '@/features/credits/credit-utils'
 import { Icon } from '@/shared/ui/Icon'
+import { CameraBackgroundPicker } from '@/features/media/components/CameraBackgroundPicker'
+import { virtualBackgroundSupported } from '@/features/media/camera-backgrounds'
 
 /**
  * Account settings 「설정」 tab: every item of PRD §7.9 (T-1…T-10), one row each — label on the left, control on the
  * right — in four sections of related items (user request 2026-11-25): 메이트와 대화 (T-1, T-7, T-10), 메이트 음성
- * (T-2…T-4, on since 2026-11-26), 마이크 · 카메라 (T-5, T-8), PIP (T-6, T-9). Values are per-account preferences (connection-preferences.ts,
+ * (T-2…T-4, on since 2026-11-26), 마이크 · 카메라 (T-5, 내 화면 배경, T-8), PIP (T-6, T-9). Values are per-account preferences (connection-preferences.ts,
  * the server copy for the server-owned ones); the device choice is the media controller's.
  */
 
@@ -96,6 +98,7 @@ export function ConnectionSettingsPanel() {
   const [speechSupported] = useState(() => typeof window !== 'undefined' && speechRecognitionFactory(window) !== null)
   // Safari and Firefox have no Document PiP: the PIP rows say so once and read (and are) disabled, keeping their values.
   const [pipReady] = useState(() => pipSupported())
+  const [backgroundReady] = useState(() => virtualBackgroundSupported())
   const id = useId()
   const voiceOn = mateVoiceOn(settings)
 
@@ -238,6 +241,13 @@ export function ConnectionSettingsPanel() {
           </Row>
           <Row id={`${id}-camera`} label="카메라">
             {device('camera')}
+          </Row>
+          {/* The call screen's 「나」 tile with the camera on (2026-12-01): as it is or with a virtual background, made
+              on this device only — the camera notice's 「영상은 이 기기 안에서만」 still holds. */}
+          <Row id={`${id}-self-view`} label="내 화면 배경"
+            hint={backgroundReady ? '흐림과 그림 배경은 이 기기 안에서만 만들어요' : '이 브라우저에서는 배경을 바꿀 수 없어요'}>
+            <CameraBackgroundPicker labelledBy={`${id}-self-view`} describedBy={`${id}-self-view-hint`} value={settings.cameraBackground}
+              onChange={(cameraBackground) => updateSettings({ cameraBackground })} backgroundsDisabled={!backgroundReady} />
           </Row>
           {(devices.microphone.error || devices.camera.error || error) && (
             <li className="settings-row-feedback">

@@ -1,3 +1,5 @@
+import { DEFAULT_CAMERA_BACKGROUND, parseCameraBackground, type CameraBackgroundId } from '../media/camera-backgrounds.ts'
+
 /** Presentation preference on this browser; never a server voice, credit or account setting. */
 export const pipSpeechKey = (userId: number) => `capsule-pip-speech:v1:${userId}`
 
@@ -56,6 +58,8 @@ export type ConnectionSettings = {
   pipSize: PipSize
   /** T-10 the mate's gaze follows the mouse during a connection. */
   gaze: boolean
+  /** The 「나」 tile's virtual background while the camera is on (media/camera-backgrounds.ts); browser only. */
+  cameraBackground: CameraBackgroundId
 }
 
 export const DEFAULT_CONNECTION_SETTINGS: Readonly<ConnectionSettings> = {
@@ -68,6 +72,7 @@ export const DEFAULT_CONNECTION_SETTINGS: Readonly<ConnectionSettings> = {
   holdToTalk: true,
   pipSize: 'normal',
   gaze: true,
+  cameraBackground: DEFAULT_CAMERA_BACKGROUND,
 }
 
 export const connectionSettingsKey = (userId: number) => `capsule-connection-settings:v1:${userId}`
@@ -90,6 +95,7 @@ export function parseConnectionSettings(raw: unknown): ConnectionSettings {
     holdToTalk: typeof value.holdToTalk === 'boolean' ? value.holdToTalk : base.holdToTalk,
     pipSize: oneOf(value.pipSize, ['small', 'normal', 'large'], base.pipSize),
     gaze: typeof value.gaze === 'boolean' ? value.gaze : base.gaze,
+    cameraBackground: parseCameraBackground(value.cameraBackground),
   }
 }
 

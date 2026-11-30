@@ -28,6 +28,15 @@ import {
   dozePose,
   fallAsleepPose,
   parseDozeDevQuery,
+  passwordShutPose,
+  passwordTurn,
+  stepPasswordShut,
+  PASSWORD_HEAD_IDS,
+  type PasswordHead,
+  countTap,
+  stepTapBurstMouth,
+  tapBurstMouthPose,
+  TAP_BURST_RESET,
   wakeGreetDelay,
   wakePose,
   recoverFromLiveLoss,
@@ -61,14 +70,19 @@ const STILLS: Record<StillName, string> = {
   shy: shyStillUrl,
 }
 
-/** Login reaction → v2 expression once she is awake. */
+/**
+ * Login reaction → v2 expression once she is awake. Password: the smile under her shut eyes (desktop-config's
+ * `passwordFocus` is the Cubism file of `happy`); the eyes themselves are shut by the pose loop (PASSWORD_SHUT).
+ */
 function reactionExpression(state: MateReactionState): string | null {
   switch (state) {
     case 'greet':
+    case 'passwordFocus':
       return 'happy'
     case 'emailFocus':
-    case 'passwordFocus':
       return 'focus'
+    case 'tapBurst':
+      return 'shy'
     case 'error':
       return 'sulky'
     case 'success':
@@ -87,6 +101,7 @@ export default function DozeMateStage({
   onGreet,
   onAwakeChange,
   onMateFrame,
+  onTapBurst,
 }: {
   mate: LoginMateProfile
   allowLive2D: boolean
@@ -98,6 +113,8 @@ export default function DozeMateStage({
   onAwakeChange: (awake: boolean, immediate: boolean) => void
   /** Where she is drawn horizontally in stage px (centre, width), so the layout can centre the dialogue box on her. */
   onMateFrame?: (frame: { cx: number; width: number } | null) => void
+  /** Poked TAP_BURST.taps times in a row while awake (the layout says the line and sets `tapBurst`). */
+  onTapBurst?: () => void
 }) {
   const location = useLocation()
   // DEV-only switches (see parseDozeDevQuery); a constant in production builds.
@@ -145,16 +162,30 @@ export default function DozeMateStage({
   const nodStartRef = useRef(0)
   const wakeStartRef = useRef(0)
   const fallStartRef = useRef(0)
+  /** Password field (awake, live): eyes-shut weight, 0 open … 1 shut, and where it is heading (PASSWORD_SHUT). */
+  const shutRef = useRef(0)
+  const shutTargetRef = useRef<0 | 1>(0)
+  /** Fixed when the eyes start to shut: where her head / body were, and the turn away from the focused field. */
+  const headFromRef = useRef<Partial<PasswordHead> | null>(null)
+  const headTurnRef = useRef<PasswordHead | null>(null)
+  /** Her face in stage px (the current framing), for the turn's direction. */
+  const faceRef = useRef<{ x: number; y: number } | null>(null)
+  /** Taps while awake (TAP_BURST), and the open-mouth weight of the reaction, 0 closed … 1 open. */
+  const tapsRef = useRef(TAP_BURST_RESET)
+  const mouthRef = useRef(0)
+  const mouthTargetRef = useRef<0 | 1>(0)
   const wakeFromRef = useRef<TrackParams>(DOZE_STILL_POSE)
   const lastPoseRef = useRef<TrackParams>(DOZE_STILL_POSE)
   const lastPointerRef = useRef<{ x: number; y: number } | null>(null)
   const timersRef = useRef<number[]>([])
   const onGreetRef = useRef(onGreet)
   const onAwakeChangeRef = useRef(onAwakeChange)
+  const onTapBurstRef = useRef(onTapBurst)
   useEffect(() => {
     onGreetRef.current = onGreet
     onAwakeChangeRef.current = onAwakeChange
-  }, [onGreet, onAwakeChange])
+    onTapBurstRef.current = onTapBurst
+  }, [onGreet, onAwakeChange, onTapBurst])
   const setPhase = useCallback((next: Phase) => {
     phaseRef.current = next
     setPhaseState(next)
@@ -194,6 +225,9 @@ export default function DozeMateStage({
     [size.w, size.h, size.compact],
   )
   const scene = useMemo(() => (camera ? computeDozeScene(size.w, size.h, camera) : null), [camera, size.w, size.h])
+  useEffect(() => {
+    faceRef.current = scene ? scene.face : null
+  }, [scene])
 
   // Tell the layout where she is drawn (follows every resize).
   const mateCx = scene?.mate.cx
@@ -261,14 +295,57 @@ export default function DozeMateStage({
     return () => window.clearTimeout(id)
   }, [showAllStills, liveShown])
 
-  // Pose loop: while the model is ready it gets a dozing / waking / falling-asleep pose every frame.
+  // Pose loop: while the model is ready it gets a dozing / waking / falling-asleep pose every frame, and while she is
+  // awake, her shut eyes for a focused password field or her open mouth when poked (TAP_BURST).
   useEffect(() => {
     if (!engineReady) return
     const lean = engineHostRef.current
+    let lastFrame: number | null = null
+    /** Viewport px, like the field's rect (the face is in stage CSS px, × the wide-window zoom on screen). */
+    const turnAwayFromFocus = (): PasswordHead | null => {
+      const field = document.activeElement
+      const rect = rootRef.current?.getBoundingClientRect()
+      const face = faceRef.current
+      if (!(field instanceof HTMLElement) || !rect || !face) return null
+      const zoom = appZoom()
+      const box = field.getBoundingClientRect()
+      return passwordTurn(
+        { x: rect.left + face.x * zoom, y: rect.top + face.y * zoom },
+        { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+      )
+    }
     return startFrameLoop(window, (now) => {
+      const dt = lastFrame === null ? 0 : now - lastFrame
+      lastFrame = now
       const renderer = rendererRef.current
       if (!renderer?.canTrack()) return
       const current = phaseRef.current
+      if (current !== 'awake') {
+        shutRef.current = 0
+        mouthRef.current = 0
+      }
+      if (current === 'awake' && liveShownRef.current) {
+        // Sent only while the eyes are (or are getting) shut / the mouth open: the last pose is open eyes, a level
+        // head and a closed mouth, then the player has the face again (blinks, gaze, expressions). One `track` call
+        // per frame carries both, since each call replaces the previous one.
+        let awakePose: TrackParams | null = null
+        const shutTarget = shutTargetRef.current
+        if (shutTarget === 1 || shutRef.current > 0) {
+          if (shutRef.current === 0) {
+            // Starting: from where her head is now, away from the focused field (passwordTurn).
+            headFromRef.current = renderer.readParams(PASSWORD_HEAD_IDS)
+            headTurnRef.current = turnAwayFromFocus()
+          }
+          shutRef.current = reducedMotion ? shutTarget : stepPasswordShut(shutRef.current, shutTarget, dt)
+          awakePose = passwordShutPose(shutRef.current, headFromRef.current, headTurnRef.current)
+        }
+        const mouthTarget = mouthTargetRef.current
+        if (mouthTarget === 1 || mouthRef.current > 0) {
+          mouthRef.current = reducedMotion ? mouthTarget : stepTapBurstMouth(mouthRef.current, mouthTarget, dt)
+          awakePose = { ...awakePose, ...tapBurstMouthPose(mouthRef.current) }
+        }
+        if (awakePose) renderer.track(awakePose)
+      }
       let params: TrackParams | null = null
       let leanValue = 0
       if (current === 'dozing') {
@@ -394,6 +471,7 @@ export default function DozeMateStage({
     if (phaseRef.current !== 'awake') return
     clearTimers()
     setShy(false)
+    tapsRef.current = TAP_BURST_RESET
     onAwakeChangeRef.current(false, reducedMotion)
     setAnnounce('채린이가 다시 졸고 있어요')
     if (liveShownRef.current) {
@@ -503,6 +581,16 @@ export default function DozeMateStage({
     }
   }, [phase, fallAsleep])
 
+  // Awake + live, password field focused: she shuts her eyes and turns away (the pose loop eases her there and back).
+  useEffect(() => {
+    shutTargetRef.current = phase === 'awake' && liveShown && !shy && reactionState === 'passwordFocus' ? 1 : 0
+  }, [phase, liveShown, shy, reactionState])
+
+  // Awake + live, poked eight times: her mouth opens while the reaction holds.
+  useEffect(() => {
+    mouthTargetRef.current = phase === 'awake' && liveShown && reactionState === 'tapBurst' ? 1 : 0
+  }, [phase, liveShown, reactionState])
+
   // Awake + live: expressions follow the login reactions (and a tap makes her shy for a moment).
   useEffect(() => {
     const renderer = rendererRef.current
@@ -554,6 +642,9 @@ export default function DozeMateStage({
   const handleHit = (event: MouseEvent<HTMLButtonElement>) => {
     if (phaseRef.current === 'awake') {
       setShy(true)
+      const { counter, fired } = countTap(tapsRef.current, performance.now())
+      tapsRef.current = counter
+      if (fired) onTapBurstRef.current?.()
       return
     }
     // Enter / Space arrive as a click with `detail === 0`.
