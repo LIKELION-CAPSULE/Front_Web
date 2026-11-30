@@ -1,3 +1,5 @@
+import type { Live2DFigureBounds, Live2DFramePlacement } from '../live2d/live2d-stage.ts'
+
 /*
  * What the call screen's 「나」 tile shows (user decision 2026-12-01):
  *
@@ -22,8 +24,11 @@ export function selfTileView({ cameraOn, avatarWanted, avatarStatus }: { cameraO
   return avatarWanted && avatarStatus === 'ready' ? 'avatar' : 'still'
 }
 
-/** The 「나」 avatar is a small second model beside the mate: 30 frames a second, at most 1.5 device pixels. */
-export const SELF_AVATAR_STAGE_OPTIONS = { maxFps: 30, maxResolution: 1.5 } as const
+/**
+ * The 「나」 avatar is a small second model beside the mate: 30 frames a second, at most 1.5 device pixels, framed on its
+ * head and shoulders (`selfTilePlacement`, below).
+ */
+export const SELF_AVATAR_STAGE_OPTIONS = { maxFps: 30, maxResolution: 1.5, frame: selfTilePlacement } as const
 
 /** One syllable of the recording mouth, in ms. */
 export const RECORDING_SYLLABLE_MS = 200
@@ -57,15 +62,27 @@ export function applyRecordingMouth(stage: MouthStage | null, recording: boolean
   return () => stage.setMouthSource?.(null)
 }
 
-/** How much closer the 「나」 tile frames the avatar than the avatar picker (a short, wide tile: head and shoulders). */
-export const SELF_TILE_ZOOM = 1.45
-
 /**
- * The avatar's picker framing (16 · 17 `avatar` scale and offsets) zoomed for the 「나」 tile. The vertical offset grows
- * with the scale so the face keeps its place near the top.
+ * The 「나」 tile's head-and-shoulders framing, from the model itself (not the server's `scale`/`offset`, which frame the
+ * avatar picker's 4:5 preview — production sends 1 · 0 · 0 for every avatar, which showed the whole body small with
+ * the head cut off under the title bar, 2026-12-01):
+ * - the upper body, from the crown down to `HEADS_SHOWN` head heights (above the waist), fills `FILL` of the tile's
+ *   height, with `TOP_MARGIN` of the height above the crown, like the mate stage;
+ * - the head is the model's 「Head」 hit area when it has one, else `HEAD_SHARE` of the drawn height (a full-body
+ *   figure);
+ * - centered on the head (the canvas center without a head area).
  */
-export function selfTileFraming<T extends { scale?: number; offsetX?: number; offsetY?: number }>(model: T): T {
-  const scale = typeof model.scale === 'number' && model.scale > 0 ? model.scale : 1
-  const offsetY = typeof model.offsetY === 'number' && Number.isFinite(model.offsetY) ? model.offsetY : 0
-  return { ...model, scale: scale * SELF_TILE_ZOOM, offsetY: offsetY * SELF_TILE_ZOOM }
+export const SELF_TILE_FRAME = { FILL: 0.9, TOP_MARGIN: 0.05, HEADS_SHOWN: 2.1, HEAD_SHARE: 0.18 } as const
+
+export function selfTilePlacement(tileWidth: number, tileHeight: number, figure: Live2DFigureBounds): Live2DFramePlacement {
+  const { FILL, TOP_MARGIN, HEADS_SHOWN, HEAD_SHARE } = SELF_TILE_FRAME
+  const headHeight = figure.head?.height ?? (figure.bottom - figure.top) * HEAD_SHARE
+  const crown = Math.min(figure.top, figure.head?.top ?? figure.top)
+  const scale = (FILL * tileHeight) / (HEADS_SHOWN * headHeight)
+  const centerX = figure.head?.centerX ?? figure.canvasWidth / 2
+  return {
+    scale,
+    centerX: tileWidth / 2 + (figure.canvasWidth / 2 - centerX) * scale,
+    centerY: TOP_MARGIN * tileHeight + (figure.canvasHeight / 2 - crown) * scale,
+  }
 }

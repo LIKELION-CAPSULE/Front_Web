@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  applyRecordingMouth, RECORDING_SYLLABLE_MS, recordingMouthLevel, recordingMouthSource, SELF_AVATAR_STAGE_OPTIONS, selfAvatarWanted, selfTileView,
+  applyRecordingMouth, RECORDING_SYLLABLE_MS, recordingMouthLevel, recordingMouthSource, SELF_AVATAR_STAGE_OPTIONS, SELF_TILE_FRAME,
+  selfAvatarWanted, selfTilePlacement, selfTileView,
 } from '../src/features/mates/self-tile.ts'
+import { measureFigure, type FigureSource, type Live2DFigureBounds } from '../src/features/live2d/live2d-stage.ts'
 import { localAvatarFigure, localAvatarItems } from '../src/features/local-demo/local-avatars.ts'
 
 const capable = { reducedMotion: false, lowEnd: false }
@@ -90,4 +92,79 @@ test('local mock connections carry the chosen avatar figure like the backend (16
   assert.match(second.modelJsonUrl ?? '', /\.model3\.json$/)
   assert.equal(localAvatarFigure(undefined).id, items[0]!.id)
   assert.equal(localAvatarFigure(-1).id, items[0]!.id)
+})
+
+// Figures measured from the production models (/api/avatars, 2026-12-01: scale 1 · offset 0 · 0 for every avatar).
+/** Haru (haru/v1/Haru.model3.json): declares a 「Head」 hit area. */
+const HARU: Live2DFigureBounds = { canvasWidth: 2400, canvasHeight: 4500, top: 200.8, bottom: 4219.7, head: { top: 200.8, height: 700, centerX: 1184 } }
+/** Hiyori (hiyori/v1/hiyori_pro_t11.model3.json): only a 「Body」 hit area, so the head is estimated. */
+const HIYORI: Live2DFigureBounds = { canvasWidth: 2976, canvasHeight: 4175, top: 283.8, bottom: 4080.9, head: null }
+
+/** Where a model-canvas y lands on the tile for a placement (the model is anchored at its canvas center). */
+const tileY = (placement: { scale: number; centerY: number }, figure: Live2DFigureBounds, y: number) =>
+  placement.centerY + (y - figure.canvasHeight / 2) * placement.scale
+
+test('the 「나」 tile frames head and shoulders from the model: crown just under the title bar, upper body ~90% of the height', () => {
+  for (const [tileWidth, tileHeight] of [[218, 129], [118, 65]]) {
+    for (const figure of [HARU, HIYORI]) {
+      const placement = selfTilePlacement(tileWidth, tileHeight, figure)
+      const crown = tileY(placement, figure, figure.top)
+      assert.ok(Math.abs(crown - SELF_TILE_FRAME.TOP_MARGIN * tileHeight) < 1e-6, 'a small margin above the crown, inside the body')
+      assert.ok(crown > 0, 'the face is never under the title bar')
+      const headHeight = figure.head?.height ?? (figure.bottom - figure.top) * SELF_TILE_FRAME.HEAD_SHARE
+      const shown = SELF_TILE_FRAME.HEADS_SHOWN * headHeight * placement.scale
+      assert.ok(Math.abs(shown / tileHeight - SELF_TILE_FRAME.FILL) < 1e-6, 'the upper body fills 90% of the height')
+      assert.ok(tileY(placement, figure, figure.bottom) > tileHeight * 2, 'never the whole body (the legs are well below the tile)')
+    }
+  }
+})
+
+test('the head is centered: on the 「Head」 hit area, else on the canvas', () => {
+  const haru = selfTilePlacement(218, 129, HARU)
+  assert.ok(Math.abs(haru.centerX + (HARU.head!.centerX - HARU.canvasWidth / 2) * haru.scale - 109) < 1e-6)
+  const hiyori = selfTilePlacement(218, 129, HIYORI)
+  assert.equal(hiyori.centerX, 109)
+})
+
+test('Haru and Hiyori come out the same size: the head is about a third of the tile', () => {
+  const head = (figure: Live2DFigureBounds) => {
+    const placement = selfTilePlacement(218, 129, figure)
+    return (figure.head?.height ?? (figure.bottom - figure.top) * SELF_TILE_FRAME.HEAD_SHARE) * placement.scale / 129
+  }
+  assert.ok(Math.abs(head(HARU) - head(HIYORI)) < 1e-9)
+  assert.ok(head(HARU) > 0.35 && head(HARU) < 0.5, String(head(HARU)))
+})
+
+test('the server\'s picker framing (scale · offsets) never moves the 「나」 tile: the stage frames from the figure alone', () => {
+  // The stage calls `frame(tileWidth, tileHeight, figure)`; nothing from the avatar's scale or offsets reaches it, so
+  // production's 1 · 0 · 0 and a later adjusted value (or the mock's 2.2 · 54) frame the same.
+  assert.equal(SELF_AVATAR_STAGE_OPTIONS.frame, selfTilePlacement)
+  assert.equal(selfTilePlacement.length, 3)
+  assert.deepEqual(selfTilePlacement(218, 129, HARU), selfTilePlacement(218, 129, structuredClone(HARU)))
+})
+
+/** A fake engine model: drawable boxes and hit areas in model canvas units. */
+function source(boxes: { x: number; y: number; width: number; height: number }[], hitAreas: FigureSource['hitAreas'] = {}): FigureSource {
+  return {
+    originalWidth: 2400, originalHeight: 4500, hitAreas,
+    getDrawableIDs: () => boxes.map((_, index) => `D${index}`),
+    getDrawableBounds: (index) => boxes[index]!,
+  }
+}
+
+test('measuring a figure: drawn top and bottom, and the 「Head」 hit area (any case)', () => {
+  const boxes = [
+    { x: 790, y: 200, width: 790, height: 700 }, // head
+    { x: 735, y: 920, width: 960, height: 3300 }, // body
+    { x: 0, y: 0, width: 0, height: 0 }, // an empty drawable
+  ]
+  const figure = measureFigure(source(boxes, { HitArea: { name: 'HEAD', index: 0 }, HitArea2: { name: 'Body', index: 1 } }))
+  assert.deepEqual(figure, { canvasWidth: 2400, canvasHeight: 4500, top: 200, bottom: 4220, head: { top: 200, height: 700, centerX: 1185 } })
+  assert.equal(measureFigure(source(boxes, { HitArea: { name: '', index: 0 } }))?.head, null, 'unnamed hit areas are not a head')
+})
+
+test('a figure that cannot be measured is null (the stage keeps the layout)', () => {
+  assert.equal(measureFigure(source([])), null)
+  assert.equal(measureFigure(source([{ x: 0, y: 0, width: 0, height: 0 }])), null)
+  assert.equal(measureFigure({ ...source([]), getDrawableIDs: () => { throw new Error('destroyed') } }), null)
 })

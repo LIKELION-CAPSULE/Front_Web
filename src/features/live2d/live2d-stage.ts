@@ -8,6 +8,53 @@ import {
 } from './live2d-constants.ts'
 
 export type Live2DLayout = { scale: number; offsetX: number; offsetY: number }
+/**
+ * Where a model's figure sits on its own canvas (model canvas units, y down), measured from its drawables once it has
+ * loaded. `head` is the hit area named 「Head」 when the model declares one.
+ */
+export type Live2DFigureBounds = {
+  canvasWidth: number
+  canvasHeight: number
+  /** The topmost and bottommost drawn point (crown and feet; may overflow the canvas). */
+  top: number
+  bottom: number
+  head: { top: number; height: number; centerX: number } | null
+}
+/** A placement on the tile: the model's scale and where (tile px) its canvas center goes. */
+export type Live2DFramePlacement = { scale: number; centerX: number; centerY: number }
+
+/** The parts of the engine's internal model read to measure a figure. */
+export type FigureSource = {
+  originalWidth: number
+  originalHeight: number
+  getDrawableIDs(): string[]
+  getDrawableBounds(index: number): { x: number; y: number; width: number; height: number }
+  hitAreas?: Record<string, { name?: string; index: number }>
+}
+
+/** Measures a model's figure (drawables' union, 「Head」 hit area); null when nothing usable is drawn. */
+export function measureFigure(model: FigureSource): Live2DFigureBounds | null {
+  try {
+    const count = model.getDrawableIDs().length
+    let top = Infinity
+    let bottom = -Infinity
+    for (let index = 0; index < count; index++) {
+      const box = model.getDrawableBounds(index)
+      if (!(box.height > 0) || !Number.isFinite(box.y)) continue
+      top = Math.min(top, box.y)
+      bottom = Math.max(bottom, box.y + box.height)
+    }
+    if (!(bottom > top) || !(model.originalWidth > 0) || !(model.originalHeight > 0)) return null
+    const area = Object.values(model.hitAreas ?? {}).find(value => value.name?.trim().toLowerCase() === 'head')
+    const box = area ? model.getDrawableBounds(area.index) : null
+    const head = box && box.height > 0 && Number.isFinite(box.y) && Number.isFinite(box.x)
+      ? { top: box.y, height: box.height, centerX: box.x + box.width / 2 }
+      : null
+    return { canvasWidth: model.originalWidth, canvasHeight: model.originalHeight, top, bottom, head }
+  } catch {
+    return null
+  }
+}
 export type Live2DStatus = 'loading' | 'ready' | 'error'
 export type Live2DLookOptions = {
   /** Multiplier for head movement relative to gaze target (default 1). */
@@ -138,6 +185,11 @@ export type Live2DStageOptions = {
    * pre-rendered poster of exactly this frame into the model, then lets it move.
    */
   holdStart?: boolean
+  /**
+   * Places the model from its measured figure instead of the layout's scale and offsets (the 「나」 tile frames the
+   * head and shoulders). The layout is used only when the figure cannot be measured.
+   */
+  frame?: (tileWidth: number, tileHeight: number, figure: Live2DFigureBounds) => Live2DFramePlacement
 }
 /**
  * While a tile keeps changing size (the chat panel sliding open), the drawing buffer is reallocated once this long
@@ -175,6 +227,9 @@ export class Live2DStage {
   private readonly maxFps: number
   /** Showing the start frame until `play()` (`holdStart`). */
   private held: boolean
+  private readonly frame: Live2DStageOptions['frame']
+  /** Measured on the first placement with a frame (undefined: not yet; null: unmeasurable, use the layout). */
+  private figure: Live2DFigureBounds | null | undefined
 
   constructor(modelJsonUrl: string, layout: Live2DLayout, baseUrl: string, options: Live2DStageOptions = {}) {
     this.modelJsonUrl = modelJsonUrl
@@ -182,6 +237,7 @@ export class Live2DStage {
     this.maxResolution = options.maxResolution ?? MAX_RESOLUTION
     this.maxFps = options.maxFps ?? 0
     this.held = Boolean(options.holdStart)
+    this.frame = options.frame
     holdModel(modelJsonUrl)
     this.load(baseUrl).catch((error: unknown) => {
       if (this.destroyed) return
@@ -420,18 +476,21 @@ export class Live2DStage {
         this.settleTimer = setTimeout(() => { this.settleTimer = undefined; this.place(true) }, RESIZE_SETTLE_MS)
       }
     }
+    if (this.frame && this.figure === undefined) this.figure = measureFigure(model.internalModel as unknown as FigureSource)
     const { originalWidth, originalHeight } = model.internalModel
     const isCallTile =
       typeof host.closest === 'function' &&
       Boolean(host.closest('.connection-mate, .desktop-mate-stage, .mate-detail-portrait, .mate-welcome-stage'))
-    const placement = computeStagePlacement(
-      width,
-      height,
-      originalWidth,
-      originalHeight,
-      this.layout,
-      isCallTile ? 'call-height' : 'contain',
-    )
+    const placement = this.frame && this.figure
+      ? this.frame(width, height, this.figure)
+      : computeStagePlacement(
+        width,
+        height,
+        originalWidth,
+        originalHeight,
+        this.layout,
+        isCallTile ? 'call-height' : 'contain',
+      )
     model.scale.set(placement.scale)
     model.anchor.set(0.5, 0.5)
     // Canvas coordinates: the canvas is centered on the tile, so its center is the tile's center.
