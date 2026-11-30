@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { CreditsAppWindow } from '@/features/credits/components/CreditsAppWindow'
-import { CreditHeroArt, WalletIcon } from '@/features/credits/components/CreditArt'
+import { WalletIcon } from '@/features/credits/components/CreditArt'
+import { CreditBankbook } from '@/features/credits/components/CreditBankbook'
+import { useBankbookMotion } from '@/features/credits/bankbook/use-bankbook-motion'
 import { attendanceRemainingSeconds, CREDIT_PRICING } from '@/features/credits/credit-utils'
 import { CREDIT_FILTERS, type CreditEntry, type CreditKind } from '@/features/credits/credits-data'
 import { useCreditActivity, useCreditSummary } from '@/features/credits/use-credits'
 import type { CreditTransactionFilter } from '@/shared/api/types'
 import { useCreditDisplay } from '@/features/attendance/use-credit-display'
+import { useDemo } from '@/features/demo/demo-context'
 import { CreditActivitySkeleton, CreditsSkeletonBody } from '@/features/credits/components/CreditsSkeleton'
 import { useNow } from '@/features/session/use-now'
 import { Button, ButtonLink } from '@/shared/ui/Button'
@@ -88,6 +91,8 @@ export default function CreditsPage() {
   const [filter, setFilter] = useState<CreditTransactionFilter>('ALL')
   const activity = useCreditActivity(filter)
   const { value: displayTotal } = useCreditDisplay()
+  const { state } = useDemo()
+  const bankbook = useBankbookMotion()
   const now = useNow()
   const loading = summary.status === 'loading'
   // 「최근 업데이트」: the newest change in the whole list (the server sends no update time), kept while another filter
@@ -139,9 +144,9 @@ export default function CreditsPage() {
           <p className="credits-intro-sub">CAPSULE에서 모은 크레딧을 확인해 보세요.</p>
         </div>
 
-        {/* What is left: today's attendance part (gone at 5am) plus the invite part (kept), and today's use; the wallet
-            with the capsule beside it. */}
-        <div className="credits-stage">
+        {/* What is left: today's attendance part (gone at 5am) plus the invite part (kept), and today's use; the 캡슐
+            크레딧 통장 beside it (it falls in, opens and writes the nickname and the balance). */}
+        <div className="credits-stage" key={bankbook.replay} style={bankbook.stageStyle}>
           <section className="credits-hero" aria-labelledby="credits-hero-title">
             <h2 id="credits-hero-title" className="credits-hero-eyebrow">
               <span className="credit-coin inline-flex"><Icon name="coin" size={18} /></span>
@@ -181,7 +186,7 @@ export default function CreditsPage() {
               </div>
             </dl>
           </section>
-          <CreditHeroArt />
+          <CreditBankbook nickname={state.profile.name} balance={total} motion={bankbook.motion} />
         </div>
       </div>
 
@@ -263,6 +268,7 @@ export default function CreditsPage() {
           </>
         )}
       </section>
+      {bankbook.tuner}
     </CreditsAppWindow>
   )
 }

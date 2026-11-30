@@ -11,7 +11,6 @@
 | `capsule-upright.webp` (320×320) | 채움, 세워 둠 | 내 기록 빈 상태 장면의 WebGL 폴백 |
 | `capsule-open.webp` (500×500) | 열림: 반쪽이 떠 있음 | 메이트 상세 히어로, 메이트 옆 캡슐 |
 | `../not-found/broken-capsule.webp`·`@2x` (1760×540·3520×1080) | 깨진 캡슐 | 404 장면의 정지 이미지. 랜딩의 `scripts/build-404-still.mjs`와 같은 방법(`NotFoundScene`의 `capture` 모드 캔버스를 880×400 창, 배율 1·2로 읽음)으로 만든다 |
-| `../credits/credit-capsule.webp` (440×560) | 열림, 세워 둠 | 내 크레딧 잔액 카드 옆, 지갑 주머니에 선 캡슐 |
 | `../attendance/path/reward-capsule.webp` (208×244) | 보상 | 홈 출석 길 보상. 지금은 출석 길 원본에서 분리한 그림이라 이 모델의 렌더가 아님(`../attendance/path/README.md`) |
 
 `capsule-render.html`이 원본이다. 렌더러 출력을 검은 배경과 흰 배경에 한 번씩 그려 비교해 투명도를 구하므로(빛은 가장 밝은 채널만큼, 연기 유리는 가린 만큼) 어두운 화면에서도 밝은 화면에서도 가장자리가 깨끗하다. 외부 이미지나 생성 서비스를 쓰지 않는다. 굴절·코스틱은 재현하지 않고 프레넬 테두리와 스튜디오 하이라이트로 근사한다.
