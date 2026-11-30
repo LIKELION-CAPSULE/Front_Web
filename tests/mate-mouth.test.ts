@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MOUTH_CLOSED_AT, easeMouth, faceWithoutMouth, mouthTargets } from '../src/features/mate-render/mate-mouth.ts'
+import { MOUTH_CLOSED_AT, MOUTH_EASE_SECONDS, MOUTH_FORM_TALK_EASE_SECONDS, easeMouth, faceWithoutMouth, faceWithoutOpen, isOpenSmile, mouthEaseSeconds, mouthTargets } from '../src/features/mate-render/mate-mouth.ts'
 
 const defaults = { mouthOpen: 0, mouthForm: 0, mouthWide: 0 }
 /** The model's 행복 (happy): a half-open smile (local-assets/chaerin-v3/model/model.json, 2026-12-01). */
@@ -37,4 +37,25 @@ test('the mouth eases (no jump), reaches the target, and a long frame gap is cap
   assert.equal(value, 0, 'settled exactly within 0.8 s')
   assert.equal(easeMouth(0.4, 0, 5), easeMouth(0.4, 0, 0.1))
   assert.equal(easeMouth(0.4, 0, -1), 0.4)
+})
+
+test('talking flattens the smile within ~36 ms (before the talk motion has opened the mouth); the rest eases normally', () => {
+  assert.equal(mouthEaseSeconds('talking', 'mouthForm'), MOUTH_FORM_TALK_EASE_SECONDS)
+  assert.equal(mouthEaseSeconds('talking', 'mouthOpen'), MOUTH_EASE_SECONDS)
+  assert.equal(mouthEaseSeconds('after', 'mouthForm'), MOUTH_EASE_SECONDS)
+  let form = 1
+  for (let i = 0; i < 3; i++) form = easeMouth(form, 0, 0.012, MOUTH_FORM_TALK_EASE_SECONDS)
+  assert.ok(form < 0.05, `form ${form} after 36 ms`)
+})
+
+test('an open smile is happy\'s half-open mouth only: a yawn, a laugh and closed faces are not', () => {
+  assert.equal(isOpenSmile(happy), true)
+  assert.equal(isOpenSmile({ mouthForm: -0.6, mouthOpen: 1 }), false, 'yawn')
+  assert.equal(isOpenSmile({ mouthForm: 1, mouthOpen: 0 }), false, 'laugh: a closed smile already')
+  assert.equal(isOpenSmile(sulky), false)
+  assert.equal(isOpenSmile(null), false)
+  assert.equal(isOpenSmile({ mouthForm: '1', mouthOpen: 0.4 }), false)
+  const face = { ...happy }
+  assert.deepEqual(faceWithoutOpen(face), { eyeSmile: 1, mouthForm: 1, cheek: 0.45 }, 'shut, the smile kept')
+  assert.deepEqual(face, happy, 'a copy')
 })

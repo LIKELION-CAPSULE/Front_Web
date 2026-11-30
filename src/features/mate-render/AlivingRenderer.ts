@@ -2,7 +2,7 @@ import type { AlivingView } from './aliving-view'
 import type { MateRenderStatus, MateRenderer } from './types'
 import { loadScriptOnce } from './script-loader.ts'
 import { outfitNameFor } from './outfit.ts'
-import { MOUTH_IDS, easeMouth, faceWithoutMouth, mouthTargets, type MouthPhase } from './mate-mouth.ts'
+import { MOUTH_IDS, easeMouth, faceWithoutMouth, faceWithoutOpen, isOpenSmile, mouthEaseSeconds, mouthTargets, type MouthPhase } from './mate-mouth.ts'
 import { appZoom } from '../../shared/lib/app-zoom.ts'
 
 interface CapsuleV2ModelLike {
@@ -124,6 +124,9 @@ export class AlivingRenderer implements MateRenderer {
   private mouthOwnFace: Readonly<Record<string, unknown>> = {}
   private mouthDefaults: Record<string, number> | null = null
   private mouthLastFrame = 0
+  /** Faces that open the mouth in a smile are shown shut (`isOpenSmile`); the copy put in for the current face. */
+  private readonly closeOpenSmile: boolean
+  private smileFace: object | null = null
 
   constructor(options: {
     modelUrl: string
@@ -139,6 +142,11 @@ export class AlivingRenderer implements MateRenderer {
      */
     pixelScale?: number
     maxPixelRatio?: number
+    /**
+     * Never show an open smile (`happy`'s half-open mouth): the face's mouth stays shut, its smile stays. The call
+     * screen and PiP (2026-12-01 decision); the login stage keeps the face as drawn.
+     */
+    closeOpenSmile?: boolean
     /** Test seams: script loading and the player global. */
     loadScript?: (url: string, signal?: AbortSignal) => Promise<void>
     getPlayer?: () => CapsuleV2PlayerGlobal | null
@@ -151,6 +159,7 @@ export class AlivingRenderer implements MateRenderer {
     this.idle = options.idle ?? false
     this.pixelScale = options.pixelScale ?? 1
     this.maxPixelRatio = options.maxPixelRatio ?? 2
+    this.closeOpenSmile = options.closeOpenSmile ?? false
     this.loadScript = options.loadScript ?? loadScriptOnce
     this.getPlayer = options.getPlayer ?? getPlayerGlobal
   }
@@ -556,42 +565,53 @@ export class AlivingRenderer implements MateRenderer {
   /**
    * Before each frame while the renderer owns her mouth (mate-mouth.ts): keeps the face's own `mouthOpen`/`mouthForm`
    * out of the player's expression and eases the mouth ids to their targets. A new face (any `setExpression`, also one
-   * from a reaction) seen after talking has ended hands the mouth back to the player. Reaches into the player's
-   * `expr` and model parameters; a player without them is left alone.
+   * from a reaction) seen after talking has ended hands the mouth back to the player — shut, when it is an open smile
+   * and `closeOpenSmile` is on. Reaches into the player's `expr` and model parameters; a player without them is left
+   * alone.
    */
   private steerMouth(player: CapsuleV2PlayerLike, now: number) {
-    if (!this.mouthPhase) return
+    if (!this.mouthPhase && !this.closeOpenSmile) return
     const inner = player as CapsuleV2PlayerLike & { expr?: unknown; model: { params?: unknown; set?: unknown; json?: unknown } }
     const params = inner.model.params as Record<string, unknown> | undefined
     const set = inner.model.set
     if (!params || typeof params !== 'object' || typeof set !== 'function' || !inner.expr || typeof inner.expr !== 'object') return
-    if (inner.expr !== this.mouthFace) {
+    const dt = this.mouthLastFrame ? (now - this.mouthLastFrame) / 1000 : 1 / 60
+    this.mouthLastFrame = now
+    const write = (id: string, target: number, tau?: number) => {
+      const value = params[id]
+      if (typeof value === 'number' && Number.isFinite(value)) set.call(inner.model, id, easeMouth(value, target, dt, tau))
+    }
+    if (this.mouthPhase && inner.expr !== this.mouthFace) {
       if (this.mouthPhase === 'after' && this.mouthFace) {
         // A fresh face after talking: hers again, eased from the closed mouth by the player.
         this.releaseMouth()
-        return
+      } else {
+        this.mouthOwnFace = inner.expr as Record<string, unknown>
+        this.mouthFace = faceWithoutMouth(this.mouthOwnFace)
+        inner.expr = this.mouthFace
       }
-      this.mouthOwnFace = inner.expr as Record<string, unknown>
-      this.mouthFace = faceWithoutMouth(this.mouthOwnFace)
-      inner.expr = this.mouthFace
+    }
+    if (!this.mouthPhase) {
+      // Not talking: only an open smile is changed, its mouth eased shut (the expression's own fade does the same).
+      if (inner.expr !== this.smileFace) {
+        this.smileFace = null
+        if (!isOpenSmile(inner.expr)) return
+        this.smileFace = faceWithoutOpen(inner.expr as Record<string, unknown>)
+        inner.expr = this.smileFace
+      }
+      write('mouthOpen', 0)
+      return
     }
     const defaults = this.mouthDefaults ??= modelDefaults(inner.model.json)
     const open = typeof params.mouthOpen === 'number' ? params.mouthOpen : 0
     const targets = mouthTargets(this.mouthPhase, this.mouthOwnFace, defaults, open)
-    const dt = this.mouthLastFrame ? (now - this.mouthLastFrame) / 1000 : 1 / 60
-    this.mouthLastFrame = now
-    for (const id of MOUTH_IDS) {
-      const value = params[id]
-      if (typeof value !== 'number' || !Number.isFinite(value)) continue
-      set.call(inner.model, id, easeMouth(value, targets[id], dt))
-    }
+    for (const id of MOUTH_IDS) write(id, targets[id], mouthEaseSeconds(this.mouthPhase, id))
   }
 
   private releaseMouth() {
     this.mouthPhase = null
     this.mouthFace = null
     this.mouthOwnFace = {}
-    this.mouthLastFrame = 0
   }
 
   /** Plays a reaction from the reaction table; false when the player has no table or no matching trigger. */

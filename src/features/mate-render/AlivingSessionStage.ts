@@ -88,6 +88,8 @@ export class AlivingSessionStage implements SessionModelStage {
       reactionsUrl: source.reactionsUrl,
       // Supersample a little: the call tile is large, but PiP is small and hair edges alias without MSAA.
       pixelScale: 1.25,
+      // No half-open smile on the call screen or in PiP, talking or not (mate-mouth.ts `isOpenSmile`).
+      closeOpenSmile: true,
       loadScript: options.loadScript,
       getPlayer: options.getPlayer,
     })

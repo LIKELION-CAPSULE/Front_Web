@@ -30,6 +30,35 @@ export type MouthPhase = 'talking' | 'after'
 
 /** How fast the mouth eases to its target (time constant): about 0.25 s to close. */
 export const MOUTH_EASE_SECONDS = 0.08
+/**
+ * How fast the smile/frown flattens when she starts talking: under 5 % in 36 ms, while the talk motion has barely
+ * begun to open the mouth (it fades in over 0.3 s: `mouthOpen` about 0.03 by then), so no open smile shows on the way
+ * into 「O」.
+ */
+export const MOUTH_FORM_TALK_EASE_SECONDS = 0.012
+
+/** The time constant for one id in one phase. */
+export function mouthEaseSeconds(phase: MouthPhase, id: MouthId): number {
+  return phase === 'talking' && id === 'mouthForm' ? MOUTH_FORM_TALK_EASE_SECONDS : MOUTH_EASE_SECONDS
+}
+
+/**
+ * An open smile: a face that opens the mouth while smiling (`happy` 행복: `mouthOpen` 0.4 + `mouthForm` 1, the
+ * half-open trapezoid). The call screen and its PiP never show it (2026-12-01 decision): with or without talking, the
+ * mouth stays shut there and the smile stays (`faceWithoutOpen`). Other open mouths (a yawn's frown) are left alone.
+ */
+export function isOpenSmile(face: unknown): boolean {
+  if (!face || typeof face !== 'object') return false
+  const { mouthOpen, mouthForm } = face as Record<string, unknown>
+  return typeof mouthOpen === 'number' && mouthOpen > 0 && typeof mouthForm === 'number' && mouthForm > 0
+}
+
+/** The face without `mouthOpen` (a copy): the mouth eases shut and stays there, the rest of the face unchanged. */
+export function faceWithoutOpen(face: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const rest = { ...face }
+  delete rest.mouthOpen
+  return rest
+}
 
 /** `mouthOpen` at or below this counts as closed: the face's smile/frown comes back only then. */
 export const MOUTH_CLOSED_AT = 0.05

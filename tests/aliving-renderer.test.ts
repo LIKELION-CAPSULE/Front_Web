@@ -512,6 +512,41 @@ test('around talking the renderer owns her mouth: no open smile while or after s
   } finally { env.restore() }
 })
 
+test('closeOpenSmile (call screen, PiP): an open smile shows shut with or without talking; off, the face is left as drawn', async () => {
+  const env = await setup()
+  try {
+    const build = async (closeOpenSmile: boolean) => {
+      const made = fakePlayer(env.main)
+      const params: Record<string, number> = { mouthOpen: 0, mouthForm: 0, mouthWide: 0 }
+      const inner = made.player as unknown as { expr: Record<string, number>; frame(now: number): void }
+      Object.assign(made.player.model, { params, set(id: string, value: number) { params[id] = value }, json: { params: [] } })
+      inner.expr = {}
+      const frame = made.player.frame
+      inner.frame = (now: number) => { frame(now); for (const [id, value] of Object.entries(inner.expr)) params[id] = value }
+      const renderer = new env.AlivingRenderer({ ...source, closeOpenSmile, loadScript: async () => {}, getPlayer: () => ({ create: async () => made.player as never }) })
+      renderer.attach(new FakeHost(env.mainDoc) as never)
+      await settle()
+      return { renderer, inner, params }
+    }
+    const run = async (frames: number) => { for (let i = 0; i < frames; i++) { env.main.flush(); await new Promise(resolve => setTimeout(resolve, 20)) } }
+
+    const call = await build(true)
+    call.inner.expr = { mouthOpen: 0.4, mouthForm: 1 } // happy arrives (a reply before its voice, a tap)
+    await run(3)
+    assert.deepEqual([call.params.mouthOpen, call.params.mouthForm], [0, 1], 'a closed smile, never the half-open one')
+    call.inner.expr = { mouthOpen: 1, mouthForm: -0.6 } // a yawn opens her mouth as drawn
+    await run(2)
+    assert.equal(call.params.mouthOpen, 1)
+    call.renderer.destroy()
+
+    const login = await build(false)
+    login.inner.expr = { mouthOpen: 0.4, mouthForm: 1 }
+    await run(3)
+    assert.deepEqual([login.params.mouthOpen, login.params.mouthForm], [0.4, 1], 'other stages keep the face as drawn')
+    login.renderer.destroy()
+  } finally { env.restore() }
+})
+
 test('the session stage keeps one model across PiP moves and swaps in the still image if drawing breaks later', async () => {
   const env = await setup()
   try {
