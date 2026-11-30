@@ -39,11 +39,11 @@ test('a poster is used only for the same model with the same framing', () => {
   assert.equal(findAvatarPoster({ ...model, scale: 2.35 }, sample), null, 'other framing: the thumbnail instead')
   assert.equal(findAvatarPoster({ ...model, offsetY: 60 }, sample), null)
   assert.equal(findAvatarPoster({ ...model, format: 'ALIVING2D_V2' }, sample), null)
-  assert.equal(findAvatarPoster({ modelJsonUrl: `${PRODUCTION}natori/v1/natori_pro_t06.model3.json`, scale: 1 }, sample), null, 'natori: no poster')
+  assert.equal(findAvatarPoster({ modelJsonUrl: `${PRODUCTION}other/v1/other.model3.json`, scale: 1 }, sample), null, 'an avatar without a poster')
   assert.equal(findAvatarPoster(undefined, sample), null)
 })
 
-test('the committed posters: production haru and hiyori only (1x and 2x, 4:5, transparent); none for natori or the local samples', () => {
+test('the committed posters: production haru and hiyori only (1x and 2x, 4:5, transparent); none for the local samples', () => {
   assert.deepEqual(manifest.size, [1280, 1600])
   assert.deepEqual(manifest.avatars.map(entry => [entry.avatarId, entry.key, entry.model, entry.scale, entry.offsetX, entry.offsetY]), [
     [1, 'haru', 'haru/v1/Haru.model3.json', 1, 0, 0],
@@ -55,7 +55,7 @@ test('the committed posters: production haru and hiyori only (1x and 2x, 4:5, tr
     assert.deepEqual(webpSize(new URL(`${entry.key}.webp`, postersDir)), [manifest.size[0] / 2, manifest.size[1] / 2])
   }
   const files = readdirSync(postersDir).filter(name => name.endsWith('.webp')).sort()
-  assert.deepEqual(files, ['haru.webp', 'haru@2x.webp', 'hiyori.webp', 'hiyori@2x.webp'], 'no other picture (natori, local samples) in the repository')
+  assert.deepEqual(files, ['haru.webp', 'haru@2x.webp', 'hiyori.webp', 'hiyori@2x.webp'], 'no other picture (local samples) in the repository')
   for (const item of localAvatarItems()) assert.equal(findAvatarPoster(item.model, manifest), null, `${item.name}: a local sample, not the production model`)
 })
 

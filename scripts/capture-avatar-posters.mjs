@@ -24,9 +24,8 @@ import { fileURLToPath } from 'node:url'
 
 const BUCKET = 'https://belbmclzeenlntgpekww.supabase.co/storage/v1/object/public/live2d-model/'
 /**
- * Production GET /api/avatars (2026-12-01): id, model path in the bucket and framing. 나토리 (id 3) has no poster: a
- * Live2D 「collaboration character」, whose terms allow no commercial use or distribution, so no picture of it is kept
- * here (and it is being taken off the list).
+ * Production GET /api/avatars (2026-12-01): id, model path in the bucket and framing. Only Live2D 「original
+ * characters」 may be drawn here (id 3, a collaboration character, was taken off the list on 2026-12-01).
  */
 const PRODUCTION_AVATARS = [
   { key: 'haru', avatarId: 1, model: 'haru/v1/Haru.model3.json', scale: 1, offsetX: 0, offsetY: 0 },
