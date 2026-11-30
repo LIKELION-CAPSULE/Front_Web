@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LocalBetaStore, LOCAL_STORAGE_KEY, LOCAL_USER_ID, nextAttendanceExpiry } from '../src/features/local-demo/store.ts'
+import { attendanceExpiry, LocalBetaStore, LOCAL_STORAGE_KEY, LOCAL_USER_ID } from '../src/features/local-demo/store.ts'
 import { createLocalStorageScope, LOCAL_CACHE_PREFIX } from '../src/features/local-demo/storage.ts'
 import { getRecordRange } from '../src/features/reports/record-period.ts'
 
@@ -8,7 +8,7 @@ function storage() {
   const map = new Map<string, string>()
   return { getItem: (key: string) => map.get(key) ?? null, setItem: (key: string, value: string) => { map.set(key, value) }, removeItem: (key: string) => { map.delete(key) }, key: (index: number) => [...map.keys()][index] ?? null, get length() { return map.size } }
 }
-const now = () => new Date(2026, 10, 22, 12).getTime()
+const now = () => Date.parse('2026-11-22T12:00:00+09:00')
 const totals = (connectedSeconds: number, presentSeconds: number) => ({ connectedSeconds, presentSeconds, cameraOnSeconds: presentSeconds, pipSeconds: 0 })
 
 test('local fixture starts with one isolated account, varied records and persistent conversation', () => {
@@ -69,34 +69,91 @@ test('without credits an advanced turn is refused (409) and a voice turn comes a
   assert.equal(store.data.active?.id, id)
   assert.equal(store.data.wallet.attendance + store.data.wallet.invitation, 0)
 })
-test('midnight expires attendance, preserves invitation credits, resets daily use and grants the new attendance (the server before the attendance API)', () => {
-  let clock = new Date(2026, 10, 21, 23, 59, 59).getTime()
+const seoul = (text: string) => Date.parse(`${text}+09:00`)
+
+test('attendance credit goes at 05:00 the day after it was received (Seoul), whatever the machine time zone', () => {
+  // The examples of the backend decision (2026-12-01).
+  assert.equal(attendanceExpiry(seoul('2026-12-01T00:30:00')), seoul('2026-12-02T05:00:00'))
+  assert.equal(attendanceExpiry(seoul('2026-11-30T23:00:00')), seoul('2026-12-01T05:00:00'))
+  // The day of receiving decides (it begins at 00:00): 23:59 and 00:00 are a day apart, 04:59 and 05:00 are not.
+  assert.equal(attendanceExpiry(seoul('2026-11-30T23:59:59')), seoul('2026-12-01T05:00:00'))
+  assert.equal(attendanceExpiry(seoul('2026-12-01T00:00:00')), seoul('2026-12-02T05:00:00'))
+  assert.equal(attendanceExpiry(seoul('2026-12-01T04:59:00')), seoul('2026-12-02T05:00:00'))
+  assert.equal(attendanceExpiry(seoul('2026-12-01T05:00:00')), seoul('2026-12-02T05:00:00'))
+  // Month and year ends.
+  assert.equal(attendanceExpiry(seoul('2026-12-31T21:00:00')), seoul('2027-01-01T05:00:00'))
+})
+
+test('00:00–05:00: yesterday’s attendance credit is still there and today’s can be received beside it (attendance API)', () => {
+  let clock = seoul('2026-12-02T00:30:00')
+  const store = new LocalBetaStore(storage(), () => clock, 'attendance-api')
+  const expiries = () => store.data.wallet.entries.filter(entry => entry.kind === 'expiration').length
+  // 12/1's part (1,450 left after its uses) goes at 12/2 05:00; today (12/2) is not checked in yet.
+  assert.equal(store.attendanceStatus().checkedToday, false)
+  let credits = store.credits()
+  assert.deepEqual([credits.attendanceRemaining, credits.todayRemaining, credits.attendanceExpiresAt], [1450, 3450, new Date(seoul('2026-12-02T05:00:00')).toISOString()])
+  const seeded = expiries()
+
+  // Checking in adds today's 1,500; 33 says the sooner expiry (yesterday's 05:00).
+  assert.notEqual(store.checkInAttendance(), 'already')
+  assert.equal(store.attendanceStatus().checkedToday, true)
+  credits = store.credits()
+  assert.deepEqual([credits.attendanceRemaining, credits.todayRemaining, credits.attendanceExpiresAt], [2950, 4950, new Date(seoul('2026-12-02T05:00:00')).toISOString()])
+
+  // Spending takes the part that goes first (yesterday's), like the server.
+  clock = seoul('2026-12-02T00:40:00')
+  store.start()
+  assert.equal(store.reply('overlap-advanced', '안녕', true)?.charged, 30)
+  assert.equal(store.data.wallet.attendance, 2920)
+
+  // 04:59 still both; 05:00 only yesterday's rest goes (1,420), today's stays until 12/3 05:00.
+  clock = seoul('2026-12-02T04:59:59'); store.expireAttendance()
+  assert.equal(store.data.wallet.attendance, 2920)
+  assert.equal(expiries(), seeded)
+  clock = seoul('2026-12-02T05:00:00'); store.expireAttendance()
+  credits = store.credits()
+  assert.deepEqual([credits.attendanceRemaining, credits.todayRemaining, credits.attendanceExpiresAt], [1500, 3500, new Date(seoul('2026-12-03T05:00:00')).toISOString()])
+  assert.equal(expiries(), seeded + 1)
+  assert.deepEqual([store.data.wallet.entries[0]?.description, store.data.wallet.entries[0]?.change, store.data.wallet.entries[0]?.balance], ['출석분 소멸', -1420, 3500])
+  // A second check-in the same day is refused.
+  assert.equal(store.checkInAttendance(), 'already')
+})
+
+test('a day after 05:00 shows no part of yesterday; with nothing left 33 says when today’s would go', () => {
+  const store = new LocalBetaStore(storage(), () => seoul('2026-12-02T06:00:00'), 'attendance-api')
+  const credits = store.credits()
+  assert.deepEqual([credits.attendanceRemaining, credits.todayRemaining, credits.attendanceExpiresAt], [0, 2000, new Date(seoul('2026-12-03T05:00:00')).toISOString()])
+  assert.equal(store.data.wallet.entries.find(entry => entry.kind === 'expiration')?.at, seoul('2026-12-02T05:00:00'), 'yesterday’s rest went at 05:00')
+})
+
+test('the server before the attendance API: 00:00 starts the day (use, grant), 05:00 takes yesterday’s rest', () => {
+  let clock = seoul('2026-11-21T23:59:59')
   const store = new LocalBetaStore(storage(), () => clock, 'credits')
   store.data.wallet.attendance = 120; store.data.wallet.usedToday = 1380
   const expiries = () => store.data.wallet.entries.filter(entry => entry.kind === 'expiration').length
   const seeded = expiries()
-  assert.equal(nextAttendanceExpiry(clock), new Date(2026, 10, 22).getTime())
   // The first summary of a fresh account says today's attendance was just granted (8 `/me`), once.
   assert.equal(store.credits().attendanceGrantedNow, true)
   assert.equal(store.credits().attendanceGrantedNow, false)
+  // 00:00: a new day — today's use starts again and today's 1,500 is granted beside yesterday's 120 (until 05:00).
   clock += 1000; store.expireAttendance()
-  assert.equal(store.data.wallet.attendance, 1500)
+  assert.equal(store.data.wallet.attendance, 1620)
   assert.equal(store.data.wallet.invitation, 2000)
   assert.equal(store.data.wallet.usedToday, 0)
-  assert.equal(expiries(), seeded + 1)
+  assert.equal(expiries(), seeded)
   assert.equal(store.data.wallet.entries[0]?.description, '출석')
-  assert.equal(store.data.wallet.entries[1]?.description, '출석분 소멸')
   assert.equal(store.credits().attendanceGrantedNow, true)
+  assert.equal(store.credits().attendanceExpiresAt, new Date(seoul('2026-11-22T05:00:00')).toISOString())
+  // 05:00: yesterday's 120 goes; nothing else changes, and once only.
+  store.data.wallet.usedToday = 50
+  clock = seoul('2026-11-22T05:00:00'); store.expireAttendance()
+  assert.equal(store.data.wallet.attendance, 1500)
+  assert.equal(store.data.wallet.usedToday, 50, 'today’s use is not reset at 05:00')
+  assert.equal(expiries(), seeded + 1)
+  assert.deepEqual([store.data.wallet.entries[0]?.description, store.data.wallet.entries[0]?.change], ['출석분 소멸', -120])
   store.expireAttendance()
   assert.equal(expiries(), seeded + 1)
-  assert.equal(nextAttendanceExpiry(clock), new Date(2026, 10, 23).getTime())
-})
-test('the attendance part expires at the next local midnight, never at 05:00', () => {
-  assert.equal(nextAttendanceExpiry(new Date(2026, 10, 22, 0, 0, 0).getTime()), new Date(2026, 10, 23).getTime(), '00:00 is the new day: the next midnight')
-  assert.equal(nextAttendanceExpiry(new Date(2026, 10, 22, 3, 0, 0).getTime()), new Date(2026, 10, 23).getTime())
-  assert.equal(nextAttendanceExpiry(new Date(2026, 10, 22, 4, 59, 0).getTime()), new Date(2026, 10, 23).getTime())
-  assert.equal(nextAttendanceExpiry(new Date(2026, 10, 22, 5, 0, 0).getTime()), new Date(2026, 10, 23).getTime())
-  assert.equal(nextAttendanceExpiry(new Date(2026, 10, 22, 23, 59, 0).getTime()), new Date(2026, 10, 23).getTime())
+  assert.equal(store.credits().attendanceExpiresAt, new Date(seoul('2026-11-23T05:00:00')).toISOString())
 })
 test('invitation (36) refuses own and unknown codes, takes one, and rewards only after a completed connection', () => {
   const store = new LocalBetaStore(storage(), now)

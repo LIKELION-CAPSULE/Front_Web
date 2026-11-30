@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { attendanceBarRatio, attendanceRemainingSeconds, callCreditsShort, groupCreditEntriesByDate } from '../src/features/credits/credit-utils.ts'
+import { ATTENDANCE_EXPIRY_FALLBACK, attendanceBarRatio, attendanceExpiryText, attendanceRemainingSeconds, callCreditsShort, groupCreditEntriesByDate } from '../src/features/credits/credit-utils.ts'
 import type { BetaCreditEntry } from '../src/features/credits/beta-types.ts'
 
 test('attendanceBarRatio computes and clamps ratio for 0, mid, max, over-max, negative, and non-finite values', () => {
@@ -60,4 +60,22 @@ test('attendanceRemainingSeconds counts down only while attendance credit is abo
   assert.equal(attendanceRemainingSeconds(1500, 1_000, 4_000), 0)
   assert.equal(attendanceRemainingSeconds(0, 10_000, 4_000), null)
   assert.equal(attendanceRemainingSeconds(1500, null, 4_000), null)
+})
+
+test('attendanceExpiryText says the server’s attendanceExpiresAt in Seoul time: 오늘 · 내일 · a date, 오전/오후, 자정', () => {
+  const seoul = (text: string) => Date.parse(`${text}+09:00`)
+  // 01:00: yesterday's part goes at today's 05:00 (the soonest, 33). 06:00: today's goes at tomorrow's 05:00.
+  assert.equal(attendanceExpiryText(seoul('2026-12-02T05:00:00'), seoul('2026-12-02T01:00:00')), '오늘 오전 5시에 사라져요')
+  assert.equal(attendanceExpiryText(seoul('2026-12-03T05:00:00'), seoul('2026-12-02T06:00:00')), '내일 오전 5시에 사라져요')
+  // The day changes at 00:00: from 23:59, tomorrow's 05:00 is 내일; from 00:00 it is 오늘.
+  assert.equal(attendanceExpiryText(seoul('2026-12-02T05:00:00'), seoul('2026-12-01T23:59:00')), '내일 오전 5시에 사라져요')
+  assert.equal(attendanceExpiryText(seoul('2026-12-02T05:00:00'), seoul('2026-12-02T00:00:00')), '오늘 오전 5시에 사라져요')
+  // Whatever the server sends next: other times, a later date, midnight, the afternoon; the UTC form of 05:00 KST.
+  assert.equal(attendanceExpiryText(seoul('2026-12-04T05:30:00'), seoul('2026-12-02T06:00:00')), '12월 4일 오전 5시 30분에 사라져요')
+  assert.equal(attendanceExpiryText(seoul('2026-12-03T00:00:00'), seoul('2026-12-02T06:00:00')), '내일 자정에 사라져요')
+  assert.equal(attendanceExpiryText(seoul('2026-12-02T12:00:00'), seoul('2026-12-02T06:00:00')), '오늘 오후 12시에 사라져요')
+  assert.equal(attendanceExpiryText(Date.parse('2026-11-30T20:00:00Z'), seoul('2026-11-30T21:00:00')), '내일 오전 5시에 사라져요')
+  // No time from the server.
+  assert.equal(attendanceExpiryText(null, seoul('2026-12-02T06:00:00')), ATTENDANCE_EXPIRY_FALLBACK)
+  assert.equal(attendanceExpiryText(Number.NaN, seoul('2026-12-02T06:00:00')), ATTENDANCE_EXPIRY_FALLBACK)
 })
