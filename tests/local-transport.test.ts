@@ -187,7 +187,10 @@ test('local transport plays the attendance API (52 · 53) as deployed', async ()
     // The default since 2026-11-29 (no QA switch set).
     const { createLocalTransport } = await server.ssrLoadModule('/src/features/local-demo/transport.ts') as typeof import('../src/features/local-demo/transport.ts')
     const { LocalBetaStore: Store } = await server.ssrLoadModule('/src/features/local-demo/store.ts') as typeof import('../src/features/local-demo/store.ts')
-    const store = new Store(null)
+    // Noon in Seoul: from 00:00 to 05:00 yesterday's attendance credit would still be in the wallet (the 05:00 rule,
+    // local-demo.test.ts), so the counts below hold at any hour the tests run.
+    const noon = Date.parse(`${new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(Date.now())}T12:00:00+09:00`)
+    const store = new Store(null, () => noon)
     assert.equal(store.attendanceApi, true)
     const fetch = createLocalTransport(store, async () => new Response('asset'), 'http://local.test')
     const request = (path: string, body?: object) => fetch(`http://local.test/api/backend${path}`, { method: body ? 'POST' : 'GET', ...(body ? { body: JSON.stringify(body) } : {}) })
@@ -205,7 +208,7 @@ test('local transport plays the attendance API (52 · 53) as deployed', async ()
     assert.deepEqual([again.status, (await again.json()).code], [409, 'ALREADY_CHECKED_IN'])
 
     // Day by day to the end of the 14-day line: then 409 ATTENDANCE_COMPLETED, and nothing more is granted.
-    let clock = Date.now()
+    let clock = noon
     const timed = new Store(null, () => clock)
     const timedFetch = createLocalTransport(timed, async () => new Response('asset'), 'http://local.test')
     const timedRequest = (path: string, body?: object) => timedFetch(`http://local.test/api/backend${path}`, { method: body ? 'POST' : 'GET', ...(body ? { body: JSON.stringify(body) } : {}) })

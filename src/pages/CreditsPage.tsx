@@ -3,7 +3,7 @@ import { CreditsAppWindow } from '@/features/credits/components/CreditsAppWindow
 import { WalletIcon } from '@/features/credits/components/CreditArt'
 import { CreditBankbook } from '@/features/credits/components/CreditBankbook'
 import { useBankbookMotion } from '@/features/credits/bankbook/use-bankbook-motion'
-import { attendanceRemainingSeconds, CREDIT_PRICING } from '@/features/credits/credit-utils'
+import { attendanceExpiryText, attendanceRemainingSeconds, CREDIT_PRICING } from '@/features/credits/credit-utils'
 import { CREDIT_FILTERS, type CreditEntry, type CreditKind } from '@/features/credits/credits-data'
 import { useCreditActivity, useCreditSummary } from '@/features/credits/use-credits'
 import type { CreditTransactionFilter } from '@/shared/api/types'
@@ -144,8 +144,9 @@ export default function CreditsPage() {
           <p className="credits-intro-sub">CAPSULE에서 모은 크레딧을 확인해 보세요.</p>
         </div>
 
-        {/* What is left: today's attendance part (gone at midnight) plus the invite part (kept), and today's use; the 캡슐
-            크레딧 통장 beside it (it falls in, opens and writes the nickname and the balance). */}
+        {/* What is left: the attendance part (gone at the server's `attendanceExpiresAt`, the next day's 05:00) plus the
+            invite part (kept), and today's use; the 캡슐 크레딧 통장 beside it (it falls in, opens and writes the
+            nickname and the balance). */}
         <div className="credits-stage" key={bankbook.replay} style={bankbook.stageStyle}>
           <section className="credits-hero" aria-labelledby="credits-hero-title">
             <h2 id="credits-hero-title" className="credits-hero-eyebrow">
@@ -170,7 +171,7 @@ export default function CreditsPage() {
                 {remainingSeconds !== null && (
                   <>
                     <dd className="credits-stat-note">{clock(remainingSeconds)} 남음</dd>
-                    <dd className="sr-only">자정에 사라져요</dd>
+                    <dd className="sr-only">{attendanceExpiryText(wallet.attendanceExpiresAt, now)}</dd>
                   </>
                 )}
               </div>

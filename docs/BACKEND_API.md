@@ -6,7 +6,8 @@
 - 11-22 대비 바뀐 점: [OpenAPI 변경표](BACKEND_OPENAPI_DIFF_2026-11-25.md)
 - **2026-11-29 추가 (연결 에피소드 · 의상):** [OpenAPI 2026-11-29 스냅샷](BACKEND_OPENAPI_2026-11-29.json) (SHA-256 `8fc6000cc3fcce2f2ff18a1e7036e9841cbccd0ed3a7b9fc4aa1b3f6895929c5`, `GET /v3/api-docs`만 호출)에서 16 · 17 `episode` · `outfit`, 50 · 51을 확인해 이 문서에 반영했다([4.2](#42-연결-시작--진행--끊기) '에피소드', 스키마 [StartResponse](#startresponse) · [OutfitView](#outfitview) · [EpisodesResponse](#episodesresponse)). 같은 스냅샷의 다른 변경(카카오 가입 단계, `narration`, 38 `Recent.startedAt`)은 이 판에서 다루지 않았다.
 - **2026-11-29 추가 (출석 API):** [OpenAPI 2026-11-29 출석 스냅샷](BACKEND_OPENAPI_2026-11-29-attendance.json) (SHA-256 `0bb818d7482bcfab8adeedcb6e47a0c83ece3f89adc0cea7326cadbeef5333ce`, `GET /v3/api-docs`만 호출)에서 52 · 53과 스키마 [AttendanceResponse](#attendanceresponse) · [CheckInResponse](#checkinresponse)를 확인해 반영했다. 프런트는 이날부터 이 API를 쓴다(`attendance-source.ts` `attendance-api`). 33 [CreditSummaryResponse](#creditsummaryresponse)에는 `attendanceGrantedNow`가 아직 남아 있다.
-- **2026-12-01 변경 (하루 기준):** PM · 백엔드 결정으로 하루가 바뀌는 시각을 **한국 시간 오전 5시(05:00) → 자정(00:00)**으로 옮겼다. 38 · 52 · 53 · 출석분 소멸 · 청소년 하루 한도 · 친밀도 하루 한도 · 베타 평가 하루 1번이 모두 00:00 기준이다. 프런트는 `src/shared/lib/format.ts` `DAY_START_HOUR`(= 0) 한 곳에서 맞춘다.
+- **2026-12-01 변경 (하루 기준):** PM · 백엔드 결정으로 하루가 바뀌는 시각을 **한국 시간 오전 5시(05:00) → 자정(00:00)**으로 옮겼다. 38 · 52 · 53 · 오늘 쓴 양 · 청소년 하루 한도 · 친밀도 하루 한도 · 베타 평가 하루 1번이 모두 00:00 기준이다. 프런트는 `src/shared/lib/format.ts` `DAY_START_HOUR`(= 0) 한 곳에서 맞춘다.
+- **2026-12-01 정정 (출석분 소멸, 운영 배포 확인):** 하루 경계는 00:00이지만 **출석 크레딧 소멸만 받은 다음 날 오전 5시(KST)**로 남았다 (`Backend_lab` `CreditService.ATTENDANCE_EXPIRES_AT`). 그래서 00:00~05:00에는 어제 출석분이 남아 있는 채로 오늘 출석(53)을 할 수 있고, 33 `attendanceRemaining`은 둘의 합, `attendanceExpiresAt`은 먼저 사라지는 쪽이다. 운영 33 예: `attendanceExpiresAt: "2026-11-30T20:00:00Z"`(= 12/1 05:00 KST). 크레딧 화면은 이 값을 서울 시각으로 읽어 「오늘 오전 5시에 사라져요」처럼 말한다(`credit-utils.ts` `attendanceExpiryText`).
 - 프런트가 지금 무엇을 부르고, 무엇이 깨지고, 어떤 순서로 연결할지: [프런트 연결 갭 분석](API_FRONT_GAP_2026-11-25.md)
 
 ## 1. 출처와 확인 범위
@@ -71,7 +72,8 @@
 ### 데이터 규칙
 
 - 시각(`startedAt` 등)은 UTC ISO-8601. 날짜(`birthDate`, 38 `date`)는 한국 날짜.
-- **하루는 한국 시간 자정(00:00)에 바뀐다** (2026-12-01 결정, 그 전에는 오전 5시). 홈의 오늘 시간, 청소년 하루 3시간, 출석 크레딧(52 · 53, 출석분 소멸), 친밀도 하루 한도, 베타 평가 하루 1번, 38 내 기록이 모두 이 기준이다 (`api.md` 16 '하루 기준'). 프런트: `format.ts` `DAY_START_HOUR`.
+- **하루는 한국 시간 자정(00:00)에 바뀐다** (2026-12-01 결정, 그 전에는 오전 5시). 홈의 오늘 시간, 청소년 하루 3시간, 출석(52 · 53 하루 한 번), 오늘 쓴 크레딧, 친밀도 하루 한도, 베타 평가 하루 1번, 38 내 기록이 모두 이 기준이다 (`api.md` 16 '하루 기준'). 프런트: `format.ts` `DAY_START_HOUR`.
+- **출석 크레딧 소멸만 예외: 받은 다음 날 오전 5시(KST).** 00:00~05:00에는 어제 출석분과 오늘 출석분이 같이 있을 수 있다 (아래 '크레딧 규칙' 출석분).
 - id는 모두 `integer(int64)`. `requestId`는 UUID 문자열. **`mateId` = 캐릭터 id**라서 20 · 28의 `characterId`와 같은 값이다.
 - OpenAPI의 `required`는 4개 스키마(`MessageRequest`, `MessageReportRequest`, `ReactionRequest`, `StartRequest`)에만 있다. 나머지 필수 여부는 서버 검증을 따른다(스키마 사전의 "의미 · 값" 열).
 - 응답 필드는 대부분 null일 수 있다. OpenAPI에 nullable 표시가 없으니 스키마 사전의 "없으면 null"을 따른다.
@@ -275,9 +277,9 @@ POST /api/connections { mateId }
 
 | 항목 | 값 |
 |---|---|
-| 출석분 | 하루 1,500. 다음 자정(00:00)에 남은 만큼 사라짐. **2026-11-29부터 53 출석 체크인으로 지급**(14칸을 다 채우면 더 지급 없음). 그 전에는 배치 없이 그날 처음 크레딧을 읽거나 쓸 때 지급했다(8 · 16 · 33 · 34 · 차감; 이 자동 지급이 서버에 남아 있으면 53은 409 `ALREADY_CHECKED_IN`) |
+| 출석분 | 하루 1,500. **받은 다음 날 오전 5시(KST)**에 남은 만큼 사라짐(하루 경계 00:00과 다르다: 00:00~05:00에는 어제 출석분이 남은 채로 오늘 출석 가능). **2026-11-29부터 53 출석 체크인으로 지급**(14칸을 다 채우면 더 지급 없음). 그 전에는 배치 없이 그날 처음 크레딧을 읽거나 쓸 때 지급했다(8 · 16 · 33 · 34 · 차감; 이 자동 지급이 서버에 남아 있으면 53은 409 `ALREADY_CHECKED_IN`) |
 | 초대분 | 친구 초대 보상 1,000. 사라지지 않음 |
-| 쓰는 순서 | 출석분부터 |
+| 쓰는 순서 | 출석분부터 (출석분끼리는 먼저 사라지는 것 = 먼저 받은 것부터) |
 | 기본 모드 대화 | 0 (크레딧이 0이어도 계속) |
 | 고급 모드 (`mode: ADVANCED`) | 1턴 30. 잔액이 30보다 적으면 409 `CREDIT_INSUFFICIENT`(아무것도 저장 안 함) → 기본 모드로 다시 보냄 |
 | 보이스 (28 `tts: true`) | 20. 고급 모드와 같이면 50. 모자라면 음성 없이 글만(오류 아님) |
@@ -558,8 +560,8 @@ POST /api/connections { mateId }
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
 | `todayRemaining` | integer (int32) | — | 지금 쓸 수 있는 양 = 출석분 + 초대분 |
-| `attendanceRemaining` | integer (int32) | — | 오늘 출석분 남은 양 (하루 1,500) |
-| `attendanceExpiresAt` | string (date-time) | — | 출석분이 사라지는 시각(다음 자정 00:00 KST) |
+| `attendanceRemaining` | integer (int32) | — | 출석분 남은 양 (하루 1,500; 00:00~05:00에는 어제 남은 것 + 오늘 것) |
+| `attendanceExpiresAt` | string (date-time) | — | 남은 출석분 중 먼저 사라지는 시각(받은 다음 날 05:00 KST). 남은 출석분이 없으면 지금 받으면 사라질 시각 |
 | `inviteBalance` | integer (int32) | — | 초대분 남은 양 (사라지지 않음) |
 | `low` | boolean | — | `todayRemaining` < 100 |
 | `exhausted` | boolean | — | `todayRemaining` = 0 |
