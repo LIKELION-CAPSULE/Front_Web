@@ -1,16 +1,34 @@
 export type BackendEnv = { BACKEND_API_ORIGIN?: string }
 const DEFAULT_ORIGIN = 'https://api.capsule.ai.kr'
 const PREFIX = '/api/backend'
+/** The refresh cookie only needs to reach `/auth/refresh` and `/auth/logout`, like the backend's own `Path=/api/auth`. */
+const COOKIE_PATH = `${PREFIX}/auth`
+/** Upstream types a browser would render as a document on this origin. Everything else passes through untouched. */
+const ACTIVE_CONTENT = ['text/html', 'application/xhtml+xml', 'image/svg+xml']
+const MUTATION_SITES = ['same-origin', 'none']
+
+/** Rejects encoded or literal traversal (`%2e`, `%2f`, `%5c`, `\\`, `.`/`..` segments) a URL parser would leave in place. */
+function isUnsafePath(path: string) {
+  return path.startsWith('//') || /%2e|%2f|%5c|\\/i.test(path) || path.split('/').some(segment => segment === '.' || segment === '..')
+}
+
+/** HTML/XHTML/SVG from the backend would run on the app origin; serve it as inert bytes instead. */
+function safeContentType(value: string) {
+  const type = value.split(';')[0]!.trim().toLowerCase()
+  return ACTIVE_CONTENT.includes(type) ? 'application/octet-stream' : value
+}
 
 /** Same-origin gateway: the browser keeps the backend refresh cookie HttpOnly. */
 export async function proxyBackend(request: Request, env: BackendEnv): Promise<Response> {
   const source = new URL(request.url)
   const caller = request.headers.get('origin')
-  if (!['GET', 'HEAD'].includes(request.method) && caller && caller !== source.origin) {
+  // Browsers without Sec-Fetch-Site keep the Origin check alone; the app's own fetches send `same-origin`.
+  const site = request.headers.get('sec-fetch-site')
+  if (!['GET', 'HEAD'].includes(request.method) && ((caller && caller !== source.origin) || (site && !MUTATION_SITES.includes(site.toLowerCase())))) {
     return Response.json({ message: '잘못된 요청 출처예요.' }, { status: 403 })
   }
   const path = source.pathname.slice(PREFIX.length)
-  if (!source.pathname.startsWith(`${PREFIX}/`) || !path.startsWith('/') || path.startsWith('//')) {
+  if (!source.pathname.startsWith(`${PREFIX}/`) || !path.startsWith('/') || isUnsafePath(path)) {
     return Response.json({ message: '잘못된 API 경로예요.' }, { status: 400 })
   }
   const origin = new URL(env.BACKEND_API_ORIGIN || DEFAULT_ORIGIN)
@@ -32,17 +50,21 @@ export async function proxyBackend(request: Request, env: BackendEnv): Promise<R
       redirect: 'manual',
       signal: AbortSignal.timeout(60_000),
     })
-    const output = new Headers({ 'cache-control': 'no-store' })
+    const output = new Headers({ 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
     const contentType = response.headers.get('content-type')
-    if (contentType) output.set('content-type', contentType)
+    if (contentType) output.set('content-type', safeContentType(contentType))
+    const secure = source.protocol === 'https:' || request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() === 'https'
+    const flags = ['HttpOnly', 'SameSite=Lax', ...(secure ? ['Secure'] : [])]
+    let rotated = false
     for (const value of response.headers.getSetCookie()) {
       if (!value.startsWith('refresh_token=')) continue
       const parts = value.split(';').map(part => part.trim())
         .filter((part, index) => index === 0 || !/^(domain|path|samesite|secure|httponly)(=|$)/i.test(part))
-      parts.push('Path=/api/backend', 'HttpOnly', 'SameSite=Lax')
-      if (source.protocol === 'https:') parts.push('Secure')
-      output.append('set-cookie', parts.join('; '))
+      output.append('set-cookie', [...parts, `Path=${COOKIE_PATH}`, ...flags].join('; '))
+      rotated = true
     }
+    // Clears the copy older builds scoped to `/api/backend`, so a stale token never shadows the new one.
+    if (rotated) output.append('set-cookie', ['refresh_token=', `Path=${PREFIX}`, 'Max-Age=0', ...flags].join('; '))
     return new Response(response.body, { status: response.status, headers: output })
   } catch {
     return Response.json({ message: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.' }, { status: 502 })

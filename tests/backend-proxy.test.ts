@@ -36,14 +36,37 @@ test('refresh cookie becomes same-origin HttpOnly with correct production and lo
   } }))
   for (const origin of ['http://localhost:5173', 'https://front.example']) {
     const response = await proxyBackend(new Request(origin + '/api/backend/auth/refresh', { method: 'POST' }), {})
-    const cookie = response.headers.getSetCookie()[0]!
-    assert.match(cookie, /Path=\/api\/backend/)
+    const [cookie, legacy] = response.headers.getSetCookie() as [string, string]
+    // Scoped like the backend's own `Path=/api/auth`: still sent to /api/backend/auth/refresh and /auth/logout.
+    assert.match(cookie, /^refresh_token=rotated;.*Path=\/api\/backend\/auth(;|$)/)
     assert.match(cookie, /HttpOnly/)
     assert.match(cookie, /SameSite=Lax/)
     assert.match(cookie, /Max-Age=3600/)
     assert.doesNotMatch(cookie, /Domain=/i)
     assert.equal(cookie.includes('Secure'), origin.startsWith('https:'))
+    // The copy older builds scoped to /api/backend is expired so it cannot shadow the rotated token.
+    assert.match(legacy, /^refresh_token=; Path=\/api\/backend; Max-Age=0; HttpOnly; SameSite=Lax/)
   }
+})
+
+test('refresh cookie is Secure behind a TLS-terminating proxy', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 204, headers: { 'set-cookie': 'refresh_token=rotated; Path=/api/auth' } }))
+  const response = await proxyBackend(new Request('http://front.example/api/backend/auth/refresh', { method: 'POST', headers: { 'x-forwarded-proto': 'https' } }), {})
+  assert.match(response.headers.getSetCookie()[0]!, /; Secure/)
+})
+
+test('refresh and logout requests still forward the narrowed refresh cookie', async t => {
+  const cookies: (string | null)[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: URL, init: RequestInit) => {
+    cookies.push(new Headers(init.headers).get('cookie'))
+    return new Response(null, { status: 204 })
+  })
+  for (const path of ['/api/backend/auth/refresh', '/api/backend/auth/logout']) {
+    await proxyBackend(new Request('https://front.example' + path, {
+      method: 'POST', headers: { cookie: 'refresh_token=current', origin: 'https://front.example', 'sec-fetch-site': 'same-origin' },
+    }), {})
+  }
+  assert.deepEqual(cookies, ['refresh_token=current', 'refresh_token=current'])
 })
 
 test('gateway rejects foreign-origin mutations before contacting the backend', async t => {
@@ -67,4 +90,81 @@ test('upstream failure is a readable 502 and never a fake success', async t => {
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('network') })
   const response = await proxyBackend(new Request('https://front.example/api/backend/me'), {})
   assert.equal(response.status, 502)
+})
+
+test('JSON, problem JSON, event streams and missing types pass through unchanged', async t => {
+  for (const type of ['application/json', 'application/problem+json', 'text/event-stream', 'text/event-stream; charset=utf-8', null]) {
+    t.mock.method(globalThis, 'fetch', async () => {
+      const upstream = new Response('data: hi\n\n', { headers: type ? { 'content-type': type } : {} })
+      if (!type) upstream.headers.delete('content-type')
+      return upstream
+    })
+    const response = await proxyBackend(new Request('https://front.example/api/backend/mates/1/messages', {
+      method: 'POST', headers: { origin: 'https://front.example', 'sec-fetch-site': 'same-origin' },
+    }), {})
+    assert.equal(response.headers.get('content-type'), type)
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(await response.text(), 'data: hi\n\n')
+  }
+})
+
+test('event stream bodies are relayed as a stream, not buffered', async t => {
+  const encoder = new TextEncoder()
+  let push!: (text: string) => void
+  let close!: () => void
+  const body = new ReadableStream<Uint8Array>({ start(controller) {
+    push = text => controller.enqueue(encoder.encode(text)); close = () => controller.close()
+  } })
+  t.mock.method(globalThis, 'fetch', async () => new Response(body, { headers: { 'content-type': 'text/event-stream' } }))
+  const response = await proxyBackend(new Request('https://front.example/api/backend/mates/1/messages', { method: 'POST' }), {})
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  push('event: delta\ndata: 1\n\n')
+  assert.equal((await reader.read()).value, 'event: delta\ndata: 1\n\n')
+  close()
+  assert.equal((await reader.read()).done, true)
+})
+
+test('HTML, XHTML and SVG responses are served as inert bytes', async t => {
+  for (const type of ['text/html', 'text/HTML; charset=utf-8', 'application/xhtml+xml', 'image/svg+xml']) {
+    t.mock.method(globalThis, 'fetch', async () => new Response('<script>alert(1)</script>', { status: 502, headers: { 'content-type': type } }))
+    const response = await proxyBackend(new Request('https://front.example/api/backend/terms'), {})
+    assert.equal(response.status, 502)
+    assert.equal(response.headers.get('content-type'), 'application/octet-stream')
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+  }
+})
+
+test('encoded or literal traversal paths are rejected before contacting the backend', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch')
+  // Encoded dots, slashes and backslashes survive URL parsing, so the gateway rejects them itself.
+  for (const path of ['/me/x%2e%2e', '/me/%2E%2E%2Fadmin', '/me%2fadmin', '/me%2Fadmin', '/me%5cadmin', '/me%5Cadmin', '//evil.example/x']) {
+    const response = await proxyBackend(new Request('https://front.example/api/backend' + path), {})
+    assert.equal(response.status, 400, path)
+  }
+  // Literal `..`, `%2e%2e` segments and backslashes are resolved by the parser; escaping the prefix still fails.
+  for (const path of ['/../../admin', '/%2e%2e/admin', '/me\\..\\..\\admin']) {
+    const response = await proxyBackend(new Request('https://front.example/api/backend' + path), {})
+    assert.equal(response.status, 400, path)
+  }
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
+test('cross-site mutations are rejected by Sec-Fetch-Site even without an Origin header', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch')
+  for (const site of ['cross-site', 'same-site']) {
+    const response = await proxyBackend(new Request('https://front.example/api/backend/auth/logout', { method: 'POST', headers: { 'sec-fetch-site': site } }), {})
+    assert.equal(response.status, 403, site)
+  }
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
+test('same-origin, direct and header-less mutations still reach the backend', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: true }))
+  for (const headers of [{ 'sec-fetch-site': 'same-origin', origin: 'https://front.example' }, { 'sec-fetch-site': 'none' }, {}]) {
+    const response = await proxyBackend(new Request('https://front.example/api/backend/auth/refresh', { method: 'POST', headers }), {})
+    assert.equal(response.status, 200)
+  }
+  // Cross-site reads (GET) are not blocked: they carry no state change.
+  await proxyBackend(new Request('https://front.example/api/backend/terms', { headers: { 'sec-fetch-site': 'cross-site' } }), {})
+  assert.equal(fetch.mock.callCount(), 4)
 })
