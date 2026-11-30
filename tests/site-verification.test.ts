@@ -16,6 +16,7 @@ test('index.html: one canonical (the OG url), a small WebSite JSON-LD, the verif
   assert.match(html, /<link rel="canonical" href="https:\/\/capsule\.ai\.kr\/" \/>/)
   assert.match(html, /property="og:url" content="https:\/\/capsule\.ai\.kr\/"/)
   const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)![1]!)
-  assert.deepEqual([ld['@type'], ld.url, ld.name], ['WebSite', 'https://capsule.ai.kr/', 'CAPSULE'])
+  assert.deepEqual([ld['@type'], ld.url, ld.name], ['WebSite', 'https://capsule.ai.kr/', '캡슐 CAPSULE'])
+  assert.deepEqual(ld.alternateName, ['CAPSULE', '캡슐 AI', 'CAPSULE AI'])
   assert.ok(html.includes('<!-- site-verification -->'))
 })

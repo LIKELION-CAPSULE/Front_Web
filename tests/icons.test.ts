@@ -30,7 +30,7 @@ test('favicon.ico holds 16, 32 and 48 px PNG images', () => {
 test('touch, manifest and maskable icons have their sizes; the manifest lists them', () => {
   assert.deepEqual(pngSize(file('apple-touch-icon.png')), [180, 180])
   const manifest = JSON.parse(file('site.webmanifest').toString())
-  assert.equal(manifest.name, 'CAPSULE')
+  assert.equal(manifest.name, '캡슐 CAPSULE')
   assert.equal(manifest.theme_color, '#0c1017')
   assert.equal(manifest.background_color, '#0c1017')
   for (const icon of manifest.icons) {

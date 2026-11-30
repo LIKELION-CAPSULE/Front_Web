@@ -26,8 +26,8 @@ export interface OgMeta {
 }
 
 export const DEFAULT_OG: OgMeta = {
-  title: 'CAPSULE · 나만의 AI 메이트',
-  description: '노트북 앞에서 메이트와 함께하는 시간. 영상통화처럼 곁에 있고, 함께한 시간이 쌓여요.',
+  title: '캡슐 CAPSULE · 나만의 AI 메이트',
+  description: '캡슐은 AI 메이트와 영상통화하듯 함께하는 서비스예요. 노트북 앞의 시간이 함께한 기록으로 쌓여요.',
   url: `${SITE_ORIGIN}/`,
   image: `${SITE_ORIGIN}/og/og-default.jpg`,
   imageAlt: '노트북 앞에서 졸고 있는 채린과 CAPSULE 로고, 「나만의 메이트가 기다리고 있어요」',
@@ -97,7 +97,7 @@ export function renderOgBlock(meta: OgMeta): string {
     `<title>${e(meta.title)}</title>`,
     `<meta name="description" content="${e(meta.description)}" />`,
     '<meta property="og:type" content="website" />',
-    '<meta property="og:site_name" content="CAPSULE" />',
+    '<meta property="og:site_name" content="캡슐 CAPSULE" />',
     '<meta property="og:locale" content="ko_KR" />',
     `<meta property="og:title" content="${e(meta.title)}" />`,
     `<meta property="og:description" content="${e(meta.description)}" />`,
