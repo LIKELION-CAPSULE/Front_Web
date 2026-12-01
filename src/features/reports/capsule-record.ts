@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { HandwritingId } from '../mates/handwriting.ts'
+import type { RecordAffinityMotion } from './record-affinity.ts'
 
 /** Every piece of connection-record copy in one place. */
 export const CAPSULE_RECORD_COPY = {
@@ -58,6 +59,13 @@ export type CapsuleRecordCardProps = {
   nextStageCaption?: string
   /** Progress toward the next stage in [0, 1]. */
   stageProgress?: number
+  /**
+   * Straight after a hang-up only (a record opened later shows the final value): the bar fills from where this connection
+   * started to `stageProgress`, with 「+N%」; on a stage-up it fills the old stage to 100% first. Absent: the final value at once.
+   */
+  progressMotion?: RecordAffinityMotion | null
+  /** The card's reveal delay (ms) the motion starts after: 120, or 900 after a hang-up (the card scales in first). */
+  revealBaseMs?: number
   /** What the mate remembered from this connection (P1; no API field yet). */
   remembered?: string
   unlock?: CapsuleRecordUnlock

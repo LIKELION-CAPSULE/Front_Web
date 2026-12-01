@@ -1,4 +1,5 @@
 import type { CSSProperties, RefObject } from 'react'
+import { mateArtwork } from '@/features/mates/artwork'
 import { episodeLabel, WORLD_COPY, worldLabel, worldLockedCaption, worldName, type MateWorld } from '@/features/mates/mate-worlds'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -108,20 +109,29 @@ export function MateWorldTilePlaceholder() {
  * (2026-11-29): the server picks the episode of a connection, so a button here would promise a place it may not open
  * in; the screen's own 연결하기 sits right beside the card.
  */
-export function MateWorldDialog({ world, mateName, onClose, returnFocus }: {
+export function MateWorldDialog({ world, mateName, mateId, onClose, returnFocus }: {
   world: MateWorld
   mateName: string
+  /**
+   * The launch mate: a world with no outfit still of its own (50 `outfit.imageUrl`, 서도현's came with none) shows the mate's
+   * own still in the place instead of the bare background (2026-12-01 feedback). Without it only a world's own still shows.
+   */
+  mateId?: string
   onClose: () => void
   /** Where focus goes when it closes (Dialog `returnFocus`; by default what had focus when it opened). */
   returnFocus?: RefObject<HTMLElement | null>
 }) {
+  // The world's own outfit still; else the mate's full still (no world-specific art yet: the mate, standing in the place).
+  const mateStill = world.outfitPreviewUrl ? undefined : mateId ? mateArtwork(mateId)?.full : undefined
   return (
     <Dialog open onClose={onClose} title={worldLabel(world)} tone="celebrate" className="mate-world-dialog" returnFocus={returnFocus}>
       <div className="mate-world-scene">
         <WorldBackdrop world={world} className="mate-world-scene-backdrop" />
-        {world.outfitPreviewUrl && (
+        {world.outfitPreviewUrl ? (
           <img className="mate-world-outfit" src={world.outfitPreviewUrl} alt={`${WORLD_COPY.outfit}을 입은 ${mateName}`} loading="lazy" decoding="async" />
-        )}
+        ) : mateStill && !world.placeholder ? (
+          <img className="mate-world-outfit" src={mateStill} alt={mateName} loading="lazy" decoding="async" />
+        ) : null}
       </div>
       {world.placeholder ? (
         <p className="mate-world-dialog-note">{WORLD_COPY.placeholderLine}</p>

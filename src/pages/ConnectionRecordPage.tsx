@@ -20,6 +20,7 @@ import { recordModeLabel } from '@/features/reports/capsule-record'
 import { reportSettlement } from '@/features/backend/adapters'
 import { formatNextStageCaption, resolveStageProgress } from '@/features/mates/affinity-progress'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
+import { recordAffinity, recordAffinityMotion } from '@/features/reports/record-affinity'
 import { resolveMateFeatures } from '@/features/mates/mate-features'
 import { worldOpenedAt, worldStageUpLine } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
@@ -139,24 +140,32 @@ export default function ConnectionRecordPage() {
   const mate = matchedMate
   const report = record.serverReport
   const relation = reportSettlement(report)
-  const recordLevelUp = Boolean(relation?.levelUp && relation.stageName?.trim())
+  // The affinity of the record (record-affinity.ts): the stage's name is the server's, else the stage table's (서도현's
+  // 22 came without one: the line had no stage and its bar collapsed); the previous stage's name is the table's for
+  // `stageBefore`; where the connection's own part of the bar started follows from `creditedSeconds`.
+  const affinity = recordAffinity(report?.relation)
+  const recordLevelUp = Boolean(affinity?.levelUp)
   const levelUp = devLevelUp ?? recordLevelUp
   // A forced stage-up (dev only) borrows the wireframe's stages when the record has none.
   const devPreview = devLevelUp === true && !recordLevelUp
   const stage = {
-    previous: relation?.previousStageName?.trim() || (devPreview ? '아는 사이' : undefined),
-    current: relation?.stageName?.trim() || (devPreview ? '친구' : undefined),
+    previous: affinity?.previousStageName || relation?.previousStageName?.trim() || (devPreview ? '아는 사이' : undefined),
+    current: affinity?.stageName || relation?.stageName?.trim() || (devPreview ? '친구' : undefined),
   }
   const creditExhausted = Boolean(
     backend.wallet && backend.wallet.attendance + backend.wallet.invitation <= 0,
   )
   // A stage-up opens that stage's world (mate-worlds.ts): the new stage from the record, put on the stage table by its
   // name; its place when 22 · 23 `relation.unlocked[]` names one (the type is not fixed yet) or from the examples.
-  const newStage = levelUp ? normalizeAffinityStage(relation?.stage, stage.current)?.stage : undefined
+  const newStage = levelUp ? normalizeAffinityStage(affinity?.stage ?? relation?.stage, stage.current)?.stage : undefined
   const openedWorld = worldsOn && newStage
     ? worldOpenedAt(newStage, devPreview ? undefined : report?.relation?.unlocked, worldSamples ?? [])
     : null
-  const stageProgress = resolveStageProgress(relation)
+  // The bar: the server's progress, else the one the seconds left give; with a stage and nothing else it still shows, empty.
+  const stageProgress = resolveStageProgress(relation) ?? affinity?.progress ?? (stage.current ? 0 : undefined)
+  // Straight after the hang-up the bar plays from where this connection started; a record opened later (내 기록, 내 메이트)
+  // shows the final value. (Reduced motion: the card shows the final value too.)
+  const progressMotion = entrance === 'hangup' && !devPreview ? recordAffinityMotion(affinity) : null
 
   // The model's record face; the still before it wears the same one (record-stills.ts).
   const recordFace = levelUp ? 'celebrate' : 'smile'
@@ -203,6 +212,8 @@ export default function ConnectionRecordPage() {
           }}
           nextStageCaption={formatNextStageCaption(relation) ?? undefined}
           stageProgress={stageProgress ?? undefined}
+          progressMotion={progressMotion}
+          revealBaseMs={entrance === 'hangup' ? 900 : 120}
           unlock={
             openedWorld
               ? { line: worldStageUpLine(openedWorld), imageUrl: openedWorld.backgroundUrl, onOpen: () => setWorldOpen(true) }
@@ -220,7 +231,7 @@ export default function ConnectionRecordPage() {
           }
         />
         {worldOpen && openedWorld && (
-          <MateWorldDialog world={openedWorld} mateName={name} onClose={() => setWorldOpen(false)} />
+          <MateWorldDialog world={openedWorld} mateName={name} mateId={profile.id} onClose={() => setWorldOpen(false)} />
         )}
         {import.meta.env.DEV && (
           <button

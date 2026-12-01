@@ -6,6 +6,7 @@ import { useDemo } from '@/features/demo/demo-context'
 import { availableMates, selectedCatalogMate, type AvailableMate } from '@/features/mates/catalog'
 import { chaerinArtwork, mateArtwork, matePortrait } from '@/features/mates/artwork'
 import { formatFirstMetDate } from '@/features/mates/my-mates-utils'
+import { mostCloseFirst } from '@/features/mates/my-mates-source'
 import { capsulesFromConnections, estimatedCapsuleCount, listCapsules, useMyMates } from '@/features/mates/use-my-mates'
 import { useConnectionList } from '@/features/backend/use-connection-list'
 import type { CapsuleListSource } from '@/features/mates/capsule-jar/CapsuleList'
@@ -26,7 +27,7 @@ import { normalizeAffinityStage, notMetAffinity } from '@/features/mates/affinit
 import { mateWorldsForStage, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { affinityRoadmap } from '@/features/mates/affinity-roadmap'
 import { useMateWorldContent, WORLD_SAMPLES_ON } from '@/features/mates/use-mate-worlds'
-import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
+import { useMateEpisodes, usePrefetchOtherMateWorlds } from '@/features/mates/use-mate-episodes'
 import type { StudySettlement } from '@/shared/api/types'
 import { capsuleVisitKey } from '@/features/mates/capsule-jar/capsule-jar-visit'
 import { useCapsuleVisit } from '@/features/mates/capsule-jar/use-capsule-visit'
@@ -110,22 +111,23 @@ export default function MyMatesPage() {
     import.meta.env.DEV && devSamples && searchParams.get('mates') === 'demo' ? devSamples.PREVIEW_MATES : null
   const loading = status === 'loading' || (server.status === 'loading' && !server.data) || isReviewMyMatesLoading()
 
-  // Every open mate, the most recently connected first (the first one is shown when `?mate=` is absent): a running
-  // connection first, then by 37 `lastConnectedAt`.
-  const mates = useMemo(() => {
-    const latest = (mate: AvailableMate) =>
+  // Every open mate, the closest first (2026-12-01: 친밀도 단계 높은 순 → 누적 함께한 시간 → 최근 연결 순; my-mates-source.ts).
+  const mates = useMemo(
+    () => mostCloseFirst(availableMates(home), (mate) => server.byMate.get(mate.id)),
+    [home, server.byMate],
+  )
+  // A connection running now: the mate it is with is the one shown when `?mate=` is absent (the list itself keeps the
+  // closeness order), so coming here from a call lands on that mate.
+  const runningMate = useMemo(
+    () => mates.find((mate) =>
       state.activeSession?.mateId === mate.id || Boolean(state.activeSession?.characterIds.includes(mate.characterId)) ||
-      String(activeSummary?.mateId) === mate.characterId
-        ? Number.MAX_SAFE_INTEGER
-        : server.byMate.get(mate.id)?.lastConnectedAt ?? 0
-    return availableMates(home)
-      .slice()
-      .sort((a, b) => latest(b) - latest(a))
-  }, [home, state.activeSession, activeSummary, server.byMate])
+      String(activeSummary?.mateId) === mate.characterId),
+    [mates, state.activeSession, activeSummary],
+  )
 
   const requestedMateId = searchParams.get('mate')
   const previewMate = import.meta.env.DEV ? previewMates?.find((mate) => mate.id === requestedMateId) : undefined
-  const selectedMate = selectedCatalogMate(requestedMateId, mates) ?? mates[0]
+  const selectedMate = selectedCatalogMate(requestedMateId, mates) ?? runningMate ?? mates[0]
   const selectedId = previewMate?.id ?? selectedMate?.id
   const detail = selectedMate ? mateDetails[selectedMate.id] : undefined
   const mine = selectedMate ? server.byMate.get(selectedMate.id) : undefined
@@ -142,6 +144,8 @@ export default function MyMatesPage() {
   })
   // 50 (2026-11-29): the server's episodes for the selected mate (none for preview mates).
   const episodes = useMateEpisodes({ enabled: features.world && !previewMate, mateId: selectedMate?.characterId })
+  // The other mates' worlds (episodes and pictures) are read while this one shows, so switching never shows empty cards.
+  usePrefetchOtherMateWorlds({ enabled: features.world && !previewMate, mates, selectedId: selectedMate?.id })
 
   // The big Live2D mate: the hero still shows first; the model is fetched only after the entry pour is over (the
   // scene reports it, so it is on screen too) and the browser is idle, then MatePreview crossfades to it.
