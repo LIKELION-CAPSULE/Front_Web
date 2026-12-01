@@ -1,6 +1,6 @@
 /*
  * Where the call screen's 「나」 tile sits when the user moved it (user decision 2026-12-01): anywhere on the stage,
- * never over the dock or the 「말 걸기」 control, never outside the stage. Pure geometry + this browser's memory of the
+ * never over the dock or the 친밀도 card, never outside the stage. Pure geometry + this browser's memory of the
  * place; the pointer / keyboard handling is use-draggable-self-tile.ts.
  *
  * All numbers are CSS px inside the stage (the stage's top-left is 0,0), the space `left` / `top` are written in.
@@ -18,7 +18,7 @@ export type Bounds = { minX: number; maxX: number; minY: number; maxY: number }
 
 /** The stage margin: the same 12px the tile has in its default corner (connections.css). */
 export const SELF_TILE_MARGIN = 12
-/** Clear space kept around the dock and the 「말 걸기」 control. */
+/** Clear space kept around the dock and the 친밀도 card. */
 export const SELF_TILE_GAP = 10
 /** A drop this close to a stage margin sticks to it (per axis, so the corners come out of it). */
 export const SELF_TILE_SNAP = 24
@@ -95,7 +95,7 @@ function resolveBoxes(point: Point, tile: Size, boxes: readonly Box[], bounds: B
 }
 
 /**
- * Moves the tile out of the boxes (the dock, the 「말 걸기」 control) by the shortest way that stays inside the bounds:
+ * Moves the tile out of the boxes (the dock, the 친밀도 card) by the shortest way that stays inside the bounds:
  * under, over, right or left of the box. With no way out (a very small stage) the clamped place stays. A tile that only
  * breaks the clear space by a few px (a corner next to the dock) is nudged sideways to a thin gap rather than thrown
  * clear over the dock.

@@ -24,7 +24,7 @@ type DragState = { pointerId: number; startX: number; startY: number; origin: Po
  * corner stays the place of a tile that was never moved. The place is remembered in this browser as a ratio and fitted
  * again whenever the stage or the tile changes size (window, chat panel, full screen).
  *
- * `obstacles` are the elements to stay clear of when the tile comes to rest (the dock, the 「말 걸기」 control); while
+ * `obstacles` are the elements to stay clear of when the tile comes to rest (the dock, the 친밀도 card); while
  * it is being dragged it only stays inside the stage. `active`: the tile is on screen (the hook runs before the
  * page's early returns, so the tile mounts later than the hook).
  */

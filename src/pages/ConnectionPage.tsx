@@ -34,7 +34,7 @@ import { AvatarImage } from '@/shared/ui/AvatarImage'
 import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
 import { Icon } from '@/shared/ui/Icon'
 import { AnimatedClock } from '@/shared/ui/AnimatedClock'
-import { clock } from '@/shared/lib/format'
+import { clock, durationInMinutes } from '@/shared/lib/format'
 import { ApiError } from '@/shared/api/client'
 import { CREDIT_PRICING, callCreditsShort } from '@/features/credits/credit-utils'
 import NotFoundPage from './NotFoundPage'
@@ -48,7 +48,7 @@ import { mateVoiceOn, mateVoicePatch, mateVoicePlayback, PIP_WINDOW_SIZE, QUICK_
 import { SampleAudioPlayer } from '@/features/mates/sample-audio'
 import { usePushToTalk } from '@/features/mates/use-push-to-talk'
 import { PUSH_TO_TALK_STATUS_LABEL, PUSH_TO_TALK_TEXT } from '@/features/mates/push-to-talk'
-import { AFFINITY_STAGE_COUNT, resolveMateFeatures } from '@/features/mates/mate-features'
+import { resolveMateFeatures } from '@/features/mates/mate-features'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { DevicePrivacyInfo } from '@/features/media/components/DevicePrivacyInfo'
 import { SelfTileBody } from '@/features/mates/components/SelfTileBody'
@@ -65,13 +65,16 @@ import { useChatHistory } from '@/features/mates/use-chat-history'
 import { ChatHistoryStatus } from '@/features/mates/components/ChatHistoryStatus'
 import { ChatLogGroups } from '@/features/mates/components/ChatLogGroups'
 import { CallDialogueBox } from '@/features/mates/components/CallDialogueBox'
+import { CallAffinityCard } from '@/features/mates/components/CallAffinityCard'
+import { affinityStart, liveAffinity } from '@/features/mates/call-affinity-live'
+import { useMyMates } from '@/features/mates/use-my-mates'
 import { CallMateTitle } from '@/features/mates/components/CallMateTitle'
 import { callWorld } from '@/features/mates/call-world'
 import { serverItemsFromUnlocked, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
 import { connectionBackground, connectionBackgroundName, connectionEpisode } from '@/features/backend/adapters'
-import { callIntimacy, callIntimacyLabel, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
+import { callIntimacy, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
 import { pickStageLine } from '@/features/mates/call-dialogue'
 import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
@@ -262,14 +265,14 @@ export default function ConnectionPage() {
   const [backgroundReady] = useState(() => virtualBackgroundSupported())
   const closeBackground = useCallback(() => setBackgroundOpen(false), [])
   // The 「나」 tile can be taken and put anywhere on the stage (pointer drag, or arrow keys on the focused tile); it rests
-  // clear of the dock and the 「말 걸기」 control, and its place is remembered in this browser (self-tile-position.ts).
+  // clear of the dock and the 친밀도 card, and its place is remembered in this browser (self-tile-position.ts).
   const selfTileRef = useRef<HTMLElement>(null)
   const selfTileHintId = useId()
   const selfTileDrag = useDraggableSelfTile({
     stageRef,
     tileRef: selfTileRef,
     active: callShown && Boolean(mate),
-    obstacles: () => [stageRef.current?.querySelector('.connection-talk'), stageWrapRef.current?.querySelector('.connection-controls')],
+    obstacles: () => [stageRef.current?.querySelector('.connection-affinity-card'), stageWrapRef.current?.querySelector('.connection-controls')],
   })
   const selfViewFallback = useCallback(() => {
     updateSettings({ cameraBackground: 'none' })
@@ -529,6 +532,9 @@ export default function ConnectionPage() {
     setStageNotes([...stageNotes, { id: reachedId, at: now, stage: reachedNow.stage, stageName: reachedNow.stageName, unlocked: sync.stageUp?.unlocked }])
   }
   const callNotes = active ? stageNotes.filter(note => note.id.startsWith(`stage:${active.id}:`)) : []
+  // The card's short emphasis for a few seconds after a stage went up in this call (a remembered stage after a reload gets none).
+  const lastStageNote = callNotes.at(-1)
+  const stageLeveled = Boolean(lastStageNote && now - lastStageNote.at < 2400)
   // The titlebar's intimacy chip (친밀도 1–5, call-intimacy.ts): this connection's 16 `relation`, raised by a 21
   // `stageUp` at once (the same stage as the log's line and the stage's card). 20 / 28 `affinity` (호감도) is not used.
   // 17 resume has no relation: the stage this tab last showed for the connection (session storage) keeps the chip.
@@ -538,6 +544,22 @@ export default function ConnectionPage() {
   const relation = active ? callIntimacy(liveIntimacy, recallCallIntimacy(active.id)) : null
   const relationStage = relation?.stage ?? 0
   const relationName = relation?.stageName
+  // The 친밀도 card (call-affinity-live.ts): the value 37 last settled for this mate plus the time this connection has
+  // earned since (`sync.presentSeconds`: camera on and a face seen, what 21 reports), held at 100% until 21 `stageUp`.
+  const settledMates = useMyMates()
+  const settledRelation = mate ? settledMates.byMate.get(mate.id)?.relation : undefined
+  const affinityBase = affinityStart({ settled: settledRelation, callStartStage: startRelation?.stage, loaded: settledMates.status === 'ready' || settledMates.data !== null })
+  const affinityView = active && relation
+    ? liveAffinity({ start: affinityBase ?? { stage: relation.stage }, earnedSeconds: sync.presentSeconds, confirmedStage: relation.stage })
+    : null
+  // Its names: this call's stage name when it is the confirmed stage, else the table's (a stage reached by the estimate).
+  const affinityStage = affinityView
+    ? normalizeAffinityStage(
+        affinityView.stage,
+        affinityView.stage === relation?.stage ? relation?.stageName : undefined,
+        affinityView.stage === normalizeAffinityStage(settledRelation?.stage, settledRelation?.stageName)?.stage ? settledRelation?.nextStageName : undefined,
+      ) ?? { stage: affinityView.stage, stageName: relation?.stageName ?? '', nextStageName: null }
+    : { stage: 0, stageName: '', nextStageName: null }
   // The connection's scene (2026-11-29): the server picks the episode at 16 and keeps it to the end; 16 · 17 send its
   // background (a code in `backgrounds[]`). Kept for the connection on screen through the hang-up (/end clears
   // `visuals`), so the room does not change under the ending call. None (an older server): the usual room and the
@@ -981,23 +1003,9 @@ export default function ConnectionPage() {
           <CallMateTitle name={mate.name} tag={mate.callTag} world={headerWorld} dotTitle="연결 중" />
         </div>
 
-        {/* The info bar, all open (no 「⋯」, user decision 2026-11-27): ? | 친밀도 · 대화 모드 · 남은 크레딧 | 연결 시간.
-            Mid-width windows (≤ 1100px, incl. 900px) keep affinity stage name and paid cost visible while trimming only
-            redundant captions; narrow windows (≤ 760px) shorten the rest (full words stay sr-only and in title). */}
-        <div className="connection-titlebar-right">
-          <DevicePrivacyInfo label="연결 화면 안내" className="connection-titlebar-help">
-            <ConnectionHelpNote />
-          </DevicePrivacyInfo>
-          {showAffinity && (
-            <span className="connection-titlebar-chip connection-affinity-chip" title={`친밀도 · ${relation?.stageName || '—'}`}>
-              <Icon name="heart" size={13} />
-              <span className="connection-chip-value connection-chip-long">{relation?.stageName || '—'}</span>
-              <span className="connection-affinity-steps" aria-hidden="true">
-                {Array.from({ length: AFFINITY_STAGE_COUNT }, (_, index) => <span key={index} data-on={index < (relation?.stage ?? 0) || undefined} />)}
-              </span>
-              <span className="sr-only">{callIntimacyLabel(relation)}</span>
-            </span>
-          )}
+        {/* The middle of the bar (2026-12-01): 대화 모드 │ 말 걸기 — the two choices she is talked to by, together (they
+            were split between the bar's right end and the stage's top left). */}
+        <div className="connection-titlebar-center">
           <div className="connection-mode-segment" role="group" aria-label="대화 모드">
             <button
               type="button"
@@ -1023,6 +1031,48 @@ export default function ConnectionPage() {
               <span>고급<span className="connection-mode-detail"> · 1턴 {CREDIT_PRICING.advanced}</span></span>
             </button>
           </div>
+          <span className="connection-titlebar-divider" aria-hidden="true" />
+          {/* 「말 걸기 빈도」 (= settings T-1, kept in sync): short labels; what each means in its tooltip and, for a
+              moment after choosing, below. Only the choice is violet. */}
+          <div className="connection-talk" role="radiogroup" aria-label="말 걸기 빈도">
+            {/* What the three words choose: how often she speaks first (the group's name says it to screen readers). */}
+            <span className="connection-talk-label" aria-hidden="true"><Icon name="chat" size={13} /><span className="connection-talk-label-text">말 걸기</span></span>
+            {TALK_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={settings.talk === option.value}
+                tabIndex={settings.talk === option.value ? 0 : -1}
+                title={option.description}
+                className="connection-talk-option"
+                onClick={() => chooseTalk(option.value)}
+                onKeyDown={(event) => {
+                  const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+                  if (!step) return
+                  event.preventDefault()
+                  const index = TALK_OPTIONS.findIndex((item) => item.value === settings.talk)
+                  const next = TALK_OPTIONS[(index + step + TALK_OPTIONS.length) % TALK_OPTIONS.length]!
+                  chooseTalk(next.value)
+                  const group = event.currentTarget.parentElement
+                  requestAnimationFrame(() => group?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus())
+                }}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          {talkNote && <p className="connection-talk-note" role="status">{talkNote}</p>}
+        </div>
+
+        {/* The right end, all open (no 「⋯」, user decision 2026-11-27): ? | 남은 크레딧 | 연결 시간. 친밀도 moved to the
+            stage's card and 대화 모드 to the middle (2026-12-01). Narrowing, in this order: the world chip (≤ 1100px), the
+            captions 「남은」 · 「크레딧 없음」 (≤ 1100px), 말 걸기's label, then the rest of the long words (≤ 760px); full words
+            stay sr-only and in title. */}
+        <div className="connection-titlebar-right">
+          <DevicePrivacyInfo label="연결 화면 안내" className="connection-titlebar-help">
+            <ConnectionHelpNote />
+          </DevicePrivacyInfo>
           {/* 「남은 크레딧」: the whole balance that can be spent now (server `todayRemaining`; use-credit-display.ts). */}
           {credits !== null && (
             <span className="connection-titlebar-chip connection-credit-chip" title={`남은 크레딧 · ${credits.toLocaleString('ko-KR')}`}>
@@ -1042,37 +1092,16 @@ export default function ConnectionPage() {
       <div className="connection-content" data-chat={chatOpen || undefined}>
         <div ref={stageWrapRef} className="connection-stage-wrap">
           <div ref={stageRef} className="connection-stage" data-layout="mate" onClick={onStageClick} onPointerMove={onStagePointerMove} onPointerLeave={(event) => event.currentTarget.removeAttribute('data-over-mate')}>
-            {/* 「말 걸기 빈도」 (= settings T-1, kept in sync): short labels; what each means in its tooltip and, for a
-                moment after choosing, below. Only the choice is violet. */}
-            <div className="connection-talk" role="radiogroup" aria-label="말 걸기 빈도">
-              {/* What the three words choose: how often she speaks first (the group's name says it to screen readers). */}
-              <span className="connection-talk-label" aria-hidden="true"><Icon name="chat" size={13} />말 걸기</span>
-              {TALK_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.talk === option.value}
-                  tabIndex={settings.talk === option.value ? 0 : -1}
-                  title={option.description}
-                  className="connection-talk-option"
-                  onClick={() => chooseTalk(option.value)}
-                  onKeyDown={(event) => {
-                    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-                    if (!step) return
-                    event.preventDefault()
-                    const index = TALK_OPTIONS.findIndex((item) => item.value === settings.talk)
-                    const next = TALK_OPTIONS[(index + step + TALK_OPTIONS.length) % TALK_OPTIONS.length]!
-                    chooseTalk(next.value)
-                    const group = event.currentTarget.parentElement
-                    requestAnimationFrame(() => group?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus())
-                  }}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            {talkNote && <p className="connection-talk-note" role="status">{talkNote}</p>}
+            {/* The 친밀도 card (top left, where 「말 걸기」 used to be): the stage and its gauge, moving with the call. */}
+            {showAffinity && affinityView && (
+              <CallAffinityCard
+                view={affinityView}
+                stageName={affinityStage.stageName}
+                nextStageName={affinityStage.nextStageName}
+                formatDuration={durationInMinutes}
+                leveled={stageLeveled}
+              />
+            )}
             {/* The keyboard's way to tap the mate (shows on focus only). */}
             <button type="button" className="connection-mate-pet" onClick={tapMate}>{mate.name} 쓰다듬기</button>
             <section
