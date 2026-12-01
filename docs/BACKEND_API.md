@@ -1311,6 +1311,7 @@ POST /api/connections { mateId }
 | `presentSeconds` | integer (int32) | — | 마지막 heartbeat 값 |
 | `cameraOnSeconds` | integer (int32) | — | 마지막 heartbeat 값 |
 | `pipSeconds` | integer (int32) | — | 마지막 heartbeat 값 |
+| `tapCount` | integer (int32) | — | 지금까지 받은 쓰다듬기 횟수(21 · 22 `tapCount` 중 가장 큰 값, 없으면 0. 2026-12-01). 새로고침 · 다른 탭에서 이어할 때 여기서부터 이어서 센다: 프론트는 이 탭의 sessionStorage 값과 비교해 **큰 쪽**을 시작값으로 삼고(`DemoProvider installSession` → `call-tap-count.ts adoptServerCallTaps`), 0~100,000 정수가 아니거나 필드가 없으면(옛 서버) 무시한다(`adapters.resumeTapCount`) |
 | `minorRemainingSeconds` | integer (int32) | — | 청소년 남은 시간 또는 null |
 | `serverTime` | string (date-time) | — | 서버 시각 |
 | `backgrounds` | array<[BackgroundView](#backgroundview)> | — | [BackgroundView](#backgroundview) |

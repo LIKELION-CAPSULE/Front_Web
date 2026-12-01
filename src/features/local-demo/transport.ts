@@ -590,7 +590,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
     const activeMate = store.activeMate()
     const reactions = LOCAL_REACTIONS[activeMate.mateId] ?? CHAERIN_REACTIONS
     if (operation === 'resume') return reply({ ...figures(), connectedSeconds: active.studySeconds, presentSeconds: active.presentSeconds,
-      cameraOnSeconds: Math.max(active.presentSeconds, active.cameraOnSeconds ?? 0), pipSeconds: active.pipSeconds ?? 0 })
+      cameraOnSeconds: Math.max(active.presentSeconds, active.cameraOnSeconds ?? 0), pipSeconds: active.pipSeconds ?? 0, tapCount: active.tapCount ?? 0 })
     if (operation === 'heartbeat' || operation === 'end') {
       if (!validConnectionTotals(body, (Date.now() - active.startedAt) / 1000)) return error('INVALID_CONNECTION_TIME', 400)
       const tapCount = validTapCount(body)
