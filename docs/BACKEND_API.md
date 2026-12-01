@@ -140,6 +140,7 @@
 | 32 | `GET /api/mates/{mateId}/messages` | 이 메이트와의 대화방 기록(이전 연결 포함), 최신순 커서 | query `cursor` · `size` | `200` → [ChatRoomResponse](#chatroomresponse) |
 | 40 | `PUT /api/messages/{requestId}/rating` | 답장 평가 UP · DOWN · null(취소) | [MessageRatingRequest](#messageratingrequest) (필수) | `204` |
 | 41 | `POST /api/messages/{requestId}/report` | 답장 신고. 대화방과 다음 답장의 이전 대화에서 빠짐 | [MessageReportRequest](#messagereportrequest) (필수) | `201` → [MessageReportResponse](#messagereportresponse) |
+| 55 | `DELETE /api/mates/{mateId}/messages/{messageId}` | 대화방의 메시지 하나 지우기(내 말 · 메이트 줄 모두). 32의 `messageId`. 이미 지운 것도 204. 지운 메시지는 대화방과 다음 답장의 이전 대화에서 빠진다. 이미 정리된 기억(지난 대화 카드 · 기억한 사실)은 남는다 — 완전히 지우려면 47 (백엔드 #353 · #354, 2026-12-01) | 없음 | `204` |
 | 47 | `POST /api/mates/{mateId}/conversation/reset` | 대화 초기화: 대화방 기록 가림 · 지난 대화 카드 · 기억한 사실 삭제. 연결 중이면 409 | 없음 | `204` |
 
 ### 3.5. 연결 기록 (태그: 리포트)
@@ -170,7 +171,8 @@
 | 7 · 24 | cookie `refresh_token` | string | 아니요 | 없거나 폐기된 토큰이어도 24는 204 |
 | 17 · 18 · 19 · 20 · 21 · 22 · 23 · 28 | path `connectionId` | integer (int64) | 예 | 내 연결이 아니면 404 `CONNECTION_NOT_FOUND` |
 | 19 | path `eventId` | integer (int64) | 예 | 18 응답의 값 |
-| 31 · 32 · 46 · 47 | path `mateId` | integer (int64) | 예 | 없거나 비활성 404 `MATE_NOT_FOUND` |
+| 31 · 32 · 46 · 47 · 55 | path `mateId` | integer (int64) | 예 | 없거나 비활성 404 `MATE_NOT_FOUND` |
+| 55 | path `messageId` | string · integer | 예 | 32 `messages[].messageId`. 남의 · 다른 메이트의 메시지는 404 `MESSAGE_NOT_FOUND` |
 | 32 | query `cursor` | string | 아니요 | 앞 응답의 `nextCursor` |
 | 32 · 34 | query `size` | integer | 아니요 | 기본 20, 최대 50. 범위 밖 400 |
 | 34 | query `filter` | string | 아니요 | `ALL`(기본) · `ATTENDANCE` · `USE` · `INVITE` |
@@ -259,7 +261,8 @@ POST /api/connections { mateId }
 
 코드 근거: `session/domain/SessionEvent.java:32`(허용 type), `session/service/SessionService.java:515`(18 반응), `dialogue/service/DialogueService.java:800`(19 trigger). 그 밖의 type(옛 `FOCUS` · `BREAK` · `DROWSY` · `YAWN` · `WAVE` · `HEAD_TURN`)은 400 `INVALID_EVENT`. 같은 (`type`, `occurredAt`) 재전송은 200 + 기존 응답.
 
-- 인사는 18 · 19가 아니라 16 응답의 `greeting`이다(`trigger: GREETING`, 지금 `line`은 null이고 `expression`만 있음).
+- 인사는 18 · 19가 아니라 16 응답의 `greeting`이다(`trigger: GREETING`; `expression`과 함께 `line`도 온다 — 백엔드 #353 · #354 이후. 예전엔 null).
+- 메이트가 먼저 한 말(인사 · 먼저 말 걸기 · 자리 비움 · 돌아옴)은 서버가 저장해 32 `messages[]`에 `trigger` + `messageId`로 돌려준다. 프런트는 연결 중에는 16 `greeting.line`과 19 대사를 도착 즉시 채팅에 넣고, 32를 다시 읽으면 같은 연결 · 같은 종류 · 같은 문장 · 5분 안의 시각인 서버 줄이 그 줄을 대신한다(중복 없음). 쓰다듬기 반응은 서버가 모르는 프런트 고정 대사라 이 브라우저에서만 보이고 새로고침하면 사라진다.
 - 18의 `reaction.expression`은 **문자열** 표정 이름이다. 19 · 20 · 28의 `expression`은 객체 [ExpressionRef](#expressionref)다.
 - 19는 LLM이 대사를 만들고 결정 모델이 표정을 고른다. 7초를 넘거나 실패하면 미리 쓴 대사(`fallback: true`).
 - 19의 응답 `requestId`가 마지막으로 보낸 값이 아니면 버린다(복귀했는데 늦게 온 '자리 비웠어?' 방지).
@@ -376,6 +379,7 @@ POST /api/connections { mateId }
 | 36 | 400 `INVALID_REQUEST` · `REFERRAL_SELF` · `REFERRAL_EXPIRED` · `REFERRAL_SAME_DEVICE` · 404 `REFERRAL_CODE_NOT_FOUND` · 409 `REFERRAL_ALREADY_ENTERED` |
 | 38 | 400 `INVALID_REQUEST`(`range` 없음 · 형식) |
 | 39 | 404 `REFERRAL_CODE_NOT_FOUND` · 429 `TOO_MANY_REQUESTS` |
+| 55 | 404 `MESSAGE_NOT_FOUND`(남의 · 다른 메이트의 메시지). 이미 지운 메시지는 204 |
 | 40 | 400 `INVALID_REQUEST` · 404 `MESSAGE_NOT_FOUND` |
 | 41 | 400 `INVALID_REQUEST` · 404 `MESSAGE_NOT_FOUND` · 409 `ALREADY_REPORTED` |
 | 42 | 400 `INVALID_REQUEST` · 409 `FEEDBACK_ALREADY_TODAY` |
@@ -501,7 +505,7 @@ POST /api/connections { mateId }
 
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
-| `messages` | array<[Message](#message)> | — | 최신순 [Message](#message). 신고(41) · 초기화(47)한 메시지는 빠짐 |
+| `messages` | array<[Message](#message)> | — | 최신순 [Message](#message). 신고(41) · 초기화(47) · 지움(55)한 메시지는 빠짐 |
 | `nextCursor` | string | — | 다음 요청 `cursor`. 더 없으면 null |
 
 ### ConnectionListItem
@@ -969,7 +973,9 @@ POST /api/connections { mateId }
 
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
-| `requestId` | string (uuid) | — | 사용자 말과 그 답장이 같은 값. 40 · 41의 경로 값 |
+| `requestId` | string (uuid) | — | 사용자 말과 그 답장이 같은 값. 40 · 41의 경로 값. 메이트가 먼저 한 말(`trigger`가 있는 줄)은 없을 수 있다(프런트 가정 — 운영 응답으로 확인 필요) |
+| `messageId` | integer · string | — | 줄 하나의 id(#353 · #354). 55의 경로 값. 프런트는 문자열로 보관하고, 없는 줄은 「지우기」를 보이지 않는다 |
+| `trigger` | string | — | 메이트가 먼저 건 말이면 `GREETING` · `IDLE` · `AWAY` · `AWAY_2` · `RETURN`, 보통 답장 · 사용자 말은 null. 모르는 문자열은 프런트가 일반 메이트 줄로 읽는다 |
 | `sender` | string | — | `USER` · `MATE` |
 | `content` | string | — | 내용 |
 | `inputType` | string | — | 사용자 말만 `TEXT` · `QUICK` · `VOICE`, 답장은 null |

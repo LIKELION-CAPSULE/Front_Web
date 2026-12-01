@@ -26,7 +26,36 @@ export const REPLY_ACTIONS_COPY = {
   hide: '접기',
   alreadyReported: '이미 신고한 답장이에요.',
   rateFailed: '평가를 저장하지 못했어요.',
+  delete: '지우기',
+  deleteLabel: '메시지 지우기',
 } as const
+
+/** 「지우기」 (55) for a line with a server id: the trash can, on the same hover / focus menu as 👍 · 👎 · 신고. */
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+      <path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+        d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />
+    </svg>
+  )
+}
+
+function DeleteAction({ onDelete }: { onDelete: () => void }) {
+  return (
+    <button type="button" className="reply-action" aria-label={REPLY_ACTIONS_COPY.deleteLabel} title={REPLY_ACTIONS_COPY.deleteLabel} aria-haspopup="dialog" onClick={onDelete}>
+      <TrashIcon />
+    </button>
+  )
+}
+
+/** The menu of a line that has no rating or report (the user's own, or a reply without a request id): 「지우기」 alone. */
+export function LineActions({ onDelete }: { onDelete: () => void }) {
+  return (
+    <div className="reply-actions" data-reply-actions>
+      <DeleteAction onDelete={onDelete} />
+    </div>
+  )
+}
 
 function Thumb({ down = false }: { down?: boolean }) {
   return (
@@ -41,11 +70,13 @@ function Thumb({ down = false }: { down?: boolean }) {
  * A mate's reply in the call screen's chat: 👍 / 👎 (40, the same again cancels) and 「신고」 (41) — shown on hover and
  * keyboard focus of the reply (reply-actions.css), so the conversation stays clean. Not in the PIP window.
  */
-export function ReplyActions({ userId, characterId, requestId, rating }: {
+export function ReplyActions({ userId, characterId, requestId, rating, onDelete }: {
   userId: number
   characterId: string
   requestId: string
   rating: ReplyRating
+  /** 「지우기」 (55), when the line has a server id: the page asks to confirm and deletes. */
+  onDelete?: () => void
 }) {
   const [error, setError] = useState('')
   const [reportOpen, setReportOpen] = useState(false)
@@ -74,6 +105,7 @@ export function ReplyActions({ userId, characterId, requestId, rating }: {
         <Thumb down />
       </button>
       <button type="button" className="reply-action reply-action--text" onClick={() => setReportOpen(true)}>{REPLY_ACTIONS_COPY.report}</button>
+      {onDelete && <DeleteAction onDelete={onDelete} />}
       {error && <span className="reply-action-error" role="status">{error}</span>}
       {/* Outside the chat's message (whose bubble styles would reach it). */}
       {reportOpen && createPortal(
@@ -165,5 +197,29 @@ export function ReportedReply({ text }: { text: string }) {
       </button>
       {open && <span className="reply-reported-text">{text}</span>}
     </span>
+  )
+}
+
+export const MESSAGE_DELETE_COPY = {
+  title: '이 메시지를 지울까요?',
+  lead: '지운 메시지는 다음 대화에서도 빠져요.',
+  memory: '이미 정리된 기억은 남아요. 완전히 지우려면 내 메이트 화면의 ⋯ 메뉴에서 「대화 초기화」를 해 주세요.',
+  submit: '지우기',
+  cancel: '취소',
+  done: '메시지를 지웠어요.',
+  failed: '메시지를 지우지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+} as const
+
+/** The confirmation before a line is deleted (55); the page deletes and moves the focus (ConnectionPage). */
+export function MessageDeleteDialog({ onConfirm, onClose }: { onConfirm: () => void; onClose: () => void }) {
+  return (
+    <Dialog open title={MESSAGE_DELETE_COPY.title} tone="danger" onClose={onClose} showCloseButton={false} className="reply-report-dialog">
+      <p className="text-body-compact text-muted">{MESSAGE_DELETE_COPY.lead}</p>
+      <p className="text-body-compact text-muted mt-2">{MESSAGE_DELETE_COPY.memory}</p>
+      <div className="mt-5 flex justify-end gap-3">
+        <Button variant="secondary" onClick={onClose} data-dialog-initial-focus>{MESSAGE_DELETE_COPY.cancel}</Button>
+        <Button variant="danger-solid" onClick={onConfirm}>{MESSAGE_DELETE_COPY.submit}</Button>
+      </div>
+    </Dialog>
   )
 }

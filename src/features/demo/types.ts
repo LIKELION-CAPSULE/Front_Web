@@ -86,6 +86,10 @@ export type Message = {
   /** Pending streamed lines stay in memory until the server confirms the completed reply. */
   delivery?: 'pending' | 'confirmed'
   requestId?: string
+  /** The server's id of this line (32 `messageId`): what 55 deletes. Absent on a line only this browser has. */
+  messageId?: string
+  /** The line is one the mate said first (32 `trigger`): shown as a side bubble with its label, not as a reply. */
+  trigger?: 'GREETING' | 'IDLE' | 'AWAY' | 'AWAY_2' | 'RETURN'
   id: string
   createdAt?: number
   sessionId: string

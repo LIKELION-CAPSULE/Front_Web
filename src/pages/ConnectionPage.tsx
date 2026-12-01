@@ -1,5 +1,6 @@
 import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
 import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { useSessionSync } from '@/features/backend/use-session-sync'
@@ -36,7 +37,8 @@ import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
 import { Icon } from '@/shared/ui/Icon'
 import { AnimatedClock } from '@/shared/ui/AnimatedClock'
 import { clock } from '@/shared/lib/format'
-import { ApiError } from '@/shared/api/client'
+import { api, ApiError } from '@/shared/api/client'
+import { deleteChatMessage } from '@/features/backend/server-api'
 import { CREDIT_PRICING, callCreditsShort } from '@/features/credits/credit-utils'
 import NotFoundPage from './NotFoundPage'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
@@ -67,7 +69,8 @@ import { ChatHistoryStatus } from '@/features/mates/components/ChatHistoryStatus
 import { ChatLogGroups } from '@/features/mates/components/ChatLogGroups'
 import { EventLineNote } from '@/features/mates/components/EventLineNote'
 import { rememberCallTap } from '@/features/mates/call-tap-count'
-import { addEventNote, eventLineKind, visibleEventNotes, type EventNote } from '@/features/mates/call-event-notes'
+import { addEventNote, eventLineKind, serverEventNotes, takenOverNotes, visibleEventNotes, type EventNote } from '@/features/mates/call-event-notes'
+import { deleteChatLine } from '@/features/mates/chat-room'
 import { CallDialogueBox } from '@/features/mates/components/CallDialogueBox'
 import { CallAffinityCard } from '@/features/mates/components/CallAffinityCard'
 import { affinityStart, liveAffinity } from '@/features/mates/call-affinity-live'
@@ -82,7 +85,7 @@ import { callIntimacy, callIntimacyStart, recallCallIntimacy, rememberCallIntima
 import { pickStageLine } from '@/features/mates/call-dialogue'
 import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
-import { ReplyActions, ReportedReply } from '@/features/mates/components/ReplyActions'
+import { LineActions, MESSAGE_DELETE_COPY, MessageDeleteDialog, ReplyActions, ReportedReply } from '@/features/mates/components/ReplyActions'
 import { CreditShortNotice } from '@/features/mates/components/CreditShortNotice'
 import { CREDIT_NOTICE_COPY, creditShortage, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
@@ -562,9 +565,40 @@ export default function ConnectionPage() {
     userId: state.profile.userId, characterId: mate?.characterId, open: chatOpen && Boolean(shown), local: localMessages, activeConnectionId: active?.id ?? null,
     hasConversation: mate ? backend.mateDetails[mate.id]?.hasConversation : undefined,
   })
-  const messages = chat.messages
-  // Her event lines of this call for the log (not those the history already holds as her messages).
-  const eventLines = visibleEventNotes(eventNotes, active?.id, messages)
+  // The lines she said first (32 `trigger`: the greeting, quiet talk, away, back) are the log's side bubbles, kept for every
+  // connection and after a reload; the rest are the conversation. This call's own lines of those kinds (put in the log the
+  // moment they arrive) give way to the server's once it holds them (call-event-notes.ts); a tap is this browser's only.
+  const serverLines = serverEventNotes(chat.messages)
+  const messages = chat.messages.filter(message => !message.trigger)
+  const eventLines = [...serverLines, ...visibleEventNotes(eventNotes, active?.id, serverLines)]
+  // 「지우기」 (55) of a line with a server id: a confirmation, the line out at once, the focus back to the log, and a word for a screen reader.
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; messageId: string; note?: EventNote } | null>(null)
+  const [deleteStatus, setDeleteStatus] = useState('')
+  const askDelete = (line: { id: string; messageId?: string }, note?: EventNote) => { if (line.messageId) setPendingDelete({ id: line.id, messageId: line.messageId, note }) }
+  const confirmDelete = () => {
+    const target = pendingDelete
+    setPendingDelete(null)
+    if (!target || !mate || state.profile.userId === undefined) return
+    const characterId = mate.characterId
+    setDeleteStatus('')
+    setError('')
+    // Her live copy of a deleted server line goes too (it would show again in its place); a failed delete shows it back with the server's.
+    if (target.note) {
+      const taken = new Set(takenOverNotes(eventNotes, target.note))
+      if (taken.size) setEventNotes(previous => previous.filter(note => !taken.has(note.id)))
+    }
+    const outcome = deleteChatLine(state.profile.userId, characterId, target, messageId => deleteChatMessage(api, Number(characterId), messageId))
+    // The line is out already (the first thing it does): the focus goes to the log, where the delete button was.
+    requestAnimationFrame(() => {
+      const log = messageList.current
+      if (!log) return
+      if (!log.hasAttribute('tabindex')) log.setAttribute('tabindex', '-1')
+      log.focus({ preventScroll: true })
+    })
+    void outcome.then(result => {
+      if (result === 'failed') { setError(MESSAGE_DELETE_COPY.failed); setDeleteStatus(MESSAGE_DELETE_COPY.failed) } else setDeleteStatus(MESSAGE_DELETE_COPY.done)
+    })
+  }
   // 21 `stageUp` arriving during this call: one chat note per stage, at the time it came (the log shows it in order).
   const [stageNotes, setStageNotes] = useState<StageNote[]>([])
   const reachedNow = active && sync.stageUp ? normalizeAffinityStage(sync.stageUp.stage, sync.stageUp.stageName) : null
@@ -580,6 +614,16 @@ export default function ConnectionPage() {
   // `stageUp` at once (the same stage as the log's line and the stage's card). 20 / 28 `affinity` (호감도) is not used.
   // 17 resume has no relation: the stage this tab last showed for the connection (session storage) keeps the chip.
   const visuals = backend.visuals
+  // 16 `greeting.line` (her first words, when the server writes one): in the log at once, taken over by the server's line later.
+  const greetingLogged = useRef(new Set<string>())
+  useEffect(() => {
+    if (!active || !visuals || String(visuals.connectionId) !== active.id || !('greeting' in visuals)) return
+    const line = visuals.greeting?.line?.trim()
+    if (!line || greetingLogged.current.has(active.id)) return
+    greetingLogged.current.add(active.id)
+    const at = Date.now(), connectionId = active.id
+    setEventNotes(previous => addEventNote(previous, { id: `event:${connectionId}:${at}:greeting`, at, connectionId, kind: 'greeting', text: line }))
+  }, [active, visuals])
   const startRelation = active && visuals && 'relation' in visuals && String(visuals.connectionId) === active.id ? visuals.relation : null
   const settledMates = useMyMates()
   const settledRelation = mate ? settledMates.byMate.get(mate.id)?.relation : undefined
@@ -1384,7 +1428,7 @@ export default function ConnectionPage() {
                 now={now}
                 notes={showAffinity ? [...callNotes, ...eventLines] : eventLines}
                 renderNote={note => 'kind' in note
-                  ? <EventLineNote note={note} mateName={mate.name} />
+                  ? <EventLineNote note={note} mateName={mate.name} onDelete={note.messageId && state.profile.userId !== undefined ? () => askDelete({ id: note.id, messageId: note.messageId }, note) : undefined} />
                   : <StageUpLine stage={note.stage} stageName={note.stageName} unlocked={note.unlocked} world={mateFeatures.world} mateId={mate.id} mateName={mate.name} />}
                 typing={sending && messages.at(-1)?.sender !== 'character'}
                 renderText={message => (
@@ -1402,15 +1446,22 @@ export default function ConnectionPage() {
                     message.text
                   )
                 )}
-                // 40 · 41 on a confirmed reply (not in the PIP window).
-                renderActions={message => (
-                  message.sender === 'character' && message.requestId && message.delivery !== 'pending' && state.profile.userId !== undefined &&
-                    !chat.room.reported.has(message.requestId) ? (
-                      <ReplyActions userId={state.profile.userId} characterId={mate.characterId} requestId={message.requestId} rating={chat.room.ratings[message.requestId] ?? null} />
-                    ) : null
-                )}
+                // The user's lines and her replies: 「지우기」 (55) on a line the server has an id for; her replies also 40 · 41.
+                renderActions={message => {
+                  if (message.delivery === 'pending' || state.profile.userId === undefined) return null
+                  const onDelete = message.messageId ? () => askDelete(message) : undefined
+                  if (message.sender === 'character' && message.requestId && !chat.room.reported.has(message.requestId)) {
+                    return <ReplyActions userId={state.profile.userId} characterId={mate.characterId} requestId={message.requestId} rating={chat.room.ratings[message.requestId] ?? null} onDelete={onDelete} />
+                  }
+                  return onDelete && !(message.sender === 'character' && message.requestId) ? <LineActions onDelete={onDelete} /> : null
+                }}
               />
             </div>
+            <p className="sr-only" role="status">{deleteStatus}</p>
+            {pendingDelete && createPortal(
+              <MessageDeleteDialog onConfirm={confirmDelete} onClose={() => setPendingDelete(null)} />,
+              document.body,
+            )}
             {unread > 0 && (
               <button type="button" className="connection-new-pill" onClick={jumpToLatest}>
                 새 메시지{unread > 1 ? ` ${unread}개` : ''}<span aria-hidden="true"> ↓</span>
