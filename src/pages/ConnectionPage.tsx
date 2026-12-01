@@ -20,7 +20,7 @@ import { useDocumentPip } from '@/features/mates/use-document-pip'
 import { useVideoPip, useVideoPipFeed } from '@/features/mates/use-video-pip'
 import { VIDEO_PIP_TEXT, videoPipPlayLabel } from '@/features/mates/video-pip'
 import { VideoPipDiagnostics } from '@/features/mates/components/VideoPipDiagnostics'
-import { PIP_UNSUPPORTED } from '@/features/mates/document-pip'
+import { isConnectionVisible, PIP_UNSUPPORTED } from '@/features/mates/document-pip'
 import AccountSettingsDialog from '@/features/profile/components/AccountSettingsDialog'
 import { withParticle } from '@/shared/lib/korean'
 import { appZoom, toCss } from '@/shared/lib/app-zoom'
@@ -67,6 +67,7 @@ import { CameraBackgroundMenu } from '@/features/media/components/CameraBackgrou
 import { Brand } from '@/shared/ui/Brand'
 import { CloseButton } from '@/shared/ui/CloseButton'
 import { MateTap, onMate } from '@/features/mates/mate-tap'
+import { MateDistraction } from '@/features/mates/mate-distraction'
 import { playHangup, whenRendered, type HangupPlayback } from '@/features/mates/hangup-sequence'
 import { takePickup } from '@/features/mates/pickup-sequence'
 import { useChatHistory } from '@/features/mates/use-chat-history'
@@ -178,7 +179,7 @@ export default function ConnectionPage() {
     setTalkNote(text ? { text, anchor: rect ? rect.left + rect.width / 2 : window.innerWidth / 2 } : null)
   }
   const { state, dispatch } = useDemo()
-  const { devices, controller, observation, flushFocus } = useMedia()
+  const { devices, controller, observation, flushFocus, behavior } = useMedia()
   // The connection belongs here when it was matched to this launch mate (DemoProvider: by id, else by server name).
   const active = state.activeSession?.mateId === mateId ? state.activeSession : null
   // While the hang-up plays, the ended session keeps the call on screen: /end clears `activeSession` on success.
@@ -209,6 +210,7 @@ export default function ConnectionPage() {
   // A tap on the mate (mate-tap.ts): her face for a moment, a nod and one of her scene's lines in her pre-made voice;
   // no server, no credits. The voice plays at the settings' volume and speed (T-3, T-4), like the voice sample.
   const [tapper] = useState(() => new MateTap())
+  const [distraction] = useState(() => new MateDistraction())
   const [tapVoice] = useState(() => new SampleAudioPlayer())
   useEffect(() => { tapVoice.setPlayback(mateVoicePlayback(settings)) }, [tapVoice, settings])
   useEffect(() => () => tapVoice.stop(), [tapVoice])
@@ -581,6 +583,62 @@ export default function ConnectionPage() {
     // A server-side end during the hang-up is the same ending; the sequence already navigates.
     onEnded: () => { if (!hangup.current) serverEnded() },
   })
+  // Local MediaPipe distraction detection (headTurn · drowsy · phone · away · yawn → mate reminds user to focus).
+  const activeConnectionId = active?.id
+  useEffect(() => {
+    distraction.reset()
+  }, [activeConnectionId, distraction])
+  const distractionGate = useRef({
+    active,
+    mate,
+    camera: Boolean(camera),
+    talk: settings.talk,
+    busy: false,
+    stage: backend.live2dStage,
+    cue,
+  })
+  useLayoutEffect(() => {
+    const pttActive = pushToTalk.snapshot.status !== 'idle' && pushToTalk.snapshot.status !== 'unsent'
+    distractionGate.current = {
+      active,
+      mate,
+      camera: Boolean(camera),
+      talk: settings.talk,
+      busy: sending || talking || voicePlaying || finishing || Boolean(ending) || pttActive,
+      stage: backend.live2dStage,
+      cue,
+    }
+  })
+  useEffect(() => {
+    return behavior.onChange((change) => {
+      const current = distractionGate.current
+      if (!current.active || !current.mate || !current.camera || !isConnectionVisible()) return
+      if (current.active.phase !== 'study' || current.active.runningSince === null) return
+      const reaction = distraction.react({
+        mateId: current.mate.id,
+        started: change.started,
+        talk: current.talk,
+        busy: current.busy,
+        now: change.at,
+      })
+      if (!reaction) return
+      const reduced = prefersReducedMotion()
+      if (current.stage) {
+        current.cue({
+          characterId: Number(current.mate.characterId),
+          expression: { file: reaction.face },
+          event: reaction.event,
+          stage: 'speech',
+          text: reaction.line,
+        })
+        if (!reduced) current.stage.nudge?.()
+      } else if (!reduced) {
+        setStillBounce((value) => value + 1)
+      }
+      setSpeech((previous) => ({ id: previous.id + 1, at: Date.now(), text: reaction.line }))
+      logEventLine(current.active.id, reaction.event, reaction.line)
+    })
+  }, [behavior, distraction])
   const localMessages = state.messages.filter(message => message.characterId === mate?.characterId && /^\d+$/.test(message.sessionId))
   // The dialogue box (C1 「대사창」): her newest line of this call — a reply (typing in as it streams) or an event line
   // (반응·먼저 말 걸기·탭) — until it closes; nothing while hanging up. Event lines are in the chat log too (call-event-notes.ts), so
@@ -1733,7 +1791,7 @@ export default function ConnectionPage() {
 
       {/* 「카메라 없이 하기」 is the way back (Esc and the backdrop do the same), so no X in the header (2026-11-26). */}
       <Dialog open={privacyOpen} onClose={() => setPrivacyOpen(false)} title="카메라 사용 안내" tone="info" showCloseButton={false}>
-        <p className="text-muted">카메라를 켜면 자리 비움·복귀에 메이트가 반응해요. 영상은 이 기기 안에서만 확인하고 저장하거나 보내지 않아요.</p>
+        <p className="text-muted">카메라를 켜면 자리 비움·고개 돌림·졸음·핸드폰 같은 딴짓에 메이트가 반응해요. 영상은 이 기기 안에서만 확인하고 저장하거나 보내지 않아요.</p>
         <div className="mt-6 flex gap-3">
           <Button onClick={() => { setPrivacySeen(true); setPrivacyOpen(false); void controller.request('camera') }}>카메라 켜기</Button>
           <Button variant="secondary" onClick={() => setPrivacyOpen(false)} data-dialog-initial-focus>카메라 없이 하기</Button>

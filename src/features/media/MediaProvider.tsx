@@ -30,7 +30,7 @@ export function MediaProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0)
   const videoRef = useRef<HTMLVideoElement>(null)
   const [behavior] = useState(() => new BehaviorMonitor())
-  const studyDetection = useRef(false)
+  const detectionMode = useRef<'off' | 'distraction' | 'study'>('off')
   const { pathname } = useLocation()
   const { state, dispatch } = useDemo()
   const allowed = state.profile.loggedIn && !!state.activeSession &&
@@ -43,14 +43,20 @@ export function MediaProvider({ children }: { children: ReactNode }) {
     state.activeSession.phase === 'study' && state.activeSession.runningSince !== null &&
     !!stream && availableVision?.status === 'ready'
   const flushFocus = useFaceFocus({ session: state.activeSession, enabled: focusEnabled, observation: availableObservation, dispatch })
-  // Behavior rules run only while the study timer runs; `monitoring` already stops the loop on pause and break.
-  const detectBehavior = monitoring && !!state.activeSession && !state.activeSession.mateId && pathname === `/study/${state.activeSession.id}`
+  // Behavior rules run while the session is active on /connect/:mateId (face + phone distraction) or legacy /study/:id.
+  const nextDetectionMode: 'off' | 'distraction' | 'study' = !monitoring || !state.activeSession
+    ? 'off'
+    : !state.activeSession.mateId && pathname === `/study/${state.activeSession.id}`
+      ? 'study'
+      : isSessionSurface(pathname, state.activeSession)
+        ? 'distraction'
+        : 'off'
 
   useEffect(() => {
-    // A ref keeps the worker alive from the prepare screen into the study screen.
-    studyDetection.current = detectBehavior
-    if (!detectBehavior) behavior.reset()
-  }, [detectBehavior, behavior])
+    // A ref keeps the worker alive from the prepare screen into the active call/study screen.
+    detectionMode.current = nextDetectionMode
+    if (nextDetectionMode === 'off') behavior.reset()
+  }, [nextDetectionMode, behavior])
 
   useEffect(() => {
     if (!allowed) controller.stop()
@@ -98,7 +104,7 @@ export function MediaProvider({ children }: { children: ReactNode }) {
             publishedAt = at
             setObservation({ at, faceCount: face.faceCount, faceBox: face.faceBox })
           }
-          if (studyDetection.current) behavior.observe({ face: face?.signal, hand, phoneScore }, at)
+          if (detectionMode.current !== 'off') behavior.observe({ face: face?.signal, hand, phoneScore }, at)
         }
       }
       worker.onerror = fail
@@ -110,9 +116,11 @@ export function MediaProvider({ children }: { children: ReactNode }) {
       if (busy && performance.now() - sentAt > 15000) { fail(); return }
       if (!active || !worker || !ready || busy || !isConnectionVisible() || video.readyState < 2) return
       const now = performance.now()
-      const intervals: Partial<Record<VisionTask, number>> = studyDetection.current
+      const intervals: Partial<Record<VisionTask, number>> = detectionMode.current === 'study'
         ? { face: FACE_INTERVAL_MS, gesture: GESTURE_INTERVAL_MS, phone: PHONE_INTERVAL_MS }
-        : { face: PREPARE_FACE_INTERVAL_MS }
+        : detectionMode.current === 'distraction'
+          ? { face: FACE_INTERVAL_MS, phone: PHONE_INTERVAL_MS }
+          : { face: PREPARE_FACE_INTERVAL_MS }
       const tasks = (Object.keys(intervals) as VisionTask[]).filter((task) =>
         !unavailable.has(task) && now - ranAt[task] >= intervals[task]! - TICK_MS / 2)
       if (!tasks.length) return
