@@ -68,6 +68,10 @@ test('local transport covers the real client boundary and never forwards API or 
     const done = JSON.parse(wire.split('event: done\ndata: ')[1]!.trim())
     assert.equal(done.requestId, 'message-request')
     assert.deepEqual(done.expression, { name: '웃음' })
+    // 2026-12-01 `lines`: the reply sentence by sentence, each on its own face (the first is the reply's face).
+    assert.equal(done.lines.map((value: { content: string }) => value.content).join(' '), done.content)
+    assert.deepEqual(done.lines.map((value: { emotion: string | null }) => value.emotion), ['웃음', '수줍음', '삐짐'])
+    assert.deepEqual(done.lines[1].expression, { name: '수줍음', file: null })
     assert.deepEqual([done.mode, done.charged, typeof done.credits.todayRemaining], ['BASIC', 0, 'number'])
     assert.equal(done.success, undefined)
     const beat = await request(`${path}/heartbeat`, { connectedSeconds: 0, presentSeconds: 0, cameraOnSeconds: 0, pipSeconds: 0 })

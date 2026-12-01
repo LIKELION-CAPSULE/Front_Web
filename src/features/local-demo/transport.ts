@@ -58,6 +58,24 @@ const DOHYUN_REACTIONS: Record<string, { expression: string; line: string }> = {
 }
 const LOCAL_REACTIONS: Record<string, Record<string, { expression: string; line: string }>> = { chaerin: CHAERIN_REACTIONS, dohyun: DOHYUN_REACTIONS }
 const LOCAL_REPLY_EXPRESSIONS: Record<string, { name: string }> = { chaerin: { name: '웃음' }, dohyun: { name: '집중' } }
+/** 20 · 28 `lines` (2026-12-01): each sentence of the scripted reply on its own model face (the first is the reply's face). */
+const LOCAL_REPLY_LINE_FACES: Record<string, string[]> = { chaerin: ['웃음', '수줍음', '삐짐'], dohyun: ['집중', '행복', '집중'] }
+/** A reply cut into sentences as the server does (joined with one space they are the reply again). */
+export function localReplySentences(text: string) {
+  return text.match(/\S.*?[.!?](?=\s|$)|\S.*\S|\S/g) ?? [text]
+}
+/**
+ * The scripted reply's `lines`: a sentence each with its face, or — a resend — the whole reply on one line with no face
+ * (as the server). A face past the script keeps the one before (null).
+ */
+export function localReplyLines(mateId: string, content: string, resend: boolean) {
+  if (resend) return [{ content, emotion: null, expression: null }]
+  const faces = LOCAL_REPLY_LINE_FACES[mateId] ?? LOCAL_REPLY_LINE_FACES.chaerin!
+  return localReplySentences(content).map((sentence, index) => {
+    const face = faces[index] ?? null
+    return { content: sentence, emotion: face, expression: face ? { name: face, file: null } : null }
+  })
+}
 const EVENT_TYPES = new Set(['PRESENT', 'AWAY', 'RETURN', 'IDLE_TALK'])
 const END_TYPES = new Set<EndType>(['NORMAL', 'AUTO_AWAY', 'MINOR_LIMIT', 'CANCELLED'])
 const DEFAULT_SETTINGS: Required<UserSettings> = { talkFrequency: 'SOMETIMES', voiceEnabled: true, voiceVolume: 70, voiceSpeed: 'NORMAL', pipBubble: true, defaultMode: 'BASIC', pipSize: 'M' }
@@ -639,9 +657,14 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       // 28 with `tts: true` and 「메이트 음성」 on: a voice turn (20 more), the test tone in pieces (20 never asks: no voice).
       const answer = store.reply(body.requestId, body.content, advanced, operation === 'messages/stream' && body.tts === true && settings.voiceEnabled)
       if (!answer) return error('CREDIT_INSUFFICIENT', 409, { credits: store.credits() })
+      // QA: `sessionStorage['capsule-local-stream'] = 'legacy'` answers in an old server's shape (no `lines`, voice pieces
+      // without `expression`): the reply keeps one face.
+      const quirk = qa('capsule-local-stream')
+      const lines = quirk === 'legacy' ? null : localReplyLines(activeMate.mateId, answer.content, answer.resend === true)
       const result = { requestId: body.requestId, characterId: activeMate.characterId, content: answer.content, affinity: answer.affinity, emotion: '웃음',
         expression: LOCAL_REPLY_EXPRESSIONS[activeMate.mateId] ?? LOCAL_REPLY_EXPRESSIONS.chaerin, fallback: false, audioBase64: null, motion: null,
-        mode: advanced ? 'ADVANCED' : 'BASIC', charged: answer.charged, credits: store.credits(), safety: null, background: null, voice: answer.voice }
+        mode: advanced ? 'ADVANCED' : 'BASIC', charged: answer.charged, credits: store.credits(), safety: null, background: null, voice: answer.voice,
+        ...(lines ? { lines } : {}) }
       if (operation === 'messages') return reply(result)
       // As the server: voice pieces between the replies and after `done`, then `audio_end`.
       // QA: `sessionStorage['capsule-local-stream']` replays what production sent on 2026-11-29 —
@@ -649,8 +672,11 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       //     `audio_end` `{ chunks: 0, complete: false }`;
       //   `internal-format`: one `reply` mid-stream in the server's internal format (「표정: …\n지문: …\n말:」) before
       //     the line itself comes back.
-      const quirk = qa('capsule-local-stream')
-      const pieces = answer.voice && quirk !== 'voice-missing' ? localVoicePieces(3) : []
+      // Voice: each sentence read in two pieces (cuts of one mp3, so a sentence starts a new file), each piece with its
+      // sentence's face (28 `audio.expression`). The old server's shape: the tone in three cuts, no faces.
+      const pieces: { data: string; expression?: { name: string; file: null } | null }[] = !answer.voice || quirk === 'voice-missing' ? []
+        : !lines ? localVoicePieces(3).map(data => ({ data }))
+          : lines.flatMap(line => localVoicePieces(2).map(data => ({ data, expression: line.expression })))
       const replies = quirk === 'internal-format'
         ? [result.content.slice(0, 3), '표정: 기본\n지문: 살짝 웃으며 고개를 끄덕인다.\n말:', `표정: 기본\n지문: 살짝 웃으며 고개를 끄덕인다.\n말: ${result.content.slice(0, 6)}`, result.content]
         : [result.content.slice(0, 3), result.content]
@@ -661,14 +687,14 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
         for (const content of replies) {
           if (signal?.aborted) { controller.close(); return }
           send('reply', { content })
-          if (seq < pieces.length - 1) send('audio', { seq, format: 'mp3', data: pieces[seq++] })
+          if (seq < pieces.length - 1) { send('audio', { seq, format: 'mp3', ...pieces[seq] }); seq++ }
           await new Promise(resolve => setTimeout(resolve, quirk === 'internal-format' ? 450 : 100))
         }
         send('done', result)
         for (; seq < pieces.length; seq++) {
           await new Promise(resolve => setTimeout(resolve, 120))
           if (signal?.aborted) { controller.close(); return }
-          send('audio', { seq, format: 'mp3', data: pieces[seq] })
+          send('audio', { seq, format: 'mp3', ...pieces[seq] })
         }
         if (pieces.length) send('audio_end', { chunks: pieces.length, complete: true })
         else if (answer.voice) send('audio_end', { chunks: 0, complete: false })

@@ -476,9 +476,9 @@ export class LocalBetaStore {
    */
   reply(requestId: string, content: string, advanced = this.data.settings.advanced, voiceAsked = this.data.settings.voice) {
     const old = this.replies.get(requestId)
-    if (old) return { ...old, voice: false }
+    if (old) return { ...old, voice: false, resend: true }
     const persisted = this.data.messages.find(message => message.id === `local-reply-${requestId}`)
-    if (persisted) return { content: persisted.text, affinity: this.affinity(), charged: 0, voice: false }
+    if (persisted) return { content: persisted.text, affinity: this.affinity(), charged: 0, voice: false, resend: true }
     const wallet = this.data.wallet
     if (advanced && wallet.attendance + wallet.invitation < 30) return null
     const voice = voiceAsked && wallet.attendance + wallet.invitation >= (advanced ? 50 : 20)
@@ -492,7 +492,7 @@ export class LocalBetaStore {
     const sessionId = String(this.data.active!.id), characterId = String(mate.characterId)
     this.data.messages.push({ id: `local-user-${requestId}`, requestId, sessionId, characterId, sender: 'user', text: content, voice: false, delivery: 'confirmed', createdAt: this.now() },
       { id: `local-reply-${requestId}`, requestId, sessionId, characterId, sender: 'character', text: mate.reply, voice: false, delivery: 'confirmed', createdAt: this.now() })
-    const result = { content: mate.reply, affinity: this.affinity(), charged: cost, voice }
+    const result = { content: mate.reply, affinity: this.affinity(), charged: cost, voice, resend: false }
     this.replies.set(requestId, result); this.changed(); return result
   }
   /** 19 with `tts: true` and 「메이트 음성」 on: the line's voice costs 20; without 20 credits the line comes as text. */

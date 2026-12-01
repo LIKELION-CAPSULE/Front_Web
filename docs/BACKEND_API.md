@@ -135,8 +135,8 @@
 | 번호 | 메서드·경로 | 설명 | 요청 | 응답 |
 |---|---|---|---|---|
 | 19 | `POST /api/connections/{connectionId}/events/{eventId}/reaction` | `eventId`로 메이트 대사(LLM) · 표정. `tts: true`면 대사 음성(20 크레딧) | [ReactionRequest](#reactionrequest) (필수) | `200` → [ReactionResponse](#reactionresponse) |
-| 20 | `POST /api/connections/{connectionId}/messages` | 대화 → 답장 · 표정 · 호감도 · 크레딧 · 안전 · 배경. 음성 없음 | [MessageRequest](#messagerequest) (필수) | `200` → [MessageResponse](#messageresponse) |
-| 28 | `POST /api/connections/{connectionId}/messages/stream` | 20과 같은 대화를 SSE로. 음성은 여기서만 | [MessageRequest](#messagerequest) (필수) | `200` `text/event-stream` (OpenAPI [SseEmitter](#sseemitter)) |
+| 20 | `POST /api/connections/{connectionId}/messages` | 대화 → 답장 · 문장별 표정(`lines`, 2026-12-01) · 호감도 · 크레딧 · 안전 · 배경. 음성 없음 | [MessageRequest](#messagerequest) (필수) | `200` → [MessageResponse](#messageresponse) |
+| 28 | `POST /api/connections/{connectionId}/messages/stream` | 20과 같은 대화를 SSE로. 음성은 여기서만(조각마다 그 문장의 표정 `expression`, 2026-12-01) | [MessageRequest](#messagerequest) (필수) | `200` `text/event-stream` (OpenAPI [SseEmitter](#sseemitter)) |
 | 32 | `GET /api/mates/{mateId}/messages` | 이 메이트와의 대화방 기록(이전 연결 포함), 최신순 커서 | query `cursor` · `size` | `200` → [ChatRoomResponse](#chatroomresponse) |
 | 40 | `PUT /api/messages/{requestId}/rating` | 답장 평가 UP · DOWN · null(취소) | [MessageRatingRequest](#messageratingrequest) (필수) | `204` |
 | 41 | `POST /api/messages/{requestId}/report` | 답장 신고. 대화방과 다음 답장의 이전 대화에서 빠짐 | [MessageReportRequest](#messagereportrequest) (필수) | `201` → [MessageReportResponse](#messagereportresponse) |
@@ -277,7 +277,7 @@ POST /api/connections { mateId }
 
 - 요청 `{ requestId, characterId, content(1~300자), inputType(TEXT · QUICK · VOICE), mode?, tts? }`. `characterId`는 연결 중인 메이트 id(= `mateId`).
 - 같은 `requestId`는 한 번만 처리하고 저장된 답장을 돌려준다(재전송은 `affinity.delta` 0, 표정 null, 속도 제한에 안 셈).
-- **28 이벤트:** `reply`(지금까지 글 전체) 0번 이상 → `done`(20 응답 전체) 1번. 음성이 켜진 턴은 `audio { seq, format: "mp3", data }` 조각이 사이사이와 `done` 뒤에 오고 마지막에 `audio_end { chunks, complete }`. 스트림 도중 오류는 `done` 대신 `error`. 스트림을 열기 전 오류는 보통 JSON 오류 응답이다.
+- **28 이벤트:** `reply`(지금까지 글 전체) 0번 이상 → `done`(20 응답 전체) 1번. 음성이 켜진 턴은 `audio { seq, format: "mp3", data, expression }` 조각이 사이사이와 `done` 뒤에 오고 마지막에 `audio_end { chunks, complete }`. 스트림 도중 오류는 `done` 대신 `error`. 스트림을 열기 전 오류는 보통 JSON 오류 응답이다.
 - 28은 `Accept: text/event-stream, application/json`을 보낸다. `EventSource`가 아니라 `fetch`로 부른다.
 - 첫 글자를 7초 안에 못 보내면 대체 대사(`reply` 없이 `done`만). 첫 글자를 보낸 뒤에는 끝까지 기다린다.
 - 안전: 사용자 말을 LLM 전에 검사해서 위반이면 정해진 거절 대사 + `safety: "WARNING"`. 24시간 안에 3번이면 24시간 대화 정지(20 · 28이 403 `CHAT_SUSPENDED`, `detail.until`). 탐지 기준은 확정 필요(지금은 아무것도 잡지 않음).
@@ -1033,9 +1033,10 @@ POST /api/connections { mateId }
 | `requestId` | string (uuid) | — | 요청 그대로 |
 | `characterId` | integer (int64) | — | 요청 그대로 |
 | `content` | string | — | 답장 |
-| `emotion` | string | — | 표정 이름(표시 · 기록용, 고정 enum 아님) |
+| `emotion` | string | — | 표정 이름(표시 · 기록용, 고정 enum 아님). 첫 문장의 표정 |
 | `motion` | [MotionRef](#motionref) | — | [MotionRef](#motionref). 보통 null |
-| `expression` | [ExpressionRef](#expressionref) | — | [ExpressionRef](#expressionref) |
+| `expression` | [ExpressionRef](#expressionref) | — | [ExpressionRef](#expressionref). 첫 문장의 표정 |
+| `lines` | array | — | 문장마다 `{ content, emotion(표정 이름 · null), expression(`{ name, file }` · null) }` 순서대로(2026-12-01, 옛 서버는 없음). 공백 하나로 이으면 `content`. 대체 대사 · 안전 경고 · 재전송은 `content` 전체 한 줄에 표정 null. 프론트(`message-stream.ts` `messageLines` · `line-faces.ts`): 목록이 없거나 한 칸이라도 잘못되면(객체 아님 · 글 없음) 통째로 버리고 `expression` 하나만 쓴다. 표정 칸이 객체가 아니면 null(앞 표정 유지). 음성이 켜진 턴(`voice` true)은 28 `audio.expression`을 그 조각이 실제로 소리 나기 시작할 때 켜고(null이면 앞 표정 유지), 아니면 대사창 타이핑이 그 문장의 첫 글자에 들어설 때 켠다(공백 뺀 글자 수로 문장 경계를 잡음). 음성이 켜진 턴인데 조각이 하나도 안 오면 타이핑을 따른다. 표정은 서버 `file` 우선, 없으면 이름. 마지막 표정은 말이 끝나고 1.5초 뒤 풀림 |
 | `affinity` | [AffinityChange](#affinitychange) | — | [AffinityChange](#affinitychange) |
 | `fallback` | boolean | — | LLM 7초 초과 등으로 대체 대사를 썼는지 |
 | `audioBase64` | string | — | 늘 null (음성은 28 `audio` 이벤트) |

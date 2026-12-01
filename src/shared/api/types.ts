@@ -446,14 +446,24 @@ export type MessageRequest = {
   tts?: boolean
 }
 
+/**
+ * 20 · 28 `done` `lines[]` (backend #360 · #362, 2026-12-01): the reply sentence by sentence, in order, each with its face.
+ * Joined with one space they are `content`. A fallback line, a safety warning or a resend is one line (all of
+ * `content`) with no face. Old servers send no `lines`.
+ */
+export type MessageLine = { content: string; emotion: string | null; expression: ExpressionRef | null }
+
 /** 20 response, 28 `done`. */
 export type MessageResponse = {
   requestId?: string
   characterId?: number
   content?: string
+  /** The first sentence's face (`lines[0]`). */
   emotion?: string
   motion?: MotionRef | null
   expression?: ExpressionRef | null
+  /** Checked by message-stream.ts `messageLines`: absent when the server sent none or any line was malformed. */
+  lines?: MessageLine[]
   affinity?: AffinityChange
   fallback?: boolean
   /** Always null (voice comes as 28 `audio` events). */
@@ -468,8 +478,11 @@ export type MessageResponse = {
 
 /** 28 `reply`: the whole reply so far — replace the bubble text, never append. */
 export type MessageStreamReply = { content?: string }
-/** 28 `audio`: an mp3 piece. */
-export type MessageStreamAudio = { seq?: number; format?: 'mp3' | (string & {}); data?: string }
+/**
+ * 28 `audio`: an mp3 piece. `expression` (2026-12-01): the face of the sentence this piece reads, shown when the piece
+ * starts playing; null (or an old server without it) keeps the face before.
+ */
+export type MessageStreamAudio = { seq?: number; format?: 'mp3' | (string & {}); data?: string; expression?: ExpressionRef | null }
 /** 28 `audio_end`. */
 export type MessageStreamAudioEnd = { chunks?: number; complete?: boolean }
 
