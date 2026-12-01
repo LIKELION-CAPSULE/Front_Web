@@ -36,7 +36,7 @@ export function CameraBackgroundMenu({ value, selfView, cameraOn, onChange }: {
           </label>
         ))}
       </div>
-      {!cameraOn && <span id={`${id}-view-off`} className="sr-only">카메라가 꺼져 있으면 아바타로 보여요</span>}
+      {!cameraOn && <p id={`${id}-view-off`} className="call-self-view-hint">카메라가 꺼져 있으면 아바타로 보여요</p>}
       <p id={`${id}-title`} className="call-background-title">내 화면 배경</p>
       <CameraBackgroundPicker labelledBy={`${id}-title`} value={value} onChange={(choice) => onChange(cameraBackgroundPatch(choice))} />
     </div>
