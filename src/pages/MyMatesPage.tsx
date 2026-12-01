@@ -12,7 +12,8 @@ import type { CapsuleListSource } from '@/features/mates/capsule-jar/CapsuleList
 import { AFFINITY_STAGE_COUNT, resolveMateFeatures } from '@/features/mates/mate-features'
 import { MatePreview } from '@/features/mates/components/MatePreview'
 import { MateSwitcher, type MateSwitcherItem } from '@/features/mates/components/MateSwitcher'
-import { formatTogether, totalCapsuleSeconds } from '@/features/mates/capsule-jar/capsule-jar-data'
+import { totalCapsuleSeconds } from '@/features/mates/capsule-jar/capsule-jar-data'
+import { durationInMinutes } from '@/shared/lib/format'
 import { capsulesForConnection } from '@/features/mates/capsule-jar/capsule-floor-layout'
 import type { CapsuleJarHandle } from '@/features/mates/capsule-jar/CapsuleJar'
 import { MateTimeColumn } from '@/features/mates/components/MateTimeColumn'
@@ -287,7 +288,7 @@ export default function MyMatesPage() {
       })
     : null
   // The one progress on the page: the affinity stage (the panel caption shows the stage, the column the rest).
-  const affinity = relation ? affinityProgressView(relation, AFFINITY_STAGE_COUNT, formatTogether) : null
+  const affinity = relation ? affinityProgressView(relation, AFFINITY_STAGE_COUNT) : null
   // 친밀도 로드맵 (2026-11-29 team feedback): the five stages and the worlds they open in one card. The current and next
   // stage are the server's; the other names and hours the table's (affinity-roadmap.ts).
   const roadmap = relation
@@ -296,7 +297,7 @@ export default function MyMatesPage() {
         mateId: selectedId,
         // Preview mates never remember a stage (nothing to play).
         userId: previewMate ? null : state.profile.userId,
-        formatDuration: formatTogether,
+        formatDuration: durationInMinutes,
       }
     : null
 

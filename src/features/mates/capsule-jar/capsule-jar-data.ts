@@ -1,7 +1,7 @@
 import type { StudyRecord } from '../../demo/types.ts'
 import type { CapsuleRecord } from './capsule-jar-types.ts'
 import { isCompletedRecord } from '../../records/connection-day.ts'
-import { duration, durationInMinutes } from '../../../shared/lib/format.ts'
+import { duration } from '../../../shared/lib/format.ts'
 
 const finitePositive = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -63,6 +63,15 @@ export function sortCapsules(capsules: readonly CapsuleRecord[]): CapsuleRecord[
   return capsules.slice().sort((a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id))
 }
 
+/**
+ * The record behind each capsule id, for the record card. The list's rows come from the full connection list (real
+ * start times); the scene's capsules may only have an estimated start for the same connection, so a row wins over a
+ * capsule of the same id. A capsule the list does not have still opens its card.
+ */
+export function recordLookup(listRows: readonly CapsuleRecord[], capsules: readonly CapsuleRecord[]): Map<string, CapsuleRecord> {
+  return new Map([...capsules, ...listRows].map((capsule) => [capsule.id, capsule]))
+}
+
 export function capsuleEndedAt(capsule: CapsuleRecord) {
   return capsule.endedAt ?? capsule.startedAt + Math.max(0, capsule.durationSeconds) * 1000
 }
@@ -93,14 +102,6 @@ export function hashId(value: string) {
 }
 
 // ── Formatting ────────────────────────────────────────────────────────────────
-
-/**
- * Minutes only, for target and reference times (the affinity roadmap, 「다음 단계까지」). A connection's own time shows
- * its seconds too (`duration`, 2026-12-01), so the lines add up to the total.
- */
-export function formatTogether(seconds: number) {
-  return durationInMinutes(seconds)
-}
 
 const seoulParts = (timestamp: number) => {
   const parts = new Intl.DateTimeFormat('en-US', {

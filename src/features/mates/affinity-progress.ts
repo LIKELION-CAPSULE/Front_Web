@@ -1,4 +1,5 @@
 import type { StudySettlement } from '../../shared/api/types.ts'
+import { durationInMinutes } from '../../shared/lib/format.ts'
 
 function clampUnit(value: number): number {
   return Math.max(0, Math.min(1, value))
@@ -26,21 +27,35 @@ export function resolveStageProgress(relation?: Pick<StudySettlement, 'stageProg
 }
 
 /**
- * Formats the next-stage remaining time caption shared between ConnectionRecordPage and MyMatesPage.
- * Returns null when nextLevelSeconds is absent or not positive.
+ * The one percent of a stage's progress every screen shows (call card, 내 메이트, connection record bar): rounded down,
+ * and never 100 before the stage is complete — 99.6% reads 99%, not a finished stage with time still left. `complete`
+ * is the screen's own knowledge that the stage is done (a held call, or the server's progress at 1).
  */
-export function formatNextStageCaption(
-  relation: Pick<StudySettlement, 'nextStageName' | 'nextLevelSeconds'> | undefined,
-  formatDuration: (seconds: number) => string,
-): string | null {
+export function affinityPercent(ratio: number, complete = false): number {
+  if (complete) return 100
+  const unit = Number.isFinite(ratio) ? clampUnit(ratio) : 0
+  return Math.min(99, Math.floor(unit * 100))
+}
+
+/** The time left to the next stage, in minutes (hours from 60): 5400 s → 「1시간 30분」; under a minute → 「1분 미만」, never 「0분」. */
+export function nextStageLeft(seconds: number): string {
+  return seconds < 60 ? '1분 미만' : durationInMinutes(seconds)
+}
+
+/** 「친한 친구까지 1시간 30분 남음」: the one wording for the time left (the stage's name when known, else 「다음 단계까지」). */
+export function nextStageLeftCaption(nextStageName: string | null | undefined, seconds: number): string {
+  const name = nextStageName?.trim()
+  return `${name ? `${name}까지` : '다음 단계까지'} ${nextStageLeft(seconds)} 남음`
+}
+
+/**
+ * The next-stage remaining time caption shared by the call card, the connection record and the 내 메이트 page
+ * (`nextStageLeftCaption`). Returns null when nextLevelSeconds is absent or not positive.
+ */
+export function formatNextStageCaption(relation: Pick<StudySettlement, 'nextStageName' | 'nextLevelSeconds'> | undefined): string | null {
   const nextSeconds = relation?.nextLevelSeconds
-  if (typeof nextSeconds !== 'number' || !Number.isFinite(nextSeconds) || nextSeconds <= 0) {
-    return null
-  }
-  const targetLabel = relation?.nextStageName?.trim()
-    ? `${relation.nextStageName.trim()}까지`
-    : '다음 단계까지'
-  return `${targetLabel} ${formatDuration(nextSeconds)}`
+  if (typeof nextSeconds !== 'number' || !Number.isFinite(nextSeconds) || nextSeconds <= 0) return null
+  return nextStageLeftCaption(relation?.nextStageName, nextSeconds)
 }
 
 /** What the my-mates page shows of the affinity: the only progress on that page. */
@@ -49,7 +64,7 @@ export type AffinityProgressView = {
   stageName: string
   /** 0…1 inside the current stage, when known. */
   progress: number | null
-  /** E.g. "친구까지 3시간 25분", or null when the server sends no remaining time. */
+  /** E.g. "친구까지 3시간 25분 남음", or null when the server sends no remaining time. */
   nextCaption: string | null
   nextStageName: string | null
   /** The highest stage is reached. */
@@ -63,14 +78,13 @@ export type AffinityProgressView = {
 export function affinityProgressView(
   relation: Partial<StudySettlement> & { stage: number; stageName: string },
   stageCount: number,
-  formatDuration: (seconds: number) => string,
 ): AffinityProgressView {
   const nextStageName = relation.nextStageName?.trim() || null
   return {
     stage: relation.stage,
     stageName: relation.stageName,
     progress: resolveStageProgress(relation),
-    nextCaption: formatNextStageCaption(relation, formatDuration),
+    nextCaption: formatNextStageCaption(relation),
     nextStageName,
     isLast: relation.stage >= stageCount,
   }

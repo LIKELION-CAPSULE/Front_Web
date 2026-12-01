@@ -3,11 +3,6 @@ import test from 'node:test'
 import { affinityRoadmap, AFFINITY_SEEN_PREFIX, roadmapCardLine, takeStageUp } from '../src/features/mates/affinity-roadmap.ts'
 import { mateWorldsForStage } from '../src/features/mates/mate-worlds.ts'
 
-const fmt = (seconds: number) => {
-  const minutes = Math.round(seconds / 60)
-  const hours = Math.floor(minutes / 60)
-  return hours ? `${hours}시간${minutes % 60 ? ` ${minutes % 60}분` : ''}` : `${minutes}분`
-}
 const content = [1, 2, 3, 4, 5].map((episode) => ({ episode, place: `장소${episode}`, title: `세계${episode}` }))
 
 test('the road: reached ✓, the current stage, locked ones; each stage carries the world it opens', () => {
@@ -52,11 +47,11 @@ test('the top stage is full; out-of-range stages are clamped', () => {
 
 test('one line under each card: the server\'s time on the current one, 「약」 the table\'s for the later ones', () => {
   const roadmap = affinityRoadmap({ stage: 3, stageName: '친구', nextStageName: '친한 친구', nextLevelSeconds: 5400, stageProgress: 0.85 })
-  assert.deepEqual(roadmap.stages.map((item) => roadmapCardLine(item, roadmap, fmt)), [
-    '달성', '달성', '친한 친구까지 1시간 30분', '친한 친구에서 열려요', '함께한 시간 약 40시간',
+  assert.deepEqual(roadmap.stages.map((item) => roadmapCardLine(item, roadmap)), [
+    '달성', '달성', '친한 친구까지 1시간 30분 남음', '친한 친구에서 열려요', '함께한 시간 약 40시간',
   ])
   const top = affinityRoadmap({ stage: 5, stageName: '단짝' })
-  assert.equal(roadmapCardLine(top.stages[4]!, top, fmt), '가장 가까운 사이')
+  assert.equal(roadmapCardLine(top.stages[4]!, top), '가장 가까운 사이')
 })
 
 function memory() {
@@ -88,4 +83,9 @@ test('no store, no user, broken values or a throwing store: nothing plays, nothi
   assert.equal(store.map.get(`${AFFINITY_SEEN_PREFIX}7:chaerin`), '3')
   const broken = { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') } }
   assert.doesNotThrow(() => takeStageUp(broken, 7, 'chaerin', 3))
+})
+
+test('the current card says the same 「남음」 wording as the call card, and under a minute reads 「1분 미만」', () => {
+  const soon = affinityRoadmap({ stage: 3, stageName: '친구', nextStageName: '친한 친구', nextLevelSeconds: 42, stageProgress: 0.99 })
+  assert.equal(roadmapCardLine(soon.stages[2]!, soon), '친한 친구까지 1분 미만 남음')
 })

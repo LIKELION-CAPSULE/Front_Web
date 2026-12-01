@@ -16,7 +16,7 @@ import { HeaderAccount } from '@/app/components/HeaderAccount'
 import { SiteHeader } from '@/app/components/SiteHeader'
 import { CapsuleRecordCard, CapsuleRecordLayout } from '@/features/reports/components/CapsuleRecordCard'
 import { ConnectionRecordCardSkeleton, ConnectionRecordLoadingActions } from '@/features/reports/components/ConnectionRecordSkeleton'
-import { recordAmountText, recordModeLabel } from '@/features/reports/capsule-record'
+import { recordModeLabel } from '@/features/reports/capsule-record'
 import { reportSettlement } from '@/features/backend/adapters'
 import { formatNextStageCaption, resolveStageProgress } from '@/features/mates/affinity-progress'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
@@ -201,7 +201,7 @@ export default function ConnectionRecordPage() {
             connectionSeconds: record.studySeconds,
             dialogueCount: typeof report?.messageCount === 'number' ? report.messageCount : undefined,
           }}
-          nextStageCaption={formatNextStageCaption(relation, recordAmountText) ?? undefined}
+          nextStageCaption={formatNextStageCaption(relation) ?? undefined}
           stageProgress={stageProgress ?? undefined}
           unlock={
             openedWorld

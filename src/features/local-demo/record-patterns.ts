@@ -151,7 +151,8 @@ export function patternSessions(pattern: RecordPattern, now: number): PatternSes
       const startedAt = midnight - daysAgo * DAY + (hour * 60 + minute) * 60_000
       // Whole minutes plus a deterministic few seconds (0–54, by start), so the mock shows 「N분 M초」 like the server's
       // exact seconds do (연결 시간은 초까지, 2026-12-01).
-      const seconds = minutes * 60 + ((hour * 60 + minute + minutes) % 10) * 6
+      // A slot of a fraction of a minute (the 「under a minute」 ones) keeps its own seconds: the extra would push it past 60.
+      const seconds = Number.isInteger(minutes) ? minutes * 60 + ((hour * 60 + minute + minutes) % 10) * 6 : Math.round(minutes * 60)
       return { id: slotId(pattern, startedAt), startedAt, endedAt: startedAt + seconds * 1000, seconds }
     })
     .filter((session) => session.endedAt <= now)

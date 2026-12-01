@@ -24,7 +24,7 @@ import {
 } from '@/features/auth/kakao-signup'
 import { useDesktopShell } from '@/features/auth/login-backgrounds/desktop/desktop-shell-context'
 import { AnimatedCheckbox } from '@/shared/ui/AnimatedCheckbox'
-import { ConsentAllRow } from '@/features/auth/components/TermsConsent'
+import { ConsentAllRow, ConsentTermLabel } from '@/features/auth/components/TermsConsent'
 import { Button } from '@/shared/ui/Button'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { KakaoSymbol } from '@/features/auth/components/KakaoSymbol'
@@ -230,7 +230,7 @@ export default function KakaoTermsPage() {
                         setTermsChanged(false)
                       }}
                     />
-                    <span>{term.required ? '(필수)' : '(선택)'} {term.name}</span>
+                    <ConsentTermLabel term={term} />
                   </label>
                   <button
                     type="button"

@@ -4,9 +4,9 @@ import type { StudyRecord } from '../src/features/demo/types.ts'
 import {
   capsuleJarSummary,
   capsuleRecordsFromStudyRecords,
-  formatTogether,
   groupCapsulesByDay,
 } from '../src/features/mates/capsule-jar/capsule-jar-data.ts'
+import { durationInMinutes } from '../src/shared/lib/format.ts'
 import { generateDummyCapsules } from '../src/features/mates/capsule-jar/capsule-jar-dummy.ts'
 import { AFFINITY_STAGE_COUNT, MATE_FEATURES_OFF, MATE_FEATURES_ON, resolveMateFeatures } from '../src/features/mates/mate-features.ts'
 import { AFFINITY_STAGES, sampleRelation } from '../src/features/mates/mate-sample-data.ts'
@@ -77,8 +77,8 @@ test('summary uses the right particle and total time', () => {
   const capsules = [capsule('1', NOW, 3_600), capsule('2', NOW - 1, 1_200)]
   assert.equal(capsuleJarSummary('채린', capsules, 9), '채린과 연결 2번, 캡슐 9개, 함께한 시간 1시간 20분')
   assert.equal(capsuleJarSummary('하나', []), '하나와의 캡슐 보관함, 아직 캡슐이 없어요')
-  assert.equal(formatTogether(59), '0분', 'formatTogether is minutes only (targets, reference times)')
-  assert.equal(formatTogether(7_200), '2시간')
+  assert.equal(durationInMinutes(59), '0분', 'durationInMinutes is minutes only (targets, reference times)')
+  assert.equal(durationInMinutes(7_200), '2시간')
   // A connection's own time shows its seconds (2026-12-01): 1시간 5분 30초, not 1시간 5분.
   assert.equal(capsuleJarSummary('채린', [capsule('3', NOW, 3_930)], 3), '채린과 연결 1번, 캡슐 3개, 함께한 시간 1시간 5분 30초')
   // The page's totals win over the scene's newest connections: the jar's 3 connections sum to 420 s (7분), the mate's
@@ -270,3 +270,15 @@ test('affinity stages: one table of five stage names and conditions', () => {
   assert.equal(normalizeAffinityStage(undefined, undefined), null)
 })
 
+
+test('the record lookup prefers the full list row (real start time) over the scene capsule of the same id', async () => {
+  const { recordLookup } = await import('../src/features/mates/capsule-jar/capsule-jar-data.ts')
+  const estimated: CapsuleRecord = { id: '54', startedAt: NOW - 7_200_000, durationSeconds: 1_800, connectionId: '54' }
+  const actual: CapsuleRecord = { id: '54', startedAt: NOW - 3_600_000, durationSeconds: 1_800, connectionId: '54' }
+  const sceneOnly: CapsuleRecord = { id: '37', startedAt: NOW - 9_000_000, durationSeconds: 600 }
+  const lookup = recordLookup([actual], [estimated, sceneOnly])
+  assert.equal(lookup.get('54')?.startedAt, actual.startedAt)
+  assert.equal(lookup.get('37'), sceneOnly)
+  assert.equal(lookup.size, 2)
+  assert.equal(recordLookup([], [estimated]).get('54'), estimated)
+})

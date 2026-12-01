@@ -77,19 +77,6 @@ export function recordStageLine(stage: CapsuleRecordCardProps['stage']): { previ
   return { previous: stage.previous && stage.previous !== stage.current ? stage.previous : null, current: stage.current }
 }
 
-/** Seconds under a minute, minutes from there on: 42초, 25분, 132분. */
-export function recordAmount(seconds: number): { value: string; unit: string } {
-  const total = Math.max(0, Math.round(seconds))
-  if (total < 60) return { value: String(total), unit: '초' }
-  return { value: Math.floor(total / 60).toLocaleString('ko-KR'), unit: '분' }
-}
-
-/** For the next stage's 「N분」 (a target time, minutes only; a connection's own time is `recordTime`). */
-export function recordAmountText(seconds: number) {
-  const { value, unit } = recordAmount(seconds)
-  return `${value}${unit}`
-}
-
 /**
  * A connection's time down to the second as number and unit pairs for the hero (「2분 54초」, 「1시간 5분 30초」; user
  * decision 2026-12-01, the same words as `duration`). A unit of 0 is left out; nothing at all reads 「0분」.

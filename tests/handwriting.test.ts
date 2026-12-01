@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
 import { launchMates, mateHandwriting } from '../src/features/mates/catalog.ts'
-import { handwritingSegments, HANDWRITING_FAMILY, isHandwritingId } from '../src/features/mates/handwriting.ts'
+import { handwritingSegments, handwritingShownText, HANDWRITING_FAMILY } from '../src/features/mates/handwriting.ts'
 
 const text = (segments: ReturnType<typeof handwritingSegments>) => segments.map((s) => (typeof s === 'string' ? s : s.original)).join('')
 
@@ -22,13 +22,24 @@ test('Nanum Pen Script and Nanum Brush Script have no … 「 」 —, so both d
   assert.deepEqual(handwritingSegments('', 'nanum-pen'), [])
 })
 
+test('the middle dot is missing from both fonts, so it is drawn as the Hangul dot that each font has', () => {
+  for (const id of Object.keys(HANDWRITING_FAMILY) as Array<keyof typeof HANDWRITING_FAMILY>) {
+    assert.deepEqual(handwritingSegments('공부·시험', id), ['공부', { original: '·', shown: 'ㆍ' }, '시험'])
+    assert.equal(handwritingShownText('「공부·시험…」—', id), '“공부ㆍ시험...”-')
+  }
+})
+
+test('the stand-ins are what the loader asks the font for, so their slices are fetched with the line', () => {
+  assert.equal(handwritingShownText('수고했어', 'nanum-pen'), '수고했어')
+  assert.equal(handwritingShownText('', 'nanum-brush'), '')
+})
+
 test('the launch mates each have a handwriting font; an unknown mate has none', () => {
   assert.equal(mateHandwriting('chaerin'), 'nanum-pen')
   assert.equal(mateHandwriting('dohyun'), 'nanum-brush')
   assert.equal(mateHandwriting('someone-else'), undefined)
   assert.equal(mateHandwriting(undefined), undefined)
-  for (const mate of launchMates) assert.ok(mate.handwriting === undefined || isHandwritingId(mate.handwriting))
-  assert.equal(isHandwritingId('comic-sans'), false)
+  for (const mate of launchMates) assert.ok(mate.handwriting === undefined || Object.hasOwn(HANDWRITING_FAMILY, mate.handwriting))
 })
 
 test('every handwriting font has its stylesheet, a licence notice and a family declared in it', () => {
@@ -77,4 +88,14 @@ test('each handwriting font is scaled to the body text in its own @font-face (si
   const rules = readFileSync(new URL('../src/styles/handwriting.css', import.meta.url), 'utf8')
   const screenRules = rules.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\.hand-sub-original \{[^}]*\}/, '')
   assert.ok(!/--hand-scale|font-size/.test(screenRules), 'no per-font font-size in the screen rules')
+})
+
+test('a line waiting for its font stays in the accessibility tree: transparent, never visibility:hidden or display:none', () => {
+  const css = readFileSync(new URL('../src/styles/handwriting.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const pending = [...css.matchAll(/([^{}]*\[data-hand-pending\][^{}]*)\{([^}]*)\}/g)]
+  assert.ok(pending.length > 0, 'a pending rule exists')
+  for (const [, , body] of pending) {
+    assert.match(body!, /color:\s*transparent/)
+    assert.ok(!/visibility:\s*hidden|display:\s*none|opacity:\s*0/.test(body!), 'no rule that hides it from screen readers')
+  }
 })
