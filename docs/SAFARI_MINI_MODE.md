@@ -20,7 +20,7 @@
 ## 2. 무엇을 하나
 
 ```
-메이트 WebGL 캔버스 ─stepFrame(now)─▶ 2D 캔버스(320×400 CSS ×2 = 640×800, 15fps) ─captureStream─▶ MediaRecorder(H.264 MP4, 100ms 조각, 1.5Mbps)
+메이트 WebGL 캔버스 ─stepFrame(now)─▶ 2D 캔버스(320×400 CSS ×2 = 640×800, 24fps) ─captureStream─▶ MediaRecorder(H.264 MP4, 약 1초 조각, 2Mbps)
      (같은 태스크에서 drawImage)        + 이름·EP·시간·친밀도·대사/말하기·말하는 중·음성 꺼짐                     └─▶ MediaSource(SourceBuffer, sequence, duration 86400초)
                                          + 맨 아래 「⟲10 말하기 · ⏯ 음성 · ⟳10 쓰다듬기」                                   └─▶ <video muted playsinline> ─▶ requestPictureInPicture()
 프레임 시계: Worker 타이머 (숨긴 탭의 rAF 정지·타이머 지연을 피함)
@@ -31,9 +31,9 @@ MSE를 못 쓰면(MediaRecorder·MediaSource 없음, 둘 다 받는 형식 없�
 - **켜지는 곳**: `documentPictureInPicture`가 없고, 캔버스 스트림·영상 PiP가 있고, WebKit(`webkitSetPresentationMode`)이며
   마우스·트랙패드 환경(`(hover: hover) and (pointer: fine)`)일 때 = 데스크톱 Safari. Chrome·Edge·Firefox 151+는 Document PiP
   그대로. Android Chrome·아이폰 Safari는 제외. 판별: `video-pip.ts` `videoPipChosen`, 화면 공통: `mini-mode.ts` `miniModeKind()`.
-- **지연과 버퍼** (`video-pip-mse.ts`):
-  - 조각 100ms(`MSE_PIECE_MS`), 250ms마다 확인해 최신 프레임보다 0.6초 넘게 뒤처지면 끝에서 0.12초 앞으로 이동 → 화면 지연은
-    대략 조각 길이 + 붙이기 시간 + 0.12초 ≈ 0.2~0.5초(스파이크 약 0.5초에서 줄임).
+- **부드러움·지연** (`video-pip-mse.ts`, §5-2): WebKit 녹화기는 조각 길이 설정과 상관없이 **약 1초마다** 조각을 낸다. 그래서
+  재생 위치를 최신 프레임보다 **1.2초 뒤**에 두고, seek 대신 재생 속도(0.94~1.08)로 맞춘다. 더 가까이 두면 조각 사이에서 영상이
+  바닥나 끊긴다(사용자가 본 끊김의 원인). 화면은 탭보다 약 1.2~2초 늦다.
   - 최신 끝에서 12초보다 오래된 부분은 `SourceBuffer.remove`로 지운다(버퍼는 12~14초로 유지) → 오래 켜 둬도 버퍼가 늘지 않는다.
 - **언제 만들고 언제 버리나**:
   - 포인터나 포커스가 **독 근처에 오면** 준비(녹화 시작, 2fps·정지 이미지). 첫 조각이 붙어야 PiP를 열 수 있다(WebKit 약 0.3~1초).
@@ -54,7 +54,7 @@ MSE를 못 쓰면(MediaRecorder·MediaSource 없음, 둘 다 받는 형식 없�
 | ⟳10 | 약 10초 **앞으로** 이동, 또는 `seekforward` | 쓰다듬기 (탭과 같은 짧은 반응) |
 
 - 판정: 이동 폭이 5~15초면 ±10 버튼(`seekButton`), 그 밖(재생 막대를 끈 경우 등)은 버튼 아님. **어느 쪽이든 같은 이벤트 안에서
-  곧바로 라이브 끝(버퍼 끝 − 0.12초)으로 되돌린다** — 화면이 과거로 가지 않게. 이 되돌림은 자기 이동 표시(0.4초)로 다시 버튼으로
+  곧바로 라이브 위치(버퍼 끝 − 1.2초, 평소 재생 위치)로 되돌린다** — 화면이 과거로 가지 않게. 이 되돌림은 자기 이동 표시(0.4초)로 다시 버튼으로
   읽히지 않고, `seeked` 때 또 떨어져 있으면 한 번 더 되돌린다(Safari가 자기 이동을 늦게 끝내는 경우). 멈춰 있으면 `play()`(await 안 함).
 - 진단(`?safariPip=debug`)에 「되돌리기 뒤 첫 프레임: 프레임 간격 Nms (되돌리기부터 Nms)」가 남는다 — 화면이 멈춰 보인 시간.
 - **재생 막대(타임라인)**: Safari PiP 창의 컨트롤은 페이지가 숨길 수 없다(AVKit이 그림). 막대가 보이더라도 끌면 아무 동작 없이
@@ -83,6 +83,36 @@ PiP 그림 안: 이름·EP·통화 시간, 친밀도 단계·막대, 최신 대�
 - `?safariPip=force` — Chrome 등에서도 이 모드(시험용, `force,debug` 가능). Chrome은 MediaRecorder 첫 조각이 7초쯤 걸려 4초 뒤
   실시간 스트림으로 내려간다(대체 경로 확인용으로 쓸 수 있음).
 - `?safariPip=0` — 끄기.
+
+### 5-2. 부드러움 (2026-12-01, 실제 Safari에서 MSE 화면이 끊김 → 원인과 조정)
+
+원인(Playwright WebKit 26.6 자동 측정, `?safariPip=debug` 패널 숫자 30초 평균):
+
+| 조합 (주소 쿼리) | 그리기 | 표시 | 디코드 | 누락 | 조각 간격 | 지연 | 끊김(waiting) |
+|---|---|---|---|---|---|---|---|
+| 이전 확정판에 가까움 `pipSlice=100&pipLatency=0.12` (15fps) | 14.2 | 14.3 | 14.2 | 0 | **1039ms** | 0.7s | **31회** |
+| 직전 기본 `pipSlice=200&pipLatency=0.5` (15fps) | 14.1 | 13.8 | 14.1 | 0 | 1034ms | 0.7s | **15회** |
+| `pipRequest=1&pipSlice=200&pipLatency=0.5` (requestData도 호출) | 14.2 | 14.2 | 15.2 | 0 | 1026ms | 0.6s | 18회 |
+| `pipSlice=250&pipLatency=0.8` | 14.3 | 13.7 | 14.6 | 0 | 1016ms | 0.6s | 0회 |
+| **지금 기본** (24fps, 조각 1000ms, 지연 1.2s, 2Mbps) | 22.1 | 22.6 | 22.5 | 0 | 1005ms | 1.3s | **0회** (2번 측정 모두) |
+| `pipSource=stream` (실시간 스트림, 24fps) | 22.1 | 22.1 | 22.3 | 0 | — | — | — |
+
+- **조각은 설정과 상관없이 약 1초마다** 온다(100/200/250/1000ms, `requestData()`를 같이 불러도 1004~1039ms). 재생 위치를 최신
+  프레임보다 1초 안쪽에 두면 다음 조각이 오기 전에 영상이 바닥나 멈췄다가 이어진다 = 사용자가 본 끊김. 지연 목표를 조각 간격보다
+  길게(1.2초) 두니 끊김 0회. 대가: PiP 화면이 탭보다 약 1.2~2초 늦다(입 모양이 페이지에서 나오는 음성보다 늦게 보임).
+- 15fps 자체도 실시간 스트림의 22fps보다 덜 부드럽다 → 기본 24fps(실시간·MSE 같이).
+- **하이브리드(화면은 실시간 스트림, ±10은 MSE)는 불가능**: PiP 창은 영상 요소 하나를 보여 주고, 창의 ±10 버튼은 그 영상 요소에만
+  작용한다. 실시간 스트림 영상을 PiP에 띄우면 그 버튼은 아무것도 못 하고(실제 Safari 확인), 따로 만든 MSE 영상은 PiP 창에 없으니
+  버튼을 받을 수 없다.
+- 개발용 조정 쿼리(`?safariPip=debug&…`, 탭에 기억): `pipFps` 15|24|30, `pipSlice` ms, `pipBitrate` bit/s, `pipType` `mp4`(H.264
+  Baseline)·`main`(H.264 Main)·`webm`·전체 MIME, `pipLatency` 초, `pipRequest=1`(requestData), `pipSource=stream`(비교용).
+- 진단 패널(1초마다): `그리기 a/b fps · 표시 c fps`, `디코드 d fps · 누락 e fps`, 사용 중 MIME, `조각 n개 · 평균 KB · 간격 ms`,
+  `버퍼 s · 지연 s · 속도 · 끊김 n · 점프 n`.
+
+| 방식 | 부드러움 | ±10 (말하기·쓰다듬기) | 지연 | 비용 |
+|---|---|---|---|---|
+| 실시간 스트림 (`pipSource=stream`) | 좋음 (사용자 확인 22fps) | **안 됨** — ⏯ 음성만 | 거의 없음 | 낮음 |
+| MSE 유한 영상 (지금 기본) | 자동 측정상 같은 수준(끊김 0) — **실제 Safari 재확인 필요** | 됨 | 약 1.2~2초 | 인코딩 더해짐 |
 
 ### 5-1. 장시간 측정 (2026-12-01, Playwright WebKit 26.6 헤드리스, 진단 모드로 MSE를 15fps 계속 돌림, 10분)
 
@@ -181,7 +211,7 @@ mock 서버: `VITE_DATA_SOURCE=mock npx vite --host 127.0.0.1 --port 5253 --stri
 | 파일 | 내용 |
 |---|---|
 | `src/features/mates/video-pip.ts` | 판별, 문구, 버튼 매핑(`videoPipActions`·`seekButton`), 캔버스→(MSE|스트림)→영상→PiP 컨트롤러와 해제, 개발 스위치 |
-| `src/features/mates/video-pip-mse.ts` | MediaRecorder → MediaSource 유한 영상, 라이브 끝 유지·버퍼 정리·실패 보고·해제 |
+| `src/features/mates/video-pip-mse.ts` | MediaRecorder → MediaSource 유한 영상, 재생 속도로 지연 유지·버퍼 정리·실패 보고·해제, 진단 수치 |
 | `src/features/mates/video-pip-scene.ts` | PiP 한 프레임(장면·말하기 상자·버튼 안내 줄) |
 | `src/features/mates/use-video-pip.ts` | 통화 화면 훅: 독 근처 준비·닫히면 해제·알림·피드 |
 | `src/features/mates/mini-mode.ts` | `miniModeKind()` — 설정·투어가 쓰는 공통 판별 |

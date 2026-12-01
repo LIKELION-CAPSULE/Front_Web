@@ -90,7 +90,7 @@ try {
     const b = number(await stats(page), '그림')
     await page.waitForTimeout(3000)
     const c = number(await stats(page), '그림')
-    check('15 fps while open', c - b >= 38 && c - b <= 52, `${c - b} frames in 3 s`)
+    check('24 fps while open', c - b >= 60 && c - b <= 80, `${c - b} frames in 3 s`)
     save(await grab(page), `${which}-open.png`)
     await page.getByRole('button', { name: '미니 모드(보기 전용) 닫기' }).click()
     await page.waitForTimeout(800)

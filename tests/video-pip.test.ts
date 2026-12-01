@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  createVideoPipController, readVideoPipDevFlags, seekButton, VIDEO_PIP_FPS, videoPipActions, videoPipChosen, type VideoPipEnvironment,
+  createVideoPipController, readVideoPipDevFlags, readVideoPipTune, seekButton, VIDEO_PIP_FPS, videoPipActions, videoPipChosen, type VideoPipEnvironment,
 } from '../src/features/mates/video-pip.ts'
-import { MSE_DURATION, MSE_LIVE_GAP, MSE_PIECE_MS } from '../src/features/mates/video-pip-mse.ts'
+import { liveRate, MSE_DEFAULTS, MSE_DURATION } from '../src/features/mates/video-pip-mse.ts'
 import { coverCrop, wrapLines } from '../src/features/mates/video-pip-scene.ts'
 
 const SAFARI: VideoPipEnvironment = { documentPip: false, captureStream: true, videoPip: true, webkit: true, finePointer: true }
@@ -31,13 +31,33 @@ function memoryStore() {
 
 test('미니 모드(보기 전용): ?safariPip=debug|force only in development, kept for the tab, ?safariPip=0 forgets', () => {
   const store = memoryStore()
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, false), { debug: false, force: false })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, false), { debug: false, force: false, tune: {} })
   assert.equal(store.map.size, 0)
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=debug', store, true), { debug: true, force: false })
-  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: true, force: false })
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, true), { debug: true, force: true })
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=0', store, true), { debug: false, force: false })
-  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: false, force: false })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=debug', store, true), { debug: true, force: false, tune: {} })
+  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: true, force: false, tune: {} })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, true), { debug: true, force: true, tune: {} })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=0', store, true), { debug: false, force: false, tune: {} })
+  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: false, force: false, tune: {} })
+})
+
+test('미니 모드(보기 전용) dev tuning: fps, piece, bitrate, type, latency, the live stream to compare (kept with the flags)', () => {
+  assert.deepEqual(readVideoPipTune(new URLSearchParams('pipFps=24&pipSlice=250&pipBitrate=3000000&pipType=main&pipLatency=0.8')), {
+    fps: 24, mse: { sliceMs: 250, bitrate: 3_000_000, type: 'video/mp4;codecs=avc1.4D401F', latency: 0.8 },
+  })
+  assert.deepEqual(readVideoPipTune(new URLSearchParams('pipSource=stream&pipFps=99')), { fps: 30, source: 'stream' })
+  assert.deepEqual(readVideoPipTune(new URLSearchParams('')), {})
+  const store = memoryStore()
+  readVideoPipDevFlags('?safariPip=debug&pipFps=30', store, true)
+  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: true, force: false, tune: { fps: 30 } })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=debug&pipFps=30', store, false), { debug: false, force: false, tune: {} })
+})
+
+test('미니 모드(보기 전용) MSE: the playhead is held behind the newest frame by the rate, a jump only when far behind', () => {
+  assert.deepEqual(liveRate(0.5, 0.5), { rate: 1, jump: false })
+  assert.deepEqual(liveRate(0.1, 0.5), { rate: 0.94, jump: false })
+  assert.deepEqual(liveRate(0.7, 0.5), { rate: 1.04, jump: false })
+  assert.deepEqual(liveRate(1.0, 0.5), { rate: 1.08, jump: false })
+  assert.deepEqual(liveRate(2.5, 0.5), { rate: 1, jump: true })
 })
 
 test('미니 모드(보기 전용): ⏯ her voice always; ⟲10 말하기 and ⟳10 쓰다듬기 only for the finite video', () => {
@@ -214,7 +234,7 @@ test('미니 모드(보기 전용), MSE: short pieces, a long finite video, ±10
     source.dispatchEvent(new Event('sourceopen'))
     const recorder = page.recorders[0]!
     assert.equal(recorder.state, 'recording')
-    assert.equal(recorder.slice, MSE_PIECE_MS)
+    assert.equal(recorder.slice, MSE_DEFAULTS.sliceMs)
     recorder.ondataavailable!({ data: new Blob([new Uint8Array(8)]) })
     for (let i = 0; i < 6; i++) await tick()
     assert.equal(source.duration, MSE_DURATION, 'finite, long')
@@ -230,7 +250,7 @@ test('미니 모드(보기 전용), MSE: short pieces, a long finite video, ±10
     video.currentTime = 19.8
     video.dispatchEvent(new Event('seeking'))
     assert.deepEqual(calls, ['talk'])
-    assert.equal(video.currentTime, 30 - MSE_LIVE_GAP)
+    assert.equal(video.currentTime, 30 - MSE_DEFAULTS.latency)
     // Its own move back is not read as another press.
     video.dispatchEvent(new Event('seeking'))
     assert.deepEqual(calls, ['talk'])
@@ -239,13 +259,13 @@ test('미니 모드(보기 전용), MSE: short pieces, a long finite video, ±10
     video.currentTime = 39.88
     video.dispatchEvent(new Event('seeking'))
     assert.deepEqual(calls, ['talk', 'tap'])
-    assert.equal(video.currentTime, 30 - MSE_LIVE_GAP)
+    assert.equal(video.currentTime, 30 - MSE_DEFAULTS.latency)
     // A timeline dragged far away: no button, only back to the edge.
     await sleep(450)
     video.currentTime = 2
     video.dispatchEvent(new Event('seeking'))
     assert.deepEqual(calls, ['talk', 'tap'])
-    assert.equal(video.currentTime, 30 - MSE_LIVE_GAP)
+    assert.equal(video.currentTime, 30 - MSE_DEFAULTS.latency)
     // Destroy: recorder stopped, media source ended, object URL revoked, the video's source gone.
     controller.destroy()
     assert.equal(recorder.state, 'inactive')

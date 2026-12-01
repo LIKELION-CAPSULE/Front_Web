@@ -28,9 +28,26 @@ export function VideoPipDiagnostics({ stats, stream }: { stats: VideoPipStats; s
           <div>상태 {stats.status}{stream ? '' : ' · 스트림 없음'}</div>
           <div>그림 {stats.frames} (숨김 {stats.hiddenFrames})</div>
           <div>영상 {stats.videoFrames} · {stats.drawMs}ms</div>
-          {stats.buffer && <div>버퍼 {stats.buffer.buffered}s · 지연 {stats.buffer.lag}s</div>}
+
         </div>
       </div>
+      {stats.perf && (
+        <div style={{ marginTop: 6 }}>
+          <div>그리기 {stats.perf.drawFps}/{stats.perf.fps}fps · 표시 {stats.perf.shownFps}fps</div>
+          {stats.perf.decodedFps !== null && <div>디코드 {stats.perf.decodedFps}fps · 누락 {stats.perf.droppedFps}fps</div>}
+          {stats.perf.mse && (
+            <>
+              <div>{stats.perf.mse.type}</div>
+              <div>
+                조각 {stats.perf.mse.pieces}개 · 평균 {stats.perf.mse.pieces ? Math.round(stats.perf.mse.bytes / stats.perf.mse.pieces / 1024) : 0}KB · 간격 {stats.perf.mse.pieceGapMs}ms
+              </div>
+              <div>
+                버퍼 {stats.perf.mse.buffered}s · 지연 {stats.perf.mse.lag}s · 속도 {stats.perf.mse.rate} · 끊김 {stats.perf.mse.stalls} · 점프 {stats.perf.mse.jumps}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       {stats.lastHidden && (
         <div style={{ marginTop: 6 }}>
           마지막 숨김 {stats.lastHidden.seconds}s → 그림 {stats.lastHidden.frames}

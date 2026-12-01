@@ -23,7 +23,7 @@ export type VideoPipFeed = {
 }
 type Pictures = { room: HTMLImageElement | null; still: HTMLImageElement | null }
 
-const IDLE_STATS: VideoPipStats = { status: 'idle', source: 'starting', frames: 0, hiddenFrames: 0, videoFrames: 0, drawMs: 0, lastHidden: null, buffer: null, log: [], error: '' }
+const IDLE_STATS: VideoPipStats = { status: 'idle', source: 'starting', frames: 0, hiddenFrames: 0, videoFrames: 0, drawMs: 0, lastHidden: null, perf: null, log: [], error: '' }
 const noStats = () => () => {}
 const idleStats = () => IDLE_STATS
 /** A warmed-up stream nobody opened is released this long after the pointer and focus left the dock. */
@@ -93,6 +93,7 @@ export function useVideoPip({ documentPip, stage, enabled }: { documentPip: bool
       host,
       live: flags.debug,
       debug: flags.debug,
+      tune: flags.tune,
       paint(ctx, now, open, stats) {
         const current = feedRef.current
         if (!current) return
@@ -136,7 +137,7 @@ export function useVideoPip({ documentPip, stage, enabled }: { documentPip: bool
     controllerRef.current = made
     setController(made)
     return made
-  }, [available, enabled, host, flags.debug, release])
+  }, [available, enabled, host, flags.debug, flags.tune, release])
 
   /** The pointer or focus is near the dock: make the stream ready (a video needs frames before PiP can open). */
   const warm = useCallback(() => {

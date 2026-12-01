@@ -9,10 +9,13 @@
  * keep the Document PiP 미니 모드 untouched.
  */
 
-import { startMseSource, type MseSource } from './video-pip-mse.ts'
+import { startMseSource, type MseMetrics, type MseSource, type MseTuning } from './video-pip-mse.ts'
 
-/** Frames per second while the PiP window is open (spike: 15 fps costs a few % of one core; docs). */
-export const VIDEO_PIP_FPS = 15
+/**
+ * Frames per second while the PiP window is open. 24: the live stream at about 22 fps looked smooth in real Safari
+ * (2026-12-01); 15 looked choppy through the MSE video. Costs more than 15 (docs §6-3).
+ */
+export const VIDEO_PIP_FPS = 24
 /** The scene's size in CSS pixels (portrait, like the Document PiP window's default shape) and its pixel density. */
 export const VIDEO_PIP_SIZE = { width: 320, height: 400 } as const
 export const VIDEO_PIP_SCALE = 2
@@ -31,13 +34,46 @@ export const VIDEO_PIP_TEXT = {
   failed: '미니 모드를 열지 못했어요. 한 번 더 눌러 주세요',
 } as const
 
+/**
+ * Development tuning for smoothness (real Safari, 2026-12-01: the MSE video stuttered): `pipFps` 15|24|30, `pipSlice`
+ * (recorder piece, ms), `pipBitrate` (bits/s), `pipType` (`mp4` H.264 Baseline, `main` H.264 Main, `webm`, or a full
+ * MIME type), `pipLatency` (s held behind the newest frame), `pipSource=stream` (the live stream, ⏯ only, to compare).
+ */
+export type VideoPipTune = { fps?: number; source?: 'stream'; mse?: MseTuning }
 export type VideoPipDevFlags = {
   /** Diagnostics panel, the frame line in the picture, every video event and button in the log (`?safariPip=debug`). */
   debug: boolean
   /** Also where Document PiP exists, e.g. Chrome (`?safariPip=force`), to try it without Safari. */
   force: boolean
+  tune: VideoPipTune
 }
-const NO_FLAGS: VideoPipDevFlags = { debug: false, force: false }
+const NO_FLAGS: VideoPipDevFlags = { debug: false, force: false, tune: {} }
+const TYPE_NAMES: Record<string, string> = { mp4: 'video/mp4;codecs=avc1.42E01E', main: 'video/mp4;codecs=avc1.4D401F', webm: 'video/webm;codecs=vp8' }
+
+/** The tuning in the address (development). */
+export function readVideoPipTune(params: URLSearchParams): VideoPipTune {
+  const number = (key: string, min: number, max: number) => {
+    const value = Number(params.get(key))
+    return params.has(key) && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : undefined
+  }
+  const tune: VideoPipTune = {}
+  const fps = number('pipFps', 5, 30)
+  if (fps) tune.fps = Math.round(fps)
+  if (params.get('pipSource') === 'stream') tune.source = 'stream'
+  const mse: MseTuning = {}
+  const slice = number('pipSlice', 50, 2000)
+  if (slice) mse.sliceMs = Math.round(slice)
+  const bitrate = number('pipBitrate', 200_000, 20_000_000)
+  if (bitrate) mse.bitrate = Math.round(bitrate)
+  const latency = number('pipLatency', 0.1, 5)
+  if (latency) mse.latency = latency
+  if (params.get('pipRequest') === '1') mse.requestData = true
+  if (params.get('pipRequest') === '0') mse.requestData = false
+  const type = params.get('pipType')
+  if (type) mse.type = TYPE_NAMES[type] ?? type
+  if (Object.keys(mse).length) tune.mse = mse
+  return tune
+}
 const STORAGE_KEY = 'capsule:video-pip-dev'
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -55,11 +91,11 @@ export function readVideoPipDevFlags(search: string, store: Store | null, dev: b
   if (value === null) {
     try {
       const saved = JSON.parse(store?.getItem(STORAGE_KEY) ?? 'null') as Partial<VideoPipDevFlags> | null
-      return { debug: saved?.debug === true, force: saved?.force === true }
+      return { debug: saved?.debug === true, force: saved?.force === true, tune: saved?.tune ?? {} }
     } catch { return NO_FLAGS }
   }
   const words = value.split(',')
-  const flags = { debug: words.includes('debug'), force: words.includes('force') }
+  const flags = { debug: words.includes('debug'), force: words.includes('force'), tune: readVideoPipTune(new URLSearchParams(search)) }
   try { store?.setItem(STORAGE_KEY, JSON.stringify(flags)) } catch { /* This page only then. */ }
   return flags
 }
@@ -157,6 +193,16 @@ export function seekButton(from: number, to: number): 'seekbackward' | 'seekforw
 }
 
 export type VideoPipStatus = 'idle' | 'opening' | 'open'
+export type VideoPipPerf = {
+  fps: number
+  /** Frames drawn per second, frames the video showed per second (requestVideoFrameCallback). */
+  drawFps: number
+  shownFps: number
+  /** getVideoPlaybackQuality per second: frames decoded / dropped (where the browser reports them). */
+  decodedFps: number | null
+  droppedFps: number | null
+  mse: MseMetrics | null
+}
 export type VideoPipStats = {
   status: VideoPipStatus
   /** The video's source: the finite MSE video (±10 buttons work) or the live stream (⏯ only); none yet while starting. */
@@ -170,19 +216,19 @@ export type VideoPipStats = {
   drawMs: number
   /** The last hidden stretch: how long, how many frames drawn. */
   lastHidden: { seconds: number; frames: number } | null
-  /** MSE buffer (s) and how far the picture is behind its newest frame (s): diagnostics. */
-  buffer: { buffered: number; lag: number } | null
+  /** Once a second (diagnostics): frames drawn and shown, and the MSE pipeline's numbers. */
+  perf: VideoPipPerf | null
   /** Buttons and video events (newest last). */
   log: string[]
   error: string
 }
 const EMPTY_STATS: VideoPipStats = {
-  status: 'idle', source: 'starting', frames: 0, hiddenFrames: 0, videoFrames: 0, drawMs: 0, lastHidden: null, buffer: null, log: [], error: '',
+  status: 'idle', source: 'starting', frames: 0, hiddenFrames: 0, videoFrames: 0, drawMs: 0, lastHidden: null, perf: null, log: [], error: '',
 }
 
 export type VideoPipController = ReturnType<typeof createVideoPipController>
 
-const DEBUG_EVENTS = ['seeking', 'seeked', 'ratechange', 'pause', 'play', 'playing', 'waiting', 'stalled', 'durationchange', 'loadedmetadata', 'emptied', 'error'] as const
+const DEBUG_EVENTS = ['seeking', 'seeked', 'pause', 'play', 'playing', 'waiting', 'stalled', 'durationchange', 'loadedmetadata', 'emptied', 'error'] as const
 
 /**
  * The canvas → (encoded, MSE) video → PiP pipeline, made when it may be needed (warm-up) and destroyed whole when the
@@ -202,9 +248,12 @@ export function createVideoPipController(options: {
   live?: boolean
   /** Diagnostics (`?safariPip=debug`): every video event and button in the log (and the console). */
   debug?: boolean
+  /** Development tuning (`readVideoPipTune`). */
+  tune?: VideoPipTune
 }) {
   const debug = Boolean(options.debug)
-  const fps = VIDEO_PIP_FPS
+  const tune = options.tune ?? {}
+  const fps = tune.fps ?? VIDEO_PIP_FPS
   const doc = options.host.ownerDocument
   const view = doc.defaultView ?? window
   const canvas = doc.createElement('canvas')
@@ -239,17 +288,18 @@ export function createVideoPipController(options: {
     mse = null
     video.srcObject = stream
     if (reason) note(`실시간 스트림으로 (${reason})`)
-    set({ source: 'stream', buffer: null })
+    set({ source: 'stream' })
     void video.play().catch(() => {})
     // The window's buttons change: the ±10 ones go.
     if (stats.status === 'open') { releaseMediaSession(); claimMediaSession() }
   }
-  mse = startMseSource(video, stream, {
+  mse = tune.source === 'stream' ? null : startMseSource(video, stream, {
     log: debug ? note : undefined,
     onFail: reason => { if (!destroyed) streamInstead(reason) },
     onStart: () => { if (!destroyed) set({ source: 'mse' }) },
+    tuning: tune.mse,
   })
-  if (!mse) streamInstead(debug ? 'MSE·MediaRecorder 없음' : undefined)
+  if (!mse) streamInstead(debug ? (tune.source === 'stream' ? 'pipSource=stream' : 'MSE·MediaRecorder 없음') : undefined)
 
   // The frame clock: a Worker's timer keeps its pace while the page is hidden (the page's animation frames stop and
   // its timers slow down); its messages still reach the page (real Safari, 2026-12-01: 22 fps with other apps in front).
@@ -258,6 +308,11 @@ export function createVideoPipController(options: {
   let drawTotal = 0
   let drawCount = 0
   let hiddenSince: { at: number; frames: number } | null = null
+  let perfAt = performance.now()
+  let perfFrames = 0
+  let perfShown = 0
+  let perfDecoded = 0
+  let perfDropped = 0
   const tick = () => {
     if (destroyed || !ctx) return
     const now = performance.now()
@@ -266,10 +321,22 @@ export function createVideoPipController(options: {
     drawTotal += performance.now() - now; drawCount++
     stats.frames++
     if (doc.hidden) stats.hiddenFrames++
-    if (drawCount >= 15) {
-      const measured = debug && mse ? mse.measure() : null
-      set({ drawMs: +(drawTotal / drawCount).toFixed(2), buffer: measured && { buffered: measured.buffered, lag: measured.lag } })
-      drawTotal = 0; drawCount = 0
+    if (drawCount >= 15) { stats.drawMs = +(drawTotal / drawCount).toFixed(2); drawTotal = 0; drawCount = 0 }
+    // Diagnostics, once a second: drawn and shown frames, decoded and dropped, the MSE pipeline.
+    if (debug && now - perfAt >= 1000) {
+      const seconds = (now - perfAt) / 1000
+      const quality = video.getVideoPlaybackQuality?.()
+      const perf: VideoPipPerf = {
+        fps,
+        drawFps: +((stats.frames - perfFrames) / seconds).toFixed(1),
+        shownFps: +((stats.videoFrames - perfShown) / seconds).toFixed(1),
+        decodedFps: quality ? +((quality.totalVideoFrames - perfDecoded) / seconds).toFixed(1) : null,
+        droppedFps: quality ? +((quality.droppedVideoFrames - perfDropped) / seconds).toFixed(1) : null,
+        mse: mse?.measure() ?? null,
+      }
+      perfAt = now; perfFrames = stats.frames; perfShown = stats.videoFrames
+      perfDecoded = quality?.totalVideoFrames ?? 0; perfDropped = quality?.droppedVideoFrames ?? 0
+      set({ perf })
     }
   }
   const setRate = (rate: number) => {
@@ -374,7 +441,7 @@ export function createVideoPipController(options: {
     const source = mse
     if (!source || source.isOwnSeek() || !video.buffered.length) return
     const end = video.buffered.end(video.buffered.length - 1)
-    if (end - video.currentTime <= 0.6 && video.currentTime <= end) return
+    if (end - video.currentTime <= 2 && video.currentTime <= end) return
     if (debug) note(`seeked 뒤 라이브에서 ${(end - video.currentTime).toFixed(1)}s 떨어짐 → 다시 되돌림`)
     backToLive(source)
   }
