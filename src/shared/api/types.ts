@@ -392,7 +392,12 @@ export type ConnectionTotals = {
   cameraOnSeconds: number
   pipSeconds: number
 }
-export type HeartbeatRequest = ConnectionTotals
+/**
+ * 21 · 22 `tapCount` (backend api.md, 2026-12-01): the strokes of the mate in this connection so far, a total since the start
+ * (optional; the server keeps only a value larger than what it already has, 0 ≤ n ≤ 100,000; 22 without it keeps 21's last).
+ */
+export type TapCountField = { tapCount?: number }
+export type HeartbeatRequest = ConnectionTotals & TapCountField
 
 export type Unlocked = {
   type?: 'EXPRESSION' | 'VOICE_LINE' | (string & {})
@@ -413,7 +418,7 @@ export type HeartbeatResponse = {
 /** 22. `CANCELLED` (backend #253, 2026-11-28): the user cancelled during the pickup; the server leaves that connection out of
  * every count and time (home, 37 내 메이트, 38 내 기록). */
 export type EndType = 'NORMAL' | 'AUTO_AWAY' | 'MINOR_LIMIT' | 'CANCELLED'
-export type EndRequest = ConnectionTotals & { endType?: EndType }
+export type EndRequest = ConnectionTotals & TapCountField & { endType?: EndType }
 
 export type AffinityChange = {
   delta?: number
@@ -494,6 +499,8 @@ export type ReportResponse = {
   /** Turns answered by the mate. */
   messageCount?: number
   returnCount?: number
+  /** Strokes of the mate in this connection (the largest 21 · 22 total; 0 when none; absent on a server older than 2026-12-01). */
+  tapCount?: number
   mate?: MateRef
   relation?: IntimacyView | null
   closingLine?: string | null
