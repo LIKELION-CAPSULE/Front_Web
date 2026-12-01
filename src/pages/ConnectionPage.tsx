@@ -54,7 +54,7 @@ import { DevicePrivacyInfo } from '@/features/media/components/DevicePrivacyInfo
 import { SelfTileBody } from '@/features/mates/components/SelfTileBody'
 import { useDraggableSelfTile } from '@/features/mates/use-draggable-self-tile'
 import { CAMERA_BACKGROUND_FALLBACK_NOTICE, virtualBackgroundSupported } from '@/features/media/camera-backgrounds'
-import { cameraBackgroundMenu, cameraBackgroundTooltip } from '@/features/media/camera-background-menu'
+import { CAMERA_BACKGROUND_TOOLTIP, cameraBackgroundMenu } from '@/features/media/camera-background-menu'
 import { CameraBackgroundMenu } from '@/features/media/components/CameraBackgroundMenu'
 import { Brand } from '@/shared/ui/Brand'
 import { CloseButton } from '@/shared/ui/CloseButton'
@@ -859,7 +859,7 @@ export default function ConnectionPage() {
   )
   const leaveQuote = selectLeaveQuote(backend.mateDetails[mate.id], mate)
   const cameraBusy = devices.camera.status === 'requesting'
-  const backgroundMenu = cameraBackgroundMenu({ cameraOn: !!camera, supported: backgroundReady })
+  const backgroundMenu = cameraBackgroundMenu({ supported: backgroundReady })
   // Grouped (GlassDock `group`): 대화 (누르고 말하기 · 채팅 · 메이트 음성) | 기기 (카메라 · 배경) | 화면 (PIP · 전체화면 · 설정) | 끊기.
   // The dock's 누르고 말하기 stays next to the composer's: with the chat closed it is the only one on screen.
   const dockItems: GlassDockItem[] = [
@@ -911,18 +911,18 @@ export default function ConnectionPage() {
       onAction: toggleCamera,
     },
     // 「배경」 next to the camera (folds into 「…」 first when the dock narrows; the camera, the microphone and 끊기 never do).
-    // Also open with the camera off: the choice is kept and the panel says it shows once the camera is on.
+    // Also open with the camera off: the choice is kept and shows once the camera is on.
     ...(backgroundMenu.visible ? [{
       group: '기기',
       key: 'background',
       label: '배경',
-      tooltip: cameraBackgroundTooltip({ value: settings.cameraBackground, cameraOn: !!camera }),
+      tooltip: CAMERA_BACKGROUND_TOOLTIP,
       icon: 'image',
       expanded: backgroundOpen,
       hasPopup: 'dialog',
       secondary: true,
       popoverLabel: '내 화면 배경',
-      popover: <CameraBackgroundMenu value={settings.cameraBackground} cameraOn={!!camera} onChange={updateSettings} />,
+      popover: <CameraBackgroundMenu value={settings.cameraBackground} onChange={updateSettings} />,
       onDismiss: closeBackground,
       onAction: () => setBackgroundOpen((open) => !open),
     } satisfies GlassDockItem] : []),
@@ -933,7 +933,7 @@ export default function ConnectionPage() {
       key: 'pip',
       // Without Document PiP (Safari, Firefox) it stays in place, dimmed, and says where PIP works (no error).
       label: pip.status === 'open' ? 'PIP 창으로 가기' : 'PIP로 띄우기',
-      tooltip: !pip.supported ? PIP_UNSUPPORTED : pip.status === 'open' ? 'PIP 창으로 가기' : 'PIP로 띄우기 · 작은 창으로 곁에 두기',
+      tooltip: !pip.supported ? PIP_UNSUPPORTED : 'PIP',
       icon: 'pip',
       pressed: pip.status === 'open',
       disabled: pip.status === 'opening',

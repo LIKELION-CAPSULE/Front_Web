@@ -617,14 +617,6 @@
 .call-background-panel .self-view-option { width: 64px; }
 .call-background-panel .self-view-label { color: var(--color-muted); }
 .call-background-panel .self-view-option:has(input:checked) .self-view-label { color: var(--color-on-solid); }
-.call-background-note {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 11.5px;
-  line-height: 16px;
-  text-align: center;
-  word-break: keep-all;
-}
 @media (max-width: 520px) {
   .call-background-panel .self-view-picker { flex-wrap: wrap; max-width: 220px; margin-inline: auto; }
 }
