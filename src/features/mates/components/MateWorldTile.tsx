@@ -2,6 +2,7 @@ import type { CSSProperties, RefObject } from 'react'
 import { mateArtwork } from '@/features/mates/artwork'
 import { episodeLabel, WORLD_COPY, worldHue, worldLabel, worldLockedCaption, worldName, type MateWorld } from '@/features/mates/mate-worlds'
 import { useWorldScene, type WorldScenePictureProps } from '@/features/mates/use-world-scene'
+import { DEFAULT_WORLD_FIGURE, worldFigurePlacement } from '@/features/mates/mate-registry'
 import { warmWorldScene } from '@/features/mates/warm-world-scene'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -145,6 +146,10 @@ export function MateWorldDialog({ world, mateName, mateId, onClose, returnFocus 
   const outfit = Boolean(world.outfitPreviewUrl)
   const mateSrc = world.outfitPreviewUrl || (!world.placeholder ? mateStill : undefined)
   // Background and mate show together: both are mounted but invisible until both are loaded and decoded (use-world-scene.ts).
+  // Per-mate placement; 채린's (the default) is written by the stylesheet itself, so only another mate sets the variables.
+  const figure = worldFigurePlacement(mateId, outfit ? 'outfit' : 'still')
+  const figureStyle = figure === DEFAULT_WORLD_FIGURE ? undefined
+    : { '--figure-height': `${figure.height}%`, '--figure-bottom': `${figure.bottom}%`, '--figure-right': `${figure.right}%` } as CSSProperties
   const { ready, picture } = useWorldScene((world.backgroundUrl ? 1 : 0) + (mateSrc ? 1 : 0))
   return (
     <Dialog open onClose={onClose} title={worldLabel(world)} tone="celebrate" className="mate-world-dialog" returnFocus={returnFocus}>
@@ -153,6 +158,7 @@ export function MateWorldDialog({ world, mateName, mateId, onClose, returnFocus 
         {mateSrc && (
           <img
             className="mate-world-outfit"
+            style={figureStyle}
             src={mateSrc}
             alt={outfit ? `${WORLD_COPY.outfit}을 입은 ${mateName}` : mateName}
             decoding="async"
