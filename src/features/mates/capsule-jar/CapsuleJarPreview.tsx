@@ -184,7 +184,6 @@ export default function CapsuleJarPreview({
               name={mateName}
               paused={false}
               suppressSpeech
-              showAgeBadge={false}
               stageClassName="my-mates-live"
               framing={waistFraming}
               onRetry={() => {}}

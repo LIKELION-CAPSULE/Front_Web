@@ -319,7 +319,6 @@ export default function MyMatesPage() {
       name={mateName}
       paused={listView}
       suppressSpeech
-      showAgeBadge={false}
       stageClassName="my-mates-live"
       framing={waistFraming}
       onRetry={() => setModelAttempt((value) => value + 1)}

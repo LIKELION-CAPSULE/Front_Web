@@ -2,8 +2,8 @@ import type { HomeResponse } from '../../shared/api/types.ts'
 
 /**
  * `all`: 전연령. `adult`: 성인(server `ADULT`). `15`: 15세 이용가 (front-end only, no server value). Both launch mates are
- * `all` (서도현 moved from 15 to 전연령, user decision 2026-11-25); the server's value (11 · 31 `ageRating`) is shown when
- * it sends one. The login screen shows `all` mates only.
+ * `all` (서도현 moved from 15 to 전연령, user decision 2026-11-25); the server's value (11 · 31 `ageRating`) is kept when
+ * it sends one. No screen shows the rating (user decision 2026-12-01, sign-up is 14+); the data stays for later use.
  */
 export type MateAgeRating = 'all' | 'adult' | '15'
 
@@ -33,21 +33,9 @@ export type MateProfile = {
   callTag?: string
 }
 
-export const AGE_RATING_LABELS: Readonly<Record<MateAgeRating, string>> = { all: '전연령', adult: '성인', 15: '15세 이용가' }
 /** 11 · 31 · 48 `ageRating` → the front-end rating; unknown values are left out (the catalogue's stays). */
 export function serverAgeRating(value: unknown): MateAgeRating | undefined {
   return value === 'ALL' ? 'all' : value === 'ADULT' ? 'adult' : undefined
-}
-export function ageRatingLabel(rating: MateAgeRating | undefined): string {
-  return AGE_RATING_LABELS[rating ?? 'all'] ?? AGE_RATING_LABELS.all
-}
-/**
- * Whether a rating is shown on screen. Sign-up is 14+ only (user decision 2026-12-01), so 「전연령」 / ALL says nothing
- * and is left out everywhere (nothing at all, no chip); 15 and 성인 (18) mates keep their mark. The data, type and
- * server mapping stay as they are.
- */
-export function showsAgeRating(rating: MateAgeRating | undefined): rating is Exclude<MateAgeRating, 'all'> {
-  return rating !== undefined && rating !== 'all'
 }
 
 /**

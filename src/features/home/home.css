@@ -202,7 +202,7 @@
   .home-mate-card:has(> .home-mate-card-link:focus-visible) { outline: 2px solid var(--color-focus-ring); outline-offset: 3px; }
 
   /* The art and the chips over it never take a selection (selection.css); the name and line below stay copyable. */
-  .home-mate-card-art, .home-mate-chips, .home-mate-badge { -webkit-user-select: none; user-select: none; }
+  .home-mate-card-art, .home-mate-badge { -webkit-user-select: none; user-select: none; }
   .home-mate-card-art { position: absolute; inset: 0; z-index: 0; }
   .home-mate-card-art::after {
     position: absolute;
@@ -234,8 +234,6 @@
     font-weight: 600;
     backdrop-filter: blur(6px);
   }
-  .home-mate-chips { position: absolute; top: 14px; left: 14px; z-index: 3; display: flex; align-items: center; gap: 6px; }
-  .home-mate-chips .home-mate-badge { position: static; }
   .home-mate-badge--online { color: var(--color-success); }
   .home-mate-badge--online::before { width: 7px; height: 7px; border-radius: 999px; background: currentColor; content: ''; }
   /* Coming soon (11 `comingSoon`): a quiet grey state; the arrow is closed (HomeMateSection). */

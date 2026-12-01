@@ -3,9 +3,8 @@ import { useParams, useSearchParams } from 'react-router'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { useBackend } from '@/features/backend/backend-context'
 import { useDemo } from '@/features/demo/demo-context'
-import { ageRatingLabel, availableMates, showsAgeRating, withComingSoon } from '@/features/mates/catalog'
+import { availableMates, withComingSoon } from '@/features/mates/catalog'
 import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton'
-import { AgeRatingMark } from '@/features/mates/components/MateDetailMarks'
 import { MateAlertButton } from '@/features/mates/components/MateAlertButton'
 import { matePortrait } from '@/features/mates/artwork'
 import { AppNavigation } from '@/app/components/AppNavigation'
@@ -70,10 +69,9 @@ export default function MateDetailPage() {
   const introduction = detail?.introduction ?? mate.introduction
   const description = detail?.description ?? mate.description
   const intro = detail?.intro ?? mate.intro
-  // 31 wins over the /home card (it is read for this page): coming soon closes the connection, the rating is the server's.
+  // 31 wins over the /home card (it is read for this page): coming soon closes the connection.
   // The connect button gets the same value (a card still marked coming soon must not stop a mate 31 says is open).
   const comingSoon = detail?.comingSoon ?? Boolean(mate.comingSoon)
-  const ageRating = detail?.ageRating ?? mate.ageRating
   // The outline name behind the hero: one letter per step down a diagonal (채 / 린, 서 / 도 / 현), so letters never
   // sit on top of each other however long the name is. Longer names get smaller letters (mate-detail.css).
   const nameLetters = Array.from(mate.name)
@@ -141,7 +139,6 @@ export default function MateDetailPage() {
               name={mate.name}
               paused={false}
               suppressSpeech
-              showAgeBadge={false}
               onRetry={() => setAttempt((value) => value + 1)}
             />
           </div>
@@ -149,21 +146,13 @@ export default function MateDetailPage() {
 
         <section className="mate-hero-info page-container" aria-labelledby="mate-name">
           <div className="mate-hero-copy">
-            {/* Her name with two small chips beside it (the age rating, her voice); a long name or a narrow window puts
-                them on the line under it. */}
+            {/* Her name with a small chip beside it (her voice); a long name or a narrow window puts
+                it on the line under it. */}
             <div className="mate-hero-title">
               <h1 id="mate-name" className="mate-hero-name" data-tour="mate-detail-name">
                 {mate.name}
               </h1>
               <div className="mate-hero-chips">
-                {/* The mark alone (2026-12-01 user decision); its name stays for screen readers and the hover title. 전연령 is
-                    not shown at all (sign-up is 14+, 2026-12-01): only a 15 / 성인 mate gets the chip. */}
-                {showsAgeRating(ageRating) && (
-                  <span className="mate-hero-chip" data-tour="mate-detail-age" title={`연령 등급 ${ageRatingLabel(ageRating)}`}>
-                    <AgeRatingMark rating={ageRating} />
-                    <span className="sr-only">연령 등급 {ageRatingLabel(ageRating)}</span>
-                  </span>
-                )}
                 <div className="mate-hero-chip-slot" data-tour="mate-detail-voice">
                   <VoiceSampleButton
                     className="mate-hero-voice"

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ageRatingLabel, availableMates, launchMates, mateProfile } from '../src/features/mates/catalog.ts'
+import { availableMates, launchMates, mateProfile } from '../src/features/mates/catalog.ts'
 import { MATE_LINES, mateLine, mateLineForState } from '../src/features/mates/mate-lines.ts'
 import { capsuleJarTheme, mateThemeFromHue } from '../src/features/mates/capsule-jar/capsule-jar-theme.ts'
 import { V2_MATE_ALLOW } from '../server/local-assets.ts'
@@ -9,11 +9,8 @@ import { LOCAL_MATES, LocalBetaStore, localMate } from '../src/features/local-de
 test('서도현 is a launch mate (id dohyun, 전연령) matched by his server name', () => {
   const profile = mateProfile('dohyun')
   assert.equal(profile?.name, '서도현')
-  // 15세 이용가 until 2026-11-25; now 전연령 like 채린 (no age badge on his card).
+  // 15세 이용가 until 2026-11-25; now 전연령 like 채린 (the data only: no rating is shown since 2026-12-01).
   assert.equal(profile?.ageRating, 'all')
-  assert.equal(ageRatingLabel(profile?.ageRating), '전연령')
-  assert.equal(ageRatingLabel('15'), '15세 이용가')
-  assert.equal(ageRatingLabel(mateProfile('chaerin')?.ageRating), '전연령')
   assert.equal(profile?.introduction, '말은 퉁명스러워도 늘 곁에 있는 무뚝뚝한 소꿉친구')
   assert.equal(profile?.role, '어릴 때부터 함께 자란 소꿉친구이자 공부 메이트')
   assert.equal(profile?.firstLine, '왔냐. 네 자리 맡아놨으니까 앉아. …뭐 해, 공부 안 하고.')
