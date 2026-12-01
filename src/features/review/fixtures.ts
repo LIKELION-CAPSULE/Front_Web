@@ -107,6 +107,10 @@ function seedRecords(store: LocalBetaStore, scenario: ReviewScenario) {
     if (scenario.id === 'connection-record-levelup' || RECORDS_SET.has(scenario.id) && id === 9003) {
       report.relation = { ...localIntimacy(true), stageBefore: 2, stageAfter: 3, stageName: '친구' }
     }
+    // 첫 연결: 1단계 그대로(1→1)·stageUp 없음. 일반 기록이고, 첫 세계관(EP.01)이 열린 줄만 붙는다(2026-12-01 피드백 3).
+    if (scenario.id === 'connection-record-first-meet') {
+      report.relation = { stageBefore: 1, stageAfter: 1, stageName: '처음 만남', stageUp: true, creditedSeconds: 206, nextStageSeconds: 3300, stageProgress: 8, unlocked: [] }
+    }
     // 카메라 꺼짐 + 대화 4번: the dialogue chip with a count.
     if (scenario.id === 'connection-record-camoff-chat') report.messageCount = 4
     // 카메라 없음: no closing line and no relation values (the record hides both).

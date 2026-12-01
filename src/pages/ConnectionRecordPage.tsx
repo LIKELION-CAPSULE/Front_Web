@@ -22,7 +22,7 @@ import { formatNextStageCaption, resolveStageProgress } from '@/features/mates/a
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { previewStagePair, recordAffinity, recordAffinityMotion } from '@/features/reports/record-affinity'
 import { resolveMateFeatures } from '@/features/mates/mate-features'
-import { worldOpenedAt, worldStageUpLine } from '@/features/mates/mate-worlds'
+import { episodeLabel, WORLD_COPY, worldName, worldOpenedAt } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { Button, ButtonLink } from '@/shared/ui/Button'
 import NotFoundPage from '@/pages/NotFoundPage'
@@ -225,7 +225,14 @@ export default function ConnectionRecordPage() {
           revealBaseMs={entrance === 'hangup' ? 900 : 120}
           unlock={
             openedWorld
-              ? { line: worldStageUpLine(openedWorld), imageUrl: openedWorld.backgroundUrl, onOpen: () => setWorldOpen(true) }
+              ? {
+                  caption: WORLD_COPY.stageUp,
+                  episode: episodeLabel(openedWorld.episode),
+                  place: openedWorld.placeholder ? undefined : worldName(openedWorld),
+                  imageUrl: openedWorld.backgroundUrl,
+                  hue: 250 + openedWorld.episode * 14,
+                  onOpen: () => setWorldOpen(true),
+                }
               : undefined
           }
           homeTo="/"

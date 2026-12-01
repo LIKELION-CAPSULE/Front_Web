@@ -149,9 +149,9 @@ function RecordTime({ stats }: { stats: CapsuleRecordStats }) {
 }
 
 /** Regular record, one line: 친밀도 · the stage · its progress · time to the next stage (내 메이트 로드맵's wording). */
-function RecordAffinity({ mateName, stage, nextStageCaption, stageProgress, progressMotion, revealBaseMs }: CapsuleRecordCardProps) {
+function RecordAffinity({ mateName, stage, nextStageCaption, stageProgress, unlock, progressMotion, revealBaseMs }: CapsuleRecordCardProps) {
   const stageLine = recordStageLine(stage)
-  if (!stageLine && !nextStageCaption && stageProgress === undefined) return null
+  if (!stageLine && !nextStageCaption && stageProgress === undefined && !unlock) return null
   return (
     <section className="capsule-record-affinity" aria-label={COPY.affinity(mateName)} {...reveal(3)}>
       <h2 className="capsule-record-affinity-label">{COPY.affinityLabel}</h2>
@@ -166,6 +166,7 @@ function RecordAffinity({ mateName, stage, nextStageCaption, stageProgress, prog
       )}
       <StageProgress value={stageProgress} motion={progressMotion} baseMs={revealBaseMs} />
       {nextStageCaption && <p className="capsule-record-next">{nextStageCaption}</p>}
+      {unlock && <UnlockRow unlock={unlock} />}
     </section>
   )
 }
@@ -208,19 +209,26 @@ function LevelUpAffinity({ mateName, stage, nextStageCaption, stageProgress, unl
   )
 }
 
-/** 「새 세계관이 열렸어요 · EP.03 …」 with its background thumbnail; a button that opens the world's window. */
+/** 「새 세계관이 열렸어요」 over 「EP.01 · 장소」 with the world's background as the thumbnail; a button that opens the world's window. */
 function UnlockRow({ unlock }: { unlock: CapsuleRecordUnlock }) {
+  const label = unlock.place ? `${unlock.episode} · ${unlock.place}` : unlock.episode
   const body = (
     <>
-      <span className="capsule-record-unlock-thumb" aria-hidden="true">
-        {unlock.imageUrl ? <img src={unlock.imageUrl} alt="" loading="lazy" decoding="async" /> : <Icon name="sparkle" size={18} />}
+      <span className="capsule-record-unlock-thumb" style={{ '--world-hue': unlock.hue } as CSSProperties} aria-hidden="true">
+        {unlock.imageUrl && <img src={unlock.imageUrl} alt="" loading="lazy" decoding="async" />}
       </span>
-      <span className="capsule-record-unlock-line">{unlock.line}</span>
+      <span className="capsule-record-unlock-text">
+        <span className="capsule-record-unlock-caption">{unlock.caption}</span>
+        <span className="capsule-record-unlock-line" title={label}>
+          <span className="world-episode">{unlock.episode}</span>
+          {unlock.place && ` · ${unlock.place}`}
+        </span>
+      </span>
     </>
   )
   if (!unlock.onOpen) return <div className="capsule-record-unlock">{body}</div>
   return (
-    <button type="button" className="capsule-record-unlock" aria-haspopup="dialog" onClick={unlock.onOpen}>
+    <button type="button" className="capsule-record-unlock" aria-haspopup="dialog" aria-label={`${unlock.caption} · ${label}`} onClick={unlock.onOpen}>
       {body}
       <Icon name="chevron" size={18} className="capsule-record-unlock-chevron" />
     </button>

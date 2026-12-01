@@ -30,12 +30,21 @@ export type CapsuleRecordStats = {
 }
 
 /**
- * The world the new stage opened (mate-worlds.ts): `line` is 「새 세계관이 열렸어요 · EP.03 도서관」 (the episode alone
- * before its content exists), `imageUrl` its background for the thumbnail, `onOpen` opens that world's window.
+ * The world a connection opened (mate-worlds.ts), as one row in the same visual language as the 내 메이트 world card: its
+ * background as the thumbnail (a quiet tinted placeholder keyed by the episode until there is one), a small caption above
+ * and 「EP.01 · 노을 진 방과 후 교실」 with the episode mark in the pixel font (the place is absent for a world with no
+ * content yet: 「EP.01」 alone). `onOpen` opens that world's window.
  */
 export type CapsuleRecordUnlock = {
-  line: string
+  /** 「새 세계관이 열렸어요」 */
+  caption: string
+  /** 「EP.01」 */
+  episode: string
+  /** 「노을 진 방과 후 교실」; absent while the world is a placeholder. */
+  place?: string
   imageUrl?: string
+  /** Hue of the placeholder thumbnail (the same one the world card uses for the episode). */
+  hue: number
   onOpen?: () => void
 }
 
