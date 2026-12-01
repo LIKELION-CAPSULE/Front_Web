@@ -100,14 +100,8 @@ export function TourGuide({ heading, say, notes, hint, index, total, screen, liv
       data-glide={(glide && placed) || undefined}
       style={style}
     >
-      <div
-        ref={bubble}
-        className="tour-guide-bubble"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="service-tour-title"
-        aria-describedby="service-tour-description"
-      >
+      {/* The dialog itself is the tour's root (ServiceTour.tsx), so the press target over the mate is inside it too. */}
+      <div ref={bubble} className="tour-guide-bubble">
         <h2 id="service-tour-title" className="sr-only">
           캡슐 사용법 <span className="service-tour-count">{index + 1} / {total}</span> {screen}
         </h2>

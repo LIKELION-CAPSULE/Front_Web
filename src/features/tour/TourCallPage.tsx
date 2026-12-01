@@ -27,7 +27,7 @@ import { Brand } from '@/shared/ui/Brand'
 import { QUICK_REPLIES, TALK_OPTIONS } from '@/features/mates/connection-preferences'
 import { MateTap } from '@/features/mates/mate-tap'
 import { CAMERA_BACKGROUND_TOOLTIP } from '@/features/media/camera-background-menu'
-import { PRACTICE_TAP_EVENT } from './tour-tap'
+import { PRACTICE_TAP_EVENT, announcePracticeLine } from './tour-tap'
 import { clock } from '@/shared/lib/format'
 import { withParticle } from '@/shared/lib/korean'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
@@ -81,6 +81,8 @@ export default function TourCallPage() {
       if (!calm) setBounce((value) => value + 1)
       taps.current += 1
       setTapLine({ key: `practice-tap-${taps.current}`, text: reaction.line, at: Date.now() })
+      // Read out by the tour layer (this screen is inert under the tour, so its own live region is silent).
+      announcePracticeLine(reaction.line)
     }
     window.addEventListener(PRACTICE_TAP_EVENT, onTap)
     return () => window.removeEventListener(PRACTICE_TAP_EVENT, onTap)
@@ -185,7 +187,7 @@ export default function TourCallPage() {
                 </div>
               </section>
               {/* The call screen's dialogue box (CallDialogueBox) with her greeting: types once, then stays. */}
-              <CallDialogueBox name={mate.name} line={tapLine ?? { key: 'practice-greet', text: greet, at: 0 }} speaking={greeting} announce={tapLine?.text} onTypingChange={setGreeting} persist tour="call-line" />
+              <CallDialogueBox name={mate.name} line={tapLine ?? { key: 'practice-greet', text: greet, at: 0 }} speaking={greeting} onTypingChange={setGreeting} persist tour="call-line" />
             </div>
             <div className="tour-call-dock" data-tour="call-dock">
               <GlassDock className="connection-controls" ariaLabel="연결 컨트롤" containerRef={stageWrapRef} items={dockItems} moreLabel="추가 도구" moreMenuLabel="추가 연결 도구" />

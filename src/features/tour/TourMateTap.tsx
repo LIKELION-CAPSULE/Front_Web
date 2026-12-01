@@ -1,7 +1,7 @@
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { appZoom } from '@/shared/lib/app-zoom'
 import { MATE_FACE_AREA } from './tour-steps'
-import { pressPracticeMate } from './tour-tap'
+import { PRACTICE_TAP_LINE_EVENT, pressPracticeMate } from './tour-tap'
 
 type Box = { left: number; top: number; width: number; height: number }
 
@@ -22,11 +22,26 @@ function faceBox(): Box | null {
  * 「대화·반응」 step: a press on the practice mate's face (an invisible button over it, in the tour layer — the screen
  * under the tour is inert) reacts like the real call: a small hop and one of her lines in the dialogue box
  * (TourCallPage.tsx hears it through tour-tap.ts). A soft ring invites the press until the first one. Keyboard: the same
- * button, 「○○ 쓰다듬기」 as on the real call.
+ * button, 「○○ 쓰다듬기」 as on the real call. Her answer is read out from a polite live region right here (the dialogue
+ * box on the screen under the tour is inert, so it cannot); the button and the region sit inside the tour's modal dialog.
  */
 export function TourMateTap({ name, reduced }: { name: string; reduced: boolean }) {
   const [box, setBox] = useState<Box | null>(null)
   const [pressed, setPressed] = useState(false)
+  const [said, setSaid] = useState('')
+
+  // Her line, read once per press: cleared first so the same line twice is still announced.
+  useEffect(() => {
+    let timer = 0
+    const onLine = (event: Event) => {
+      const text = (event as CustomEvent<{ text?: string }>).detail?.text ?? ''
+      window.clearTimeout(timer)
+      setSaid('')
+      timer = window.setTimeout(() => setSaid(text), 60)
+    }
+    window.addEventListener(PRACTICE_TAP_LINE_EVENT, onLine)
+    return () => { window.clearTimeout(timer); window.removeEventListener(PRACTICE_TAP_LINE_EVENT, onLine) }
+  }, [])
 
   useLayoutEffect(() => {
     const measure = () => setBox((old) => {
@@ -43,19 +58,23 @@ export function TourMateTap({ name, reduced }: { name: string; reduced: boolean 
     return () => { observer?.disconnect(); window.removeEventListener('resize', measure) }
   }, [])
 
-  if (!box) return null
   const zoom = appZoom()
   return (
-    <button
-      type="button"
-      className="tour-mate-tap"
-      aria-label={`${name} 쓰다듬기`}
-      data-pressed={pressed || undefined}
-      data-reduced={reduced || undefined}
-      style={{ left: box.left / zoom, top: box.top / zoom, width: box.width / zoom, height: box.height / zoom }}
-      onClick={() => { setPressed(true); pressPracticeMate() }}
-    >
-      <span className="tour-mate-tap-ring" aria-hidden="true" />
-    </button>
+    <>
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{said}</p>
+      {box && (
+      <button
+        type="button"
+        className="tour-mate-tap"
+        aria-label={`${name} 쓰다듬기`}
+        data-pressed={pressed || undefined}
+        data-reduced={reduced || undefined}
+        style={{ left: box.left / zoom, top: box.top / zoom, width: box.width / zoom, height: box.height / zoom }}
+        onClick={() => { setPressed(true); pressPracticeMate() }}
+      >
+        <span className="tour-mate-tap-ring" aria-hidden="true" />
+      </button>
+      )}
+    </>
   )
 }
