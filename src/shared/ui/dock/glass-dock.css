@@ -65,12 +65,14 @@
   }
 
   .glass-dock-item > button[aria-pressed='true']:not([data-device]),
+  .glass-dock-item > button[data-active],
   .glass-dock-item > button[aria-expanded='true'][aria-haspopup='dialog'] {
     background: #b993f5e6;
     color: #25173d;
   }
 
-  .glass-dock-item > button[aria-pressed='true']:not([data-device])::after {
+  .glass-dock-item > button[aria-pressed='true']:not([data-device])::after,
+  .glass-dock-item > button[data-active]::after {
     position: absolute;
     bottom: 3px;
     width: 4px;
@@ -230,7 +232,8 @@
     background: #ffffff18;
   }
 
-  .glass-dock-more > button[aria-pressed='true'] {
+  .glass-dock-more > button[aria-pressed='true'],
+  .glass-dock-more > button[data-active] {
     background: #b993f52b;
     color: #e5d4ff;
   }

@@ -1,8 +1,9 @@
 /*
- * The virtual background of the call screen's 「나」 tile while the camera is on (user decision 2026-12-01): none, blur
- * or one of three pictures. A connection setting (connection-preferences.ts `cameraBackground`: this browser, per
- * account, never sent to the server). Made in the browser only: frames and person masks never leave the device
- * (segmentation-client.ts). With the camera off the tile shows the user's avatar instead, whatever is chosen here.
+ * The 「내 배경」 of the call screen's 「나」 tile (user decisions 2026-12-01): none, blur or one of three pictures. With the
+ * camera on it is a virtual background behind the person; with the camera off it is the backdrop behind the user's
+ * avatar (mates/self-tile.ts `selfAvatarBackdrop`). A connection setting (connection-preferences.ts `cameraBackground`:
+ * this browser, per account, never sent to the server). Made in the browser only: frames and person masks never leave
+ * the device (segmentation-client.ts).
  */
 
 export const CAMERA_BACKGROUND_IDS = ['none', 'blur', 'classroom-sunset', 'library-rainy-night', 'study-room-night-city'] as const

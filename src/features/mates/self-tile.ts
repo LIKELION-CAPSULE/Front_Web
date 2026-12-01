@@ -1,10 +1,11 @@
 import type { Live2DFigureBounds, Live2DFramePlacement } from '../live2d/live2d-stage.ts'
+import type { CameraBackgroundId } from '../media/camera-backgrounds.ts'
 
 /*
  * What the call screen's 「나」 tile shows (user decision 2026-12-01):
  *
  * | camera on                | the camera (+ the chosen virtual background, media/camera-backgrounds.ts)       |
- * | camera off               | the user's Live2D avatar, idling (breath, blink), over the episode's background, blurred |
+ * | camera off               | the user's Live2D avatar, idling (breath, blink), over the chosen backdrop (below) |
  * | avatar loading or failed | the still (profile image) as before                                            |
  * | reduced motion, low-end  | the still; the avatar is never loaded                                          |
  *
@@ -22,6 +23,35 @@ export function selfAvatarWanted({ cameraOn, reducedMotion, lowEnd }: { cameraOn
 export function selfTileView({ cameraOn, avatarWanted, avatarStatus }: { cameraOn: boolean; avatarWanted: boolean; avatarStatus: SelfAvatarStatus }): SelfTileView {
   if (cameraOn) return 'camera'
   return avatarWanted && avatarStatus === 'ready' ? 'avatar' : 'still'
+}
+
+/** How the backdrop is drawn (connections.css `.connection-self-avatar-bg[data-backdrop]`). */
+export type SelfBackdropLook = 'soft' | 'strong' | 'picture'
+export type SelfBackdrop = { src: string; look: SelfBackdropLook }
+
+/**
+ * The 「내 배경」 behind the avatar while the camera is off (user decision 2026-12-01: the same choice as the camera's
+ * virtual background, so it shows without a camera too):
+ *
+ * | 없음        | the episode's background, softly blurred (as before)   | `soft`    |
+ * | 흐림        | the episode's background, blurred more                 | `strong`  |
+ * | a picture   | that picture, sharp                                    | `picture` |
+ *
+ * With the avatar shown, and also behind the still once something other than 없음 is chosen (reduced motion, a
+ * low-end device, the avatar loading); without an episode background 없음 and 흐림 show none.
+ */
+export function selfAvatarBackdrop({ view, choice, episode, picture }: {
+  view: SelfTileView
+  choice: CameraBackgroundId
+  /** The episode's background (the mate stage's picture). */
+  episode: string | undefined
+  /** The chosen picture background (camera-backgrounds.ts `CAMERA_BACKGROUND_IMAGES`), `null` for 없음 and 흐림. */
+  picture: string | null
+}): SelfBackdrop | null {
+  if (view === 'camera' || (view === 'still' && choice === 'none')) return null
+  if (picture) return { src: picture, look: 'picture' }
+  if (!episode) return null
+  return { src: episode, look: choice === 'blur' ? 'strong' : 'soft' }
 }
 
 /**

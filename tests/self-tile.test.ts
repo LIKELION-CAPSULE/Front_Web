@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   applyRecordingMouth, RECORDING_SYLLABLE_MS, recordingMouthLevel, recordingMouthSource, SELF_AVATAR_STAGE_OPTIONS, SELF_TILE_FRAME,
-  selfAvatarWanted, selfTilePlacement, selfTileView,
+  selfAvatarBackdrop, selfAvatarWanted, selfTilePlacement, selfTileView,
 } from '../src/features/mates/self-tile.ts'
+import { CAMERA_BACKGROUND_CHOICES, CAMERA_BACKGROUND_IMAGES } from '../src/features/media/camera-backgrounds.ts'
 import { measureFigure, type FigureSource, type Live2DFigureBounds } from '../src/features/live2d/live2d-stage.ts'
 import { localAvatarFigure, localAvatarItems } from '../src/features/local-demo/local-avatars.ts'
 
@@ -167,4 +168,28 @@ test('a figure that cannot be measured is null (the stage keeps the layout)', ()
   assert.equal(measureFigure(source([])), null)
   assert.equal(measureFigure(source([{ x: 0, y: 0, width: 0, height: 0 }])), null)
   assert.equal(measureFigure({ ...source([]), getDrawableIDs: () => { throw new Error('destroyed') } }), null)
+})
+
+test('camera off: 「내 배경」 behind the avatar — 없음 soft episode blur, 흐림 stronger, a picture as it is (2026-12-01)', () => {
+  const episode = '/episode.webp'
+  const backdrop = (choice: (typeof CAMERA_BACKGROUND_CHOICES)[number]['id'], view: 'avatar' | 'still' | 'camera' = 'avatar', ep: string | null = episode) =>
+    selfAvatarBackdrop({ view, choice, episode: ep ?? undefined, picture: CAMERA_BACKGROUND_IMAGES[choice] })
+  assert.deepEqual(backdrop('none'), { src: episode, look: 'soft' }, '없음 keeps the old look')
+  assert.deepEqual(backdrop('blur'), { src: episode, look: 'strong' })
+  for (const choice of CAMERA_BACKGROUND_CHOICES.filter((item) => item.kind === 'image')) {
+    assert.deepEqual(backdrop(choice.id), { src: CAMERA_BACKGROUND_IMAGES[choice.id], look: 'picture' }, choice.label)
+    assert.deepEqual(backdrop(choice.id, 'avatar', null), { src: CAMERA_BACKGROUND_IMAGES[choice.id], look: 'picture' }, 'a picture needs no episode')
+  }
+  // Without an episode background there is nothing to blur.
+  assert.equal(backdrop('none', 'avatar', null), null)
+  assert.equal(backdrop('blur', 'avatar', null), null)
+})
+
+test('the backdrop never shows on camera; behind the still only once something other than 없음 is chosen', () => {
+  for (const choice of CAMERA_BACKGROUND_CHOICES) {
+    const picture = CAMERA_BACKGROUND_IMAGES[choice.id]
+    assert.equal(selfAvatarBackdrop({ view: 'camera', choice: choice.id, episode: '/e.webp', picture }), null, choice.label)
+  }
+  assert.equal(selfAvatarBackdrop({ view: 'still', choice: 'none', episode: '/e.webp', picture: null }), null, 'the still as before')
+  assert.deepEqual(selfAvatarBackdrop({ view: 'still', choice: 'blur', episode: '/e.webp', picture: null }), { src: '/e.webp', look: 'strong' })
 })
