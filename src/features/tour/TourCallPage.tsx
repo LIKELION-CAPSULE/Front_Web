@@ -26,6 +26,7 @@ import { Icon } from '@/shared/ui/Icon'
 import { Brand } from '@/shared/ui/Brand'
 import { QUICK_REPLIES, TALK_OPTIONS } from '@/features/mates/connection-preferences'
 import { MateTap } from '@/features/mates/mate-tap'
+import { CAMERA_BACKGROUND_TOOLTIP } from '@/features/media/camera-background-menu'
 import { PRACTICE_TAP_EVENT } from './tour-tap'
 import { clock } from '@/shared/lib/format'
 import { withParticle } from '@/shared/lib/korean'
@@ -100,6 +101,9 @@ export default function TourCallPage() {
     // 「메이트 음성」 shown as on the call screen (off, its default); nothing is asked for here.
     { group: '대화', key: 'voice', label: '메이트 음성 켜기', tooltip: '메이트 음성 켜기', icon: 'volumeOff', pressed: false, onAction: NOOP },
     { group: '기기', key: 'camera', label: '카메라 켜기', tooltip: '카메라 켜기', icon: 'videoOff', device: true, onAction: NOOP },
+    // 「내 화면」 as on the call screen (ConnectionPage, #266): next to the camera, the same icon and tooltip. Inert like the
+    // rest (the tour keeps the app inert): no panel opens, nothing is saved or asked for.
+    { group: '기기', key: 'background', label: '내 화면', tooltip: CAMERA_BACKGROUND_TOOLTIP, icon: 'image', secondary: true, onAction: NOOP },
     // As on the call screen: dimmed, saying where 미니 모드 works, in a browser without Document PiP (Safari).
     { group: '화면', key: 'pip', label: '미니 모드로 띄우기', tooltip: pipReady ? '미니 모드' : PIP_UNSUPPORTED, icon: 'pip', unavailable: !pipReady, secondary: true, onAction: NOOP },
     { group: '화면', key: 'fullscreen', label: '전체화면 전환', tooltip: '전체화면', icon: 'expand', secondary: true, onAction: NOOP },
