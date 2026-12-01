@@ -216,6 +216,8 @@ export class Live2DStage {
   private destroyed = false
   private tracking = false
   private paused = false
+  /** Video PiP spike (docs/SAFARI_MINI_MODE_SPIKE.md): the caller steps the frames (`stepFrame`); the ticker stays off. */
+  private external = false
   private lookOverride: { x: number; y: number; headScale: number; eyeScale: number; tiltDeg: number } | null = null
   private lookAnim = { extraEyeX: 0, extraEyeY: 0, tiltDeg: 0 }
   private expression: string | null = null
@@ -404,7 +406,7 @@ export class Live2DStage {
     this.held = false
     this.blink = createBlinkState(performance.now())
     const app = this.app
-    if (app && this.model && this.hosts.length && !this.paused && !this.frameWindow) app.ticker.start()
+    if (app && this.model && this.hosts.length && !this.paused && !this.frameWindow && !this.external) app.ticker.start()
   }
 
   /** The most recently mounted tile shows the model; earlier tiles keep their place in line. */
@@ -432,7 +434,8 @@ export class Live2DStage {
     this.observer ??= new ResizeObserver(() => this.place())
     this.observer.observe(host)
     const view = host.ownerDocument?.defaultView
-    if (view && typeof window !== 'undefined' && view !== window) {
+    if (this.external) app.ticker.stop()
+    else if (view && typeof window !== 'undefined' && view !== window) {
       // The model and canvas are shared. PiP's visible window drives the same ticker
       // so background throttling of the original tab does not freeze the character.
       app.ticker.stop()
@@ -540,9 +543,28 @@ export class Live2DStage {
     if (this.paused === paused) return
     this.paused = paused
     const app = this.app
-    if (!app || !this.hosts.length || this.frameWindow) return
+    if (!app || !this.hosts.length || this.frameWindow || this.external) return
     if (paused) app.ticker.stop()
     else if (!this.held) app.ticker.start()
+  }
+
+  /**
+   * Video PiP spike: while on, the caller draws every frame with `stepFrame` (a hidden tab has no animation frames, so
+   * the ticker would stand still) and copies the canvas in the same task: the WebGL buffer is not preserved
+   * (`preserveDrawingBuffer: false`), so a later copy can be blank. Off: the ticker (or the PiP window's frames) again.
+   */
+  setExternalFrames(on: boolean) {
+    if (this.external === on) return
+    this.external = on
+    this.mount()
+  }
+
+  /** One frame now (model update + render); the canvas to copy in this same task, or null when nothing is drawn. */
+  stepFrame(now: number): HTMLCanvasElement | null {
+    const app = this.app
+    if (!this.external || !app || !this.model || !this.hosts.length || this.held) return null
+    app.ticker.update(now)
+    return app.canvas
   }
 
   private onPointerMove = (event: PointerEvent) => {

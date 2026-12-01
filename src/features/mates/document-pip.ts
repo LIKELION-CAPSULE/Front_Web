@@ -87,8 +87,11 @@ export function documentPipApi(source: Window): DocumentPipApi | null {
 export function connectionVisible(source: { hidden: boolean }, pip: { closed: boolean; document: { hidden: boolean } } | null | undefined) {
   return !source.hidden || !!pip && !pip.closed && !pip.document.hidden
 }
+/** Video PiP spike (use-video-pip.ts): a video PiP window showing the call counts as the call being in sight. */
+let videoPipShowing = false
+export function setVideoPipShowing(showing: boolean) { videoPipShowing = showing }
 export function isConnectionVisible() {
-  return connectionVisible(document, documentPipApi(window)?.window)
+  return videoPipShowing || connectionVisible(document, documentPipApi(window)?.window)
 }
 
 /** Keep camera sampling on the visible window's timer while the original tab is in the background. */

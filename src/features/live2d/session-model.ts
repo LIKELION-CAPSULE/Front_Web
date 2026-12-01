@@ -30,6 +30,13 @@ export type SessionModelStage = Pick<Live2DStage, 'subscribe' | 'getStatus' | 'a
    * model's default. Ignored by a model without outfits.
    */
   setOutfit?(code: string | null): void
+  /**
+   * Video PiP spike (docs/SAFARI_MINI_MODE_SPIKE.md): while on, her own frame loop stops and the caller draws each
+   * frame with `stepFrame` — also in a hidden tab, which has no animation frames.
+   */
+  setExternalFrames?(on: boolean): void
+  /** One frame drawn now; the canvas to copy in this same task (the WebGL buffer is not kept), or null: none drawn. */
+  stepFrame?(now: number): HTMLCanvasElement | null
 }
 /** Legacy stage (Cubism `.model3.json`, or the review workbench's image stage). */
 export type SessionModelFactory = (url: string, layout: Live2DLayout) => SessionModelStage

@@ -1,4 +1,4 @@
-import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
+import { capsuleJarTheme, mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
 import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useParams } from 'react-router'
@@ -17,6 +17,8 @@ import { ConnectionIdleClock } from '@/features/mates/connection-idle'
 import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton'
 import { ConnectionPip } from '@/features/mates/components/ConnectionPip'
 import { useDocumentPip } from '@/features/mates/use-document-pip'
+import { useVideoPip, useVideoPipFeed } from '@/features/mates/use-video-pip'
+import { VideoPipDiagnostics } from '@/features/mates/components/VideoPipDiagnostics'
 import { PIP_UNSUPPORTED } from '@/features/mates/document-pip'
 import AccountSettingsDialog from '@/features/profile/components/AccountSettingsDialog'
 import { withParticle } from '@/shared/lib/korean'
@@ -78,7 +80,7 @@ import { affinityStart, liveAffinity } from '@/features/mates/call-affinity-live
 import { useMyMates } from '@/features/mates/use-my-mates'
 import { CallMateTitle } from '@/features/mates/components/CallMateTitle'
 import { callWorld } from '@/features/mates/call-world'
-import { serverItemsFromUnlocked, worldContentFromServer } from '@/features/mates/mate-worlds'
+import { episodeLabel, serverItemsFromUnlocked, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
 import { connectionBackground, connectionBackgroundName, connectionEpisode } from '@/features/backend/adapters'
@@ -241,6 +243,10 @@ export default function ConnectionPage() {
     typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false,
   )
   const pip = useDocumentPip()
+  // Safari 미니 모드 스파이크 (docs/SAFARI_MINI_MODE_SPIKE.md): a watch-only video PiP where Document PiP is missing,
+  // behind `?safariPip=1` in dev / mock builds only. While it is open the call counts as in sight (voice, presence).
+  const videoPip = useVideoPip(pip.supported, backend.live2dStage)
+  const videoPipOpen = videoPip.status === 'open'
   // The mate's voice (T-2…T-4): replies and reaction lines ask for it while 「메이트 음성」 is on — only once the user
   // turned it on (settings or the dock's button, one value: `mateVoiceOn`); never from the service tour (no credits
   // there). The volume is this browser's; the speed is the server's TTS.
@@ -442,15 +448,15 @@ export default function ConnectionPage() {
   useEffect(() => { if (!callLive) stopVoices() }, [callLive, stopVoices])
   const pipWindow = pip.window
   /** What a voice that arrives later (a reaction line) checks right before it plays (voice-reply.ts `voiceMayPlayNow`). */
-  const voiceGate = useRef({ voiceOn, listening, pipWindow })
-  useLayoutEffect(() => { voiceGate.current = { voiceOn, listening, pipWindow } }, [voiceOn, listening, pipWindow])
+  const voiceGate = useRef({ voiceOn, listening, pipWindow, videoPipOpen })
+  useLayoutEffect(() => { voiceGate.current = { voiceOn, listening, pipWindow, videoPipOpen } }, [voiceOn, listening, pipWindow, videoPipOpen])
   useEffect(() => {
     const onVisibility = () => {
-      if (voiceStopsWhenHidden({ hidden: document.hidden, pipOpen: Boolean(pipWindow && !pipWindow.closed) })) stopVoices()
+      if (voiceStopsWhenHidden({ hidden: document.hidden, pipOpen: videoPipOpen || Boolean(pipWindow && !pipWindow.closed) })) stopVoices()
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [pipWindow, stopVoices])
+  }, [pipWindow, videoPipOpen, stopVoices])
   const cue = useCallback((input: Parameters<typeof expressions.cue>[0]) => expressions.cue(input), [expressions])
   // A reply's faces sentence by sentence (line-faces.ts): with her voice, each piece's face as it starts playing; else
   // the face of the sentence the dialogue box is typing (its `onProgress`). An old server's reply keeps one face.
@@ -553,7 +559,7 @@ export default function ConnectionPage() {
       const gate = voiceGate.current
       if (content && reply?.audioBase64 && voiceMayPlayNow({
         voiceOn: gate.voiceOn, listening: gate.listening, callLive: callLiveRef.current,
-        hidden: document.hidden, pipOpen: Boolean(gate.pipWindow && !gate.pipWindow.closed),
+        hidden: document.hidden, pipOpen: gate.videoPipOpen || Boolean(gate.pipWindow && !gate.pipWindow.closed),
       })) voice.player.play(reply.audioBase64, voiceTicket)
       if (reply?.characterId) cue({ characterId: reply.characterId, expression: reply.expression, event, stage: 'speech', text: reply.content })
     },
@@ -859,6 +865,29 @@ export default function ConnectionPage() {
       void document.documentElement.requestFullscreen?.().catch(() => {})
     }
   }
+  // Spike: what the video PiP draws — the Document PiP's parts (her line as it shows it, 친밀도 when the call shows it).
+  useVideoPipFeed(videoPip, {
+    scene: {
+      mateName: mate?.name ?? '',
+      episode: headerWorld ? episodeLabel(headerWorld.episode) : null,
+      affinity: resolveMateFeatures(import.meta.env.DEV, null).affinity && affinityView
+        ? { stageName: affinityStage.stageName, ratio: affinityView.top ? 1 : affinityView.ratio }
+        : null,
+      line: showPipSpeech ? (latestReply && (latestReply.createdAt ?? 0) >= speech.at ? latestReply.text : speech.text) : undefined,
+      waiting: showPipSpeech && sending && !ending,
+      speaking: mouthTalking,
+      voiceOn,
+      accent: mate ? capsuleJarTheme(mate.id, mate.name).tintHalfShade : undefined,
+    },
+    time: at => clock(sessionStudySeconds(shown, ending?.at ?? at)),
+    background: background(scene?.background, mate ? mateCallBackground(mate.id).landscape : undefined),
+    still: (mate && matePortrait(mate.id, mate.image)) ?? '',
+    title: mate?.name ?? 'CAPSULE',
+    artist: '연결 중 · CAPSULE',
+    voiceOn,
+    onToggleVoice: toggleVoice,
+    onTapMate: tapMate,
+  })
   if (!mate) return <NotFoundPage />
   // Before the call: the usual room. In the call: the server's episode background, else the usual room.
   const entryBackground = background(mateCallBackground(mate.id).portrait)
@@ -1028,18 +1057,31 @@ export default function ConnectionPage() {
       group: '화면',
       key: 'pip',
       // Without Document PiP (Safari, Firefox) it stays in place, dimmed, and says where 미니 모드 works (no error).
-      label: pip.status === 'open' ? '미니 모드 창으로 가기' : '미니 모드로 띄우기',
-      tooltip: !pip.supported ? PIP_UNSUPPORTED : '미니 모드',
-      icon: 'pip',
-      pressed: pip.status === 'open',
-      disabled: pip.status === 'opening',
-      unavailable: !pip.supported,
-      busy: pip.status === 'opening',
-      secondary: true,
-      onAction: () => {
-        if (!pip.supported) { setPipNote(true); return }
-        void pip.open(PIP_WINDOW_SIZE[settings.pipSize])
-      },
+      ...(videoPip.active ? {
+        // Spike: the watch-only video PiP (open: the button closes it; the window's own ⤶ also comes back here).
+        label: videoPipOpen ? '미니 모드(보기 전용) 닫기' : '미니 모드(보기 전용)로 띄우기',
+        tooltip: '미니 모드(보기 전용)',
+        icon: 'pip' as const,
+        pressed: videoPipOpen,
+        disabled: videoPip.status === 'opening',
+        busy: videoPip.status === 'opening',
+        secondary: true,
+        // Inside the click: the PiP request must not wait for anything (user activation).
+        onAction: () => { if (videoPipOpen) videoPip.close(); else videoPip.open() },
+      } : {
+        label: pip.status === 'open' ? '미니 모드 창으로 가기' : '미니 모드로 띄우기',
+        tooltip: !pip.supported ? PIP_UNSUPPORTED : '미니 모드',
+        icon: 'pip' as const,
+        pressed: pip.status === 'open',
+        disabled: pip.status === 'opening',
+        unavailable: !pip.supported,
+        busy: pip.status === 'opening',
+        secondary: true,
+        onAction: () => {
+          if (!pip.supported) { setPipNote(true); return }
+          void pip.open(PIP_WINDOW_SIZE[settings.pipSize])
+        },
+      }),
     },
     {
       group: '화면',
@@ -1584,6 +1626,7 @@ export default function ConnectionPage() {
           onReturn={() => { window.focus(); pip.close() }}
         />
       )}
+      {videoPip.active && <VideoPipDiagnostics stats={videoPip.stats} options={videoPip.options} attachPreview={videoPip.attachPreview} />}
       {settingsOpen && <AccountSettingsDialog initialView="settings" onClose={() => setSettingsOpen(false)} />}
 
       {/* 「카메라 없이 하기」 is the way back (Esc and the backdrop do the same), so no X in the header (2026-11-26). */}
