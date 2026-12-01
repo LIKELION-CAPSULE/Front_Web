@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '@/shared/api/client'
 import { consentsApiEnabled, consentsUnsupported, type ConsentRecord } from '@/features/auth/account-consents'
 import type { ConsentTerm } from '@/features/auth/consent-terms'
@@ -24,6 +24,12 @@ export function useAccountConsents(): AccountConsents {
   const [attempt, setAttempt] = useState(0)
   const [pending, setPending] = useState<string | null>(null)
   const [error, setError] = useState('')
+  // The tab can close while a change is in flight: its answer then has nobody to tell.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
 
   useEffect(() => {
     if (!enabled) return
@@ -40,9 +46,9 @@ export function useAccountConsents(): AccountConsents {
     setPending(term.code)
     setError('')
     port.set(term.code, agreed, term.termVersionId)
-      .then(record => setLoad(previous => previous.status === 'ready' ? { status: 'ready', records: { ...previous.records, [term.code]: record } } : previous))
-      .catch(() => setError('동의 상태를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.'))
-      .finally(() => setPending(null))
+      .then(record => { if (mounted.current) setLoad(previous => previous.status === 'ready' ? { status: 'ready', records: { ...previous.records, [term.code]: record } } : previous) })
+      .catch(() => { if (mounted.current) setError('동의 상태를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.') })
+      .finally(() => { if (mounted.current) setPending(null) })
   }, [port, pending])
 
   if (load.status === 'ready') return { status: 'ready', records: load.records, pending, error, toggle }
