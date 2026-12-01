@@ -144,7 +144,10 @@ export default function MyMatesPage() {
     samples: WORLD_SAMPLES_ON || Boolean(previewMate),
   })
   // 50 (2026-11-29): the server's episodes for the selected mate (none for preview mates).
-  const episodes = useMateEpisodes({ enabled: features.world && !previewMate, mateId: selectedMate?.characterId })
+  // The episodes of the server id the relation (`mine`) belongs to, so a persona listed twice never mixes one entry's
+  // stage with the other's episodes; never connected: the /home card's id.
+  const episodeMateId = mine?.serverIds[0] !== undefined ? String(mine.serverIds[0]) : selectedMate?.characterId
+  const episodes = useMateEpisodes({ enabled: features.world && !previewMate, mateId: episodeMateId })
   // The other mates' worlds (episodes and pictures) are read while this one shows, so switching never shows empty cards.
   usePrefetchOtherMateWorlds({ enabled: features.world && !previewMate, mates, selectedId: selectedMate?.id })
 

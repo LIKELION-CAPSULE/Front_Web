@@ -73,7 +73,8 @@ export default function ConnectionRecordPage() {
   // The stage-up's world: 50's episodes (as 내 메이트 · 메이트 상세); the examples only in development with the local
   // mock (production: none).
   const worldsOn = resolveMateFeatures(import.meta.env.DEV, null).world
-  const worldEpisodes = useMateEpisodes({ enabled: worldsOn, mateId: matchedMate?.characterId })
+  // The episodes of the server mate this record (and its relation) belongs to, not the /home card's id of the persona.
+  const worldEpisodes = useMateEpisodes({ enabled: worldsOn, mateId: matchedMate ? record?.characterIds[0] ?? matchedMate.characterId : undefined })
   const worldSamples = useMateWorldContent({ enabled: worldsOn, mateId, mateName: profile?.name, mateImage: matchedMate?.image })
   const loadMateDetail = backend.loadMateDetail
 
