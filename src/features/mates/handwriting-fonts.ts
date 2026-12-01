@@ -1,4 +1,4 @@
-import { HANDWRITING_FAMILY, type HandwritingId } from './handwriting.ts'
+import { HANDWRITING_FAMILY, handwritingShownText, type HandwritingId } from './handwriting.ts'
 
 /**
  * Each handwriting font is its own stylesheet (about 90 unicode-range slices): it is imported on first use, so a
@@ -14,8 +14,8 @@ const FONT_WAIT_MS = 1500
 const sheets = new Map<HandwritingId, Promise<void>>()
 
 /**
- * Loads the font's stylesheet and the slices `text` needs. Resolves true when the font is ready to draw the line,
- * false when it could not load in time (offline, blocked): the caller keeps the normal font.
+ * Loads the font's stylesheet and the slices `text` needs, as drawn (the stand-ins for characters the font lacks count
+ * too). Resolves true when the font is ready to draw the line, false when it could not load in time (offline, blocked): the caller keeps the normal font.
  */
 export function loadHandwriting(id: HandwritingId, text: string): Promise<boolean> {
   let sheet = sheets.get(id)
@@ -25,7 +25,7 @@ export function loadHandwriting(id: HandwritingId, text: string): Promise<boolea
     sheet.catch(() => sheets.delete(id))
   }
   const loaded = sheet
-    .then(() => document.fonts.load(`24px "${HANDWRITING_FAMILY[id]}"`, text))
+    .then(() => document.fonts.load(`24px "${HANDWRITING_FAMILY[id]}"`, handwritingShownText(text, id)))
     .then((faces) => faces.length > 0)
     .catch(() => false)
   const late = new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), FONT_WAIT_MS))

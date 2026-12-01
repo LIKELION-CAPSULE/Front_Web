@@ -12,14 +12,17 @@ export const HANDWRITING_FAMILY: Readonly<Record<HandwritingId, string>> = {
 }
 
 /**
- * What is drawn in place of a character the font does not have (checked against the font files' cmap, 2026-12-01).
- * Display only: the text itself (copy, screen readers, the data) keeps the original character — HandText draws the
- * stand-in from CSS. Anything not listed here is left to the fallback font.
+ * What is drawn in place of a character the font does not have (checked against every slice's cmap with fontTools,
+ * 2026-12-01). Display only: the text itself (copy, screen readers, the data) keeps the original character — HandText
+ * draws the stand-in from CSS. Anything not listed here is left to the fallback font.
+ * The middle dot 「·」 (U+00B7) is missing too; its stand-in is the Hangul 「ㆍ」 (U+318D, one slice of each font), a dot
+ * at mid-height like the real one. Every stand-in must exist in the font: `handwritingShownText` lists them so the
+ * loader fetches their slices too.
  */
 const STAND_INS: Readonly<Record<HandwritingId, Readonly<Record<string, string>>>> = {
   // Nanum Pen Script and Nanum Brush Script have no 「 」 … · —.
-  'nanum-pen': { '…': '...', '「': '“', '」': '”', '—': '-' },
-  'nanum-brush': { '…': '...', '「': '“', '」': '”', '—': '-' },
+  'nanum-pen': { '…': '...', '「': '“', '」': '”', '—': '-', '·': 'ㆍ' },
+  'nanum-brush': { '…': '...', '「': '“', '」': '”', '—': '-', '·': 'ㆍ' },
 }
 
 export type HandwritingSegment = string | { original: string; shown: string }
@@ -37,6 +40,11 @@ export function handwritingSegments(text: string, id: HandwritingId): Handwritin
   }
   if (run) segments.push(run)
   return segments
+}
+
+/** What is drawn for `text`: the stand-ins in place of the characters the font lacks (what the font has to load slices for). */
+export function handwritingShownText(text: string, id: HandwritingId): string {
+  return handwritingSegments(text, id).map((segment) => (typeof segment === 'string' ? segment : segment.shown)).join('')
 }
 
 /** Whether a stored/served value is a known handwriting id (a typo or a retired font draws nothing special). */

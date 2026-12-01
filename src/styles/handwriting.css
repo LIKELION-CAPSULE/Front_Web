@@ -16,14 +16,19 @@
   font-weight: 400;
 }
 
+/* Invisible, not `visibility: hidden` / `display: none`: those take the line out of the accessibility tree, so a screen
+   reader would skip the mate's words while the font loads (at most 1.5 s, handwriting-fonts.ts). Transparent ink keeps
+   the text in the tree (and in the layout, so nothing jumps when the font arrives). */
 .call-dialogue[data-hand-pending] .call-dialogue-text,
 .records-mate-comment[data-hand-pending] .records-mate-comment-text,
-.record-holo-line[data-hand-pending] p { visibility: hidden; }
+.record-holo-line[data-hand-pending] p { color: transparent; text-shadow: none; }
 
 /* A character the font lacks: the line keeps the real one (copy, screen readers); the stand-in is drawn from CSS. */
 .hand-sub-original { font-size: 0; }
 .hand-sub::after {
   content: attr(data-sub);
-  /* No spoken text for the stand-in, where alt text in `content` is supported. */
+  /* No spoken text for the stand-in, where alt text in `content` is supported. A browser without it (older Safari/Firefox)
+     drops this second declaration as invalid and keeps the one above, so a screen reader there may read the stand-in
+     after the original ("…" then "..."): a known, accepted double reading, never a missing one. */
   content: attr(data-sub) / '';
 }
