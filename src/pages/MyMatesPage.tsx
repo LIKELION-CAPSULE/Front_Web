@@ -6,6 +6,7 @@ import { useDemo } from '@/features/demo/demo-context'
 import { availableMates, selectedCatalogMate, type AvailableMate } from '@/features/mates/catalog'
 import { chaerinArtwork, mateArtwork, matePortrait } from '@/features/mates/artwork'
 import { formatFirstMetDate } from '@/features/mates/my-mates-utils'
+import { mostCloseFirst } from '@/features/mates/my-mates-source'
 import { capsulesFromConnections, estimatedCapsuleCount, listCapsules, useMyMates } from '@/features/mates/use-my-mates'
 import { useConnectionList } from '@/features/backend/use-connection-list'
 import type { CapsuleListSource } from '@/features/mates/capsule-jar/CapsuleList'
@@ -110,22 +111,23 @@ export default function MyMatesPage() {
     import.meta.env.DEV && devSamples && searchParams.get('mates') === 'demo' ? devSamples.PREVIEW_MATES : null
   const loading = status === 'loading' || (server.status === 'loading' && !server.data) || isReviewMyMatesLoading()
 
-  // Every open mate, the most recently connected first (the first one is shown when `?mate=` is absent): a running
-  // connection first, then by 37 `lastConnectedAt`.
-  const mates = useMemo(() => {
-    const latest = (mate: AvailableMate) =>
+  // Every open mate, the closest first (2026-12-01: 친밀도 단계 높은 순 → 누적 함께한 시간 → 최근 연결 순; my-mates-source.ts).
+  const mates = useMemo(
+    () => mostCloseFirst(availableMates(home), (mate) => server.byMate.get(mate.id)),
+    [home, server.byMate],
+  )
+  // A connection running now: the mate it is with is the one shown when `?mate=` is absent (the list itself keeps the
+  // closeness order), so coming here from a call lands on that mate.
+  const runningMate = useMemo(
+    () => mates.find((mate) =>
       state.activeSession?.mateId === mate.id || Boolean(state.activeSession?.characterIds.includes(mate.characterId)) ||
-      String(activeSummary?.mateId) === mate.characterId
-        ? Number.MAX_SAFE_INTEGER
-        : server.byMate.get(mate.id)?.lastConnectedAt ?? 0
-    return availableMates(home)
-      .slice()
-      .sort((a, b) => latest(b) - latest(a))
-  }, [home, state.activeSession, activeSummary, server.byMate])
+      String(activeSummary?.mateId) === mate.characterId),
+    [mates, state.activeSession, activeSummary],
+  )
 
   const requestedMateId = searchParams.get('mate')
   const previewMate = import.meta.env.DEV ? previewMates?.find((mate) => mate.id === requestedMateId) : undefined
-  const selectedMate = selectedCatalogMate(requestedMateId, mates) ?? mates[0]
+  const selectedMate = selectedCatalogMate(requestedMateId, mates) ?? runningMate ?? mates[0]
   const selectedId = previewMate?.id ?? selectedMate?.id
   const detail = selectedMate ? mateDetails[selectedMate.id] : undefined
   const mine = selectedMate ? server.byMate.get(selectedMate.id) : undefined
