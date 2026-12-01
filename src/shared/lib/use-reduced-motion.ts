@@ -1,9 +1,22 @@
 import { useSyncExternalStore } from 'react'
 
 const query = '(prefers-reduced-motion: reduce)'
-const subscribe = (notify: () => void) => {
-  const media = window.matchMedia(query)
-  media.addEventListener('change', notify)
-  return () => media.removeEventListener('change', notify)
+let sharedMedia: MediaQueryList | null = null
+const listeners = new Set<() => void>()
+const notifyAll = () => { for (const listener of listeners) listener() }
+
+function getMedia(): MediaQueryList | null {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return null
+  if (!sharedMedia) {
+    sharedMedia = window.matchMedia(query)
+    sharedMedia.addEventListener('change', notifyAll)
+  }
+  return sharedMedia
 }
-export const useReducedMotion = () => useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => true)
+
+const subscribe = (notify: () => void) => {
+  getMedia()
+  listeners.add(notify)
+  return () => { listeners.delete(notify) }
+}
+export const useReducedMotion = () => useSyncExternalStore(subscribe, () => getMedia()?.matches ?? false, () => true)

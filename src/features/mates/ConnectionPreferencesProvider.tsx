@@ -55,7 +55,9 @@ export function ConnectionPreferencesProvider({ children }: { children: ReactNod
     const before = store.getSnapshot()
     store.update(patch)
     // The keys set are sent even when the browser copy had them (connection-settings-sync.ts `settingsChangeBody`).
-    queue?.change(settingsChangeBody(before, store.getSnapshot(), patch))
+    const body = settingsChangeBody(before, store.getSnapshot(), patch)
+    queue?.change(body)
+    if (body.voiceEnabled !== undefined || body.voiceSpeed !== undefined) void queue?.flushNow()
   }, [store, queue])
   const setShowPipSpeech = useCallback((visible: boolean) => {
     if (preference.getSnapshot() === visible) return
@@ -63,11 +65,16 @@ export function ConnectionPreferencesProvider({ children }: { children: ReactNod
     queue?.change(toServerSettings({}, visible))
   }, [preference, queue])
   const retrySave = useCallback(() => { void queue?.retry() }, [queue])
+  const flushSettings = useCallback(() => queue ? queue.flushNow() : Promise.resolve(), [queue])
   const status = saveStatus.queue === queue ? saveStatus.status : 'idle'
   // Without a server copy (no signed-in account) the browser copy is all there is.
   const modeConfirmed = queue ? queue.confirmed('defaultMode') : !synced
+  const value = useMemo(
+    () => ({ showPipSpeech, setShowPipSpeech, settings, updateSettings, saveStatus: status, retrySave, flushSettings, modeConfirmed }),
+    [showPipSpeech, setShowPipSpeech, settings, updateSettings, status, retrySave, flushSettings, modeConfirmed],
+  )
   return (
-    <ConnectionPreferencesContext value={{ showPipSpeech, setShowPipSpeech, settings, updateSettings, saveStatus: status, retrySave, modeConfirmed }}>
+    <ConnectionPreferencesContext value={value}>
       {children}
     </ConnectionPreferencesContext>
   )

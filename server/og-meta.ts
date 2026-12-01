@@ -143,8 +143,22 @@ export async function lookupInviter(code: string, env: BackendEnv, timeoutMs = I
 
 let indexCache: { origin: string; html: string; at: number } | null = null
 
+/** Only fetch index.html (and attach Vercel bypass secrets) for known app/preview/local origins. */
+function isAllowedAppOrigin(origin: string): boolean {
+  try {
+    const parsed = new URL(origin)
+    if (parsed.origin === SITE_ORIGIN) return true
+    if (parsed.protocol === 'https:' && parsed.hostname.endsWith('.vercel.app')) return true
+    if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')) return true
+    return false
+  } catch {
+    return false
+  }
+}
+
 /** The deployed index.html of this deployment (a static file, so the request never comes back here). */
 async function loadIndexHtml(origin: string, env: InviteEnv): Promise<string | null> {
+  if (!isAllowedAppOrigin(origin)) return null
   const now = Date.now()
   if (indexCache && indexCache.origin === origin && now - indexCache.at < INDEX_CACHE_MS) return indexCache.html
   try {
@@ -172,6 +186,7 @@ const HTML_HEADERS = {
   'content-type': 'text/html; charset=utf-8',
   'referrer-policy': 'no-referrer',
   'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
 }
 
 /**

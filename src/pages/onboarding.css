@@ -160,6 +160,7 @@
        moves down into the gap above the panel, clear of the name and greeting (UX review 1-2). */
     .onboarding-step-one { grid-template-rows: clamp(330px, 40dvh, 400px) auto; }
     .onboarding-step-one .avatar-picker[data-layout='arc'] .avatar-picker-credit { bottom: -18px; }
+    .onboarding-step-one > .onboarding-panel,
     .onboarding-panel { border-radius: 20px; padding: 22px 18px; }
     .onboarding-title { font-size: 22px; line-height: 30px; }
   }

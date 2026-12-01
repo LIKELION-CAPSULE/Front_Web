@@ -286,6 +286,12 @@ export default function CapsuleJar({
               onIntroEnd: (kind) => {
                 if (kind !== 'arrival') handlers.current.onSettled?.()
               },
+              onContextLost: () => {
+                if (!cancelled) {
+                  setMode('fallback')
+                  handlers.current.onSettled?.()
+                }
+              },
             })
             sceneRef.current = scene
             appliedLayoutRef.current = current.layout

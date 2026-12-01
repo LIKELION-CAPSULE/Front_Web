@@ -301,6 +301,7 @@ export default function DozeMateStage({
     if (!engineReady) return
     const lean = engineHostRef.current
     let lastFrame: number | null = null
+    let lastLean = ''
     /** Viewport px, like the field's rect (the face is in stage CSS px, × the wide-window zoom on screen). */
     const turnAwayFromFocus = (): PasswordHead | null => {
       const field = document.activeElement
@@ -315,6 +316,7 @@ export default function DozeMateStage({
       )
     }
     return startFrameLoop(window, (now) => {
+      if (document.hidden) { lastFrame = null; return }
       const dt = lastFrame === null ? 0 : now - lastFrame
       lastFrame = now
       const renderer = rendererRef.current
@@ -370,7 +372,11 @@ export default function DozeMateStage({
         renderer.track(params)
         lastPoseRef.current = params
       }
-      lean?.style.setProperty('--doze-lean', reducedMotion ? '0' : leanValue.toFixed(3))
+      const nextLean = reducedMotion ? '0' : leanValue.toFixed(3)
+      if (nextLean !== lastLean) {
+        lastLean = nextLean
+        lean?.style.setProperty('--doze-lean', nextLean)
+      }
     })
   }, [engineReady, reducedMotion, setPhase])
 

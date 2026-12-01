@@ -54,7 +54,7 @@
 .app-surface .desktop-mate-title { font-size: inherit; color: var(--color-ink); }
 .app-surface .desktop-window-controls > span,
 .app-surface .desktop-window-controls > button > span,
-.app-surface .desktop-mate-dot { display: none; }
+.app-surface:not(:has(.connection-page)) .desktop-mate-dot { display: none; }
 .app-surface .desktop-window-controls > button {
   position: relative;
   width: 40px;

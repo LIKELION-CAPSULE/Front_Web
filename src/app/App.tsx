@@ -4,7 +4,6 @@ import { AuthPanelLayout } from '@/app/layouts/AuthPanelLayout'
 import { AppLayout } from '@/app/layouts/AppLayout'
 import { DetailLayout } from '@/app/layouts/DetailLayout'
 import { RequireDemo } from '@/app/layouts/RequireDemo'
-import HomePage from '@/pages/HomePage'
 import { RouteLoading } from '@/app/components/RouteLoading'
 import { MobileAccessGate } from '@/app/components/MobileAccessGate'
 import { AccountRedirect } from '@/app/components/AccountRedirect'
@@ -14,6 +13,7 @@ import { saveStoredReferralCode } from '@/features/auth/referral-code'
 import { isLoginLayoutPath } from '@/features/auth/kakao-signup'
 import { TourCallRoute, TourLayout, TourOverlay } from '@/features/tour/TourLayout'
 
+const HomePage = lazy(() => import('@/pages/HomePage'))
 const RecordsPage = lazy(() => import('@/pages/RecordsPage'))
 const CreditsPage = lazy(() => import('@/pages/CreditsPage'))
 const InvitePage = lazy(() => import('@/pages/InvitePage'))
@@ -29,20 +29,6 @@ const OnboardingPage = lazy(() => import('@/pages/OnboardingPage'))
 const KakaoCallbackPage = lazy(() => import('@/pages/KakaoCallbackPage'))
 const KakaoTermsPage = lazy(() => import('@/pages/KakaoTermsPage'))
 const PasswordResetPage = lazy(() => import('@/pages/PasswordResetPage'))
-
-function isAuthPath(pathname: string): boolean {
-  return (
-    isLoginLayoutPath(pathname) ||
-    pathname === '/onboarding' ||
-    pathname === '/password/reset' ||
-    pathname === '/reset-password'
-  )
-}
-
-function isCreditsPath(pathname: string): boolean {
-  const clean = pathname.replace(/\/$/, '') || '/'
-  return clean === '/credits' || clean === '/credits/invite' || clean === '/credits/charge' || clean === '/invite'
-}
 
 /** Captures ?ref=<code> on any route entry, stores for 7 days in localStorage, and strips ref from URL. */
 function ReferralLinkCapture() {
@@ -70,15 +56,10 @@ function ReferralLinkCapture() {
 
 export function App() {
   const location = useLocation()
-  const suspenseKey = isAuthPath(location.pathname)
-    ? 'auth'
-    : isCreditsPath(location.pathname)
-      ? 'credits'
-      : location.pathname
 
   const content = (
     <div className={isLoginLayoutPath(location.pathname) ? undefined : 'app-surface'}>
-      <Suspense key={suspenseKey} fallback={<RouteLoading />}>
+      <Suspense fallback={<RouteLoading />}>
         <ReferralLinkCapture />
         <PageNavigation />
         <Routes>

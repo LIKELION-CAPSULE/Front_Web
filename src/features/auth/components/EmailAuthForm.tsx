@@ -71,6 +71,8 @@ export function EmailAuthForm({
   const referralCodeRef = useRef(referralCode)
   const userEditedReferralRef = useRef(false)
   const lastValidatedRef = useRef<string>('')
+  const referralSeqRef = useRef(0)
+  const submitBusyRef = useRef(false)
 
   useEffect(() => {
     referralCodeRef.current = referralCode
@@ -123,6 +125,7 @@ export function EmailAuthForm({
   }
 
   async function runReferralValidation(raw: string, forSubmit = false): Promise<boolean> {
+    const seq = ++referralSeqRef.current
     const code = normalizeReferralCode(raw)
     if (!code) {
       setReferralValidation({ status: 'idle' })
@@ -135,6 +138,7 @@ export function EmailAuthForm({
     setReferralValidation((prev) => ({ ...prev, status: 'checking' }))
     try {
       const res = await validateReferralCode(code)
+      if (seq !== referralSeqRef.current) return false
       lastValidatedRef.current = code
       if (res.valid) {
         setReferralValidation({
@@ -155,6 +159,7 @@ export function EmailAuthForm({
       })
       return false
     } catch {
+      if (seq !== referralSeqRef.current) return false
       setReferralValidation({
         status: 'invalid',
         code,
@@ -199,7 +204,7 @@ export function EmailAuthForm({
       className="mt-6 space-y-5 [--form-input-border:var(--color-input-border)]"
       onSubmit={async (event) => {
         event.preventDefault()
-        if (busy || (signup && !termsReady)) return
+        if (busy || submitBusyRef.current || (signup && !termsReady)) return
         const form = event.currentTarget
         const data = new FormData(form)
         const email = form.elements.namedItem('email') as HTMLInputElement
@@ -230,18 +235,18 @@ export function EmailAuthForm({
         }
 
         const normalizedRef = signup ? normalizeReferralCode(referralCode) : ''
-        if (signup && normalizedRef && validateReferralCode) {
-          const ok = await runReferralValidation(normalizedRef, true)
-          if (!ok) {
-            referralInputRef.current?.focus()
-            return
-          }
-        }
-
         const address = String(data.get('email') ?? '').trim()
+        submitBusyRef.current = true
         setBusy(true)
         setError('')
         try {
+          if (signup && normalizedRef && validateReferralCode) {
+            const ok = await runReferralValidation(normalizedRef, true)
+            if (!ok) {
+              referralInputRef.current?.focus()
+              return
+            }
+          }
           await onSubmit({
             email: address,
             password: String(data.get('password') ?? ''),
@@ -256,6 +261,7 @@ export function EmailAuthForm({
         } catch (reason) {
           setError(reason instanceof Error ? reason.message : '요청을 처리하지 못했어요.')
         } finally {
+          submitBusyRef.current = false
           setBusy(false)
         }
       }}

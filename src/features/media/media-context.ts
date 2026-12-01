@@ -8,7 +8,8 @@ export const MediaContext = createContext<{
   selectedDevices: DeviceSelection
   controller: DeviceController
   vision: VisionStatus | null
-  observation: Observation | null
+  /** Latest face observation (imperative getter so 5 Hz vision frames never re-render the page tree). */
+  getObservation: () => Observation | null
   retryVision: () => void
   flushFocus: () => void
   /** Study-time behavior detections (away, drowsy, …); empty outside a running study session. */

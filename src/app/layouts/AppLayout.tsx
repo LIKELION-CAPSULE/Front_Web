@@ -1,6 +1,8 @@
+import { Suspense } from 'react'
 import { Outlet } from 'react-router'
 import { HeaderAccount } from '@/app/components/HeaderAccount'
 import { AppNavigation } from '@/app/components/AppNavigation'
+import { RouteLoading } from '@/app/components/RouteLoading'
 import { useDemo } from '@/features/demo/demo-context'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { ButtonLink } from '@/shared/ui/Button'
@@ -18,7 +20,9 @@ export function AppLayout() {
           브라우저 저장 공간을 사용할 수 없어 이번 방문 동안만 기록이 유지돼요.
         </FeedbackMessage>
       )}
-      <Outlet />
+      <Suspense fallback={<RouteLoading />}>
+        <Outlet />
+      </Suspense>
     </AppFrame>
   )
 }

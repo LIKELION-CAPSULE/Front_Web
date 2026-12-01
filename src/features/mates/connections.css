@@ -1282,9 +1282,7 @@
  * - self: my camera fills the stage, the mate floats small
  * Only the tiles' place and size change, so Live2D and the camera keep running.
  */
-.connection-stage {
-  cursor: pointer;
-}
+/* Stage cursor is applied only when hovering the mate (`[data-over-mate]` below). */
 
 
 
