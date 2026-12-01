@@ -2,7 +2,7 @@ import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
 import { forwardRef, useId, type Ref, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { mateCallBackground, mateHeroPortrait } from '@/features/mates/artwork'
-import { ageRatingLabel, type AvailableMate } from '@/features/mates/catalog'
+import { ageRatingLabel, showsAgeRating, type AvailableMate } from '@/features/mates/catalog'
 import { useConnectMate } from '@/features/mates/use-connect-mate'
 import { Button } from '@/shared/ui/Button'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
@@ -54,10 +54,12 @@ function MateShowcaseCard({ mate, tour }: { mate: AvailableMate; tour: boolean }
         <img className="home-mate-card-figure" src={mateHeroPortrait(mate.id, mate.image)} alt="" loading="lazy" decoding="async" draggable={false} />
       </div>
       {/* Age rating at the top left, the status at the top right: one row of chips over the art (the name row keeps its
-          layout). */}
-      <div className="home-mate-chips">
-        <span className="home-mate-badge home-mate-badge--rating" data-rating={mate.ageRating}>{ageRatingLabel(mate.ageRating)}</span>
-      </div>
+          layout). 전연령 gets no badge (sign-up is 14+, 2026-12-01); only 15 / 성인. */}
+      {showsAgeRating(mate.ageRating) && (
+        <div className="home-mate-chips">
+          <span className="home-mate-badge home-mate-badge--rating" data-rating={mate.ageRating}>{ageRatingLabel(mate.ageRating)}</span>
+        </div>
+      )}
       {comingSoon ? (
         <span className="home-mate-badge home-mate-badge--soon" data-tour={tour ? 'mate-card-status' : undefined}>{HOME_COPY.comingSoon}</span>
       ) : (

@@ -41,6 +41,14 @@ export function serverAgeRating(value: unknown): MateAgeRating | undefined {
 export function ageRatingLabel(rating: MateAgeRating | undefined): string {
   return AGE_RATING_LABELS[rating ?? 'all'] ?? AGE_RATING_LABELS.all
 }
+/**
+ * Whether a rating is shown on screen. Sign-up is 14+ only (user decision 2026-12-01), so 「전연령」 / ALL says nothing
+ * and is left out everywhere (nothing at all, no chip); 15 and 성인 (18) mates keep their mark. The data, type and
+ * server mapping stay as they are.
+ */
+export function showsAgeRating(rating: MateAgeRating | undefined): rating is Exclude<MateAgeRating, 'all'> {
+  return rating !== undefined && rating !== 'all'
+}
 
 /**
  * Only approved launch characters belong here (user decisions: 채린 2026-11-22, 서도현 2026-11-25). The system prompt,

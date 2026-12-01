@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { useBackend } from '@/features/backend/backend-context'
 import { useDemo } from '@/features/demo/demo-context'
-import { ageRatingLabel, availableMates, withComingSoon } from '@/features/mates/catalog'
+import { ageRatingLabel, availableMates, showsAgeRating, withComingSoon } from '@/features/mates/catalog'
 import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton'
 import { AgeRatingMark } from '@/features/mates/components/MateDetailMarks'
 import { MateAlertButton } from '@/features/mates/components/MateAlertButton'
@@ -156,11 +156,14 @@ export default function MateDetailPage() {
                 {mate.name}
               </h1>
               <div className="mate-hero-chips">
-                {/* The mark alone (2026-12-01 user decision); its name stays for screen readers and the hover title. */}
-                <span className="mate-hero-chip" data-tour="mate-detail-age" title={`연령 등급 ${ageRatingLabel(ageRating)}`}>
-                  <AgeRatingMark rating={ageRating} />
-                  <span className="sr-only">연령 등급 {ageRatingLabel(ageRating)}</span>
-                </span>
+                {/* The mark alone (2026-12-01 user decision); its name stays for screen readers and the hover title. 전연령 is
+                    not shown at all (sign-up is 14+, 2026-12-01): only a 15 / 성인 mate gets the chip. */}
+                {showsAgeRating(ageRating) && (
+                  <span className="mate-hero-chip" data-tour="mate-detail-age" title={`연령 등급 ${ageRatingLabel(ageRating)}`}>
+                    <AgeRatingMark rating={ageRating} />
+                    <span className="sr-only">연령 등급 {ageRatingLabel(ageRating)}</span>
+                  </span>
+                )}
                 <div className="mate-hero-chip-slot" data-tour="mate-detail-voice">
                   <VoiceSampleButton
                     className="mate-hero-voice"

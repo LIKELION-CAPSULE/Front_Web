@@ -14,7 +14,7 @@ import {
   type ExpressionSchedule,
 } from '@/features/live2d/expression-scheduler'
 import { CALL_STAGE_GRADIENT, mateCallBackground, mateHeroPortrait } from '@/features/mates/artwork'
-import { ageRatingLabel, mateProfile } from '@/features/mates/catalog'
+import { ageRatingLabel, mateProfile, showsAgeRating } from '@/features/mates/catalog'
 import { mateLineForState } from '@/features/mates/mate-lines'
 import {
   DEFAULT_EXPRESSION_MAPPING,
@@ -318,7 +318,9 @@ export function MatePreview({
         </div>
       )}
 
-      {showAgeBadge && <span className="mate-age-badge mate-detail-age-badge">{ageRatingLabel(mateProfile(mateId)?.ageRating)}</span>}
+      {showAgeBadge && showsAgeRating(mateProfile(mateId)?.ageRating) && (
+        <span className="mate-age-badge mate-detail-age-badge">{ageRatingLabel(mateProfile(mateId)?.ageRating)}</span>
+      )}
 
       {/* Detail mode: reaction speech bubble above control bar */}
       {!effectiveSuppressSpeech && (
