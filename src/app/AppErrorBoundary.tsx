@@ -27,9 +27,15 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, { error
     if (!error) return this.props.children
     return (
       <main className="app-error-screen" role="alert">
+        <h1 className="sr-only">화면을 불러오는 중 문제가 발생했어요</h1>
         <CapsuleEmptyState
           message="문제가 생겼어요. 새로고침하면 다시 이어져요."
-          action={<Button onClick={() => window.location.reload()}>새로고침</Button>}
+          action={
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button variant="secondary" onClick={() => window.location.assign('/')}>홈으로</Button>
+              <Button onClick={() => window.location.reload()}>새로고침</Button>
+            </div>
+          }
         />
         {import.meta.env.DEV && <pre className="app-error-screen-detail">{error.message}</pre>}
       </main>

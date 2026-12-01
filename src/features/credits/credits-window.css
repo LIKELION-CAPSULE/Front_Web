@@ -58,6 +58,11 @@
   padding: 40px 0 12px;
 }
 
+/* Clip the top full-bleed glow (50vw) so classic scrollbars never trigger horizontal page scroll. */
+.app-shell:has(.credits-top) {
+  overflow-x: clip;
+}
+
 /* Soft violet clouds at the page's edges behind the top, bled out of the column (the page clips them). */
 .credits-top::before {
   position: absolute;

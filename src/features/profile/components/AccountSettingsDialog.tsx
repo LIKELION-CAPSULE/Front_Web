@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { appZoom } from '@/shared/lib/app-zoom'
 import { useDemo } from '@/features/demo/demo-context'
 import { useBackend } from '@/features/backend/backend-context'
 import { Avatar } from '@/shared/ui/Avatar'
@@ -97,7 +98,7 @@ export default function AccountSettingsDialog({
     const update = (width: number) => {
       if (width > 0) setNarrow(width < 720)
     }
-    update(node.getBoundingClientRect().width)
+    update(node.getBoundingClientRect().width / appZoom())
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0]
@@ -115,8 +116,6 @@ export default function AccountSettingsDialog({
       document.getElementById(`${prefix}-tab-${next}`)?.focus({ preventScroll: true })
     } else if (next === 'security') {
       windowRef.current?.focus({ preventScroll: true })
-    } else if (document.activeElement instanceof HTMLElement && document.activeElement.getAttribute('role') === 'tab') {
-      document.activeElement.blur()
     }
   }
 
@@ -237,6 +236,9 @@ export default function AccountSettingsDialog({
                 >
                   {view === 'terms' && <AccountTermsSection />}
                 </section>
+                <div className="account-settings-mobile-logout mt-6">
+                  <AccountLogout disabled={busy} onBusyChange={setBusy} />
+                </div>
               </div>
               {/* The rows below the fold (마이크 · 카메라, PIP; 회원탈퇴) say they are there in a dedicated footer slot (never covering rows). */}
               <ScrollMoreHint key={view} target={main} placement="footer" />

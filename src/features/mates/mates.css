@@ -353,8 +353,10 @@ a.mate-card:hover { transform: translateY(-4px); }
 }
 
 @media (max-width: 480px) {
-  .app-nav-label {
-    display: none;
+  .app-nav-item {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
   }
 }
 

@@ -43,7 +43,9 @@ export function TourLayer({ children }: { children: ReactNode }) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Tab' || !layer.isConnected) return
       const controls = [...layer.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]')]
-        .filter((node) => node.checkVisibility({ visibilityProperty: true }))
+        .filter((node) => typeof node.checkVisibility === 'function'
+          ? node.checkVisibility({ visibilityProperty: true })
+          : node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden')
       const first = controls[0]
       const last = controls.at(-1)
       if (!first || !last) return

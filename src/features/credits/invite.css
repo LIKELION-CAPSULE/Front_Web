@@ -600,8 +600,3 @@
 .invite-art.invite-skeleton-art {
   border-radius: var(--radius-panel);
 }
-
-/* Loading (CreditsSkeleton.tsx): the art's box, with the art's own size and corners. */
-.invite-art.invite-skeleton-art {
-  border-radius: var(--radius-panel);
-}

@@ -184,9 +184,7 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
               nameExtras={speaking && <SpeakingMark />}
               passive
               className="connection-pip-dialogue"
-              role="log"
-              aria-live="polite"
-              aria-label={`${mate.name}의 말`}
+              aria-hidden="true"
             >
               {line}
             </StageDialogueBox>
@@ -195,6 +193,10 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
               <span className="call-dialogue-dots"><span /><span /><span /></span>
             </StageDialogueBox>
           ) : null}
+          {/* Permanently mounted live region so screen readers reliably announce each new PIP line. */}
+          <div className="sr-only" role="log" aria-live="polite" aria-label={`${mate.name}의 말`}>
+            {line ?? ''}
+          </div>
         </div>
         {talk && (
             <GlassDock
