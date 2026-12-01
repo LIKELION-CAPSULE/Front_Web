@@ -354,7 +354,9 @@
     font-size: 17px;
     line-height: 28px;
   }
+  /* The page scrolls here: the chip goes with the stage it names (fixed, it would ride over the form's fields). */
   .login-variant-mate-caption {
+    position: absolute;
     top: 14px;
     left: 14px;
   }
