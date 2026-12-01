@@ -36,18 +36,18 @@
 .tour-guide-bubble {
   position: relative;
   width: var(--tour-bubble-width);
-  border: 1px solid color-mix(in srgb, #fff 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
   border-radius: 22px;
-  background: #15111F;
+  background: var(--color-panel);
   padding: 18px 18px 14px 20px;
-  color: #fff;
+  color: var(--color-ink);
   box-shadow: 0 18px 48px -12px rgb(0 0 0 / 60%), 0 0 0 1px rgb(0 0 0 / 30%);
 }
 /* A bold title, and the line under it (the old one-line say), in the polite form. */
 .tour-guide-text { animation: tour-guide-say-in 260ms ease-out both; }
 .tour-guide-title {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--text-card-title);
   line-height: 1.45;
   font-weight: 700;
   letter-spacing: -0.015em;
@@ -55,8 +55,8 @@
 }
 .tour-guide-say {
   margin: 4px 0 0;
-  color: color-mix(in srgb, #fff 84%, transparent);
-  font-size: 15px;
+  color: var(--color-muted);
+  font-size: var(--text-body);
   line-height: 1.6;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -68,8 +68,8 @@
   align-items: center;
   gap: 8px;
   margin: 10px 0 0;
-  color: #C9B4FF;
-  font-size: 14px;
+  color: var(--color-text-accent);
+  font-size: var(--text-body-compact);
   line-height: 1.4;
   font-weight: 600;
   word-break: keep-all;
@@ -79,8 +79,8 @@
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #8053F2;
-  box-shadow: 0 0 0 0 color-mix(in srgb, #8053F2 55%, transparent);
+  background: var(--color-primary);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 55%, transparent);
   animation: tour-hint-pulse 1.6s ease-out infinite;
   content: '';
 }
@@ -96,30 +96,30 @@
   width: 16px;
   height: 16px;
   border-radius: 3px;
-  background: #15111F;
+  background: var(--color-panel);
   content: '';
   rotate: 45deg;
 }
-.tour-guide[data-layout='row'][data-mascot='right'] .tour-guide-bubble::after { right: -7px; bottom: 40%; border-top: 1px solid color-mix(in srgb, #fff 10%, transparent); border-right: 1px solid color-mix(in srgb, #fff 10%, transparent); }
-.tour-guide[data-layout='row'][data-mascot='left'] .tour-guide-bubble::after { bottom: 40%; left: -7px; border-bottom: 1px solid color-mix(in srgb, #fff 10%, transparent); border-left: 1px solid color-mix(in srgb, #fff 10%, transparent); }
-.tour-guide[data-layout='stack'][data-mascot='right'] .tour-guide-bubble::after { right: 56px; bottom: -7px; border-right: 1px solid color-mix(in srgb, #fff 10%, transparent); border-bottom: 1px solid color-mix(in srgb, #fff 10%, transparent); }
-.tour-guide[data-layout='stack'][data-mascot='left'] .tour-guide-bubble::after { bottom: -7px; left: 56px; border-right: 1px solid color-mix(in srgb, #fff 10%, transparent); border-bottom: 1px solid color-mix(in srgb, #fff 10%, transparent); }
+.tour-guide[data-layout='row'][data-mascot='right'] .tour-guide-bubble::after { right: -7px; bottom: 40%; border-top: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); border-right: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); }
+.tour-guide[data-layout='row'][data-mascot='left'] .tour-guide-bubble::after { bottom: 40%; left: -7px; border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); border-left: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); }
+.tour-guide[data-layout='stack'][data-mascot='right'] .tour-guide-bubble::after { right: 56px; bottom: -7px; border-right: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); }
+.tour-guide[data-layout='stack'][data-mascot='left'] .tour-guide-bubble::after { bottom: -7px; left: 56px; border-right: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); }
 .tour-guide[data-layout='center'] .tour-guide-bubble::after { display: none; }
 
 /* Under the line: the progress dots, then 「그만보기 · 이전 · 다음」. */
 .tour-guide-foot { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
 .tour-guide-dots { display: flex; flex: 1; gap: 5px; margin: 0; padding: 0; list-style: none; }
-.tour-guide-dots > li { width: 6px; height: 6px; border-radius: 999px; background: color-mix(in srgb, #fff 22%, transparent); transition: width 240ms ease, background 240ms ease; }
-.tour-guide-dots > li[data-state='done'] { background: color-mix(in srgb, #fff 55%, transparent); }
-.tour-guide-dots > li[data-state='current'] { width: 18px; background: #8053F2; }
+.tour-guide-dots > li { width: 6px; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--color-ink) 22%, transparent); transition: width 240ms ease, background 240ms ease; }
+.tour-guide-dots > li[data-state='done'] { background: color-mix(in srgb, var(--color-ink) 55%, transparent); }
+.tour-guide-dots > li[data-state='current'] { width: 18px; background: var(--color-primary); }
 .tour-guide-actions { display: flex; gap: 6px; }
 .tour-guide-actions > * { white-space: nowrap; }
 /* Ghost buttons on the dark card: light text. */
-.tour-guide-actions .button-ghost { color: color-mix(in srgb, #fff 72%, transparent); }
-.tour-guide-actions .button-ghost:hover { color: #fff; }
+.tour-guide-actions .button-ghost { color: var(--color-muted); }
+.tour-guide-actions .button-ghost:hover { color: var(--color-ink); }
 
 /* A narrower bubble (the practice call, beside the mate's face): the dots get a line of their own. */
-.tour-guide[data-narrow] { --tour-bubble-width: min(256px, calc(100vw - 32px)); }
+.tour-guide[data-narrow] { --tour-bubble-width: min(272px, calc(100vw - 32px)); }
 .tour-guide[data-narrow] .tour-guide-foot { flex-wrap: wrap; row-gap: 8px; }
 .tour-guide[data-narrow] .tour-guide-dots { flex-basis: 100%; }
 .tour-guide[data-narrow] .tour-guide-actions { margin-left: auto; }
@@ -161,9 +161,9 @@
   padding: 44px 28px 24px;
   text-align: center;
 }
-.tour-guide[data-layout='center'] .tour-guide-title { font-size: 24px; line-height: 1.4; }
-.tour-guide[data-layout='center'] .tour-guide-say { margin-top: 6px; color: #fff; font-size: 18px; line-height: 1.5; font-weight: 600; }
-.tour-guide-note { margin: 10px 0 0; color: color-mix(in srgb, #fff 66%, transparent); font-size: 14px; line-height: 1.5; word-break: keep-all; }
+.tour-guide[data-layout='center'] .tour-guide-title { font-size: var(--text-story-quote); line-height: 1.4; }
+.tour-guide[data-layout='center'] .tour-guide-say { margin-top: 6px; color: var(--color-ink); font-size: var(--text-body); line-height: 1.5; font-weight: 600; }
+.tour-guide-note { margin: 10px 0 0; color: var(--color-subtle); font-size: var(--text-body-compact); line-height: 1.5; word-break: keep-all; }
 .tour-guide-note + .tour-guide-note { margin-top: 4px; }
 .tour-guide[data-layout='center'] .tour-guide-foot { margin-top: 22px; }
 .tour-guide[data-layout='center'] .tour-guide-actions { flex: 1; flex-wrap: wrap; justify-content: center; gap: 8px; }
@@ -221,12 +221,12 @@
   pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
 }
-.tour-mate-tap:focus-visible { outline: 2px solid #C9B4FF; outline-offset: 2px; }
+.tour-mate-tap:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tour-mate-tap-ring {
   position: absolute;
   inset: 8%;
   border-radius: 999px;
-  box-shadow: 0 0 0 2px color-mix(in srgb, #8053F2 70%, transparent), 0 0 28px 2px color-mix(in srgb, #8053F2 45%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 70%, transparent), 0 0 28px 2px color-mix(in srgb, var(--color-primary) 45%, transparent);
   opacity: 0;
   pointer-events: none;
   animation: tour-tap-ring 2.2s ease-in-out infinite;
