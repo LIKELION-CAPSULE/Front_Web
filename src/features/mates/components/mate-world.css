@@ -126,6 +126,11 @@ button.mate-world-tile:focus-visible { outline: 2px solid var(--color-focus-ring
 /* ── Detail ── */
 .mate-world-scene { position: relative; overflow: hidden; margin: 0 0 16px; border-radius: 18px; aspect-ratio: 16 / 10; }
 .mate-world-scene-backdrop { position: absolute; inset: 0; }
+/* The background and the mate arrive in the same frame (MateWorldDialog keeps both invisible until both are loaded and decoded), with one short fade. */
+.mate-world-scene:not([data-ready]) img { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .mate-world-scene[data-ready] img { animation: mate-world-reveal 180ms ease-out both; }
+}
 /* The outfit still ends above the knees (its hem and hands are the picture's last ~12%): drawn larger and set below the
    frame so that edge never shows — she stands in the scene, cut by the frame, instead of floating over its floor —
    and the frame's foot fades softly (::after). */

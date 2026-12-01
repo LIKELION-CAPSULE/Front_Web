@@ -50,3 +50,26 @@ export function worldImageUrls(content: readonly MateWorldContent[] | null | und
 export function preloadWorlds(content: readonly MateWorldContent[] | null | undefined): void {
   for (const url of worldImageUrls(content)) void preloadWorldImage(url)
 }
+
+/**
+ * The pictures a world's window (MateWorldDialog) shows together: its background and the mate standing in it (the
+ * outfit still, or the mate's own full still). Each once, in that order; none when the world has no picture.
+ */
+export function worldSceneUrls(
+  world: { backgroundUrl?: string; outfitPreviewUrl?: string },
+  mateStill?: string,
+): string[] {
+  const urls = new Set<string>()
+  if (world.backgroundUrl) urls.add(world.backgroundUrl)
+  const mate = world.outfitPreviewUrl || mateStill
+  if (mate) urls.add(mate)
+  return [...urls]
+}
+
+/**
+ * Fetches and decodes all of the scene's pictures; resolves once every one has settled (a failed one counts: the
+ * window shows what it has rather than waiting forever). Never rejects.
+ */
+export function preloadWorldScene(urls: readonly string[]): Promise<void> {
+  return Promise.all(urls.map(preloadWorldImage)).then(() => undefined)
+}

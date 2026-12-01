@@ -1,6 +1,8 @@
 import type { CSSProperties, RefObject } from 'react'
 import { mateArtwork } from '@/features/mates/artwork'
 import { episodeLabel, WORLD_COPY, worldLabel, worldLockedCaption, worldName, type MateWorld } from '@/features/mates/mate-worlds'
+import { useWorldScene, type WorldScenePictureProps } from '@/features/mates/use-world-scene'
+import { warmWorldScene } from '@/features/mates/warm-world-scene'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Dialog } from '@/shared/ui/Dialog'
@@ -22,11 +24,18 @@ export function WorldLabelText({ world }: { world: Pick<MateWorld, 'episode' | '
   )
 }
 
-/** The place's background, or a soft placeholder (a quiet gradient keyed by the episode). */
-function WorldBackdrop({ world, className }: { world: MateWorld; className?: string }) {
+/**
+ * The place's background, or a soft placeholder (a quiet gradient keyed by the episode). `picture`: given by a world's
+ * window, which keeps the picture invisible until the mate is ready too (the cards load it lazily on their own).
+ */
+function WorldBackdrop({ world, className, picture }: { world: MateWorld; className?: string; picture?: WorldScenePictureProps }) {
   return (
     <span className={cn('mate-world-backdrop', className)} style={{ '--world-hue': 250 + world.episode * 14 } as CSSProperties} aria-hidden="true">
-      {world.backgroundUrl && <img src={world.backgroundUrl} alt="" loading="lazy" decoding="async" />}
+      {world.backgroundUrl && (
+        picture
+          ? <img src={world.backgroundUrl} alt="" decoding="async" {...picture} />
+          : <img src={world.backgroundUrl} alt="" loading="lazy" decoding="async" />
+      )}
       {!world.unlocked && (
         <span className="mate-world-lock">
           <Icon name="lock" size={16} />
@@ -77,7 +86,15 @@ export function MateWorldTile({ world, layout, onOpen, onLocked }: {
     return <div className={className} data-episode={world.episode}>{body}</div>
   }
   return (
-    <button type="button" className={className} data-episode={world.episode} aria-haspopup="dialog" onClick={() => onOpen(world)}>
+    <button
+      type="button"
+      className={className}
+      data-episode={world.episode}
+      aria-haspopup="dialog"
+      onPointerEnter={() => warmWorldScene(world)}
+      onFocus={() => warmWorldScene(world)}
+      onClick={() => onOpen(world)}
+    >
       {body}
       <span className="sr-only">{WORLD_COPY.open}</span>
     </button>
@@ -123,15 +140,23 @@ export function MateWorldDialog({ world, mateName, mateId, onClose, returnFocus 
 }) {
   // The world's own outfit still; else the mate's full still (no world-specific art yet: the mate, standing in the place).
   const mateStill = world.outfitPreviewUrl ? undefined : mateId ? mateArtwork(mateId)?.full : undefined
+  const outfit = Boolean(world.outfitPreviewUrl)
+  const mateSrc = world.outfitPreviewUrl || (!world.placeholder ? mateStill : undefined)
+  // Background and mate show together: both are mounted but invisible until both are loaded and decoded (use-world-scene.ts).
+  const { ready, picture } = useWorldScene((world.backgroundUrl ? 1 : 0) + (mateSrc ? 1 : 0))
   return (
     <Dialog open onClose={onClose} title={worldLabel(world)} tone="celebrate" className="mate-world-dialog" returnFocus={returnFocus}>
-      <div className="mate-world-scene">
-        <WorldBackdrop world={world} className="mate-world-scene-backdrop" />
-        {world.outfitPreviewUrl ? (
-          <img className="mate-world-outfit" src={world.outfitPreviewUrl} alt={`${WORLD_COPY.outfit}을 입은 ${mateName}`} loading="lazy" decoding="async" />
-        ) : mateStill && !world.placeholder ? (
-          <img className="mate-world-outfit" src={mateStill} alt={mateName} loading="lazy" decoding="async" />
-        ) : null}
+      <div className="mate-world-scene" data-ready={ready || undefined} aria-busy={!ready || undefined}>
+        <WorldBackdrop world={world} className="mate-world-scene-backdrop" picture={picture} />
+        {mateSrc && (
+          <img
+            className="mate-world-outfit"
+            src={mateSrc}
+            alt={outfit ? `${WORLD_COPY.outfit}을 입은 ${mateName}` : mateName}
+            decoding="async"
+            {...picture}
+          />
+        )}
       </div>
       {world.placeholder ? (
         <p className="mate-world-dialog-note">{WORLD_COPY.placeholderLine}</p>
