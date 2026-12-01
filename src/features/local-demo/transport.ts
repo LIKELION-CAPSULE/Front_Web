@@ -299,6 +299,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       store.data.details.birthDate = body.birthDate
       store.profile(body.nickname)
       store.data.onboardingRequired = true
+      store.data.loginType = 'EMAIL'
       return reply(store.login(), 201)
     }
     if (path === '/auth/email/verification') return reply({ expiresInSeconds: 300 }, 202)

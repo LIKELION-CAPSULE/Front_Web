@@ -25,6 +25,7 @@ import {
   subscribeStoredReferralCode,
 } from '@/features/auth/referral-code'
 import { canStartWithReferral } from '@/features/auth/referral-field-state'
+import { onboardingAsksReferral } from '@/features/auth/onboarding-referral'
 import { nicknameError } from '@/features/profile/profile-input'
 import { createFinishGate } from '@/features/profile/onboarding-submit'
 import { mateAvatar } from '@/features/mates/artwork'
@@ -123,7 +124,8 @@ export default function OnboardingPage() {
   const [birthDate, setBirthDate] = useState('')
   const [errors, setErrors] = useState<{ nickname?: string; birthDate?: string }>({})
   const needsBirthDate = !backend.accountDetails?.birthDate
-  const needsReferral = !backend.accountDetails?.referralRegistered
+  // Email sign-up asked for the code already (its form has the field); only Kakao sign-ups (and unknown ones) get step 2.
+  const needsReferral = onboardingAsksReferral({ referralRegistered: backend.accountDetails?.referralRegistered, loginType: backend.me?.loginType })
   const totalSteps = needsReferral ? 2 : 1
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
   const [params, setParams] = useSearchParams()

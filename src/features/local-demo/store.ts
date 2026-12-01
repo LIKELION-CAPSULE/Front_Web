@@ -106,6 +106,8 @@ type LocalData = {
   points: number; settings: { voice: boolean; advanced: boolean }; rewardedCodes: string[]
   /** QA record pattern; absent in data saved before patterns existed. */
   recordPattern?: RecordPattern
+  /** How this account signed up (`/me` `loginType`); absent = EMAIL (data saved before, the sample account). */
+  loginType?: 'EMAIL' | 'KAKAO'
 }
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
 
@@ -383,7 +385,7 @@ export class LocalBetaStore {
     onboardingRequired: this.data.onboardingRequired || !this.data.details.birthDate, profileImage: image ?? null,
     activeConnection: this.summary(), birthDate: this.data.details.birthDate ?? null, isMinor: false,
     honorific: null, aboutMe: this.data.details.aboutMe || null, referralCode: this.data.invitation.code,
-    credits: this.credits(), loginType: 'EMAIL', unreadNotifications: 0 })
+    credits: this.credits(), loginType: this.data.loginType ?? 'EMAIL', unreadNotifications: 0 })
   /** The mate of the running connection (채린 for sessions saved before 서도현 existed). */
   activeMate = () => localMate(this.data.active?.characterId)
   summary = (): ActiveConnectionSummary | null => {
@@ -392,8 +394,9 @@ export class LocalBetaStore {
     return { connectionId: this.data.active.id, mateId: mate.characterId, mateName: mate.name, startedAt: new Date(this.data.active.startedAt).toISOString() }
   }
   login() { this.data.authenticated = true; this.changed(); return { accessToken: 'local-beta-access', ...this.me() } }
+  /** A Kakao first sign-up (49) starts onboarding as a KAKAO account: its sign-up form had no invite-code field. */
   beginOnboarding() {
-    this.reset('empty'); this.data.details = { aboutMe: '' }; this.data.onboardingRequired = true
+    this.reset('empty'); this.data.details = { aboutMe: '' }; this.data.onboardingRequired = true; this.data.loginType = 'KAKAO'
     return this.login()
   }
   setPreviewExpression(value: string | null) { this.previewExpression = value }
