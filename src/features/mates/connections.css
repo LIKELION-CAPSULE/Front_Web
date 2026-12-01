@@ -474,8 +474,9 @@
   top: 12px;
   right: 12px;
   z-index: 15;
-  width: clamp(160px, 21%, 220px);
-  height: var(--connection-self-h);
+  /* The size the user chose multiplies the default (`--self-scale` on the stage, use-draggable-self-tile.ts; 1 = default). */
+  width: calc(clamp(160px, 21%, 220px) * var(--self-scale, 1));
+  height: calc(var(--connection-self-h) * var(--self-scale, 1));
   /* The shared window surface (`.app-surface .desktop-window`, border 0) left this tile edgeless against the room and
      the mate; a light 1px border, a dark hairline just outside it (shows on bright rooms) and a soft shadow set it
      apart. Neutral only: the camera state stays in the title bar (green dot), never on the edge. */
@@ -507,6 +508,43 @@
   }
 }
 
+/* The resize handles in the tile's bottom corners (use-draggable-self-tile.ts): a small grip that shows while the pointer is
+   over the tile, the tile has focus or it is being resized (always faint on a touch screen, where there is no hover). */
+.connection-self-resize {
+  position: absolute;
+  bottom: 0;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+  touch-action: none;
+}
+.connection-self-resize[data-edge='right'] { right: 0; cursor: nwse-resize; }
+.connection-self-resize[data-edge='left'] { left: 0; cursor: nesw-resize; }
+/* The grip: two short diagonal strokes in the corner, in the tile's own ink over a faint scrim so it shows on any picture. */
+.connection-self-resize::after {
+  position: absolute;
+  bottom: 3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: linear-gradient(135deg, transparent 0 46%, var(--color-ink) 46% 56%, transparent 56% 70%, var(--color-ink) 70% 80%, transparent 80%);
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--color-canvas) 80%, transparent));
+  content: '';
+}
+.connection-self-resize[data-edge='right']::after { right: 3px; }
+.connection-self-resize[data-edge='left']::after { left: 3px; transform: scaleX(-1); }
+.connection-self.desktop-window:hover .connection-self-resize,
+.connection-self.desktop-window:focus-visible .connection-self-resize,
+.connection-self.desktop-window[data-resizing] .connection-self-resize { opacity: 0.85; }
+@media (hover: none) {
+  .connection-self-resize { opacity: 0.55; }
+}
+.connection-self.desktop-window[data-resizing] { cursor: nwse-resize; }
+@media (prefers-reduced-motion: no-preference) {
+  .connection-self-resize { transition: opacity 120ms ease-out; }
+}
+
 .connection-avatar {
   position: relative;
   display: grid;
@@ -529,7 +567,7 @@
 /* Floating notices: top-right over the stage, under the 「나」 tile (12px + its height + 10px). */
 .connection-floating-notices {
   position: absolute;
-  top: calc(22px + var(--connection-self-h));
+  top: calc(22px + var(--connection-self-h) * var(--self-scale, 1));
   right: 12px;
   z-index: 22;
   display: flex;
@@ -1235,9 +1273,9 @@
    stage's own width decides (one query; the window's width says nothing about how much room the chat leaves). */
 @container connection-stage (max-width: 640px) {
   .connection-stage,
-  .connection-floating-notices { --connection-self-h: 98px; }
+  .connection-floating-notices { --connection-self-h: 120px; }
   .connection-stage .connection-self.desktop-window {
-    width: 128px;
+    width: calc(160px * var(--self-scale, 1));
   }
   .connection-self.desktop-window .connection-avatar {
     width: 44px;
@@ -1248,7 +1286,7 @@
 @container connection-stage (max-width: 400px) {
   .connection-stage,
   .connection-floating-notices { --connection-self-h: 92px; }
-  .connection-stage .connection-self.desktop-window { width: 112px; }
+  .connection-stage .connection-self.desktop-window { width: calc(112px * var(--self-scale, 1)); }
 }
 
 /* 「말 걸기 빈도」 in the titlebar's middle, after 「대화 모드」 (2026-12-01; it was on the stage's top left, where the

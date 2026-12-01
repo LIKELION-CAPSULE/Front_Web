@@ -24,6 +24,33 @@
 
 /* The app's own line (the stage-up note): centred. */
 .chat-log-note { display: flex; justify-content: center; margin: 0 0 16px; }
+/* Her event lines (EventLineNote: 먼저 말 걸기 · 반응 · 쓰다듬기): the same note slot, but on her side, under her face's column,
+   as a small side bubble (a dashed edge, smaller text, no tail) with its own label — it reads as something she said by herself, not as
+   a reply to a message. */
+.chat-log-note:has(> .chat-log-aux) { justify-content: flex-start; margin-bottom: 14px; }
+.chat-log-aux { display: grid; gap: 3px; min-width: 0; max-width: 100%; margin-left: 40px; }
+.chat-log-aux-label {
+  margin-left: 2px;
+  color: var(--color-subtle);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.chat-log-aux-bubble {
+  width: fit-content;
+  max-width: min(100%, 260px);
+  margin: 0;
+  border: 1px dashed color-mix(in srgb, var(--color-ink) 22%, transparent);
+  border-radius: 12px;
+  padding: 6px 11px;
+  background: color-mix(in srgb, var(--chat-mate-bubble) 55%, transparent);
+  color: var(--color-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 
 .chat-log-group {
   display: flex;
