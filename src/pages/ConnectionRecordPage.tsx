@@ -176,7 +176,6 @@ export default function ConnectionRecordPage() {
               image={matePortrait(profile.id, mate?.image)}
               name={name}
               paused={false}
-              showAgeBadge={false}
               stageClassName="connection-record-stage"
               initialExpression={levelUp ? 'celebrate' : 'smile'}
               onRetry={() => setModelAttempt((value) => value + 1)}

@@ -175,7 +175,6 @@ function Mate() {
               <SkeletonLine className="h-[0.9em] w-[2.4em] text-[clamp(56px,6vw,92px)]" />
               <div className="mate-hero-chips">
                 <SkeletonLine className="page-skeleton-chip" />
-                <SkeletonLine className="page-skeleton-chip" />
               </div>
             </div>
             <SkeletonLine className="mt-5 h-7 w-4/5" />

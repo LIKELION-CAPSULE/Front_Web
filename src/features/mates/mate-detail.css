@@ -266,8 +266,7 @@
 }
 
 .mate-hero-chips {
-  /* The chips' height (2026-12-01, a little taller than the 36px they had): the voice button and the rating mark
-     share it, so their top and bottom edges line up. */
+  /* The chip's height (2026-12-01, a little taller than the 36px it had). */
   --mate-hero-chip-height: 44px;
   display: flex;
   flex-wrap: wrap;
@@ -279,7 +278,6 @@
 
 /* A chip: the old tiles' violet glass, made small (a pill); the voice chip is a button and keeps it (what can be
    pressed shows its edge). */
-.mate-hero-chip,
 .mate-hero-voice .mate-voice-sample-btn.ui-button {
   display: inline-flex;
   align-items: center;
@@ -303,60 +301,6 @@
   font-weight: 700;
   white-space: nowrap;
 }
-/* The age chip is a label, not a control: the mark and its words alone — no line, no fill (only the voice chip,
-   a button, keeps the pill). */
-.mate-hero-chip {
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  backdrop-filter: none;
-}
-
-/* The age rating mark: a flat rating-board style square (solid colour, softly rounded corners, no border, gradient or
-   shadow) with the rating in big white letters filling most of its width. The letters are one size throughout (ALL is
-   not a big A plus small LLs, that is the official board's lettering); Pretendard 900 is the heaviest face the app has
-   and it has no condensed cut, so the glyphs are squeezed sideways to stand tall in the square. Colours are the
-   boards' own and not design tokens (the success / warning tokens are pastels made for dark panels, white on them
-   fails contrast); 19 uses the danger solid. White on each is 3:1 or better, the bar for large bold type. */
-.mate-age-mark {
-  --age-mark-size: 38px;
-  --age-mark-bg: #009a4e;
-  position: relative;
-  flex: none;
-  width: var(--age-mark-size);
-  height: var(--age-mark-size);
-  border-radius: calc(var(--age-mark-size) * 0.1);
-  background: var(--age-mark-bg);
-  color: var(--color-on-solid);
-  font-size: calc(var(--age-mark-size) * 0.6);
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-.mate-age-mark[data-rating='15'] { --age-mark-bg: #cc7f00; }
-.mate-age-mark[data-rating='adult'] { --age-mark-bg: var(--color-danger-solid); }
-/* Centred by position, not by the grid: ALL is wider than the square before it is squeezed, and a grid would push the
-   overflow to one side. The squeeze brings ALL to about 85% of the square's width. */
-.mate-age-mark-text {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(calc(-50% + var(--age-mark-shift, 0em)), -50%) scaleX(var(--age-mark-squeeze, 0.75));
-  white-space: nowrap;
-}
-/* The numbers have fewer glyphs than ALL: they are set bigger (and squeezed less) so they fill a width close to
-   ALL's and the margins either side look alike. */
-.mate-age-mark[data-rating='15'],
-.mate-age-mark[data-rating='adult'] {
-  font-size: calc(var(--age-mark-size) * 0.8);
-  --age-mark-squeeze: 0.88;
-  /* The ink of 1 · 5 · 8 sits a hair right of the box's middle; measured, then nudged back. */
-  --age-mark-shift: -0.012em;
-}
-/* In the chip: the mark as tall as the voice button beside it. */
-.mate-hero-chip .mate-age-mark { --age-mark-size: var(--mate-hero-chip-height); }
-
 /* The voice chip is the voice-sample button itself; while it plays, its bars move beside it. */
 .mate-hero-chip-slot { position: relative; }
 .mate-hero-voice.mate-voice-sample { display: block; }
