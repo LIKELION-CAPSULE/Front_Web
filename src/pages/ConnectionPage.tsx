@@ -1678,7 +1678,7 @@ export default function ConnectionPage() {
         />
       )}
       {videoPip.available && <p className="sr-only" role="status" aria-live="polite">{videoPip.announcement}</p>}
-      {videoPip.debug && videoPip.available && <VideoPipDiagnostics stats={videoPip.stats} stream={videoPip.stream} />}
+      {videoPip.debug && videoPip.available && <VideoPipDiagnostics stats={videoPip.stats} stream={videoPip.stream} variant={videoPip.variant} />}
       {settingsOpen && <AccountSettingsDialog initialView="settings" onClose={() => setSettingsOpen(false)} />}
 
       {/* 「카메라 없이 하기」 is the way back (Esc and the backdrop do the same), so no X in the header (2026-11-26). */}

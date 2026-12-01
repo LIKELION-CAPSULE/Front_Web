@@ -8,6 +8,8 @@
  * keep the Document PiP 미니 모드 untouched.
  */
 
+import { startMseSource } from './video-pip-mse.ts'
+
 /** Frames per second while the PiP window is open (spike: 15 fps costs a few % of one core; docs). */
 export const VIDEO_PIP_FPS = 15
 /** The scene's size in CSS pixels (portrait, like the Document PiP window's default shape) and its pixel density. */
@@ -28,13 +30,23 @@ export const VIDEO_PIP_TEXT = {
   failed: '미니 모드를 열지 못했어요. 한 번 더 눌러 주세요',
 } as const
 
+/**
+ * Diagnostics variants for the PiP window's ⟲10 / ⟳10 (real Safari, 2026-12-01: pressing them did nothing):
+ * `a` as shipped (Media Session handlers + the video's `seeking`); `b` + a finite Media Session position
+ * (`setPositionState`) and `seekto`; `c` + a jump in the video's `currentTime` read as the button; `d` the picture
+ * played through Media Source Extensions (a finite, seekable video) instead of a live stream (video-pip-mse.ts).
+ */
+export type VideoPipVariant = 'a' | 'b' | 'c' | 'd'
 export type VideoPipDevFlags = {
   /** Diagnostics panel and the frame line in the picture (`?safariPip=debug`). */
   debug: boolean
   /** Also where Document PiP exists, e.g. Chrome (`?safariPip=force`), to try it without Safari. */
   force: boolean
+  /** `?safariPip=debug,b` … (default `a`). */
+  variant: VideoPipVariant
 }
-const NO_FLAGS: VideoPipDevFlags = { debug: false, force: false }
+const NO_FLAGS: VideoPipDevFlags = { debug: false, force: false, variant: 'a' }
+const VARIANTS: readonly VideoPipVariant[] = ['a', 'b', 'c', 'd']
 const STORAGE_KEY = 'capsule:video-pip-dev'
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -52,11 +64,11 @@ export function readVideoPipDevFlags(search: string, store: Store | null, dev: b
   if (value === null) {
     try {
       const saved = JSON.parse(store?.getItem(STORAGE_KEY) ?? 'null') as Partial<VideoPipDevFlags> | null
-      return { debug: saved?.debug === true, force: saved?.force === true }
+      return { debug: saved?.debug === true, force: saved?.force === true, variant: VARIANTS.find(item => item === saved?.variant) ?? 'a' }
     } catch { return NO_FLAGS }
   }
   const words = value.split(',')
-  const flags = { debug: words.includes('debug'), force: words.includes('force') }
+  const flags = { debug: words.includes('debug'), force: words.includes('force'), variant: VARIANTS.find(item => words.includes(item)) ?? 'a' }
   try { store?.setItem(STORAGE_KEY, JSON.stringify(flags)) } catch { /* This page only then. */ }
   return flags
 }
@@ -185,7 +197,11 @@ export function createVideoPipController(options: {
   metadata?: () => { title: string; artist?: string; artwork?: string }
   /** Keep the warm-up rate at full rate (diagnostics). */
   live?: boolean
+  /** Diagnostics (`?safariPip=debug`): log every video event and Media Session call, and try a variant. */
+  debug?: { variant: VideoPipVariant } | null
 }) {
+  const debug = options.debug ?? null
+  const variant = debug?.variant ?? 'a'
   const fps = VIDEO_PIP_FPS
   const doc = options.host.ownerDocument
   const canvas = doc.createElement('canvas')
@@ -211,8 +227,11 @@ export function createVideoPipController(options: {
   const set = (patch: Partial<VideoPipStats>) => { stats = { ...stats, ...patch }; listeners.forEach(listener => listener()) }
   const note = (line: string) => {
     const time = new Date().toLocaleTimeString('ko-KR', { hour12: false })
-    set({ log: [...stats.log, `${time} ${line}`].slice(-8) })
+    if (debug) console.info(`[미니 모드 ${variant}] ${time} ${line}`)
+    set({ log: [...stats.log, `${time} ${line}`].slice(debug ? -16 : -8) })
   }
+  // Variant d: the picture through Media Source Extensions (a finite, seekable video).
+  const mse = variant === 'd' ? startMseSource(video, stream, note) : null
 
   // The frame clock: a Worker's timer keeps its pace while the page is hidden (the page's animation frames stop and
   // its timers slow down); its messages still reach the page (real Safari, 2026-12-01: 22 fps with other apps in front).
@@ -297,13 +316,38 @@ export function createVideoPipController(options: {
   }
   // Likewise the ⟲10 / ⟳10 buttons may seek the video instead of calling the handlers (a live stream cannot move).
   let lastTime = 0
-  const timeupdate = () => { lastTime = video.currentTime }
-  const seeking = () => {
+  let lastWall = performance.now()
+  const media = () => `t=${video.currentTime.toFixed(2)} dur=${video.duration} rate=${video.playbackRate}`
+  const seekAction = (to: number, from: number): VideoPipAction => to < from ? 'seekbackward' : 'seekforward'
+  const fromButton = (action: VideoPipAction, how: string) => {
     if (destroyed || stats.status !== 'open' || performance.now() - handled < 400) return
-    const action: VideoPipAction = video.currentTime < lastTime ? 'seekbackward' : 'seekforward'
-    note(`video seeking → ${action}`)
+    handled = performance.now()
+    note(`${how} → ${action}`)
     options.actions?.()[action]?.()
   }
+  const timeupdate = () => {
+    const now = performance.now()
+    const expected = lastTime + (now - lastWall) / 1000
+    const jump = video.currentTime - expected
+    // A jump of seconds that playback alone does not explain (variant c reads it as the button).
+    if (debug && Math.abs(jump) > 3 && !mse?.isOwnSeek()) {
+      note(`currentTime 점프 ${jump.toFixed(1)}s (${media()})`)
+      if (variant === 'c') fromButton(jump < 0 ? 'seekbackward' : 'seekforward', 'currentTime 점프')
+    }
+    lastTime = video.currentTime
+    lastWall = now
+  }
+  const seeking = () => {
+    if (mse?.isOwnSeek()) return
+    if (debug) note(`seeking (${media()}, 이전 t=${lastTime.toFixed(2)})`)
+    fromButton(seekAction(video.currentTime, lastTime), 'video seeking')
+    // Variant d: back to the live edge after the button (the picture must stay current).
+    if (mse) view.setTimeout(() => { if (!destroyed) mse.seekLive() }, 0)
+  }
+  // Every other video event, for the log (diagnostics only).
+  const DEBUG_EVENTS = ['seeked', 'ratechange', 'pause', 'play', 'playing', 'waiting', 'stalled', 'durationchange', 'loadedmetadata', 'emptied', 'error'] as const
+  const logEvent = (event: Event) => { if (!mse?.isOwnSeek()) note(`video ${event.type} (${media()})`) }
+  if (debug) for (const type of DEBUG_EVENTS) video.addEventListener(type, logEvent)
   video.addEventListener('enterpictureinpicture', entered)
   video.addEventListener('leavepictureinpicture', left)
   video.addEventListener('webkitpresentationmodechanged', presentation)
@@ -324,14 +368,39 @@ export function createVideoPipController(options: {
     claimed = []
     for (const [action, handler] of Object.entries(options.actions?.() ?? {}) as [VideoPipAction, () => void][]) {
       try {
-        session.setActionHandler(action as MediaSessionAction, () => {
+        session.setActionHandler(action as MediaSessionAction, (details: MediaSessionActionDetails) => {
           handled = performance.now()
-          note(`mediaSession: ${action}`)
+          note(`mediaSession: ${action}${details?.seekOffset ? ` offset=${details.seekOffset}` : ''}`)
           handler()
         })
         claimed.push(action)
       } catch { note(`mediaSession ${action} 없음`) }
     }
+    if (variant === 'b') claimPosition()
+  }
+  // Variant b: a finite timeline for Media Session (a live stream has none), and `seekto` read as the buttons.
+  let positionTimer = 0
+  const positionStart = performance.now()
+  const POSITION_DURATION = 24 * 60 * 60
+  function claimPosition() {
+    if (!session) return
+    const update = () => {
+      const position = Math.min(POSITION_DURATION - 1, 60 + (performance.now() - positionStart) / 1000)
+      try { session.setPositionState?.({ duration: POSITION_DURATION, position, playbackRate: 1 }) } catch (error) { note(`setPositionState 실패 ${String(error)}`) }
+      return position
+    }
+    update()
+    note('b: setPositionState 켬')
+    positionTimer = view.setInterval(update, 1000)
+    try {
+      session.setActionHandler('seekto', details => {
+        const position = 60 + (performance.now() - positionStart) / 1000
+        note(`mediaSession: seekto ${details.seekTime?.toFixed(1)} (지금 ${position.toFixed(1)})`)
+        fromButton(seekAction(details.seekTime ?? position, position), 'seekto')
+        update()
+      })
+      claimed.push('seekto' as VideoPipAction)
+    } catch { note('mediaSession seekto 없음') }
   }
   function releaseMediaSession() {
     if (!session) return
@@ -339,6 +408,8 @@ export function createVideoPipController(options: {
       try { session.setActionHandler(action as MediaSessionAction, null) } catch { /* Not set. */ }
     }
     claimed = []
+    view.clearInterval(positionTimer)
+    try { session.setPositionState?.() } catch { /* Nothing to clear. */ }
     try { session.metadata = null } catch { /* Nothing to clear. */ }
   }
 
@@ -414,7 +485,9 @@ export function createVideoPipController(options: {
       video.removeEventListener('pause', paused)
       video.removeEventListener('timeupdate', timeupdate)
       video.removeEventListener('seeking', seeking)
+      for (const type of DEBUG_EVENTS) video.removeEventListener(type, logEvent)
       releaseMediaSession()
+      mse?.destroy()
       stream.getTracks().forEach(item => item.stop())
       video.pause()
       video.srcObject = null

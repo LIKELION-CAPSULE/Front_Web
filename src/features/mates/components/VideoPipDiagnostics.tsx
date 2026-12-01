@@ -5,7 +5,7 @@ import type { VideoPipStats } from '../video-pip'
  * 미니 모드(보기 전용) diagnostics — development only, `?safariPip=debug`: a preview of the stream going into the PiP
  * window, frames drawn (and while the tab was hidden), and the window's buttons as they arrive.
  */
-export function VideoPipDiagnostics({ stats, stream }: { stats: VideoPipStats; stream: MediaStream | null }) {
+export function VideoPipDiagnostics({ stats, stream, variant }: { stats: VideoPipStats; stream: MediaStream | null; variant: string }) {
   const preview = useRef<HTMLVideoElement>(null)
   useLayoutEffect(() => {
     const video = preview.current
@@ -17,14 +17,14 @@ export function VideoPipDiagnostics({ stats, stream }: { stats: VideoPipStats; s
     <aside
       aria-label="미니 모드(보기 전용) 진단"
       style={{
-        position: 'fixed', left: 12, bottom: 76, zIndex: 80, width: 236, padding: 10, borderRadius: 12,
+        position: 'fixed', left: 12, bottom: 76, zIndex: 80, width: 300, maxHeight: '70vh', overflowY: 'auto', padding: 10, borderRadius: 12,
         background: 'rgba(16, 12, 32, .82)', color: '#fff', font: '500 11px/1.45 ui-monospace, SFMono-Regular, monospace',
       }}
     >
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
         <video ref={preview} muted playsInline aria-hidden="true" style={{ width: 64, height: 80, flex: 'none', borderRadius: 6, background: '#000' }} />
         <div>
-          <strong style={{ fontSize: 12 }}>미니 모드 진단</strong>
+          <strong style={{ fontSize: 12 }}>미니 모드 진단 · 변형 {variant}</strong>
           <div>상태 {stats.status}{stream ? '' : ' · 스트림 없음'}</div>
           <div>그림 {stats.frames} (숨김 {stats.hiddenFrames})</div>
           <div>영상 {stats.videoFrames} · {stats.drawMs}ms</div>

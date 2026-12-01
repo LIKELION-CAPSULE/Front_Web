@@ -30,13 +30,16 @@ function memoryStore() {
 
 test('미니 모드(보기 전용): ?safariPip=debug|force only in development, kept for the tab, ?safariPip=0 forgets', () => {
   const store = memoryStore()
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, false), { debug: false, force: false })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, false), { debug: false, force: false, variant: 'a' })
   assert.equal(store.map.size, 0)
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=debug', store, true), { debug: true, force: false })
-  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: true, force: false })
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, true), { debug: true, force: true })
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=0', store, true), { debug: false, force: false })
-  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: false, force: false })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=debug', store, true), { debug: true, force: false, variant: 'a' })
+  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: true, force: false, variant: 'a' })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, true), { debug: true, force: true, variant: 'a' })
+  // A ±10 diagnostics variant rides along (`debug,b`) and is kept too.
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=debug,d', store, true), { debug: true, force: false, variant: 'd' })
+  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: true, force: false, variant: 'd' })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=0', store, true), { debug: false, force: false, variant: 'a' })
+  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: false, force: false, variant: 'a' })
 })
 
 test('미니 모드(보기 전용): the window buttons — ⏯ her voice, ⟲10 말하기, ⟳10 쓰다듬기, and the video-call buttons', () => {

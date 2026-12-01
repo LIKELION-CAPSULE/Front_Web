@@ -74,6 +74,23 @@ PiP 그림 안: 이름·EP·통화 시간, 친밀도 단계·막대, 최신 대�
 - `?safariPip=force` — Chrome 등 Document PiP 브라우저에서도 이 모드를 씀(시험용). 함께: `?safariPip=force,debug`.
 - `?safariPip=0` — 끄기(탭에 기억된 값 지움).
 
+### 5-1. ±10초 버튼 진단 변형 (2026-12-01, 실제 Safari에서 ⟲10·⟳10을 눌러도 반응 없음)
+
+`?safariPip=debug,<변형>` — 진단 패널(최근 16줄)과 Web Inspector 콘솔(`[미니 모드 <변형>]`, 전부)에 video 이벤트
+(seeking·seeked·ratechange·pause·play·playing·waiting·durationchange…와 currentTime/duration/rate), 설명 안 되는
+currentTime 점프, 모든 Media Session 호출(`mediaSession: …`)이 남는다.
+
+| 변형 | 무엇을 바꾸나 | 동작하면 보이는 줄 |
+|---|---|---|
+| `a` | 지금 그대로 (seekbackward/seekforward 핸들러 + video `seeking`) | `mediaSession: seekbackward` 또는 `video seeking → …` |
+| `b` | + `mediaSession.setPositionState({ duration: 86400, position, playbackRate: 1 })`, `seekto` 핸들러 | `b: setPositionState 켬`, `mediaSession: seekto …` 또는 `mediaSession: seek…` |
+| `c` | + 재생으로 설명 안 되는 currentTime 점프(3초 이상)를 버튼으로 처리 | `currentTime 점프 …` → `currentTime 점프 → seek…` |
+| `d` | 라이브 스트림 대신 MediaRecorder → Media Source Extensions(길이 86400초, 탐색 가능). 화면이 0.5초쯤 늦음 | `d: MSE 시작 …`, `d: 첫 조각 붙임, duration=86400`, 버튼에 `seeking (…)` → `video seeking → seek…` |
+
+자동 확인(Chrome·Playwright WebKit, PiP 버튼은 못 누르므로 `currentTime`을 바꿔 흉내): 라이브 스트림(a·b·c)은 currentTime을
+바꿔도 **seeking 이벤트조차 없음** — Safari 버튼이 반응 없던 것과 맞는다. `d`는 WebKit에서 1초 안에 재생되고 currentTime
+변경이 `seeking`으로 잡힌다(PiP가 열린 Chrome에서는 `video seeking → seekforward`로 매핑까지 확인).
+
 ## 6. 근거 — 스파이크 자동 측정 (2026-12-01, macOS 27.2, Playwright WebKit 26.6 / Chrome 158, headless)
 
 재현: `PLAYWRIGHT_MODULE=… node scripts/spike-video-pip-bench.mjs both out.json` (합성 장면 벤치),
