@@ -4,8 +4,11 @@ import { holdKeyApplies, PushToTalk, speechRecognitionFactory } from './push-to-
 const privacyKey = (userId: number) => `capsule-stt-notice:v1:${userId}`
 const PRIVACY_MS = 7000
 
-/** Who holds the press: the call screen's mic button (dock or chat box), the PIP window's, or Space (T-8). One at a time. */
-export type PressSource = 'dock' | 'composer' | 'pip' | 'key'
+/**
+ * Who holds the press: the call screen's mic button (dock or chat box), the PIP window's, Space (T-8), or the Safari
+ * 미니 모드(보기 전용) window's ⟲10 button (`videopip`: pressed once to start, once more to send). One at a time.
+ */
+export type PressSource = 'dock' | 'composer' | 'pip' | 'key' | 'videopip'
 
 /**
  * 「누르고 말하기」 for the connection screen (push-to-talk.ts): the recognizer, Space held on the page or its PIP window
@@ -75,9 +78,10 @@ export function usePushToTalk({ holdToTalk, windows, userId, send, canListen }: 
     const list = [main, pip].filter((value): value is Window => Boolean(value))
     const handlers = list.map((surface) => {
       // Only the window the press lives in: clicking into the other window (PIP) blurs this one first.
-      const blur = () => { if (!ownerWindow.current || ownerWindow.current === surface) release() }
+      // A press from Safari's video PiP window lives while the tab is hidden and blurred (that is where the user is).
+      const blur = () => { if (owner.current !== 'videopip' && (!ownerWindow.current || ownerWindow.current === surface)) release() }
       const end = () => release()
-      const hidden = () => { if (surface.document.hidden && (!ownerWindow.current || ownerWindow.current === surface)) release() }
+      const hidden = () => { if (owner.current !== 'videopip' && surface.document.hidden && (!ownerWindow.current || ownerWindow.current === surface)) release() }
       surface.addEventListener('blur', blur)
       surface.addEventListener('pagehide', end)
       surface.document.addEventListener('visibilitychange', hidden)

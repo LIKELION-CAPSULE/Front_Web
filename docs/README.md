@@ -43,6 +43,7 @@
 | [STYLE_CASCADE_AUDIT_2026-11-03.md](STYLE_CASCADE_AUDIT_2026-11-03.md) | 스타일 우선순위 전수 검수. 충돌 7건·개선안 6개 수정 결과, 공부 독 복원과 후속 검증 |
 | [archive/DESIGN_SYSTEM_2026-10-26.md](archive/DESIGN_SYSTEM_2026-10-26.md) | 이전 디자인 문서 원문 보관. 현재 통일 기준과 구분 |
 | [FRONTEND_ARCHITECTURE.md](FRONTEND_ARCHITECTURE.md) | 프로젝트 구조, 재사용 규칙, 데이터와 상태의 경계, 다음 구현 순서 |
+| [ADDING_A_MATE.md](ADDING_A_MATE.md) | 새 메이트 추가 체크리스트: 레지스트리 항목(`mate-registry.ts`)·에셋 폴더·백엔드 요청 항목 |
 
 목록 갱신일: **2026-11-25 (Asia/Seoul)**. 각 문서의 작성일·상태를 따릅니다. 10월 분석과 기존 디자인 이력은 현재 구현 완료나 새 기준 적용 완료를 뜻하지 않습니다. 원본 기획의 2026-10-12 진행률·수치·사업 가정도 현재 실측으로 간주하지 않습니다.
 

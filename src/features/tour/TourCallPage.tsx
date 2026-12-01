@@ -18,7 +18,9 @@ import { CallMateTitle } from '@/features/mates/components/CallMateTitle'
 import { callWorld } from '@/features/mates/call-world'
 import { ChatComposer } from '@/features/session/components/ChatComposer'
 import { GlassDock, type GlassDockItem } from '@/shared/ui/dock/GlassDock'
-import { PIP_UNSUPPORTED, pipSupported } from '@/features/mates/document-pip'
+import { PIP_UNSUPPORTED } from '@/features/mates/document-pip'
+import { miniModeKind } from '@/features/mates/mini-mode'
+import { VIDEO_PIP_TEXT } from '@/features/mates/video-pip'
 import { AnimatedClock } from '@/shared/ui/AnimatedClock'
 import { AvatarImage } from '@/shared/ui/AvatarImage'
 import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
@@ -55,7 +57,7 @@ export default function TourCallPage() {
   const backend = useBackend()
   const { state } = useDemo()
   const [draft, setDraft] = useState('')
-  const [pipReady] = useState(() => pipSupported())
+  const [pipKind] = useState(() => miniModeKind())
   const [bgFailed, setBgFailed] = useState(false)
   // 「말하는 중」 on the box's name tag while her greeting types (as on the call screen).
   const [greeting, setGreeting] = useState(false)
@@ -106,8 +108,10 @@ export default function TourCallPage() {
     // 「내 화면」 as on the call screen (ConnectionPage, #266): next to the camera, the same icon and tooltip. Inert like the
     // rest (the tour keeps the app inert): no panel opens, nothing is saved or asked for.
     { group: '기기', key: 'background', label: '내 화면', tooltip: CAMERA_BACKGROUND_TOOLTIP, icon: 'image', secondary: true, onAction: NOOP },
-    // As on the call screen: dimmed, saying where 미니 모드 works, in a browser without Document PiP (Safari).
-    { group: '화면', key: 'pip', label: '미니 모드로 띄우기', tooltip: pipReady ? '미니 모드' : PIP_UNSUPPORTED, icon: 'pip', unavailable: !pipReady, secondary: true, onAction: NOOP },
+    // As on the call screen: Safari's 미니 모드(보기 전용); dimmed, saying where 미니 모드 works, in a browser with none.
+    pipKind === 'video'
+      ? { group: '화면', key: 'pip', label: VIDEO_PIP_TEXT.open, tooltip: `${VIDEO_PIP_TEXT.label} · ${VIDEO_PIP_TEXT.hint}`, icon: 'pip', secondary: true, onAction: NOOP }
+      : { group: '화면', key: 'pip', label: '미니 모드로 띄우기', tooltip: pipKind === 'document' ? '미니 모드' : PIP_UNSUPPORTED, icon: 'pip', unavailable: pipKind === 'none', secondary: true, onAction: NOOP },
     { group: '화면', key: 'fullscreen', label: '전체화면 전환', tooltip: '전체화면', icon: 'expand', secondary: true, onAction: NOOP },
     { group: '화면', key: 'settings', label: '설정', tooltip: '설정', icon: 'sliders', secondary: true, onAction: NOOP },
     { group: '끊기', key: 'leave', label: '연결 끊기', tooltip: '연결 끊기', icon: 'phoneOff', tone: 'danger', onAction: NOOP },

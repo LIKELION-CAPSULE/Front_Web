@@ -67,8 +67,10 @@ export type TourStep = {
   /** The title and line when a mark of this step is left out by its feature flag (they must not name a hidden feature). */
   titleWithout?: string
   sayWithout?: string
-  /** The line in a browser without 미니 모드 (Safari, Firefox: no Document PiP), which must not offer it. */
+  /** The line in a browser without 미니 모드 (older Firefox, phones), which must not offer it. */
   sayWithoutPip?: string
+  /** The line in Safari, whose 미니 모드 is view-only (`pipViewOnly`). */
+  sayViewOnlyPip?: string
   pose?: MascotPose
   /** Kept clear by the mascot and its bubble, besides the lit area. */
   avoid?: readonly TourAvoid[]
@@ -84,8 +86,10 @@ export type TourContext = {
   /** The first mate (detail and practice call). */
   mateId: string
   features: Record<TourFeature, boolean>
-  /** This browser can open a 미니 모드 window (document-pip.ts `pipSupported`); omitted: it can. */
+  /** This browser can open a 미니 모드 window (mini-mode.ts `miniModeKind`); omitted: it can. */
   pip?: boolean
+  /** Its 미니 모드 is Safari's 미니 모드(보기 전용) (a picture of the call, nothing to press in it). */
+  pipViewOnly?: boolean
 }
 
 /** The mate's face on the practice call, in fractions of her figure's box: what the mascot keeps clear, and what a press reacts to. */
@@ -130,7 +134,8 @@ export const TOUR_STEPS: readonly TourStep[] = [
     marks: [{ targets: ['[data-tour="call-dock"] [data-action="pip"]', '[data-tour="call-dock"] [data-action="more"]', '[data-tour="call-dock"] .connection-controls'] }],
     title: '작은 화면으로 언제든 함께해요',
     say: '공부할 때도, 작업할 때도! 미니 모드를 켜면 다른 화면에서도 메이트를 곁에 둘 수 있어요.',
-    sayWithoutPip: '공부할 때도, 작업할 때도! 미니 모드는 Chrome·Edge에서 쓸 수 있고, 지금 쓰는 브라우저에서는 쓸 수 없어요.',
+    sayWithoutPip: '공부할 때도, 작업할 때도! 미니 모드는 Chrome·Edge·Safari에서 쓸 수 있어요.',
+    sayViewOnlyPip: '공부할 때도, 작업할 때도! Safari에서는 미니 모드가 보기 전용 작은 창으로 열려 메이트를 곁에 둘 수 있어요.',
   },
   {
     id: 'my-mates', screen: 'my-mates', pose: 'wink', waitMs: 9000,
@@ -169,11 +174,14 @@ export function stepPath(step: TourStep, context: TourContext): string {
 /**
  * The steps this build shows: marks behind a flag that is off go (production), and such a step speaks its
  * `titleWithout` / `sayWithout` lines (marks lit `unless` the flag is on take their place). A step left with no marks
- * (all flagged off) goes too. Without 미니 모드 (`pip: false`) a step speaks its `sayWithoutPip` line.
+ * (all flagged off) goes too. Without 미니 모드 (`pip: false`) a step speaks its `sayWithoutPip` line; with Safari's
+ * view-only one (`pipViewOnly`), its `sayViewOnlyPip` line.
  */
 export function tourSteps(context: TourContext, script: readonly TourStep[] = TOUR_STEPS): TourStep[] {
   return script.flatMap((step) => {
-    const shown = context.pip === false && step.sayWithoutPip ? { ...step, say: step.sayWithoutPip } : step
+    const shown = context.pip === false && step.sayWithoutPip ? { ...step, say: step.sayWithoutPip }
+      : context.pip !== false && context.pipViewOnly && step.sayViewOnlyPip ? { ...step, say: step.sayViewOnlyPip }
+        : step
     const marks = shown.marks.filter((mark) => (!mark.feature || context.features[mark.feature]) && (!mark.unless || !context.features[mark.unless]))
     if (shown.marks.length && !marks.length) return []
     const withoutFeature = shown.marks.some((mark) => mark.feature && !context.features[mark.feature])

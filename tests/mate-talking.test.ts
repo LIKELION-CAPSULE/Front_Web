@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { mock } from 'node:test'
 import { VoicePlayer, type VoiceBuffer, type VoiceContext, type VoiceSource, type VoiceSpeech } from '../src/features/mates/voice-player.ts'
 import { mateTalking, mateVoiceSpeech } from '../src/features/mate-render/mate-talking.ts'
 import { SampleAudioPlayer } from '../src/features/mates/sample-audio.ts'
@@ -34,8 +34,20 @@ class FakeContext {
   /** The browser finishing a source. */
   end(index: number) { this.sources[index]!.source.onended?.() }
 }
-const settle = async () => { for (let i = 0; i < 4; i++) await new Promise(resolve => setTimeout(resolve, 0)) }
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+// The player's wake-up timers (`setTimeout`) run on node:test's mock clock (`voiceTest`), never on real time: a loaded machine
+// that delays a real timer past the test's own wait used to flake these. `settle` only lets the decode promises finish.
+const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)) }
+/** A voice test with `setTimeout` mocked; `advance` moves it. */
+function voiceTest(name: string, body: () => Promise<void>) {
+  test(name, async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    try { await body() } finally { mock.timers.reset() }
+  })
+}
+async function advance(ms: number) {
+  mock.timers.tick(ms)
+  await settle()
+}
 /** A whole small mp3 file (ID3 start): each one is its own segment, scheduled back to back. */
 const file = (size: number) => Buffer.from([0x49, 0x44, 0x33, ...new Array(size - 3).fill(7)]).toString('base64')
 
@@ -49,13 +61,13 @@ function setup(state?: string) {
   voice.subscribe(() => { if (seen.at(-1) !== voice.getSpeech()) seen.push(voice.getSpeech()) })
   return { voice, context, seen, tick: (ms: number) => { now += ms } }
 }
-/** Moves the audio clock and lets the player's wake-up timer run. */
+/** Moves the audio clock and lets the player's wake-up timer run (80 ms is longer than any wake-up it sets here). */
 async function clock(context: FakeContext, at: number) {
   context.currentTime = at
-  await wait(80)
+  await advance(80)
 }
 
-test('voice: speaking starts when the first piece really sounds, not when it is asked for or decoded', async () => {
+voiceTest('voice: speaking starts when the first piece really sounds, not when it is asked for or decoded', async () => {
   const { voice, context } = setup()
   assert.equal(voice.getSpeech(), 'none')
   const turn = voice.begin()
@@ -69,7 +81,7 @@ test('voice: speaking starts when the first piece really sounds, not when it is 
   assert.equal(voice.getSpeech(), 'speaking', 'on at the moment it sounds')
 })
 
-test('voice: kept on between pieces, off only when the last piece has played — audio_end alone does not end it', async () => {
+voiceTest('voice: kept on between pieces, off only when the last piece has played — audio_end alone does not end it', async () => {
   const { voice, context, seen } = setup()
   const turn = voice.begin()
   turn.push({ seq: 0, data: file(40) })
@@ -95,7 +107,7 @@ test('voice: kept on between pieces, off only when the last piece has played —
   assert.deepEqual(seen, ['waiting', 'speaking', 'none'], 'one on, one off: no flicker')
 })
 
-test('voice: a short gap while the next piece is on its way stays on; a long one waits; a late piece speaks again', async () => {
+voiceTest('voice: a short gap while the next piece is on its way stays on; a long one waits; a late piece speaks again', async () => {
   const { voice, context, tick } = setup()
   const turn = voice.begin()
   turn.push({ seq: 0, data: file(30) })
@@ -113,7 +125,7 @@ test('voice: a short gap while the next piece is on its way stays on; a long one
   assert.equal(voice.getSpeech(), 'speaking')
   // The hold (300 ms in this test) runs out: the player wakes and says `waiting`.
   tick(400)
-  await wait(350)
+  await advance(350)
   assert.equal(voice.getSpeech(), 'waiting', 'a gap past the hold: the mouth stops while the voice is still expected')
   turn.end(null)
   await settle()
@@ -122,7 +134,7 @@ test('voice: a short gap while the next piece is on its way stays on; a long one
   assert.equal(voice.getSpeech(), 'none', 'the stream closed and everything played')
 })
 
-test('voice: stop, cut, release, a failed decode, a voice that never came and a held (blocked) voice are all off', async () => {
+voiceTest('voice: stop, cut, release, a failed decode, a voice that never came and a held (blocked) voice are all off', async () => {
   {
     const { voice, context } = setup()
     voice.play(file(20))

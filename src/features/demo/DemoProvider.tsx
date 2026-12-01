@@ -805,9 +805,9 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       const list = stateRef.current.messages
       patch({ messages: list.some(value => value.id === message.id) ? list.map(value => value.id === message.id ? message : value) : [...list, message] })
     }
-    const reply = (text: string, delivery: Message['delivery'] = 'pending', createdAt = Date.now()): Message => ({
+    const reply = (text: string, delivery: Message['delivery'] = 'pending', createdAt = Date.now(), messageId?: string): Message => ({
       id: `${requestId}:reply`, requestId, sessionId: current.id, characterId, sender: 'character', text, voice: false,
-      delivery,
+      delivery, ...(messageId ? { messageId } : {}),
       createdAt: stateRef.current.messages.find(value => value.id === `${requestId}:reply`)?.createdAt ?? createdAt,
     })
     // The user's line shows right away so streamed reply text appears below it.
@@ -830,8 +830,11 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       if (!live()) return result
       // `done` holds the final text; it also creates the bubble when no `reply` came (fallback line, or a resend that
       // waited for the original request and gets its stored reply with no expression and affinity delta 0).
-      upsert({ ...stateRef.current.messages.find(message => message.id === `${requestId}:user`)!, delivery: 'confirmed' })
-      upsert(reply(result.content, 'confirmed'))
+      // 20 · 28 `userMessageId` · `replyMessageId` (#364 · #365): the two lines carry the server's ids at once, so 「지우기」 (55)
+      // works on them without reading 32 again. An old server sends none (the ids come with 32, as before).
+      const userLine = stateRef.current.messages.find(message => message.id === `${requestId}:user`)!
+      upsert({ ...userLine, delivery: 'confirmed', ...(result.userMessageId ? { messageId: String(result.userMessageId) } : {}) })
+      upsert(reply(result.content, 'confirmed', undefined, result.replyMessageId ? String(result.replyMessageId) : undefined))
       updateAffinity(result.characterId!, result.affinity)
       failedMessages.current.delete(key)
       return result

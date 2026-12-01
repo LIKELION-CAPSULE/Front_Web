@@ -1,6 +1,7 @@
 import type { Message } from '../demo/types.ts'
 import type { ChatMessage, ChatRoomResponse } from '../../shared/api/types.ts'
 import { ApiError } from '../../shared/api/client.ts'
+import { serverMessageId } from '../../shared/api/message-id.ts'
 import { isMateTrigger } from './call-event-notes.ts'
 
 /**
@@ -89,12 +90,6 @@ export function forgetAllChatRooms() {
 
 const isRating = (value: unknown): value is ReplyRating => value === 'UP' || value === 'DOWN' || value === null
 
-/** The server's line id (32 `messageId`: a number or a string) as a string; undefined when absent or unusable. */
-function messageIdOf(value: unknown): string | undefined {
-  if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0 ? String(value) : undefined
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined
-}
-
 /**
  * One 32 message as the app's message. Malformed items fail the page (502), like the other adapters.
  * - `messageId` (backend #353 · #354) is kept as a string: what 「지우기」 (55) deletes.
@@ -105,7 +100,7 @@ function messageIdOf(value: unknown): string | undefined {
 export function chatMessage(item: ChatMessage, characterId: string): Message & { rating: ReplyRating } {
   const createdAt = typeof item?.createdAt === 'string' ? Date.parse(item.createdAt) : NaN
   const requestId = typeof item?.requestId === 'string' && item.requestId ? item.requestId : undefined
-  const messageId = messageIdOf(item?.messageId)
+  const messageId = serverMessageId(item?.messageId)
   const trigger = item?.sender === 'MATE' && isMateTrigger(item.trigger) ? item.trigger : undefined
   if ((!requestId && !(trigger && messageId)) || (item.sender !== 'USER' && item.sender !== 'MATE') ||
     typeof item.content !== 'string' || !Number.isFinite(createdAt) || !(typeof item.connectionId === 'number' && item.connectionId > 0)) {

@@ -6,6 +6,7 @@ import { installChunkRecovery } from '@/app/chunk-recovery'
 import { installAppZoomGuard } from '@/shared/lib/app-zoom'
 import { bootApp } from '@/app/boot-failure'
 import { devEntry, storesReferralForReal, type DevEntry } from '@/app/dev-entry'
+import { rememberVideoPipDevFlags } from '@/features/mates/video-pip'
 
 // CSS is loaded; verify zoom coordinates before any app UI is mounted.
 installAppZoomGuard()
@@ -24,6 +25,10 @@ const entry: DevEntry | 'production' = import.meta.env.DEV
 // Capture ?ref=<code> synchronously before React renders so forms auto-fill on direct entry. The UI review and the local
 // mock keep it in memory only (their own scoped storage), never in the browser's real localStorage (referral-code.ts).
 captureReferralFromLocation(undefined, undefined, storesReferralForReal(entry) ? undefined : REFERRAL_MEMORY_ONLY)
+
+// 미니 모드(보기 전용) diagnostics (`?safariPip=debug|force`): kept for this tab before the router drops the query.
+// Development only (a production build drops this branch).
+if (import.meta.env.DEV) rememberVideoPipDevFlags(location.search)
 
 // Review code and fixtures are excluded from production, including direct review URLs (the DEV branch is dropped there).
 if (import.meta.env.DEV) {

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { adoptServerCallTaps, CALL_TAP_PREFIX, MAX_CALL_TAPS, recallCallTapCount, rememberCallTap, resolveCallTapCount } from '../src/features/mates/call-tap-count.ts'
 import { resumeTapCount } from '../src/features/backend/adapters.ts'
 import { removeTabAccountState } from '../src/features/auth/account-storage.ts'
+import { withoutGlobalSessionStorage } from './support/no-global-session-storage.ts'
 
 function memory() {
   const values = new Map<string, string>()
@@ -69,7 +70,7 @@ test('기록 화면의 횟수: 서버 값 우선, 없거나 0이면 이 탭의 �
   assert.equal(resolveCallTapCount('41', 0, storage), 3, '0 from the server with a local count: the local one')
   assert.equal(resolveCallTapCount('42', undefined, storage), 0)
   assert.equal(resolveCallTapCount('42', 0, storage), 0)
-  assert.equal(resolveCallTapCount('41', 5, undefined as never), 5)
+  assert.equal(withoutGlobalSessionStorage(() => resolveCallTapCount('41', 5, undefined as never)), 5)
 })
 
 test('보내는 값은 서버 상한(100,000)을 넘지 않는다', () => {
@@ -113,7 +114,7 @@ test('이어하기(17): 필드 없음 · 0 · 잘못된 값 · 상한 초과는 
   assert.equal(adoptServerCallTaps('43', undefined, storage), 0)
   assert.equal(adoptServerCallTaps('43', MAX_CALL_TAPS, storage), MAX_CALL_TAPS, 'the limit itself is valid')
   assert.equal(adoptServerCallTaps(undefined, 5, storage), 0)
-  assert.equal(adoptServerCallTaps('44', 5, undefined as never), 0, 'no storage: nothing to continue')
+  assert.equal(withoutGlobalSessionStorage(() => adoptServerCallTaps('44', 5, undefined as never)), 0, 'no storage: nothing to continue')
   const broken = { getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') } }
   assert.equal(adoptServerCallTaps('45', 5, broken), 0)
 })

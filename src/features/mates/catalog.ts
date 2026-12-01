@@ -1,5 +1,6 @@
 import type { HomeResponse } from '../../shared/api/types.ts'
 import type { HandwritingId } from './handwriting.ts'
+import { MATES, mateConfig } from './mate-registry.ts'
 
 /**
  * `all`: 전연령. `adult`: 성인(server `ADULT`). `15`: 15세 이용가 (front-end only, no server value). Both launch mates are
@@ -45,43 +46,10 @@ export function serverAgeRating(value: unknown): MateAgeRating | undefined {
 }
 
 /**
- * Only approved launch characters belong here (user decisions: 채린 2026-11-22, 서도현 2026-11-25). The system prompt,
- * world and keyword book of each persona live on the server; only display copy is kept here.
+ * The launch mates' display profiles, in catalogue order: read from the registry (mate-registry.ts, the one place a mate
+ * is added). The system prompt, world and keyword book of each persona live on the server; only display copy is here.
  */
-export const launchMates: readonly MateProfile[] = [{
-  // Persona 2026-11-25 (team template; name tag 강채린). 전연령 by user decision (the template says 15+). No romance:
-  // a classmate and after-school study partner.
-  id: 'chaerin',
-  name: '채린',
-  introduction: '남들한텐 차갑지만 너한테만 따뜻한 갸루 짝꿍',
-  description: '',
-  role: '함께 공부하는 학생',
-  intro: '모든 수업이 끝나고 교실에 남아서 자습을 하는 상황',
-  firstLine: '내가 어쩌다가 너랑 단둘이 공부를 하게 됐지… 야! 책이나 봐!',
-  farewellLine: '내일도 늦으면 딸기우유 쏘는 거다. …조심히 가.',
-  tags: [],
-  ageRating: 'all',
-  relationTag: '짝꿍형',
-  callTag: '같은 반 짝꿍',
-  // 나눔손글씨 펜: a girl's quick, round hand.
-  handwriting: 'nanum-pen',
-}, {
-  // Model bundle `seojin` (local-assets/seojin, src/assets/characters/seojin); the persona's name is 서도현.
-  id: 'dohyun',
-  name: '서도현',
-  introduction: '말은 퉁명스러워도 늘 곁에 있는 무뚝뚝한 소꿉친구',
-  description: '',
-  role: '어릴 때부터 함께 자란 소꿉친구이자 공부 메이트',
-  intro: '시험을 앞둔 주말 오후, 늘 함께 공부하던 동네 독서실에서 마주 앉은 상황',
-  firstLine: '왔냐. 네 자리 맡아놨으니까 앉아. …뭐 해, 공부 안 하고.',
-  farewellLine: '벌써 가냐. …그래, 내일 보자. 조심히 가고.',
-  tags: [],
-  ageRating: 'all',
-  relationTag: '소꿉친구형',
-  callTag: '오랜 소꿉친구',
-  // 나눔손글씨 붓: a boy's heavy, blunt strokes (user decision 2026-12-01, after comparing four candidates).
-  handwriting: 'nanum-brush',
-}]
+export const launchMates: readonly MateProfile[] = MATES.map(({ id, profile }) => ({ id, ...profile }))
 
 /** The handwriting font of a catalogue mate (unknown ids and mates without one: undefined → the normal font). */
 export function mateHandwriting(id: string | undefined): HandwritingId | undefined {
@@ -105,16 +73,11 @@ export type AvailableMate = MateProfile & {
   comingSoon?: boolean
 }
 
-// Display mapping of server names to the front-end catalogue (user decisions 2026-11-22 · 2026-11-25).
-// Server IDs, model URLs and source responses keep their original identity. 서진 is the server name of the boy mate
-// whose persona is 서도현 here (name to be settled with the backend/PM; docs/API_FRONT_GAP_2026-11-25.md §17).
-// Only these names map: legacy non-launch test mates (such as 「말포이」, production id 1) map to no launch mate.
-const sourceNames: Readonly<Record<string, readonly string[]>> = {
-  chaerin: ['채린'],
-  dohyun: ['서도현', '도현', '서진'],
-}
+// Display mapping of server names to the front-end catalogue (user decisions 2026-11-22 · 2026-11-25): the registry's
+// `serverNames`. Server IDs, model URLs and source responses keep their original identity. Only these names map: legacy
+// non-launch test mates (such as 「말포이」, production id 1) map to no launch mate.
 const normalizedName = (name: string | undefined) => name?.replace(/\s+/g, '').toLocaleLowerCase('ko-KR')
-const namesOf = (profile: MateProfile) => sourceNames[profile.id] ?? [profile.name]
+const namesOf = (profile: MateProfile) => mateConfig(profile.id)?.serverNames ?? [profile.name]
 
 /** The launch mates a server id is matched against: /home's card id, plus every server id one persona owns (37). */
 export type LaunchMateIds = { id: string; characterId: string; serverIds?: readonly number[] }
@@ -122,8 +85,8 @@ export type LaunchMateIds = { id: string; characterId: string; serverIds?: reado
 /**
  * THE mapping of a server mate to a launch catalogue id (every screen goes through it: 내 메이트, 내 기록, 연결 기록,
  * colours). In order: a catalogue id itself ('chaerin'), the server id of a given launch mate (/home card id or one of
- * its 37 server ids), then the server name (`sourceNames`). Anything else — a non-launch server mate such as the legacy
- * test mate 「말포이」 — is undefined: callers drop it and never fall back to 채린.
+ * its 37 server ids), then the server name (the registry's `serverNames`). Anything else — a non-launch server mate
+ * such as the legacy test mate 「말포이」 — is undefined: callers drop it and never fall back to 채린.
  */
 export function launchMateId(server: { id?: string | number | null; name?: string | null }, mates: readonly LaunchMateIds[] = []): string | undefined {
   const id = server.id === undefined || server.id === null ? '' : String(server.id).trim()

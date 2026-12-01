@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import type { AvatarItem } from '@/shared/api/types'
+import { pageAvatarStep } from '../avatar-page-keys'
 
 /**
  * Onboarding's avatar row as a vertical arc at the left edge of the screen (the pre-spec dial of e833555^, turned on its
@@ -9,7 +10,8 @@ import type { AvatarItem } from '@/shared/api/types'
  *
  * - Kept from the old dial: the unbounded anchor and shortest-way rotation (the last → the first slides one step),
  *   slots entering / leaving one step beyond the ends of the arc, the arc as a thin line.
- * - Choose with ↑ ↓ (and ← →, Home, End), the wheel (one step per notch), a vertical drag, or a click.
+ * - Choose with ↑ ↓ (and ← →, Home, End) once a still has the focus, with ↑ ↓ from anywhere on the page (`pageKeys`; not from
+ *   a field or control that uses the arrows itself, avatar-page-keys.ts), the wheel (one step per notch), a vertical drag, or a click.
  * - Reduced motion: no sliding (positions change at once).
  * Placement is CSS (`--arc` per still; avatar-dial.css): top = centre + R·sin(arc·step), left = bulge − R·(1 − cos).
  */
@@ -82,7 +84,7 @@ function ArcOption({ avatar, index, offset, shift, ends, checked, disabled, redu
   )
 }
 
-export function AvatarArcRail({ choices, selectedIndex, disabled, reduced, name, portraitOf, onChoose }: {
+export function AvatarArcRail({ choices, selectedIndex, disabled, reduced, name, portraitOf, onChoose, pageKeys = false }: {
   choices: readonly Choice[]
   selectedIndex: number
   disabled: boolean
@@ -92,6 +94,8 @@ export function AvatarArcRail({ choices, selectedIndex, disabled, reduced, name,
   portraitOf: (avatar: Choice) => ReactNode
   /** Choose an avatar by index (`focus`: move the keyboard focus to it). */
   onChoose: (index: number, focus?: boolean) => void
+  /** ↑ ↓ anywhere on the page choose (while nothing above has them and no dialog is open). The focus does not move; the choice is said. */
+  pageKeys?: boolean
 }) {
   const count = choices.length
   // An unbounded position, so wrapping from the last avatar to the first slides one step.
@@ -127,9 +131,11 @@ export function AvatarArcRail({ choices, selectedIndex, disabled, reduced, name,
   // The wheel: one step per notch (a trackpad's stream of small deltas adds up to a notch), never scrolling the page.
   const stepRef = useRef(step)
   const selectedRef = useRef(selectedIndex)
+  const choicesRef = useRef(choices)
   useEffect(() => {
     stepRef.current = step
     selectedRef.current = selectedIndex
+    choicesRef.current = choices
   })
   useEffect(() => {
     const node = root.current
@@ -151,6 +157,25 @@ export function AvatarArcRail({ choices, selectedIndex, disabled, reduced, name,
     node.addEventListener('wheel', onWheel, { passive: false })
     return () => node.removeEventListener('wheel', onWheel)
   }, [disabled, count])
+
+  // ↑ ↓ from anywhere on the page (nothing focused, the page container, plain content). The focus stays where it is, so the choice
+  // is said by a status line instead; the radio's own keys (focus in the group) are handled by `onKey` and are not repeated here.
+  const [said, setSaid] = useState('')
+  useEffect(() => {
+    if (!pageKeys || disabled || count < 2) return
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      const direction = pageAvatarStep(event)
+      if (!direction) return
+      // A layer over the page (a dialog) keeps its keys even when the focus is on the body behind it.
+      if (document.querySelector('dialog[open], [aria-modal="true"]')) return
+      event.preventDefault()
+      stepRef.current(selectedRef.current + direction)
+      const target = wrap(selectedRef.current + direction, count)
+      setSaid(`${choicesRef.current[target]?.name || `아바타 ${target + 1}`} 선택됨, ${target + 1} / ${count}`)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [pageKeys, disabled, count])
 
   // A vertical drag: one step per 64px.
   const gesture = useRef<{ id: number; y: number; stepped: number; dragging: boolean } | null>(null)
@@ -193,6 +218,7 @@ export function AvatarArcRail({ choices, selectedIndex, disabled, reduced, name,
   return (
     <div ref={root} className="avatar-arc" data-draggable={(!disabled && count > 1) || undefined} {...drag}>
       <div className="avatar-arc-line" aria-hidden="true" />
+      {pageKeys && <p className="sr-only" role="status">{said}</p>}
       <AnimatePresence initial={false} custom={shift}>
         {slots.map((slot) => {
           const index = wrap(slot, count)

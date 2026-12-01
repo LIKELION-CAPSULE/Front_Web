@@ -474,6 +474,13 @@ export type MessageResponse = {
   safety?: 'WARNING' | null
   background?: Background | null
   voice?: boolean
+  /**
+   * The ids of this turn's lines (backend #364 · #365, 2026-12-01; the same as 32 `messageId`, what 55 deletes): the user's
+   * line and the mate's reply, also a fallback line or a safety warning (they are saved too). A resend gets the same ids.
+   * Old servers send none. message-stream.ts `withMessageIds` keeps them as a positive whole number's string, or drops them.
+   */
+  userMessageId?: string | number | null
+  replyMessageId?: string | number | null
 }
 
 /** 28 `reply`: the whole reply so far — replace the bubble text, never append. */
