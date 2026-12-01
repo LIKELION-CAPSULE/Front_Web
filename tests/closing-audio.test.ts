@@ -7,6 +7,7 @@ import { ENGINE_SOURCES } from '../src/features/mate-render/mate-source.ts'
 import { SampleAudioPlayer } from '../src/features/mates/sample-audio.ts'
 import { removeTabAccountState } from '../src/features/auth/account-storage.ts'
 import { LocalBetaStore, LOCAL_MATES } from '../src/features/local-demo/store.ts'
+import { withoutGlobalSessionStorage } from './support/no-global-session-storage.ts'
 
 const options = { pageOrigin: 'https://capsule.example', apiBaseUrl: 'https://api.capsule.example', sources: ENGINE_SOURCES }
 const cdn = `${ENGINE_SOURCES[0].origin}/storage/v1/object/public/voice/voice/closing/chaerin/3.mp3`
@@ -61,7 +62,7 @@ test('한 번만: 첫 진입이 가져가고, 새로고침 · 다시 보기는 �
   assert.equal(claimClosingAudio('41', storage), false, 'reload: the hang-up entrance state is still there, the mark is not')
   assert.equal(claimClosingAudio('42', storage), true, 'another connection')
   assert.equal(claimClosingAudio(undefined, storage), false)
-  assert.equal(claimClosingAudio('43', undefined), false, 'no storage: silent')
+  assert.equal(withoutGlobalSessionStorage(() => claimClosingAudio('43', undefined)), false, 'no storage: silent')
   const broken = { getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') } }
   assert.equal(claimClosingAudio('44', broken), false, 'never throws')
 })
