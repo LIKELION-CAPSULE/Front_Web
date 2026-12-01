@@ -1144,3 +1144,19 @@ button.capsule-record-unlock:hover {
 html[data-review-scenario] .capsule-record-dev-toggle {
   display: none;
 }
+
+/* Loading (ConnectionRecordSkeleton.tsx): what has no text of its own — the closing line's box, a chip, an action. */
+.capsule-skeleton-quote.skeleton-line {
+  height: 130px;
+  border-radius: 20px;
+}
+
+.capsule-record-chip.capsule-skeleton-chip {
+  border-color: transparent;
+  background: none;
+}
+
+.capsule-skeleton-action.skeleton-line {
+  min-height: 56px;
+  border-radius: 16px;
+}

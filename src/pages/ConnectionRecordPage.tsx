@@ -16,7 +16,7 @@ import { AppNavigation } from '@/app/components/AppNavigation'
 import { HeaderAccount } from '@/app/components/HeaderAccount'
 import { SiteHeader } from '@/app/components/SiteHeader'
 import { CapsuleRecordCard, CapsuleRecordLayout } from '@/features/reports/components/CapsuleRecordCard'
-import { ConnectionRecordCardSkeleton, ConnectionRecordLoadingActions } from '@/features/reports/components/ConnectionRecordSkeleton'
+import { ConnectionRecordCardSkeleton, ConnectionRecordLoadingActions, ConnectionRecordMateSkeleton } from '@/features/reports/components/ConnectionRecordSkeleton'
 import { recordModeLabel } from '@/features/reports/capsule-record'
 import { reportClosingLineAudioUrl, reportFirstMeet, reportSettlement, reportTapCount } from '@/features/backend/adapters'
 import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
@@ -116,29 +116,31 @@ export default function ConnectionRecordPage() {
       <>
         {header}
         <main id="main-content" tabIndex={-1} className="connection-record-page focus:outline-none" data-entrance={entrance} data-bare={bare || undefined}>
-          <CapsuleRecordLayout mate={<div className="capsule-record-mate-skeleton" aria-hidden="true" />}>
-            <section
-              className="capsule-record-card connection-record-window"
-              aria-labelledby="connection-record-title"
-              data-loading-screen={!error ? 'connection-record' : undefined}
-            >
-              {error ? (
-                <div role="alert">
-                  <h1 id="connection-record-title" className="capsule-record-title">연결 기록을 불러오지 못했어요.</h1>
-                  <p className="capsule-record-summary">잠시 뒤 다시 시도해 주세요.</p>
-                  <div className="capsule-record-error-actions">
-                    <Button onClick={retry}>다시 시도</Button>
-                    <ButtonLink to="/" variant="secondary">홈으로</ButtonLink>
+          <CapsuleRecordLayout mate={<ConnectionRecordMateSkeleton />}>
+            <div className="capsule-record-stack">
+              <section
+                className="capsule-record-card connection-record-window"
+                aria-labelledby="connection-record-title"
+                data-loading-screen={!error ? 'connection-record' : undefined}
+              >
+                {error ? (
+                  <div role="alert">
+                    <h1 id="connection-record-title" className="capsule-record-title">연결 기록을 불러오지 못했어요.</h1>
+                    <p className="capsule-record-summary">잠시 뒤 다시 시도해 주세요.</p>
+                    <div className="capsule-record-error-actions">
+                      <Button onClick={retry}>다시 시도</Button>
+                      <ButtonLink to="/" variant="secondary">홈으로</ButtonLink>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div aria-busy="true">
-                  <h1 id="connection-record-title" className="sr-only">연결 기록</h1>
-                  <span className="sr-only" role="status">연결 기록을 불러오고 있어요.</span>
-                  <ConnectionRecordCardSkeleton actions={bare ? <ConnectionRecordLoadingActions /> : undefined} />
-                </div>
-              )}
-            </section>
+                ) : (
+                  <div aria-busy="true">
+                    <h1 id="connection-record-title" className="sr-only">연결 기록</h1>
+                    <span className="sr-only" role="status">연결 기록을 불러오고 있어요.</span>
+                    <ConnectionRecordCardSkeleton actions={bare ? <ConnectionRecordLoadingActions /> : undefined} />
+                  </div>
+                )}
+              </section>
+            </div>
           </CapsuleRecordLayout>
         </main>
       </>
