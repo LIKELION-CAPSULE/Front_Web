@@ -45,6 +45,16 @@ export function ConsentAllRow({
   )
 }
 
+/** One term's checkbox text: the [필수] (accent) / [선택] marker, then 「이용약관 동의」. Shared by the email sign-up and the Kakao consent screen. */
+export function ConsentTermLabel({ term }: { term: Pick<ConsentTerm, 'name' | 'required'> }) {
+  return (
+    <span>
+      <span className={term.required ? 'mr-1 text-text-accent' : 'mr-1 text-subtle'}>{term.required ? '[필수]' : '[선택]'}</span>{' '}
+      {consentLabel(term.name)}
+    </span>
+  )
+}
+
 /**
  * The email sign-up's consent checkboxes: 「전체 동의」 on top, then one checkbox per term of `GET /terms`
  * (consent-terms.ts `consentTerms`), required ones first ([필수]), then optional ones ([선택]), each with 「보기」
@@ -104,10 +114,7 @@ export function TermsConsent({
                       onChange?.(name)
                     }}
                   />
-                  <span>
-                    <span className={term.required ? 'mr-1 text-text-accent' : 'mr-1 text-subtle'}>{term.required ? '[필수]' : '[선택]'}</span>{' '}
-                    {consentLabel(term.name)}
-                  </span>
+                  <ConsentTermLabel term={term} />
                 </label>
                 <button
                   type="button"
