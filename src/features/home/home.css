@@ -43,9 +43,15 @@
     right: calc(var(--hero-path-width) * -0.1225 + 24px);
     z-index: -2;
     width: var(--hero-path-width);
-    margin: 0;
-    /* Set a little low so 채린's line still fits over her head on day 7, at the top of the path. */
-    translate: 0 calc(var(--hero-path-raise) * -100%);
+    /*
+     * Raised by a share of the path's height (the figure is exactly as tall as the path), set a little low so 채린's
+     * line still fits over her head on day 7, at the top of the path. A margin, not `translate`: the raise is rarely a
+     * whole device pixel, and under a transform WebKit composites the path's masked scene and its looping animations
+     * (her breathing, today's pulse, the floating capsule) at that fraction, so in Safari every rectangle an animation
+     * repaints showed the still art under it shifted by a pixel and back — the road, pads and labels "trembled".
+     * Layout offsets are snapped to device pixels.
+     */
+    margin: calc(var(--hero-path-raise) * var(--hero-path-height) * -1) 0 0;
   }
   .home-hero-figure .attendance-path {
     /* The window hangs past the column by the old art's clear right margin: keep its 「next」 arrow on this side. */
@@ -371,7 +377,7 @@
     /* The path drops under the copy and CTA, full width. */
     .home-hero { flex-direction: column; }
     .home-hero-inner { padding-block: 32px 0; translate: none; }
-    .home-hero-figure { position: relative; top: auto; right: auto; order: 1; width: calc(100% / 0.8775); margin-top: 80px; translate: none; }
+    .home-hero-figure { position: relative; top: auto; right: auto; order: 1; width: calc(100% / 0.8775); margin-top: 80px; }
     /* (Wider than the column by the art's clear right margin, so the road still ends on the column's edge.) */
     .home-mate-grid { grid-template-columns: minmax(0, 300px); }
     /* One card per row: no 「?」 cards under the real ones. */
