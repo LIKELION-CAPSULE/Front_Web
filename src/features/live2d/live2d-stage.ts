@@ -3,7 +3,6 @@ import type { Live2DModel } from 'untitled-pixi-live2d-engine/cubism'
 import { renderPixelRatio } from '../../shared/lib/app-zoom.ts'
 import { createBlinkState, stepBlink, type BlinkState } from './blink.ts'
 import { computeStagePlacement } from './call-framing.ts'
-import type { AvatarFaceParams } from './face-follow.ts'
 import {
   BREATH_DEPTH, CUBISM_CORE_PATH, FALLBACK_EYE_BLINK_IDS, FOCUS_ORIGIN_Y, FOCUS_STRENGTH,
 } from './live2d-constants.ts'
@@ -221,9 +220,6 @@ export class Live2DStage {
   private lookAnim = { extraEyeX: 0, extraEyeY: 0, tiltDeg: 0 }
   private expression: string | null = null
   private mouthSource: (() => number | null) | null = null
-  private faceSource: (() => AvatarFaceParams | null) | null = null
-  /** The face values of the frame being updated (read once per model update, applied in two places). */
-  private face: AvatarFaceParams | null = null
   private blink: BlinkState = createBlinkState(performance.now())
   private readonly modelJsonUrl: string
   private readonly layout: Live2DLayout
@@ -333,38 +329,13 @@ export class Live2DStage {
     let eyeBallYIndex = -1
     let angleZIndex = -1
     let mouthIndex = -1
-    const faceIndex = { angleX: -1, angleY: -1, angleZ: -1, bodyAngleX: -1, eyeLOpen: -1, eyeROpen: -1, mouthOpen: -1 }
-    const FACE_IDS: Record<string, keyof typeof faceIndex> = {
-      ParamAngleX: 'angleX', ParamAngleY: 'angleY', ParamAngleZ: 'angleZ', ParamBodyAngleX: 'bodyAngleX',
-      ParamEyeLOpen: 'eyeLOpen', ParamEyeROpen: 'eyeROpen', ParamMouthOpenY: 'mouthOpen',
-    }
     for (let index = 0; index < core.getParameterCount(); index++) {
       const id = core.getParameterId(index).getString().s
-      if (FACE_IDS[id]) faceIndex[FACE_IDS[id]] = index
       if (ids.includes(id)) eyes.push(index)
       else if (id === 'ParamEyeBallX') eyeBallXIndex = index
       else if (id === 'ParamEyeBallY') eyeBallYIndex = index
       else if (id === 'ParamAngleZ') angleZIndex = index
       else if (id === 'ParamMouthOpenY') mouthIndex = index
-    }
-    /** Blends a parameter toward the face's value by the following's weight (0 leaves the model's own value). */
-    const follow = (key: keyof typeof faceIndex, face: AvatarFaceParams) => {
-      const index = faceIndex[key]
-      if (index < 0) return
-      const value = core.getParameterValueByIndex(index)
-      core.setParameterValueByIndex(index, value + (face[key] - value) * face.weight)
-    }
-    // The face's head angles go in where the library adds the cursor focus: after motions and expressions (and after
-    // the values a frame starts from are saved, so nothing carries into the next frame) and before physics, so hair and
-    // accessories swing with the head. The library calls `updateFocus` once per model update.
-    const internal = model.internalModel as unknown as { updateFocus?: () => void }
-    const updateFocus = internal.updateFocus?.bind(internal)
-    if (updateFocus) {
-      internal.updateFocus = () => {
-        this.face = this.faceSource?.() ?? null
-        if (this.face) for (const key of ['angleX', 'angleY', 'angleZ', 'bodyAngleX'] as const) follow(key, this.face)
-        updateFocus()
-      }
     }
     model.internalModel.on('beforeModelUpdate', () => {
       // A voice playing opens the mouth by its level; after motions and expressions, so it wins over a closed mouth.
@@ -377,10 +348,6 @@ export class Live2DStage {
           for (const index of eyes) core.setParameterValueByIndex(index, core.getParameterValueByIndex(index) * step.factor)
         }
       }
-      // The user's own eyes and mouth (the 「나」 avatar following the camera) win over the idle blink and the
-      // recording mouth while the face is seen; they fade back as it is lost (face-follow.ts).
-      const face = this.face
-      if (face) for (const key of ['eyeLOpen', 'eyeROpen', 'mouthOpen'] as const) follow(key, face)
       // Only apply extra eye/tilt offsets when lookAt() override is used (zero effect on existing callers).
       const ov = this.lookOverride
       const targetExtraX = ov ? clamp(ov.x * ov.eyeScale) - clamp(ov.x * ov.headScale) : 0
@@ -540,15 +507,6 @@ export class Live2DStage {
   /** The mouth follows a voice (`level` 0–1, null while none plays); read once per model update. */
   setMouthSource(source: (() => number | null) | null) {
     this.mouthSource = source
-  }
-
-  /**
-   * The head, eyes and mouth follow the user's face (the 「나」 avatar with the camera on, face-follow.ts), read once per
-   * model update; `null` from the source, or no source, leaves the model to its idle motion.
-   */
-  setFaceSource(source: (() => AvatarFaceParams | null) | null) {
-    this.faceSource = source
-    if (!source) this.face = null
   }
 
   setTracking(enabled: boolean) {

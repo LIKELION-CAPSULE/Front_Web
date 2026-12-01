@@ -1,5 +1,4 @@
 import type { FaceSignal, HandSignal } from './behavior-rules'
-import type { FacePose } from './face-pose'
 
 export type DeviceKind = 'camera' | 'microphone'
 export type DeviceStatus = 'idle' | 'requesting' | 'ready' | 'error'
@@ -26,8 +25,7 @@ export type VisionTask = 'face' | 'gesture' | 'phone'
 /** One reply per frame. Each part is present only when that model ran; inputs are never mirrored. */
 export type FrameResult = {
   at: number
-  /** `pose` only when the frame asked for it (`pose: true`) and a face was found. */
-  face?: Omit<Observation, 'at'> & { signal: FaceSignal; pose?: FacePose }
+  face?: Omit<Observation, 'at'> & { signal: FaceSignal }
   hand?: HandSignal
   phoneScore?: number
 }
@@ -38,8 +36,7 @@ export type VisionMessage =
   | { type: 'task-error'; task: Exclude<VisionTask, 'face'> }
 export type VisionRequest =
   | { type: 'init'; baseUrl: string }
-  /** `pose`: also send the face's pose (face-pose.ts) for the 「나」 avatar to follow. */
-  | { type: 'frame'; frame: ImageBitmap; at: number; tasks: VisionTask[]; pose?: boolean }
+  | { type: 'frame'; frame: ImageBitmap; at: number; tasks: VisionTask[] }
 
 /** The virtual background's person segmentation worker (segmenter.worker.ts); frames never leave the browser. */
 export type SegmenterRequest =

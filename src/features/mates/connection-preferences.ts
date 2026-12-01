@@ -62,7 +62,7 @@ export type ConnectionSettings = {
   /** The 「나」 tile's virtual background while the camera is on (media/camera-backgrounds.ts); browser only. */
   cameraBackground: CameraBackgroundId
   /**
-   * The 「나」 tile with the camera on: the camera or the avatar following the face (self-tile.ts). Browser only: the
+   * The 「나」 tile with the camera on: the camera or the avatar, idling (self-tile.ts). Browser only: the
    * server's settings (29 · 30) have no such key and 30 refuses unknown keys, so it never goes out (like T-8, T-10).
    */
   selfView: SelfViewChoice

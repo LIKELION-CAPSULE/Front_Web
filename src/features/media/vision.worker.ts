@@ -2,7 +2,6 @@
 import { FaceLandmarker, FilesetResolver, GestureRecognizer, ObjectDetector } from '@mediapipe/tasks-vision'
 import { PHONE_DETECTOR_SCORE } from './behavior-constants'
 import { yawFromMatrix, type FaceSignal, type HandSignal } from './behavior-rules'
-import { facePoseFrom } from './face-pose'
 import type { FrameResult, VisionMessage, VisionRequest, VisionTask } from './types'
 import { fetchVerifiedModel, REMOTE_VISION_MODELS } from './vision-models'
 import { blockTelemetryFetch } from './worker-fetch-guard'
@@ -95,27 +94,24 @@ function load(task: StudyTask) {
   })
 }
 
-function readFace(frame: ImageBitmap, at: number, pose: boolean): FrameResult['face'] {
+function readFace(frame: ImageBitmap, at: number): FrameResult['face'] {
   const result = face!.detectForVideo(frame, timestamp('face', at))
   const landmarks = result.faceLandmarks[0]
   if (!landmarks?.length) return { faceCount: 0, faceBox: null, signal: { present: false } }
   const xs = landmarks.map((point) => point.x), ys = landmarks.map((point) => point.y)
   const x = Math.max(0, Math.min(...xs)), y = Math.max(0, Math.min(...ys))
   const scores = new Map(result.faceBlendshapes[0]?.categories.map((category) => [category.categoryName, category.score]))
-  const matrix = result.facialTransformationMatrixes[0]?.data ?? []
   const signal: FaceSignal = {
     present: true,
     eyeBlinkLeft: scores.get('eyeBlinkLeft') ?? 0,
     eyeBlinkRight: scores.get('eyeBlinkRight') ?? 0,
     jawOpen: scores.get('jawOpen') ?? 0,
-    yaw: yawFromMatrix(matrix),
+    yaw: yawFromMatrix(result.facialTransformationMatrixes[0]?.data ?? []),
   }
   return {
     faceCount: result.faceLandmarks.length,
     faceBox: { x, y, width: Math.min(1, Math.max(...xs)) - x, height: Math.min(1, Math.max(...ys)) - y },
     signal,
-    // Only the seven numbers the avatar follows, and only when it asks.
-    ...(pose && matrix.length >= 16 ? { pose: facePoseFrom(matrix, (name) => scores.get(name)) } : {}),
   }
 }
 
@@ -137,12 +133,12 @@ function readPhone(frame: ImageBitmap, at: number) {
   return Math.max(0, ...result.detections.flatMap((detection) => detection.categories.map((category) => category.score)))
 }
 
-async function analyze(frame: ImageBitmap, at: number, tasks: readonly VisionTask[], pose = false) {
+async function analyze(frame: ImageBitmap, at: number, tasks: readonly VisionTask[]) {
   if (!face || busy) { frame.close(); return }
   busy = true
   try {
     const value: FrameResult = { at }
-    if (tasks.includes('face')) value.face = readFace(frame, at, pose)
+    if (tasks.includes('face')) value.face = readFace(frame, at)
     if (tasks.includes('gesture')) {
       if (gesture) value.hand = readHand(frame, at)
       else if (gesture === undefined) load('gesture')
@@ -157,7 +153,7 @@ async function analyze(frame: ImageBitmap, at: number, tasks: readonly VisionTas
 
 scope.onmessage = (event: MessageEvent<VisionRequest>) => {
   const message = event.data
-  const task = message.type === 'init' ? initialize(message.baseUrl) : analyze(message.frame, message.at, message.tasks, message.pose)
+  const task = message.type === 'init' ? initialize(message.baseUrl) : analyze(message.frame, message.at, message.tasks)
   void task.catch((error: unknown) => {
     console.error('Local vision failed', error)
     const message = error instanceof Error && error.message === 'WEBGL_REQUIRED'

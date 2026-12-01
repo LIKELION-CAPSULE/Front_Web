@@ -285,7 +285,7 @@ export default function ConnectionPage() {
     setVoiceIntro(true)
   }
   const camera = devices.camera.stream
-  // 「보이는 모습」 아바타 with the camera on: the 「나」 tile shows my avatar following my face (self-tile.ts).
+  // 「보이는 모습」 아바타 with the camera on: the 「나」 tile shows my avatar, idling (self-tile.ts).
   const selfAvatarShown = Boolean(camera) && settings.selfView === 'avatar'
   // The 「나」 tile's virtual background (settings 「내 화면 배경」). One that cannot run goes back to 「없음」, saved,
   // with one line among the stage's notices for a few seconds.
@@ -1261,7 +1261,7 @@ export default function ConnectionPage() {
                 </span>
               </div>
               <div className="connection-self-body">
-                {/* Camera on: me (+ background), or with 「아바타」 my Live2D avatar following my face. Camera off: my
+                {/* Camera on: me (+ background), or with 「아바타」 my Live2D avatar idling. Camera off: my
                     avatar idling over 「내 배경」; the still while it loads, fails, or with reduced motion / a low-end
                     device (self-tile.ts). */}
                 <SelfTileBody
