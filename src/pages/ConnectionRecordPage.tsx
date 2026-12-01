@@ -231,7 +231,7 @@ export default function ConnectionRecordPage() {
           }
         />
         {worldOpen && openedWorld && (
-          <MateWorldDialog world={openedWorld} mateName={name} onClose={() => setWorldOpen(false)} />
+          <MateWorldDialog world={openedWorld} mateName={name} mateId={profile.id} onClose={() => setWorldOpen(false)} />
         )}
         {import.meta.env.DEV && (
           <button

@@ -239,7 +239,7 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
 
       {detail && (detail.locked
         ? <MateWorldLockedDialog world={detail.world} stage={current} returnFocus={opener} onClose={() => setDetail(null)} />
-        : <MateWorldDialog world={detail.world} mateName={mateName} returnFocus={opener} onClose={() => setDetail(null)} />)}
+        : <MateWorldDialog world={detail.world} mateName={mateName} mateId={mateId} returnFocus={opener} onClose={() => setDetail(null)} />)}
     </section>
   )
 }
