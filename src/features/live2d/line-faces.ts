@@ -1,4 +1,5 @@
 import type { ExpressionRef, MessageLine } from '../../shared/api/types.ts'
+import { SPEECH_AFTER_TALK_MS } from './live2d-constants.ts'
 
 /*
  * A chat reply's faces sentence by sentence (20 · 28 `done` `lines`, 2026-12-01). Pure: ConnectionPage turns the
@@ -87,6 +88,8 @@ type Turn = {
   plan: LineFacePlan | null
   /** The sentence last handled while typing; -1 before `done`. */
   applied: number
+  /** When the face was last shown or the box last typed into this reply (`ReplyFaces` clock): the face is held while she talks. */
+  aliveAt: number
   /** The voice's pieces carry the faces (a voiced turn whose voice has not ended empty). */
   byVoice: boolean
   /** A piece's face was shown: `done`'s first face is older than what is on screen. */
@@ -108,8 +111,12 @@ export class ReplyFaces {
   private turn: Turn | null = null
   private progress = { key: '', letters: 0 }
 
+  /** `now`: the clock the face lifetimes are judged on (the expression director's is `performance.now`). */
+  private readonly now: () => number
+  constructor(now: () => number = () => performance.now()) { this.now = now }
+
   begin(show: Turn['show']): ReplyFaceTurn {
-    const turn: Turn = { show, last: null, plan: null, applied: -1, byVoice: false, pieceShown: false, voiceGone: false }
+    const turn: Turn = { show, last: null, plan: null, applied: -1, aliveAt: this.now(), byVoice: false, pieceShown: false, voiceGone: false }
     this.turn = turn
     const live = () => this.turn === turn
     return {
@@ -137,11 +144,21 @@ export class ReplyFaces {
     }
   }
 
-  /** The dialogue box: `letters` (not counting spaces) of line `key` are on screen. */
+  /**
+   * The dialogue box: `letters` (not counting spaces) of line `key` are on screen.
+   * A text reply's face follows her typing (expression-scheduler.ts `followTalk`): it fades `SPEECH_AFTER_TALK_MS` after the
+   * typing stops. A multi-page reply stops typing while the page is read (call-dialogue.ts `dialogueHold`), longer than
+   * that, so the face has faded when the next page starts: the same face is shown again then, not skipped as «unchanged».
+   */
   typed = (key: string, letters: number) => {
-    this.progress = { key, letters }
     const turn = this.turn
-    if (turn && turn.applied >= 0 && !turn.byVoice && turn.key === key) this.step(turn, letters)
+    const at = this.now()
+    this.progress = { key, letters }
+    if (!turn || turn.byVoice || turn.key !== key) return
+    const faded = turn.last !== null && at - turn.aliveAt >= SPEECH_AFTER_TALK_MS
+    turn.aliveAt = at
+    if (turn.applied >= 0) this.step(turn, letters, faded)
+    else if (faded) this.show(turn, turn.last!, true)
   }
 
   private follow(turn: Turn) {
@@ -149,15 +166,18 @@ export class ReplyFaces {
     this.step(turn, this.progress.key === turn.key ? this.progress.letters : 0)
   }
 
-  private step(turn: Turn, letters: number) {
+  private step(turn: Turn, letters: number, faded = false) {
     const { line, face } = nextLineFace(turn.plan!, turn.applied, letters)
     turn.applied = line
-    if (face) this.show(turn, face)
+    // A face that has faded comes back whichever sentence it is on (the same face again, or the one before when this sentence has none).
+    const shown = face ?? (faded ? turn.last : null)
+    if (shown) this.show(turn, shown, faded)
   }
 
-  private show(turn: Turn, face: ExpressionRef) {
-    if (sameFace(face, turn.last)) return
+  private show(turn: Turn, face: ExpressionRef, again = false) {
+    if (!again && sameFace(face, turn.last)) return
     turn.last = face
+    turn.aliveAt = this.now()
     turn.show(face, turn.text)
   }
 }

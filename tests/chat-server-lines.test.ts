@@ -10,6 +10,9 @@ import {
 import { serverEventNotes, takenOverNotes, visibleEventNotes, type EventNote } from '../src/features/mates/call-event-notes.ts'
 import { LocalBetaStore, LOCAL_CHARACTER_ID } from '../src/features/local-demo/store.ts'
 import type { Message } from '../src/features/demo/types.ts'
+import { emptyState } from '../src/features/backend/adapters.ts'
+import { betaReducer } from '../src/features/backend/beta-reducer.ts'
+import { readConnectionCache, writeConnectionCache } from '../src/features/backend/connection-cache.ts'
 
 const at = (ms: number) => new Date(1_700_000_000_000 + ms).toISOString()
 const line = (patch: ChatMessage): ChatMessage => ({ sender: 'MATE', content: '안녕', createdAt: at(0), connectionId: 70, ...patch })
@@ -117,6 +120,49 @@ test('delete: out of the list at once; done and gone stay out, any other failure
   assert.equal(chatRoomSnapshot(7, '4').removed.size, 1)
   forgetAllChatRooms()
   assert.equal(chatRoomSnapshot(7, '4').removed.size, 0)
+})
+
+test('delete: the line also leaves the app messages and the connection cache, so resuming the connection does not bring it back', async () => {
+  forgetAllChatRooms()
+  const values = new Map<string, string>()
+  const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) } }
+  const mine = (id: string, requestId: string, sender: 'user' | 'character', text: string): Message =>
+    ({ id, requestId, sessionId: '70', characterId: '4', sender, text, voice: false, delivery: 'confirmed', createdAt: 1_700_000_000_000 })
+  let state = { ...emptyState(), messages: [mine('r1:user', 'r1', 'user', '질문'), mine('r1:reply', 'r1', 'character', '답'), mine('r2:reply', 'r2', 'character', '남는 줄')] }
+  const dispatch = (id: string) => { state = betaReducer(state, { type: 'MESSAGE_REMOVE', id }) }
+  const target = { id: 'r1:reply', messageId: '41' }
+  let during = true
+  assert.equal(await deleteChatLine(7, '4', target, async () => { during = state.messages.some(message => message.id === 'r1:reply') }, dispatch), 'deleted')
+  assert.equal(during, true, 'the copy stays until the delete is done (only the removed set hides it meanwhile)')
+  assert.deepEqual(state.messages.map(message => message.id), ['r1:user', 'r2:reply'])
+  // Reload: the cache is written, read back by a fresh page; the server (32) no longer lists the deleted line.
+  writeConnectionCache(storage, 7, state)
+  const cached = readConnectionCache(storage, 7)
+  assert.deepEqual(cached.messages.map(message => message.id), ['r1:user', 'r2:reply'])
+  forgetAllChatRooms()
+  await loadLatestChat(7, '4', async () => ({ messages: [
+    { requestId: 'r2', messageId: 42, sender: 'MATE', content: '남는 줄', createdAt: at(0), connectionId: 70 },
+    { requestId: 'r1', sender: 'USER', content: '질문', createdAt: at(0), connectionId: 70 },
+  ], nextCursor: null }))
+  const room = chatRoomSnapshot(7, '4')
+  const resumed = mergeChatHistory(room.messages, cached.messages, '70', room.loaded, room.readAt).filter(message => !room.removed.has(message.id))
+  assert.equal(resumed.some(message => message.id === 'r1:reply'), false, 'resuming connection 70 does not bring it back')
+  assert.deepEqual(resumed.map(message => message.id).sort(), ['r1:user', 'r2:reply'])
+  // Without `forget` (the old path) the cached copy of the running connection would have come back.
+  const old = mergeChatHistory(room.messages, [mine('r1:reply', 'r1', 'character', '답'), ...cached.messages], '70', room.loaded, room.readAt)
+  assert.equal(old.some(message => message.id === 'r1:reply'), true)
+  // 404 (already gone) takes it out too; a failed delete keeps it.
+  state = { ...state, messages: [...state.messages, mine('r3:reply', 'r3', 'character', 'x')] }
+  assert.equal(await deleteChatLine(7, '4', { id: 'r3:reply', messageId: '43' }, async () => { throw new ApiError('없어요', 404, 'MESSAGE_NOT_FOUND') }, dispatch), 'gone')
+  assert.equal(state.messages.some(message => message.id === 'r3:reply'), false)
+  state = { ...state, messages: [...state.messages, mine('r4:reply', 'r4', 'character', 'y')] }
+  assert.equal(await deleteChatLine(7, '4', { id: 'r4:reply', messageId: '44' }, async () => { throw new ApiError('실패', 503) }, dispatch), 'failed')
+  assert.equal(state.messages.some(message => message.id === 'r4:reply'), true)
+  // Removing an id that is not there leaves the same state object.
+  const same = state
+  dispatch('nope')
+  assert.equal(state, same)
+  forgetAllChatRooms()
 })
 
 test('a re-read does not bring a line back that is being deleted', async () => {

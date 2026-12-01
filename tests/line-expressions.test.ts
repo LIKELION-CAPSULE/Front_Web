@@ -3,6 +3,11 @@ import test from 'node:test'
 import { ApiClient } from '../src/shared/api/client.ts'
 import { audioPiece, expressionRef, messageLines, postMessage, streamMessage } from '../src/features/backend/message-stream.ts'
 import { letterCount, lineAt, lineFace, lineFacePlan, nextLineFace, ReplyFaces, sameFace } from '../src/features/live2d/line-faces.ts'
+import {
+  advanceExpression, createExpressionSchedule, expressionRequest, nextExpressionDeadline, requestExpression, setExpressionTalking,
+  type ExpressionCommand, type ExpressionSchedule,
+} from '../src/features/live2d/expression-scheduler.ts'
+import { SPEECH_AFTER_TALK_MS } from '../src/features/live2d/live2d-constants.ts'
 import { dialoguePages } from '../src/features/mates/call-dialogue.ts'
 import { VoicePlayer, type VoiceBuffer, type VoiceContext, type VoiceSource } from '../src/features/mates/voice-player.ts'
 import type { ExpressionRef, MessageLine, MessageRequest, MessageStreamAudio } from '../src/shared/api/types.ts'
@@ -153,6 +158,93 @@ test('text turn: done after the box already reached a later sentence shows that 
   director.typed('r-1:reply', 12)
   turn.done({ requestId: 'r-1', content: CONTENT, expression: face('웃음'), lines: LINES })
   assert.deepEqual(shown, ['수줍음'])
+})
+
+/** The real scheduler on a manual clock (what ExpressionDirector does with timers): `displayed` is the face on screen. */
+function rig() {
+  let clock = 0
+  let schedule: ExpressionSchedule = createExpressionSchedule()
+  let displayed: string | null = null
+  const cues: string[] = []
+  const apply = (result: { schedule: ExpressionSchedule; command: ExpressionCommand | null }) => {
+    schedule = result.schedule
+    if (result.command) displayed = result.command.file
+  }
+  const replyFaces = new ReplyFaces(() => clock)
+  /** Moves the clock, running the scheduler's timers on the way (a face ending at its deadline). */
+  const at = (time: number) => {
+    for (let deadline = nextExpressionDeadline(schedule); deadline !== null && deadline <= time; deadline = nextExpressionDeadline(schedule)) {
+      clock = deadline
+      const before = schedule
+      apply(advanceExpression(schedule, clock))
+      if (schedule === before) break
+    }
+    clock = time
+  }
+  const begin = () => replyFaces.begin((expression, text) => {
+    cues.push(expression.file ?? '?')
+    const request = expressionRequest({ characterId: 3, expression, event: 'MESSAGE', stage: 'speech', text })
+    if (request) apply(requestExpression(schedule, request, clock))
+  })
+  const talking = (on: boolean) => apply(setExpressionTalking(schedule, on, clock))
+  return { replyFaces, begin, at, talking, cues, get displayed() { return displayed } }
+}
+
+test('text turn × real scheduler: the next page of the same face shows it again after the page-read wait', () => {
+  const view = rig()
+  const { replyFaces, begin, at, talking, cues } = view
+  const content = '…그거 나도 몰라. 같이 찾아보든가.'
+  const lines = [line('…그거 나도 몰라.', '웃음'), line('같이 찾아보든가.', '웃음')] // two sentences, the same face, one page each
+  const turn = begin()
+  at(0); talking(true); replyFaces.typed('r-1:reply', 2)
+  turn.done({ requestId: 'r-1', content, expression: face('웃음'), lines, voice: false })
+  assert.equal(view.displayed, 'exp/웃음.json')
+  for (let letters = 3; letters <= 9; letters++) { at(letters * 100); replyFaces.typed('r-1:reply', letters) }
+  at(1000); talking(false) // page 1 is typed; it is read for a while
+  const wait = 2080
+  assert.ok(wait > SPEECH_AFTER_TALK_MS, 'the read wait is longer than the face lingers')
+  at(1000 + SPEECH_AFTER_TALK_MS + 1)
+  assert.equal(view.displayed, null, 'the face has gone back to neutral while the page is read')
+  at(1000 + wait); talking(true); replyFaces.typed('r-1:reply', 10) // page 2 starts typing: sentence 2, the same face
+  assert.equal(view.displayed, 'exp/웃음.json', 'the face is back while the second page types')
+  assert.deepEqual(cues, ['exp/웃음.json', 'exp/웃음.json'])
+  // Typing on within the page does not cue it again, and a short pause (face still showing) does not either.
+  for (let letters = 11; letters <= 14; letters++) { at(3100 + letters * 50); replyFaces.typed('r-1:reply', letters) }
+  assert.equal(cues.length, 2)
+})
+
+test('text turn × real scheduler: a long sentence over several pages, one face: back on the next page; a different face is cued once', () => {
+  const view = rig()
+  const { replyFaces, begin, at, talking, cues } = view
+  const content = '아주 긴 한 문장. 다음 문장.'
+  const lines = [line('아주 긴 한 문장.', '웃음'), line('다음 문장.', '삐짐')]
+  const turn = begin()
+  at(0); talking(true)
+  turn.done({ requestId: 'r-1', content, expression: face('웃음'), lines, voice: false })
+  replyFaces.typed('r-1:reply', 3)
+  at(500); replyFaces.typed('r-1:reply', 6)
+  at(600); talking(false)
+  at(3000)
+  assert.equal(view.displayed, null)
+  talking(true); replyFaces.typed('r-1:reply', 7) // the same sentence goes on over the page break
+  assert.equal(view.displayed, 'exp/웃음.json')
+  at(3100); replyFaces.typed('r-1:reply', 9) // sentence 2 has its own face: shown once
+  assert.deepEqual(cues, ['exp/웃음.json', 'exp/웃음.json', 'exp/삐짐.json'])
+})
+
+test('text turn × real scheduler: without a pause the same face is not cued again (no flicker), and a voiced turn is untouched', () => {
+  const text = rig()
+  const turn = text.begin()
+  text.at(0); text.talking(true)
+  turn.done({ requestId: 'r-1', content: '하나. 둘.', expression: face('웃음'), lines: [line('하나.', '웃음'), line('둘.', '웃음')], voice: false })
+  for (let letters = 1; letters <= 4; letters++) { text.at(letters * 120); text.replyFaces.typed('r-1:reply', letters) }
+  assert.deepEqual(text.cues, ['exp/웃음.json'])
+  const voiced = rig()
+  const voice = voiced.begin()
+  voiced.at(0); voiced.talking(true)
+  voice.piece({ expression: face('웃음') })
+  voiced.at(4000); voice.piece({ expression: face('웃음') }) // a long piece: the next one has the same face
+  assert.deepEqual(voiced.cues, ['exp/웃음.json'])
 })
 
 test('old server shape (no lines, pieces without faces): one face at done, exactly as before', () => {

@@ -80,3 +80,28 @@ function sessionStorageOrUndefined(): StorageLike | undefined {
     return undefined
   }
 }
+
+/**
+ * The automatic play of one mounted record screen: at most once per connection, whatever the settings do afterwards
+ * (메이트 음성 off → on, volume 0 → above 0 only re-open the gate; the play button still works by hand).
+ * `claim` is the tab's one claim (`claimClosingAudio`), kept here so React StrictMode's second run of the effect — which
+ * `release`s first, like a screen that was left — finds it still ours and plays again instead of finding it taken.
+ */
+export function createClosingAutoplay(claim: (connectionId: string) => boolean = connectionId => claimClosingAudio(connectionId)) {
+  let claimed: string | null = null
+  let played: string | null = null
+  return {
+    /** True when the voice should start now: the first time for this connection since the screen came up. */
+    start(connectionId: string): boolean {
+      if (claimed !== connectionId) {
+        if (!claim(connectionId)) return false
+        claimed = connectionId
+      }
+      if (played === connectionId) return false
+      played = connectionId
+      return true
+    },
+    /** The screen was left (or StrictMode rehearsed leaving it): the sound is stopped, so the next `start` may play it. */
+    release() { played = null },
+  }
+}

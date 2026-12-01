@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { useConnectionSettings } from './connection-preferences-context'
 import { mateVoiceOn, mateVoicePlayback } from './connection-preferences'
-import { claimClosingAudio, shouldPlayClosingAudio } from './closing-audio'
+import { createClosingAutoplay, shouldPlayClosingAudio } from './closing-audio'
 import { SampleAudioPlayer, type SampleAudioStatus } from './sample-audio'
 
 /**
@@ -25,7 +25,9 @@ export function useClosingLineAudio({ connectionId, url, fresh }: { connectionId
   const settings = useConnectionSettings()
   const [player] = useState(() => new SampleAudioPlayer())
   useEffect(() => { player.setPlayback(mateVoicePlayback(settings)) }, [player, settings])
-  useEffect(() => () => player.stop(), [player])
+  // The automatic play happens once per connection (closing-audio.ts); leaving the screen (or StrictMode's rehearsal of it) releases it.
+  const [autoplay] = useState(() => createClosingAutoplay())
+  useEffect(() => () => { player.stop(); autoplay.release() }, [player, autoplay])
   const status = useSyncExternalStore(player.subscribe, player.getSnapshot, () => 'idle') as SampleAudioStatus
 
   const voiceOn = mateVoiceOn(settings)
@@ -43,18 +45,13 @@ export function useClosingLineAudio({ connectionId, url, fresh }: { connectionId
     return () => { clearTimeout(early); clearTimeout(late) }
   }, [allowed])
 
-  // The claim survives the effect running twice (React StrictMode) in a ref, so the second run plays again instead of finding it taken.
-  const claimedFor = useRef<string | null>(null)
+  // `go` turning false (voice off, volume 0) stops the sound; turning true again does not start it a second time (the gate keeps the one play).
   const go = allowed && ((stageReady && shown) || waited)
   useEffect(() => {
-    if (!go || !url || !connectionId) return
-    if (claimedFor.current !== connectionId) {
-      if (!claimClosingAudio(connectionId)) return
-      claimedFor.current = connectionId
-    }
+    if (!go || !url || !connectionId || !autoplay.start(connectionId)) return
     void player.play(url)
     return () => player.stop()
-  }, [go, url, connectionId, player])
+  }, [go, url, connectionId, player, autoplay])
 
   const playing = status === 'playing' || status === 'loading'
   const toggle = useCallback(() => {
