@@ -9,7 +9,7 @@ import { Button } from '@/shared/ui/Button'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { SCREEN_LABELS, tourHref, tourSteps, type TourAvoid, type TourStep } from './tour-steps'
 import { focusTourTrigger, markTourSeen, takeTourNext, takeTourOrigin } from './tour-start'
-import { chooseGuidePlace, type Box, type Size } from './tour-placement'
+import { chooseGuidePlace, type AvoidBox, type Box, type Size } from './tour-placement'
 import { Spotlight, insideScreen, type SpotRect } from './tour-spotlight'
 import { reachProgress } from './tour-motion'
 import { mascotArt } from './tour-mascot'
@@ -99,9 +99,9 @@ function spotOf(elements: readonly Element[]): SpotRect | null {
 const boxOf = (spot: SpotRect): Box => ({ left: spot.left, top: spot.top, right: spot.left + spot.width, bottom: spot.top + spot.height })
 
 /** What the step keeps clear of the guide (screen px). */
-function avoidBoxes(avoid: readonly TourAvoid[] | undefined): Box[] {
-  const boxes: Box[] = []
-  for (const { selector, area } of avoid ?? []) {
+function avoidBoxes(avoid: readonly TourAvoid[] | undefined): AvoidBox[] {
+  const boxes: AvoidBox[] = []
+  for (const { selector, area, weight } of avoid ?? []) {
     const element = document.querySelector(selector)
     const rect = element?.getBoundingClientRect()
     if (!rect || !rect.width || !rect.height) continue
@@ -111,6 +111,7 @@ function avoidBoxes(avoid: readonly TourAvoid[] | undefined): Box[] {
       top: rect.top + rect.height * part.top,
       right: rect.left + rect.width * part.right,
       bottom: rect.top + rect.height * part.bottom,
+      ...(weight ? { weight } : {}),
     })
   }
   return boxes
@@ -303,7 +304,7 @@ export default function ServiceTour() {
   const dimRef = useRef<HTMLDivElement>(null)
   const ringRef = useRef<HTMLDivElement>(null)
   /** The step's lit box and what the guide keeps clear (screen px), as they will be once any scroll ends. */
-  const [aim, setAim] = useState<{ id: string; spot: SpotRect | null; avoid: Box[] } | null>(null)
+  const [aim, setAim] = useState<{ id: string; spot: SpotRect | null; avoid: AvoidBox[] } | null>(null)
   const stepRef = useRef(step)
   useLayoutEffect(() => { stepRef.current = step })
   useLayoutEffect(() => {
@@ -334,7 +335,7 @@ export default function ServiceTour() {
     if (!ready) return
     let alive = true
     let frame = 0
-    const aimAt = (next: { spot: SpotRect | null; avoid: Box[] }) => {
+    const aimAt = (next: { spot: SpotRect | null; avoid: AvoidBox[] }) => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => { if (alive) setAim({ id: step.id, ...next }) })
     }
