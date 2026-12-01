@@ -110,3 +110,11 @@ test('the start of a mate never met: the very beginning of stage 1; a later stag
 test('seconds or progress missing in 37 stay unknown (never zero)', () => {
   assert.deepEqual(affinityStart({ settled: { stage: 2, nextLevelSeconds: null, stageProgress: undefined }, callStartStage: 2, loaded: true }), { stage: 2, nextLevelSeconds: null, stageProgress: null })
 })
+
+test('gauge valuetext: percent with what it counts to (the card hides that line on a narrow stage)', async () => {
+  const { affinityValueText } = await import('../src/features/mates/call-affinity-text.ts')
+  assert.equal(affinityValueText(85, { held: false, leftSeconds: 5400 }, '친한 친구'), '85%, 친한 친구까지 1시간 30분 남음')
+  assert.equal(affinityValueText(85, { held: false, leftSeconds: 30 }, null), '85%, 다음 단계까지 1분 미만 남음')
+  assert.equal(affinityValueText(100, { held: true, leftSeconds: 0 }, '친구'), '100%, 곧 단계가 올라요')
+  assert.equal(affinityValueText(40, { held: false, leftSeconds: null }, '친구'), '40%')
+})
