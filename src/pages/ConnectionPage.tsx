@@ -19,7 +19,8 @@ import { useDocumentPip } from '@/features/mates/use-document-pip'
 import { PIP_UNSUPPORTED } from '@/features/mates/document-pip'
 import AccountSettingsDialog from '@/features/profile/components/AccountSettingsDialog'
 import { withParticle } from '@/shared/lib/korean'
-import { appZoom } from '@/shared/lib/app-zoom'
+import { appZoom, toCss } from '@/shared/lib/app-zoom'
+import { talkNoteCenter } from '@/features/mates/talk-note-position'
 import { CALL_STAGE_GRADIENT, mateAvatar, mateCallBackground, mateHeroPortrait, matePortrait } from '@/features/mates/artwork'
 import { Live2DFigure } from '@/features/live2d/components/Live2DFigure'
 import { useExpressionDirector } from '@/features/live2d/use-live2d'
@@ -140,16 +141,29 @@ export default function ConnectionPage() {
   const backend = useBackend()
   const creditDisplay = useCreditDisplay()
   const { showPipSpeech, settings, updateSettings, modeConfirmed = true } = useConnectionPreferences()
-  // 「말 걸기 빈도」 on the stage: a short note of what the choice means, for a moment after choosing.
-  const [talkNote, setTalkNote] = useState('')
+  // 「말 걸기 빈도」 on the stage: a short note of what the choice means, for a moment after choosing. It sits under the
+  // button that was pressed (talk-note-position.ts: that button's centre, pulled inside the window), not the group's middle.
+  const [talkNote, setTalkNote] = useState<{ text: string; anchor: number } | null>(null)
+  const talkNoteRef = useRef<HTMLParagraphElement>(null)
+  const titlebarCenterRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!talkNote) return
-    const timer = setTimeout(() => setTalkNote(''), 1500)
+    const timer = setTimeout(() => setTalkNote(null), 1500)
     return () => clearTimeout(timer)
   }, [talkNote])
-  const chooseTalk = (value: (typeof TALK_OPTIONS)[number]['value']) => {
+  // Measured before paint: the note's own width (it depends on the wording) decides how far in it must stay.
+  useLayoutEffect(() => {
+    const note = talkNoteRef.current
+    const bar = titlebarCenterRef.current
+    if (!talkNote || !note || !bar) return
+    const centre = talkNoteCenter(talkNote.anchor, note.getBoundingClientRect().width, window.innerWidth)
+    note.style.left = `${toCss(centre - bar.getBoundingClientRect().left)}px`
+  }, [talkNote])
+  const chooseTalk = (value: (typeof TALK_OPTIONS)[number]['value'], button: HTMLElement | null) => {
     updateSettings({ talk: value })
-    setTalkNote(TALK_OPTIONS.find((option) => option.value === value)?.description ?? '')
+    const text = TALK_OPTIONS.find((option) => option.value === value)?.description ?? ''
+    const rect = button?.getBoundingClientRect()
+    setTalkNote(text ? { text, anchor: rect ? rect.left + rect.width / 2 : window.innerWidth / 2 } : null)
   }
   const { state } = useDemo()
   const { devices, controller, observation, flushFocus } = useMedia()
@@ -1011,7 +1025,7 @@ export default function ConnectionPage() {
 
         {/* The middle of the bar (2026-12-01): 대화 모드 │ 말 걸기 — the two choices she is talked to by, together (they
             were split between the bar's right end and the stage's top left). */}
-        <div className="connection-titlebar-center">
+        <div ref={titlebarCenterRef} className="connection-titlebar-center">
           <div className="connection-mode-segment" role="group" aria-label="대화 모드">
             <button
               type="button"
@@ -1052,15 +1066,15 @@ export default function ConnectionPage() {
                 tabIndex={settings.talk === option.value ? 0 : -1}
                 title={option.description}
                 className="connection-talk-option"
-                onClick={() => chooseTalk(option.value)}
+                onClick={(event) => chooseTalk(option.value, event.currentTarget)}
                 onKeyDown={(event) => {
                   const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
                   if (!step) return
                   event.preventDefault()
                   const index = TALK_OPTIONS.findIndex((item) => item.value === settings.talk)
                   const next = TALK_OPTIONS[(index + step + TALK_OPTIONS.length) % TALK_OPTIONS.length]!
-                  chooseTalk(next.value)
                   const group = event.currentTarget.parentElement
+                  chooseTalk(next.value, group?.querySelectorAll<HTMLElement>('.connection-talk-option')[TALK_OPTIONS.indexOf(next)] ?? null)
                   requestAnimationFrame(() => group?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus())
                 }}
               >
@@ -1068,7 +1082,7 @@ export default function ConnectionPage() {
               </button>
             ))}
           </div>
-          {talkNote && <p className="connection-talk-note" role="status">{talkNote}</p>}
+          {talkNote && <p ref={talkNoteRef} className="connection-talk-note" role="status">{talkNote.text}</p>}
         </div>
 
         {/* The right end, all open (no 「⋯」, user decision 2026-11-27): ? | 남은 크레딧 | 연결 시간. 친밀도 moved to the
