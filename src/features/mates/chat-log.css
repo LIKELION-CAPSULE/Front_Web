@@ -36,6 +36,7 @@
   font-weight: 600;
   line-height: 16px;
 }
+.chat-log-aux .chat-log-time { opacity: 1; }
 .chat-log-aux-bubble {
   width: fit-content;
   max-width: min(100%, 260px);
