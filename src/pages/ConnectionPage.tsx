@@ -84,7 +84,7 @@ import { CREDIT_NOTICE_COPY, creditShortage, shouldNoteVoiceFallback } from '@/f
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
 import { mateVoiceSpeech, useMateTalking, VOICE_TALK_RENEW_MS } from '@/features/mate-render/mate-talking'
 import type { VoiceTurn } from '@/features/mates/voice-player'
-import { voiceMayPlayNow, voiceMissing, voiceRequested, voiceStopsForListening, voiceStopsWhenHidden } from '@/features/mates/voice-reply'
+import { voiceMayPlayNow, voiceMissing, voiceRequested, stopMateVoices, voiceStopsForListening, voiceStopsWhenHidden } from '@/features/mates/voice-reply'
 import hangupHandset from '@/assets/connection/hangup-handset-3d.webp'
 import hangupHandsetRed from '@/assets/connection/hangup-handset-3d-red.webp'
 import { useCreditDisplay } from '@/features/attendance/use-credit-display'
@@ -225,7 +225,10 @@ export default function ConnectionPage() {
   const ttsWanted = voiceRequested({ voiceEnabled: voiceOn, practice: new URLSearchParams(location.search).has('tour'), playable: voiceReady })
   // Turned off (here, in the settings, or on another device's copy): the voice stops at once, and a voice asked for
   // before (a reaction line on its way) never plays.
-  useEffect(() => { if (!voiceOn) voice.player.cut() }, [voiceOn, voice.player])
+  // (The reply voice and a tap's pre-made voice both: `stopVoices`.)
+  const replyPlayer = voice.player
+  const stopVoices = useCallback(() => stopMateVoices({ reply: replyPlayer, tap: tapVoice }), [replyPlayer, tapVoice])
+  useEffect(() => { if (!voiceOn) stopVoices() }, [voiceOn, stopVoices])
   /** The first time 메이트 음성 is turned on here: a short note of what it does and costs (once per account and browser). */
   const [voiceIntro, setVoiceIntro] = useState(false)
   useEffect(() => {
@@ -392,22 +395,22 @@ export default function ConnectionPage() {
   // The voice stops when the user starts talking (누르고 말하기), when the call ends or is being hung up, and when the
   // tab goes out of sight with no PiP window (with PiP the call goes on there, and so does the voice).
   const listening = voiceStopsForListening(pushToTalk.snapshot.status)
-  useEffect(() => { if (listening) voice.player.cut() }, [listening, voice.player])
+  useEffect(() => { if (listening) stopVoices() }, [listening, stopVoices])
   const callLive = Boolean(active) && !finishing && !ending
   const callLiveRef = useRef(callLive)
   useLayoutEffect(() => { callLiveRef.current = callLive }, [callLive])
-  useEffect(() => { if (!callLive) voice.player.cut() }, [callLive, voice.player])
+  useEffect(() => { if (!callLive) stopVoices() }, [callLive, stopVoices])
   const pipWindow = pip.window
   /** What a voice that arrives later (a reaction line) checks right before it plays (voice-reply.ts `voiceMayPlayNow`). */
   const voiceGate = useRef({ voiceOn, listening, pipWindow })
   useLayoutEffect(() => { voiceGate.current = { voiceOn, listening, pipWindow } }, [voiceOn, listening, pipWindow])
   useEffect(() => {
     const onVisibility = () => {
-      if (voiceStopsWhenHidden({ hidden: document.hidden, pipOpen: Boolean(pipWindow && !pipWindow.closed) })) voice.player.cut()
+      if (voiceStopsWhenHidden({ hidden: document.hidden, pipOpen: Boolean(pipWindow && !pipWindow.closed) })) stopVoices()
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [pipWindow, voice.player])
+  }, [pipWindow, stopVoices])
   const cue = useCallback((input: Parameters<typeof expressions.cue>[0]) => expressions.cue(input), [expressions])
   const navigateToRecord = useCallback((recordId: string, afterHangup = false) => {
     const target = `/connections/${recordId}`

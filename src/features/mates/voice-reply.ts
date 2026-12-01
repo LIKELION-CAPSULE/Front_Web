@@ -33,6 +33,16 @@ export function voiceMayPlayNow(input: { voiceOn: boolean; listening: boolean; h
   return input.voiceOn && !input.listening && input.callLive && !voiceStopsWhenHidden(input)
 }
 
+/**
+ * Every voice of the mate at once: the reply voice (`VoicePlayer.cut`) and a tap line's pre-made voice
+ * (`SampleAudioPlayer.stop`). The call screen stops them together when the user starts talking, the call ends, the tab
+ * hides (no PiP) or 「메이트 음성」 turns off, so neither is heard over the recording.
+ */
+export function stopMateVoices(players: { reply: { cut(): void }; tap: { stop(): void } }) {
+  players.reply.cut()
+  players.tap.stop()
+}
+
 /** Push-to-talk states in which the user is talking (the voice gives way the moment a press starts). */
 export function voiceStopsForListening(status: string) {
   return status === 'listening' || status === 'finishing'
