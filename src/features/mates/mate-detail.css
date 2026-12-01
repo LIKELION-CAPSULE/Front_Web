@@ -276,26 +276,19 @@
   margin-bottom: calc(clamp(56px, 6vw, 92px) * 0.1);
 }
 
-/* A chip: the old tiles' violet glass, made small (a pill); the voice chip is a button and keeps it (what can be
-   pressed shows its edge). */
+/* A chip: a flat translucent face with a 1px line, no gradient, glow or blur (2026-12-01 user pick, "A"; the line is the
+   chip's one exception to the no-line buttons, DESIGN_SYSTEM.md 4.2). What can be pressed shows its edge; while it plays
+   the face is a little denser and the line turns text-accent (aria-pressed), the bars beside it move. */
 .mate-hero-voice .mate-voice-sample-btn.ui-button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   height: var(--mate-hero-chip-height);
   min-height: 0;
-  padding: 0 16px 0 10px;
-  border: 1px solid var(--mate-hero-line);
+  padding: 0 16px 0 14px;
+  border: 1px solid color-mix(in srgb, var(--color-ink) 22%, transparent);
   border-radius: 999px;
-  background: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--color-primary) 30%, transparent),
-    color-mix(in srgb, var(--color-primary-soft) 85%, transparent)
-  );
-  box-shadow:
-    0 0 18px color-mix(in srgb, var(--color-primary) 24%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--color-ink) 12%, transparent);
-  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--color-ink) 8%, transparent);
   color: var(--color-ink);
   font-size: 15px;
   font-weight: 700;
@@ -305,15 +298,20 @@
 .mate-hero-chip-slot { position: relative; }
 .mate-hero-voice.mate-voice-sample { display: block; }
 .mate-hero-voice .mate-voice-sample-row { display: inline-flex; align-items: center; gap: 8px; }
-.mate-hero-voice .mate-voice-sample-btn.ui-button { padding-left: 14px; }
 .mate-hero-voice .mate-voice-sample-btn.ui-button .app-icon { color: var(--color-text-accent); }
 .mate-hero-voice .mate-voice-sample-btn.ui-button:hover:not(:disabled) {
-  background: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--color-primary) 40%, transparent),
-    color-mix(in srgb, var(--color-primary-soft) 90%, transparent)
-  );
+  background: color-mix(in srgb, var(--color-ink) 14%, transparent);
 }
+.mate-hero-voice .mate-voice-sample-btn.ui-button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--color-text-accent) 70%, transparent);
+  background: color-mix(in srgb, var(--color-ink) 16%, transparent);
+}
+.mate-hero-voice .mate-voice-sample-btn.ui-button:disabled {
+  border-color: transparent;
+  background: var(--color-disabled);
+  color: var(--color-text-disabled);
+}
+.mate-hero-voice .mate-voice-sample-btn.ui-button:disabled .app-icon { color: inherit; }
 .mate-hero-voice .mate-voice-error {
   position: absolute;
   top: calc(100% + 8px);
