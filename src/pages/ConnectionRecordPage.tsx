@@ -20,7 +20,7 @@ import { recordModeLabel } from '@/features/reports/capsule-record'
 import { reportSettlement } from '@/features/backend/adapters'
 import { formatNextStageCaption, resolveStageProgress } from '@/features/mates/affinity-progress'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
-import { recordAffinity, recordAffinityMotion } from '@/features/reports/record-affinity'
+import { previewStagePair, recordAffinity, recordAffinityMotion } from '@/features/reports/record-affinity'
 import { resolveMateFeatures } from '@/features/mates/mate-features'
 import { worldOpenedAt, worldStageUpLine } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
@@ -146,18 +146,27 @@ export default function ConnectionRecordPage() {
   const affinity = recordAffinity(report?.relation)
   const recordLevelUp = Boolean(affinity?.levelUp)
   const levelUp = devLevelUp ?? recordLevelUp
-  // A forced stage-up (dev only) borrows the wireframe's stages when the record has none.
+  // A forced stage-up (dev only) on a record that did not rise shows a consistent pair (previewStagePair), never the record's
+  // first stage after a borrowed later one (「아는 사이 → 처음 만남」).
   const devPreview = devLevelUp === true && !recordLevelUp
-  const stage = {
-    previous: affinity?.previousStageName || relation?.previousStageName?.trim() || (devPreview ? '아는 사이' : undefined),
-    current: affinity?.stageName || relation?.stageName?.trim() || (devPreview ? '친구' : undefined),
-  }
+  const preview = devPreview ? previewStagePair(affinity) : null
+  const stage = preview
+    ? { previous: preview.previous, current: preview.current }
+    : {
+        previous: affinity?.previousStageName || relation?.previousStageName?.trim() || undefined,
+        current: affinity?.stageName || relation?.stageName?.trim() || undefined,
+      }
   const creditExhausted = Boolean(
     backend.wallet && backend.wallet.attendance + backend.wallet.invitation <= 0,
   )
   // A stage-up opens that stage's world (mate-worlds.ts): the new stage from the record, put on the stage table by its
-  // name; its place when 22 · 23 `relation.unlocked[]` names one (the type is not fixed yet) or from the examples.
-  const newStage = levelUp ? normalizeAffinityStage(affinity?.stage ?? relation?.stage, stage.current)?.stage : undefined
+  // name; its place when 22 · 23 `relation.unlocked[]` names one (the type is not fixed yet) or from the examples. The
+  // first meeting opens EP.01 without a stage-up: the regular card carries the same line (`opensStage`).
+  const newStage = preview
+    ? preview.stage
+    : levelUp
+      ? normalizeAffinityStage(affinity?.stage ?? relation?.stage, stage.current)?.stage
+      : affinity?.opensStage ?? undefined
   const openedWorld = worldsOn && newStage
     ? worldOpenedAt(newStage, devPreview ? undefined : report?.relation?.unlocked, worldSamples ?? [])
     : null
