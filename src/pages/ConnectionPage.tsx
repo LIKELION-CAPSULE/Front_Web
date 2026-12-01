@@ -1477,6 +1477,7 @@ export default function ConnectionPage() {
           speaking={mouthTalking}
           waiting={showPipSpeech && sending && !ending}
           background={callBackground}
+          world={headerWorld}
           affinity={showAffinity && affinityView ? { view: affinityView, stageName: affinityStage.stageName, nextStageName: affinityStage.nextStageName, leveled: stageLeveled } : null}
           time={clock(sessionStudySeconds(shown, ending?.at ?? now))}
           onReturn={() => { window.focus(); pip.close() }}
