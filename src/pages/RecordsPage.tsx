@@ -428,7 +428,6 @@ export default function RecordsPage() {
         <div className="records-block records-empty-box">
           <RecordsEmptyJar hop={emptyHop} />
           <p className="records-empty-title">아직 함께한 기록이 없어요.</p>
-          <p className="records-empty-sub">메이트와 연결하면 여기에 쌓여요.</p>
           <ButtonLink to="/" onPointerEnter={hopEmptyCapsule} onFocus={hopEmptyCapsule}>메이트 만나러 가기</ButtonLink>
         </div>
       </RecordsWindowFrame>

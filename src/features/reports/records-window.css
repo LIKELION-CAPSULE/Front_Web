@@ -756,13 +756,6 @@
   word-break: keep-all;
 }
 
-.records-empty-sub {
-  margin: -4px 0 4px;
-  color: var(--color-muted);
-  font-size: 14px;
-  word-break: keep-all;
-}
-
 /* Loading (RecordsSkeleton.tsx): the overview and the board at their own sizes. */
 .records-skeleton-comment {
   display: flex;
