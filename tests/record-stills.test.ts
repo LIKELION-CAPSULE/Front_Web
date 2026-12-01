@@ -66,6 +66,23 @@ test('record stage fills its column on narrow windows (not the detail page 48dvh
   assert.match(rule, /max-height: none/)
 })
 
+test('record stage: only the scene dissolves into the page, the mate (still and model) is never masked', () => {
+  // A masked mate went see-through from the right 58% / the bottom 30%; against a bright scene the room showed through
+  // her arm and shoulder (2026-12-01). The edge is the scene's job, and a page-coloured shade eases her feet.
+  const css = read('../src/features/reports/capsule-record-card.css').replace(/\/\*[\s\S]*?\*\//g, '')
+  const masked = [...css.matchAll(/([^{}]+)\{[^{}]*\bmask-image:[^{}]*\}/g)].map((m) => m[1]!.trim())
+  assert.ok(masked.length >= 2, 'the scene keeps its dissolve (wide and narrow)')
+  for (const selector of masked) {
+    assert.doesNotMatch(selector, /:not\(|mate-detail-fallback|mate-detail-live2d-slot/, selector)
+    assert.match(selector, /desktop-mate-bg-img/, selector)
+    assert.match(selector, /mate-scene-bg-shade/, selector)
+  }
+  // The shade over her feet is the page colour, over the mate and under the closing line (z-index 3).
+  const feet = /\.capsule-record-mate::after \{([^}]*)\}/.exec(css)?.[1] ?? ''
+  assert.match(feet, /z-index: 2/)
+  assert.match(feet, /var\(--color-canvas\)/)
+})
+
 test('call scene background: kept per connection, only http(s) addresses, storage failures are harmless', () => {
   const map = new Map<string, string>()
   const storage = { getItem: (key: string) => map.get(key) ?? null, setItem: (key: string, value: string) => { map.set(key, value) } }

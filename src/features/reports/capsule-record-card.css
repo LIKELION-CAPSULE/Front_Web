@@ -59,7 +59,13 @@
   background: transparent !important;
 }
 
-.capsule-record-mate .mate-detail-portrait > :not(.mate-preview-status) {
+/* Only the scene (the room or the place of the call, and its shade) dissolves into the page at the card side, the top
+   frame edge and the bottom. The mate (still and model, `.mate-detail-fallback` / `.mate-detail-live2d-slot`) is never
+   masked: a masked mate went see-through from the right 58% and the bottom 30%, which only looked like "fading into
+   the dark" while the room behind her was dark; with a bright scene (2026-12-01) the chairs behind showed through her
+   arm and shoulder. The shade sits under the mate in the stacking order, so it never tints her either. */
+.capsule-record-mate .mate-detail-portrait > .desktop-mate-bg-img,
+.capsule-record-mate .mate-detail-portrait > .mate-scene-bg-shade {
   -webkit-mask-image:
     linear-gradient(90deg, #000 58%, transparent 100%),
     linear-gradient(180deg, transparent 0, #000 var(--capsule-record-top-fade), #000 70%, transparent 100%);
@@ -68,6 +74,19 @@
     linear-gradient(90deg, #000 58%, transparent 100%),
     linear-gradient(180deg, transparent 0, #000 var(--capsule-record-top-fade), #000 70%, transparent 100%);
   mask-composite: intersect;
+}
+
+/* The mate's feet end where the column ends (the footer / the card below), a hard cut. A page-coloured shade over her
+   last stretch eases that: it covers her (opaque, darkening), it does not make her transparent. Under the closing line
+   (z 3) and the hearts, over the still and the model. */
+.capsule-record-mate::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  height: clamp(48px, 9%, 96px);
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0, color-mix(in srgb, var(--color-canvas) 78%, transparent) 70%, var(--color-canvas) 100%);
 }
 
 .capsule-record-mate .mate-preview-status {
@@ -748,7 +767,9 @@ button.capsule-record-unlock:hover {
     min-height: 440px;
   }
 
-  .capsule-record-mate .mate-detail-portrait > :not(.mate-preview-status) {
+  /* The scene only (see above), not the mate. */
+  .capsule-record-mate .mate-detail-portrait > .desktop-mate-bg-img,
+  .capsule-record-mate .mate-detail-portrait > .mate-scene-bg-shade {
     -webkit-mask-image: linear-gradient(180deg, #000 74%, transparent 100%);
     mask-image: linear-gradient(180deg, #000 74%, transparent 100%);
   }
