@@ -1411,10 +1411,20 @@
   border: 0;
   white-space: nowrap;
 }
-.connection-mate-pet:focus-visible {
+/* In the stage's top-left column (`.connection-stage-corner`) it sits under the 친밀도 card, in the flow: never over it. */
+.connection-stage-corner {
   position: absolute;
-  top: 52px;
+  top: 12px;
   left: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.connection-stage-corner .connection-affinity-card { position: relative; top: auto; left: auto; }
+.connection-mate-pet:focus-visible {
+  position: relative;
   z-index: 20;
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-canvas) 78%, transparent);

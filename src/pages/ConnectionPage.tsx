@@ -1098,18 +1098,20 @@ export default function ConnectionPage() {
       <div className="connection-content" data-chat={chatOpen || undefined}>
         <div ref={stageWrapRef} className="connection-stage-wrap">
           <div ref={stageRef} className="connection-stage" data-layout="mate" onClick={onStageClick} onPointerMove={onStagePointerMove} onPointerLeave={(event) => event.currentTarget.removeAttribute('data-over-mate')}>
-            {/* The 친밀도 card (top left, where 「말 걸기」 used to be): the stage and its gauge, moving with the call. */}
-            {showAffinity && affinityView && (
-              <CallAffinityCard
-                view={affinityView}
-                stageName={affinityStage.stageName}
-                nextStageName={affinityStage.nextStageName}
-                formatDuration={durationInMinutes}
-                leveled={stageLeveled}
-              />
-            )}
-            {/* The keyboard's way to tap the mate (shows on focus only). */}
-            <button type="button" className="connection-mate-pet" onClick={tapMate}>{mate.name} 쓰다듬기</button>
+            {/* The stage's top-left column: the 친밀도 card (where 「말 걸기」 used to be: the stage and its gauge, moving with
+                the call) and, under it, the keyboard's way to tap the mate (shows on focus only, never over the card). */}
+            <div className="connection-stage-corner">
+              {showAffinity && affinityView && (
+                <CallAffinityCard
+                  view={affinityView}
+                  stageName={affinityStage.stageName}
+                  nextStageName={affinityStage.nextStageName}
+                  formatDuration={durationInMinutes}
+                  leveled={stageLeveled}
+                />
+              )}
+              <button type="button" className="connection-mate-pet" onClick={tapMate}>{mate.name} 쓰다듬기</button>
+            </div>
             <section
               className="connection-mate"
               aria-label={mate.name}
