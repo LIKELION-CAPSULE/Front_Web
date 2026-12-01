@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { callIntimacy, callIntimacyLabel, recallCallIntimacy, rememberCallIntimacy } from '../src/features/mates/call-intimacy.ts'
+import { callIntimacy, callIntimacyLabel, callIntimacyStart, recallCallIntimacy, rememberCallIntimacy } from '../src/features/mates/call-intimacy.ts'
 
 test('the chip starts from 16 relation: stage 1 reads 처음 만남 (a missing name takes the table name)', () => {
   assert.deepEqual(callIntimacy({ stage: 1, stageName: null }, null), { stage: 1, stageName: '처음 만남' })
@@ -58,4 +58,16 @@ test('the chip\'s screen reader text: stage and name once known, never a 0단계
   assert.equal(callIntimacyLabel({ stage: 0, stageName: '' }), '친밀도 확인 중')
   assert.equal(callIntimacyLabel({ stage: 2, stageName: '조금 친해짐' }), '친밀도 2단계 · 조금 친해짐')
   assert.equal(callIntimacyLabel({ stage: 3, stageName: '' }), '친밀도 3단계')
+})
+
+test('a 17 resume with no relation and nothing remembered starts from the same mate\'s 37 relation; 16 relation is never replaced', () => {
+  const settled = { stage: 3, stageName: '친구' }
+  assert.deepEqual(callIntimacy(callIntimacyStart(null, settled), null), { stage: 3, stageName: '친구' })
+  // 16 relation (the connection's own start) wins over 37.
+  assert.deepEqual(callIntimacy(callIntimacyStart({ stage: 2, stageName: '아는 사이' }, settled), null), { stage: 2, stageName: '아는 사이' })
+  // A server stageUp still raises it.
+  assert.deepEqual(callIntimacy(callIntimacyStart(null, settled), { stage: 4 }), { stage: 4, stageName: '친한 친구' })
+  // Nothing usable anywhere: no chip, as before.
+  assert.equal(callIntimacy(callIntimacyStart(null, undefined), null), null)
+  assert.equal(callIntimacy(callIntimacyStart({}, { stage: null }), null), null)
 })

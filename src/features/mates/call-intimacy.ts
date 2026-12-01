@@ -16,6 +16,16 @@ export function callIntimacy(start: StageLike, stageUp: StageLike): CallIntimacy
   return best ? { stage: best.stage, stageName: best.stageName } : null
 }
 
+/**
+ * Where the chip (and the 친밀도 card) starts from. 16 `relation` is the connection's own start; a 17 resume (a new tab,
+ * a reload with nothing in session storage) has none, so the same mate's 37 `relation` (the stage settled at the end of
+ * the last connection) stands in for it — otherwise the card vanishes for the whole call. A 21 `stageUp` still raises
+ * it afterwards (`callIntimacy`'s second argument); 37 never replaces a 16 value.
+ */
+export function callIntimacyStart(start: StageLike, settled: StageLike): StageLike {
+  return start && normalizeAffinityStage(start.stage, start.stageName) ? start : settled
+}
+
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 const key = (connectionId: string) => `capsule-call-intimacy:${connectionId}`
 

@@ -74,7 +74,7 @@ import { serverItemsFromUnlocked, worldContentFromServer } from '@/features/mate
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
 import { connectionBackground, connectionBackgroundName, connectionEpisode } from '@/features/backend/adapters'
-import { callIntimacy, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
+import { callIntimacy, callIntimacyStart, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
 import { pickStageLine } from '@/features/mates/call-dialogue'
 import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
@@ -545,14 +545,15 @@ export default function ConnectionPage() {
   // 17 resume has no relation: the stage this tab last showed for the connection (session storage) keeps the chip.
   const visuals = backend.visuals
   const startRelation = active && visuals && 'relation' in visuals && String(visuals.connectionId) === active.id ? visuals.relation : null
-  const liveIntimacy = active ? callIntimacy(startRelation, sync.stageUp) : null
+  const settledMates = useMyMates()
+  const settledRelation = mate ? settledMates.byMate.get(mate.id)?.relation : undefined
+  // No 16 relation (a 17 resume in a new tab) and nothing remembered: this mate's 37 relation is the base (a stageUp still wins).
+  const liveIntimacy = active ? callIntimacy(callIntimacyStart(startRelation, settledRelation), sync.stageUp) : null
   const relation = active ? callIntimacy(liveIntimacy, recallCallIntimacy(active.id)) : null
   const relationStage = relation?.stage ?? 0
   const relationName = relation?.stageName
   // The 친밀도 card (call-affinity-live.ts): the value 37 last settled for this mate plus the time this connection has
   // earned since (`sync.presentSeconds`: camera on and a face seen, what 21 reports), held at 100% until 21 `stageUp`.
-  const settledMates = useMyMates()
-  const settledRelation = mate ? settledMates.byMate.get(mate.id)?.relation : undefined
   const affinityBase = affinityStart({ settled: settledRelation, callStartStage: startRelation?.stage, loaded: settledMates.status === 'ready' || settledMates.data !== null })
   const affinityView = active && relation
     ? liveAffinity({ start: affinityBase ?? { stage: relation.stage }, earnedSeconds: sync.presentSeconds, confirmedStage: relation.stage })
