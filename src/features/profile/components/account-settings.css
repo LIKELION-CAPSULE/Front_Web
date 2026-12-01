@@ -591,6 +591,9 @@
   .settings-row { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 14px; }
   .settings-row-control { justify-content: flex-start; }
   .settings-select.form-input { width: 100%; }
+  /* 약관·동의: a short name and a 「보기」 button stay on one line. */
+  .settings-row--link { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  .settings-row--link .settings-row-control { justify-content: flex-end; }
 }
 
 /* Security Tab */

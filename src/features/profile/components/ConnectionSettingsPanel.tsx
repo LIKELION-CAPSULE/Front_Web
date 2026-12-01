@@ -11,6 +11,7 @@ import { CREDIT_PRICING } from '@/features/credits/credit-utils'
 import { Icon } from '@/shared/ui/Icon'
 import { CameraBackgroundPicker } from '@/features/media/components/CameraBackgroundPicker'
 import { virtualBackgroundSupported } from '@/features/media/camera-backgrounds'
+import { AccountTermsSection } from './AccountTermsSection'
 
 /**
  * Account settings 「설정」 tab: every item of PRD §7.9 (T-1…T-10), one row each — label on the left, control on the
@@ -289,6 +290,8 @@ export function ConnectionSettingsPanel() {
           </ul>
         </>
       ))}
+      {/* 약관·동의: read the terms agreed to at sign-up again (reading only until the server has consent APIs). */}
+      <AccountTermsSection />
     </div>
   )
 }
