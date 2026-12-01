@@ -1,13 +1,13 @@
 import {
-  AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, Color, DirectionalLight, DynamicDrawUsage, Euler, Group,
-  InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, NoToneMapping, OrthographicCamera,
+  AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, Color, CustomBlending, DirectionalLight, DynamicDrawUsage, Euler, Group,
+  InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, NoToneMapping, OneFactor, OrthographicCamera,
   PlaneGeometry, PMREMGenerator, PointLight, Points, Quaternion, Raycaster, Scene, ShaderMaterial, Sphere, Sprite,
-  SpriteMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  SpriteMaterial, SrcAlphaFactor, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import type { Material, Object3D, Texture } from 'three'
 import { renderPixelRatio } from '../../../shared/lib/app-zoom.ts'
 import {
-  CAPSULE_SEAM_X, capsuleGeometry, capsuleStudioEnvironment, coreMaterial, haloMaterial, radialGlowTexture, shellMaterial,
+  CAPSULE_SEAM_X, capsuleGeometry, capsuleStudioEnvironment, coreMaterial, forAlphaCanvas, haloMaterial, radialGlowTexture, shellMaterial,
 } from '../../../shared/three/capsule-model.ts'
 import { PILE, pileBinAt, type FloorLayout } from './capsule-floor-layout.ts'
 import { carryByIds, isStillPresent, planPour, POUR } from './capsule-pour.ts'
@@ -200,7 +200,7 @@ export function createCapsuleJarScene(options: JarSceneOptions): JarSceneControl
   const canvas = document.createElement('canvas')
   canvas.setAttribute('aria-hidden', 'true')
   canvas.className = 'capsule-jar-canvas'
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
   host.appendChild(canvas)
   renderer.setClearColor(PANEL_COLOR, 1)
   renderer.outputColorSpace = SRGBColorSpace
@@ -403,7 +403,8 @@ export function createCapsuleJarScene(options: JarSceneOptions): JarSceneControl
   const openGroup = new Group()
   openGroup.visible = false
   scene.add(openGroup)
-  const openShader = shellMaterial(false, glowColor)
+  // Also drawn on a transparent ground (the overlay above the mate, see `drawFront`): alpha-canvas output; on the opaque canvas it adds the same light.
+  const openShader = forAlphaCanvas(shellMaterial(false, glowColor))
   const openLight = new Group()
   const openTint = new Group()
   const openLightGeometry = capsuleGeometry(-0.5, CAPSULE_SEAM_X, frostedColor, tintColor)
@@ -420,6 +421,12 @@ export function createCapsuleJarScene(options: JarSceneOptions): JarSceneControl
     blending: AdditiveBlending,
     opacity: 0,
   })
+  // Additive light whose alpha adds like its colour (colour <= alpha), so it also composites over the transparent overlay.
+  burstMaterial.blending = CustomBlending
+  burstMaterial.blendSrc = SrcAlphaFactor
+  burstMaterial.blendDst = OneFactor
+  burstMaterial.blendSrcAlpha = OneFactor
+  burstMaterial.blendDstAlpha = OneFactor
   const burst = new Sprite(burstMaterial)
   burst.renderOrder = 13
   const burstLight = new PointLight(glowColor, 0, 4, 1.4)
@@ -482,6 +489,8 @@ export function createCapsuleJarScene(options: JarSceneOptions): JarSceneControl
     openGroup.visible = false
     burstMaterial.opacity = 0
     burstLight.intensity = 0
+    // Back to the pile's layer: the overlay above the mate goes (the next frame draws the capsule in the pile).
+    clearFront()
   }
 
   function cancelOpen() {
@@ -1121,10 +1130,80 @@ export function createCapsuleJarScene(options: JarSceneOptions): JarSceneControl
     resolve?.()
   }
 
+  // ── The opened capsule in front of the mate ──
+  // The mate is a DOM layer above this canvas, so a capsule drawn here rises *behind* her and its lid opens out of
+  // sight (2026-12-01 feedback). While one is open (rising, splitting, folding back) it is drawn once more, alone and on
+  // a transparent ground, into a 2D canvas above the mate layer, and left out of the main canvas. Once it is gone the
+  // overlay is cleared and hidden, and the capsule is part of the pile's layer again.
+  let front: { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } | null = null
+  let frontDrawn = false
+
+  function ensureFront() {
+    if (front) return front
+    const frontCanvas = document.createElement('canvas')
+    const context = frontCanvas.getContext('2d')
+    if (!context) return null
+    frontCanvas.setAttribute('aria-hidden', 'true')
+    frontCanvas.className = 'capsule-jar-front'
+    // Next to the host (the stage), so it stacks with the mate layer instead of inside the canvas' own layer.
+    ;(host.parentElement ?? host).appendChild(frontCanvas)
+    front = { canvas: frontCanvas, context }
+    return front
+  }
+
+  function clearFront() {
+    if (!frontDrawn || !front) return
+    frontDrawn = false
+    front.context.clearRect(0, 0, front.canvas.width, front.canvas.height)
+    front.canvas.hidden = true
+  }
+
+  /** Draws only the opened capsule (its halves, the burst and the lights) onto the overlay; false when it has nothing to show. */
+  function drawFront(): boolean {
+    if (!openGroup.visible) return false
+    const overlay = ensureFront()
+    if (!overlay) return false
+    const hidden: Array<[Object3D, boolean]> = []
+    for (const child of scene.children) {
+      if (child === openGroup || child === burst || (child as { isLight?: boolean }).isLight) continue
+      hidden.push([child, child.visible])
+      child.visible = false
+    }
+    renderer.setClearColor(PANEL_COLOR, 0)
+    renderer.render(scene, camera)
+    renderer.setClearColor(PANEL_COLOR, 1)
+    for (const [child, visible] of hidden) child.visible = visible
+    if (overlay.canvas.width !== canvas.width || overlay.canvas.height !== canvas.height) {
+      overlay.canvas.width = canvas.width
+      overlay.canvas.height = canvas.height
+    }
+    overlay.context.clearRect(0, 0, overlay.canvas.width, overlay.canvas.height)
+    overlay.context.drawImage(canvas, 0, 0)
+    overlay.canvas.hidden = false
+    frontDrawn = true
+    return true
+  }
+
+  function renderScene() {
+    if (!drawFront()) {
+      clearFront()
+      renderer.render(scene, camera)
+      return
+    }
+    // The main canvas draws the pile without the capsule that the overlay shows.
+    const groupShown = openGroup.visible
+    const burstShown = burst.visible
+    openGroup.visible = false
+    burst.visible = false
+    renderer.render(scene, camera)
+    openGroup.visible = groupShown
+    burst.visible = burstShown
+  }
+
   function renderOnce() {
     if (disposed) return
     lastRenderAt = performance.now()
-    renderer.render(scene, camera)
+    renderScene()
     options.onFrame?.()
     needsRender = false
   }
@@ -1393,6 +1472,8 @@ export function createCapsuleJarScene(options: JarSceneOptions): JarSceneControl
     renderer.dispose()
     renderer.forceContextLoss()
     canvas.remove()
+    front?.canvas.remove()
+    front = null
   }
 
   resize()

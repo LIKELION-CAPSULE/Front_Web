@@ -15,7 +15,7 @@ const HOME_MATE_ROW = 4
 /**
  * "오늘은 누구와 함께할까요?": a tall card per available mate (채린, 서도현), then `max(0, 4 - mates)` 「?」 cards for the
  * mates to come (home only; they are not mate data). The first real card carries the service tour's home targets
- * (`data-tour`).
+ * (`data-tour`; 「바로 연결」 keeps its own for scripts/check-service-tour.mjs).
  */
 export const HomeMateSection = forwardRef(function HomeMateSection(
   { mates, onRetry }: { mates: readonly AvailableMate[]; onRetry: () => void },
@@ -55,9 +55,9 @@ function MateShowcaseCard({ mate, tour }: { mate: AvailableMate; tour: boolean }
       </div>
       {/* The status at the top right. No age rating is shown (2026-12-01: sign-up is 14+). */}
       {comingSoon ? (
-        <span className="home-mate-badge home-mate-badge--soon" data-tour={tour ? 'mate-card-status' : undefined}>{HOME_COPY.comingSoon}</span>
+        <span className="home-mate-badge home-mate-badge--soon">{HOME_COPY.comingSoon}</span>
       ) : (
-        <span className="home-mate-badge home-mate-badge--online" data-tour={tour ? 'mate-card-status' : undefined}>{HOME_COPY.available}</span>
+        <span className="home-mate-badge home-mate-badge--online">{HOME_COPY.available}</span>
       )}
       <div className="home-mate-card-copy">
         <div className="home-mate-card-name">

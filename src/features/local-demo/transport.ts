@@ -17,6 +17,15 @@ export const LOCAL_TERMS = [
   { termVersionId: 990504, code: 'MARKETING', name: '마케팅 정보 수신 동의', required: false, content: '### 로컬 mock 예시\n\n개발 서버에서만 보이는 예시 본문이에요. 새 소식과 이벤트 안내를 받을지 고를 수 있어요(선택).' },
 ] as const
 
+/** The proposed 22 consents: one term's record in the response shape (`GET /me/consents`, `PUT /me/consents/{code}`). */
+function consentItem(store: LocalBetaStore, term: (typeof LOCAL_TERMS)[number]) {
+  const record = store.consent(term.code, term.termVersionId)
+  return { code: term.code, termVersionId: record.termVersionId ?? term.termVersionId, name: term.name, required: term.required, agreed: term.required ? true : record.agreed,
+    agreedAt: record.agreed && record.at ? new Date(record.at).toISOString() : null, withdrawnAt: record.withdrawnAt ? new Date(record.withdrawnAt).toISOString() : null, latestTermVersionId: term.termVersionId }
+}
+/** What a sign-up agreed to, from its `agreedTermVersionIds`. */
+const signupConsents = (ids: unknown) => LOCAL_TERMS.map(term => ({ code: term.code, termVersionId: term.termVersionId, agreed: Array.isArray(ids) && ids.includes(term.termVersionId) }))
+
 /** Sign-up (4 email, 49 Kakao) needs every required term's version id among `agreedTermVersionIds` (else 400 TERMS_REQUIRED). */
 function requiredTermsAgreed(ids: unknown): boolean {
   return Array.isArray(ids) && LOCAL_TERMS.filter(term => term.required).every(term => ids.includes(term.termVersionId))
@@ -49,6 +58,24 @@ const DOHYUN_REACTIONS: Record<string, { expression: string; line: string }> = {
 }
 const LOCAL_REACTIONS: Record<string, Record<string, { expression: string; line: string }>> = { chaerin: CHAERIN_REACTIONS, dohyun: DOHYUN_REACTIONS }
 const LOCAL_REPLY_EXPRESSIONS: Record<string, { name: string }> = { chaerin: { name: '웃음' }, dohyun: { name: '집중' } }
+/** 20 · 28 `lines` (2026-12-01): each sentence of the scripted reply on its own model face (the first is the reply's face). */
+const LOCAL_REPLY_LINE_FACES: Record<string, string[]> = { chaerin: ['웃음', '수줍음', '삐짐'], dohyun: ['집중', '행복', '집중'] }
+/** A reply cut into sentences as the server does (joined with one space they are the reply again). */
+export function localReplySentences(text: string) {
+  return text.match(/\S.*?[.!?](?=\s|$)|\S.*\S|\S/g) ?? [text]
+}
+/**
+ * The scripted reply's `lines`: a sentence each with its face, or — a resend — the whole reply on one line with no face
+ * (as the server). A face past the script keeps the one before (null).
+ */
+export function localReplyLines(mateId: string, content: string, resend: boolean) {
+  if (resend) return [{ content, emotion: null, expression: null }]
+  const faces = LOCAL_REPLY_LINE_FACES[mateId] ?? LOCAL_REPLY_LINE_FACES.chaerin!
+  return localReplySentences(content).map((sentence, index) => {
+    const face = faces[index] ?? null
+    return { content: sentence, emotion: face, expression: face ? { name: face, file: null } : null }
+  })
+}
 const EVENT_TYPES = new Set(['PRESENT', 'AWAY', 'RETURN', 'IDLE_TALK'])
 const END_TYPES = new Set<EndType>(['NORMAL', 'AUTO_AWAY', 'MINOR_LIMIT', 'CANCELLED'])
 const DEFAULT_SETTINGS: Required<UserSettings> = { talkFrequency: 'SOMETIMES', voiceEnabled: true, voiceVolume: 70, voiceSpeed: 'NORMAL', pipBubble: true, defaultMode: 'BASIC', pipSize: 'M' }
@@ -71,6 +98,12 @@ export function validConnectionTotals(body: Record<string, unknown>, elapsedSeco
     presentSeconds <= cameraOnSeconds && cameraOnSeconds <= connectedSeconds && connectedSeconds <= Math.ceil(elapsedSeconds) + 1 && pipSeconds <= connectedSeconds
 }
 
+/** API 21 · 22 `tapCount` (optional): a whole number 0 … 100,000; undefined when absent, null when malformed. */
+export function validTapCount(body: Record<string, unknown>): number | undefined | null {
+  if (body.tapCount === undefined || body.tapCount === null) return undefined
+  return integer(body.tapCount) && body.tapCount <= 100_000 ? body.tapCount : null
+}
+
 /** The local mock server: the 11-25 paths, bodies, responses and error codes, so mock and server modes share one code path. */
 export function createLocalTransport(store: LocalBetaStore, original: typeof fetch, origin: string): typeof fetch {
   const failures = new Set<string>()
@@ -83,6 +116,10 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
   /** 40 · 41 for this tab: the ratings 32 reads back, the replies already reported. */
   const ratings = new Map<string, 'UP' | 'DOWN'>()
   const reported = new Set<string>()
+  /** 32 `messageId`s of this tab's lines (the server's own ids), and the ones 55 already deleted (a second delete is 204 too). */
+  const messageIds = new Map<string, number>()
+  const deletedIds = new Set<number>()
+  const messageIdOf = (id: string) => { let value = messageIds.get(id); if (value === undefined) { value = 5000 + messageIds.size; messageIds.set(id, value) } return value }
   /** Kakao sign-up tickets already spent in this tab (they are single use). */
   const usedSignupTokens = new Set<string>()
   /**
@@ -289,7 +326,9 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       if (!requiredTermsAgreed(body.agreedTermVersionIds)) return error('TERMS_REQUIRED', 400)
       if (qa('capsule-local-beta-full') === '1') return error('BETA_FULL', 403)
       usedSignupTokens.add(body.signupToken)
-      return reply({ ...store.beginOnboarding(), isNewUser: true })
+      const created = store.beginOnboarding()
+      store.recordSignupConsents(signupConsents(body.agreedTermVersionIds))
+      return reply({ ...created, isNewUser: true })
     }
     if (path === '/auth/email/signup' && method === 'POST' && qa('capsule-local-beta-full') === '1') return error('BETA_FULL', 403)
     if (path === '/auth/email/signup' && method === 'POST') {
@@ -299,6 +338,8 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       store.data.details.birthDate = body.birthDate
       store.profile(body.nickname)
       store.data.onboardingRequired = true
+      store.data.loginType = 'EMAIL'
+      store.recordSignupConsents(signupConsents(body.agreedTermVersionIds))
       return reply(store.login(), 201)
     }
     if (path === '/auth/email/verification') return reply({ expiresInSeconds: 300 }, 202)
@@ -325,6 +366,17 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       return reply(store.me(image()))
     }
     if (path === '/me') return reply(store.me(image()))
+    // Proposed (not in the backend yet): this account's agreements. A required term cannot be withdrawn (400 TERMS_REQUIRED).
+    if (path === '/me/consents' && method === 'GET') return reply({ consents: LOCAL_TERMS.map(term => consentItem(store, term)) })
+    const consentPath = path.match(/^\/me\/consents\/([A-Z_]+)$/)
+    if (consentPath && method === 'PUT') {
+      const term = LOCAL_TERMS.find(item => item.code === consentPath[1])
+      if (!term) return error('TERM_NOT_FOUND', 404)
+      if (term.required) return error('TERMS_REQUIRED', 400)
+      if (typeof body.agreed !== 'boolean' || body.agreed && body.termVersionId !== term.termVersionId) return error('INVALID_REQUEST', 400)
+      store.setConsent(term.code, term.termVersionId, body.agreed)
+      return reply(consentItem(store, term))
+    }
     if (path === '/me/settings' && method === 'PATCH') {
       // QA: `sessionStorage['capsule-local-settings-fail'] = '1'` makes saving fail (the settings tab's 「다시 저장」).
       let failing = false
@@ -489,9 +541,27 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
           .slice().sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
         const cursor = Number(url.searchParams.get('cursor') ?? 0)
         const page = list.slice(cursor, cursor + size)
-        const messages: ChatMessage[] = page.map(message => ({ requestId: message.requestId ?? message.id, sender: message.sender === 'user' ? 'USER' : 'MATE', content: message.text,
+        const messages: ChatMessage[] = page.map(message => ({ messageId: messageIdOf(message.id), trigger: message.trigger ?? null,
+          ...(message.trigger ? {} : { requestId: message.requestId ?? message.id }), sender: message.sender === 'user' ? 'USER' : 'MATE', content: message.text,
           inputType: message.sender === 'user' ? 'TEXT' : null, rating: message.sender === 'user' ? null : ratings.get(message.requestId ?? message.id) ?? null, createdAt: new Date(message.createdAt ?? 0).toISOString(), connectionId: Number(message.sessionId) }))
         return reply({ messages, nextCursor: cursor + size < list.length ? String(cursor + size) : null })
+      }
+      // 55: 204 (an already deleted line too); another mate's or an unknown id is 404 `MESSAGE_NOT_FOUND`.
+      const deleteMatch = rest.match(/^\/messages\/(\d+)$/)
+      if (deleteMatch && method === 'DELETE') {
+        // QA: `capsule-local-delete-fail` = N (the next N deletes answer 503).
+        const failing = Number(qa('capsule-local-delete-fail'))
+        if (failing > 0) {
+          try { globalThis.sessionStorage?.setItem('capsule-local-delete-fail', String(failing - 1)) } catch { /* Storage blocked. */ }
+          return error('LOCAL_TEST_FAILURE', 503)
+        }
+        const messageId = Number(deleteMatch[1])
+        if (deletedIds.has(messageId)) return reply(null, 204)
+        const found = store.data.messages.find(message => messageIds.get(message.id) === messageId && message.characterId === String(mate.characterId))
+        if (!found) return error('MESSAGE_NOT_FOUND', 404)
+        store.data.messages = store.data.messages.filter(message => message !== found); store.changed()
+        deletedIds.add(messageId)
+        return reply(null, 204)
       }
       return error('NOT_FOUND', 404)
     }
@@ -509,8 +579,15 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       store.data.active!.episode = picked
       store.changed()
       const firstMeet = !store.data.records.some(record => record.characterIds[0] === String(mate.characterId))
+      // Backend #353 · #354: her first words come with 16 (`greeting.line`) and are kept for 32 as a line with `trigger: GREETING`.
+      const greetingLine = mateLine(mate.mateId, 'greet')
+      if (greetingLine) {
+        store.data.messages.push({ id: `local-greeting-${store.data.active!.id}`, sessionId: String(store.data.active!.id), characterId: String(mate.characterId), sender: 'character',
+          text: greetingLine, voice: false, delivery: 'confirmed', createdAt: Date.now(), trigger: 'GREETING' })
+        store.changed()
+      }
       return reply({ ...figures(), startedAt: new Date(store.data.active!.startedAt).toISOString(), settings: { ...settings }, firstMeet,
-        greeting: { trigger: 'GREETING', intensity: null, line: null, expression: '웃음', audio: null },
+        greeting: { trigger: 'GREETING', intensity: null, line: greetingLine, expression: '웃음', audio: null },
         relation: { stage: LOCAL_AFFINITY.stage, stageName: LOCAL_AFFINITY.stageName }, credits: store.credits() }, 201)
     }
     const match = path.match(/^\/connections\/(\d+)(?:\/(.+))?$/)
@@ -531,14 +608,16 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
     const activeMate = store.activeMate()
     const reactions = LOCAL_REACTIONS[activeMate.mateId] ?? CHAERIN_REACTIONS
     if (operation === 'resume') return reply({ ...figures(), connectedSeconds: active.studySeconds, presentSeconds: active.presentSeconds,
-      cameraOnSeconds: Math.max(active.presentSeconds, active.cameraOnSeconds ?? 0), pipSeconds: active.pipSeconds ?? 0 })
+      cameraOnSeconds: Math.max(active.presentSeconds, active.cameraOnSeconds ?? 0), pipSeconds: active.pipSeconds ?? 0, tapCount: active.tapCount ?? 0 })
     if (operation === 'heartbeat' || operation === 'end') {
       if (!validConnectionTotals(body, (Date.now() - active.startedAt) / 1000)) return error('INVALID_CONNECTION_TIME', 400)
+      const tapCount = validTapCount(body)
+      if (tapCount === null) return error('INVALID_CONNECTION_TIME', 400)
       const totals = { connectedSeconds: body.connectedSeconds, presentSeconds: body.presentSeconds, cameraOnSeconds: body.cameraOnSeconds, pipSeconds: body.pipSeconds }
-      if (operation === 'heartbeat') { store.heartbeat(totals); return reply({ minorRemainingSeconds: minorRemaining(), serverTime: new Date().toISOString(), stageUp: null }) }
+      if (operation === 'heartbeat') { store.heartbeat(totals, tapCount); return reply({ minorRemainingSeconds: minorRemaining(), serverTime: new Date().toISOString(), stageUp: null }) }
       const endType = (body.endType ?? 'NORMAL') as EndType
       if (!END_TYPES.has(endType)) return error('INVALID_REQUEST', 400)
-      return reply(store.finish(totals, endType))
+      return reply(store.finish(totals, endType, tapCount))
     }
     if (operation === 'events') {
       const type = typeof body.type === 'string' ? body.type : ''
@@ -556,6 +635,15 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       const face = reactions[type]
       // `tts: true` with 「메이트 음성」 on: the line comes with the test tone for 20 credits (text only when short).
       const voice = Boolean(face) && body.tts === true && settings.voiceEnabled && store.voiceLine()
+      // Kept for 32 as a line she said first (`trigger`): quiet talk, away (the second reminder is `AWAY_2`), back.
+      if (face) {
+        const trigger = type === 'IDLE_TALK' ? 'IDLE' : type === 'AWAY' ? (Number(body.intensity) >= 2 ? 'AWAY_2' : 'AWAY') : type === 'RETURN' ? 'RETURN' : null
+        if (trigger) {
+          store.data.messages.push({ id: `local-event-${operation.split('/')[1]}`, sessionId: String(active.id), characterId: String(activeMate.characterId), sender: 'character',
+            text: face.line, voice: false, delivery: 'confirmed', createdAt: Date.now(), trigger })
+          store.changed()
+        }
+      }
       return reply({ requestId: body.requestId, characters: [{ characterId: activeMate.characterId, ...(face ? { content: face.line, expression: { name: face.expression, file: null } } : {}), fallback: false, audioBase64: voice ? LOCAL_VOICE_TONE_MP3 : null }],
         charged: voice ? 20 : 0, credits: body.tts === true ? store.credits() : null })
     }
@@ -569,9 +657,14 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       // 28 with `tts: true` and 「메이트 음성」 on: a voice turn (20 more), the test tone in pieces (20 never asks: no voice).
       const answer = store.reply(body.requestId, body.content, advanced, operation === 'messages/stream' && body.tts === true && settings.voiceEnabled)
       if (!answer) return error('CREDIT_INSUFFICIENT', 409, { credits: store.credits() })
+      // QA: `sessionStorage['capsule-local-stream'] = 'legacy'` answers in an old server's shape (no `lines`, voice pieces
+      // without `expression`): the reply keeps one face.
+      const quirk = qa('capsule-local-stream')
+      const lines = quirk === 'legacy' ? null : localReplyLines(activeMate.mateId, answer.content, answer.resend === true)
       const result = { requestId: body.requestId, characterId: activeMate.characterId, content: answer.content, affinity: answer.affinity, emotion: '웃음',
         expression: LOCAL_REPLY_EXPRESSIONS[activeMate.mateId] ?? LOCAL_REPLY_EXPRESSIONS.chaerin, fallback: false, audioBase64: null, motion: null,
-        mode: advanced ? 'ADVANCED' : 'BASIC', charged: answer.charged, credits: store.credits(), safety: null, background: null, voice: answer.voice }
+        mode: advanced ? 'ADVANCED' : 'BASIC', charged: answer.charged, credits: store.credits(), safety: null, background: null, voice: answer.voice,
+        ...(lines ? { lines } : {}) }
       if (operation === 'messages') return reply(result)
       // As the server: voice pieces between the replies and after `done`, then `audio_end`.
       // QA: `sessionStorage['capsule-local-stream']` replays what production sent on 2026-11-29 —
@@ -579,8 +672,11 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       //     `audio_end` `{ chunks: 0, complete: false }`;
       //   `internal-format`: one `reply` mid-stream in the server's internal format (「표정: …\n지문: …\n말:」) before
       //     the line itself comes back.
-      const quirk = qa('capsule-local-stream')
-      const pieces = answer.voice && quirk !== 'voice-missing' ? localVoicePieces(3) : []
+      // Voice: each sentence read in two pieces (cuts of one mp3, so a sentence starts a new file), each piece with its
+      // sentence's face (28 `audio.expression`). The old server's shape: the tone in three cuts, no faces.
+      const pieces: { data: string; expression?: { name: string; file: null } | null }[] = !answer.voice || quirk === 'voice-missing' ? []
+        : !lines ? localVoicePieces(3).map(data => ({ data }))
+          : lines.flatMap(line => localVoicePieces(2).map(data => ({ data, expression: line.expression })))
       const replies = quirk === 'internal-format'
         ? [result.content.slice(0, 3), '표정: 기본\n지문: 살짝 웃으며 고개를 끄덕인다.\n말:', `표정: 기본\n지문: 살짝 웃으며 고개를 끄덕인다.\n말: ${result.content.slice(0, 6)}`, result.content]
         : [result.content.slice(0, 3), result.content]
@@ -591,14 +687,14 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
         for (const content of replies) {
           if (signal?.aborted) { controller.close(); return }
           send('reply', { content })
-          if (seq < pieces.length - 1) send('audio', { seq, format: 'mp3', data: pieces[seq++] })
+          if (seq < pieces.length - 1) { send('audio', { seq, format: 'mp3', ...pieces[seq] }); seq++ }
           await new Promise(resolve => setTimeout(resolve, quirk === 'internal-format' ? 450 : 100))
         }
         send('done', result)
         for (; seq < pieces.length; seq++) {
           await new Promise(resolve => setTimeout(resolve, 120))
           if (signal?.aborted) { controller.close(); return }
-          send('audio', { seq, format: 'mp3', data: pieces[seq] })
+          send('audio', { seq, format: 'mp3', ...pieces[seq] })
         }
         if (pieces.length) send('audio_end', { chunks: pieces.length, complete: true })
         else if (answer.voice) send('audio_end', { chunks: 0, complete: false })

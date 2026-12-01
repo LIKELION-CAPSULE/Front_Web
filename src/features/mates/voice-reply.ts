@@ -96,25 +96,25 @@ const MAX_HELD = 256
  * piece sets the base (0, or 1 when the first is 1). After `audio_end` (or the stream closing without it) whatever
  * is still missing stays missing: playback ends where the unbroken run ends, quietly.
  */
-export class VoiceChunkQueue {
+export class VoiceChunkQueue<T = Uint8Array> {
   private next: number | null = null
-  private readonly held = new Map<number, Uint8Array>()
+  private readonly held = new Map<number, T>()
   private delivered = 0
   private ended = false
   private incomplete = false
 
-  /** Adds a piece; returns the pieces that can play now, in order. */
-  push(seq: unknown, bytes: Uint8Array | null): Uint8Array[] {
-    if (this.ended || !bytes || typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq < 0) return []
+  /** Adds a piece (its bytes, or anything carrying them); returns the pieces that can play now, in order. */
+  push(seq: unknown, piece: T | null): T[] {
+    if (this.ended || !piece || typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq < 0) return []
     if (this.next === null) this.next = seq === 1 ? 1 : 0
     if (seq < this.next || this.held.has(seq) || seq - this.next > MAX_HELD) return []
-    this.held.set(seq, bytes)
-    const ready: Uint8Array[] = []
-    for (let piece = this.held.get(this.next); piece; piece = this.held.get(this.next)) {
+    this.held.set(seq, piece)
+    const ready: T[] = []
+    for (let next = this.held.get(this.next); next; next = this.held.get(this.next)) {
       this.held.delete(this.next)
       this.next++
       this.delivered++
-      ready.push(piece)
+      ready.push(next)
     }
     return ready
   }

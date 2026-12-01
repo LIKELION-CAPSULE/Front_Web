@@ -38,9 +38,10 @@ export function useChatHistory({ userId, characterId, open, hasConversation, loc
     if (room.failed === 'older') void loadOlderChat(userId, characterId, read)
     else void loadLatestChat(userId, characterId, read)
   }, [userId, characterId, room.failed, read])
+  // Lines this browser deleted (55) are out at once, wherever the copy comes from (the server's page or this browser's).
   const messages = useMemo(
-    () => mergeChatHistory(room.messages, local, activeConnectionId, room.loaded, room.readAt),
-    [room.messages, local, activeConnectionId, room.loaded, room.readAt],
+    () => mergeChatHistory(room.messages, local, activeConnectionId, room.loaded, room.readAt).filter(message => !room.removed.has(message.id)),
+    [room.messages, room.removed, local, activeConnectionId, room.loaded, room.readAt],
   )
   /** Lines from this browser (they may still type in); the rest came from the history and show at once. */
   const localIds = useMemo(() => new Set(local.map(message => message.id)), [local])

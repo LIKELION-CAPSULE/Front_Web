@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ConnectionPip, type PipTalk } from '@/features/mates/components/ConnectionPip'
 import { launchMates, type AvailableMate } from '@/features/mates/catalog'
 import { sampleMateWorlds } from '@/features/mates/mate-world-samples'
+import type { LiveAffinity } from '@/features/mates/call-affinity-live'
 import { PUSH_TO_TALK_TEXT } from '@/features/mates/push-to-talk'
 import './showcase.css'
 
@@ -14,6 +15,11 @@ import './showcase.css'
 const mate: AvailableMate = { ...launchMates[0]!, roomId: '990101', characterId: '990101' }
 const ep01 = sampleMateWorlds('chaerin')[0]!
 const world = { episode: 1, place: ep01.place!, title: ep01.title, placeholder: false }
+const affinity = (view: Partial<LiveAffinity> = {}) => ({
+  view: { stage: 3, top: false, ratio: 0.85, leftSeconds: 5400, held: false, ...view } satisfies LiveAffinity,
+  stageName: '친구',
+  nextStageName: '친한 친구',
+})
 
 const noop = () => {}
 const talk = (patch: Partial<PipTalk> = {}): PipTalk => ({
@@ -32,7 +38,7 @@ const STATES: readonly State[] = [
   { key: 'privacy', label: '첫 사용 안내', props: { speech: '응, 천천히 해. 나 여기 있을게.', talk: talk({ listening: true, status: 'listening', privacy: true }) } },
   { key: 'unsent', label: '다시 보내기', props: { speech: '응, 천천히 해. 나 여기 있을게.', talk: talk({ status: 'unsent', unsent: true, text: '오늘 수학 숙제 같이 하자', notice: PUSH_TO_TALK_TEXT.busyHeld, noticeTone: 'error', retry: noop, dismiss: noop }) } },
   { key: 'waiting', label: '답장 기다리는 중', props: { waiting: true, talk: talk() } },
-  { key: 'still', label: '정지 그림 · 배경 없음', props: { speech: '응, 천천히 해. 나 여기 있을게.', background: '/review-missing-background.webp', world: null, talk: talk({ supported: false }) } },
+  { key: 'still', label: '정지 그림 · 배경 없음', props: { speech: '응, 천천히 해. 나 여기 있을게.', background: '/review-missing-background.webp', world: null, affinity: null, talk: talk({ supported: false }) } },
 ]
 
 function size(value: string | null) {
@@ -55,6 +61,7 @@ function PipFrame({ state, width, height }: { state: State; width: number; heigh
             stage={null}
             background={ep01.backgroundUrl}
             world={world}
+            affinity={affinity()}
             time="00:12:34"
             onReturn={noop}
             onTapMate={noop}
@@ -74,8 +81,8 @@ export function PipShowcase() {
   return (
     <main className="review-showcase review-pip">
       <header>
-        <h1 className="type-page-title">PIP 창 미리보기</h1>
-        <p className="type-body text-muted">실제 <code>ConnectionPip</code>을 PIP 창 크기({width}×{height}) 상자에 그렸어요. 메이트는 정지 그림(모델을 못 불러온 경우와 같음)이에요.</p>
+        <h1 className="type-page-title">미니 모드 창 미리보기</h1>
+        <p className="type-body text-muted">실제 <code>ConnectionPip</code>을 미니 모드 창 크기({width}×{height}) 상자에 그렸어요. 메이트는 정지 그림(모델을 못 불러온 경우와 같음)이에요.</p>
       </header>
       <div className="review-pip-grid">
         {states.map(state => <PipFrame key={state.key} state={state} width={width} height={height} />)}

@@ -431,6 +431,14 @@
   background: currentColor;
 }
 
+/* Camera on, shown as the avatar: the camera's on (the dot and the camera) and a small avatar mark after them. */
+.connection-self-camera-avatar {
+  display: inline-flex;
+  margin-left: -1px;
+  padding-left: 5px;
+  border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+}
+
 .connection-self-body {
   position: relative;
   flex: 1;
@@ -446,8 +454,9 @@
   transform: scaleX(-1);
 }
 
-/* Camera off: my Live2D avatar (SelfTileBody) over the episode's background, blurred and a little dimmed so the
-   avatar stands out; the still (.connection-avatar) shows until the model is drawn. */
+/* Camera off: my Live2D avatar (SelfTileBody) over 「내 배경」 (self-tile.ts `selfAvatarBackdrop`): 없음 = the episode's
+   background, blurred and a little dimmed so the avatar stands out; 흐림 = the same, blurred more; a picture = the
+   picture, sharp and barely dimmed. The still (.connection-avatar) shows until the model is drawn. */
 .connection-self-avatar-bg {
   position: absolute;
   inset: 0;
@@ -457,6 +466,14 @@
   filter: blur(6px) brightness(0.8);
   scale: 1.12;
   pointer-events: none;
+}
+.connection-self-avatar-bg[data-backdrop='strong'] {
+  filter: blur(14px) brightness(0.72);
+  scale: 1.25;
+}
+.connection-self-avatar-bg[data-backdrop='picture'] {
+  filter: brightness(0.92);
+  scale: 1;
 }
 .connection-self-avatar {
   position: absolute;
@@ -474,8 +491,9 @@
   top: 12px;
   right: 12px;
   z-index: 15;
-  width: clamp(160px, 21%, 220px);
-  height: var(--connection-self-h);
+  /* The size the user chose multiplies the default (`--self-scale` on the stage, use-draggable-self-tile.ts; 1 = default). */
+  width: calc(clamp(160px, 21%, 220px) * var(--self-scale, 1));
+  height: calc(var(--connection-self-h) * var(--self-scale, 1));
   /* The shared window surface (`.app-surface .desktop-window`, border 0) left this tile edgeless against the room and
      the mate; a light 1px border, a dark hairline just outside it (shows on bright rooms) and a soft shadow set it
      apart. Neutral only: the camera state stays in the title bar (green dot), never on the edge. */
@@ -507,6 +525,43 @@
   }
 }
 
+/* The resize handles in the tile's bottom corners (use-draggable-self-tile.ts): a small grip that shows while the pointer is
+   over the tile, the tile has focus or it is being resized (always faint on a touch screen, where there is no hover). */
+.connection-self-resize {
+  position: absolute;
+  bottom: 0;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+  touch-action: none;
+}
+.connection-self-resize[data-edge='right'] { right: 0; cursor: nwse-resize; }
+.connection-self-resize[data-edge='left'] { left: 0; cursor: nesw-resize; }
+/* The grip: two short diagonal strokes in the corner, in the tile's own ink over a faint scrim so it shows on any picture. */
+.connection-self-resize::after {
+  position: absolute;
+  bottom: 3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: linear-gradient(135deg, transparent 0 46%, var(--color-ink) 46% 56%, transparent 56% 70%, var(--color-ink) 70% 80%, transparent 80%);
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--color-canvas) 80%, transparent));
+  content: '';
+}
+.connection-self-resize[data-edge='right']::after { right: 3px; }
+.connection-self-resize[data-edge='left']::after { left: 3px; transform: scaleX(-1); }
+.connection-self.desktop-window:hover .connection-self-resize,
+.connection-self.desktop-window:focus-visible .connection-self-resize,
+.connection-self.desktop-window[data-resizing] .connection-self-resize { opacity: 0.85; }
+@media (hover: none) {
+  .connection-self-resize { opacity: 0.55; }
+}
+.connection-self.desktop-window[data-resizing] { cursor: nwse-resize; }
+@media (prefers-reduced-motion: no-preference) {
+  .connection-self-resize { transition: opacity 120ms ease-out; }
+}
+
 .connection-avatar {
   position: relative;
   display: grid;
@@ -529,7 +584,7 @@
 /* Floating notices: top-right over the stage, under the 「나」 tile (12px + its height + 10px). */
 .connection-floating-notices {
   position: absolute;
-  top: calc(22px + var(--connection-self-h));
+  top: calc(22px + var(--connection-self-h) * var(--self-scale, 1));
   right: 12px;
   z-index: 22;
   display: flex;
@@ -600,7 +655,8 @@
   z-index: 25;
 }
 
-/* The dock's 「배경」 panel (GlassDock `popover`): the settings' picker on the dock's dark glass. */
+/* The dock's 「내 화면」 panel (GlassDock `popover`): 「보이는 모습」 [내 모습 | 아바타] over the settings' background picker, on
+   the dock's dark glass. With the camera off the segment shows 「아바타」, dimmed (no line explains it). */
 .call-background-panel {
   display: grid;
   gap: 10px;
@@ -613,18 +669,45 @@
   font-weight: 700;
   line-height: 16px;
 }
+.call-self-view-segment {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-on-solid) 10%, transparent);
+}
+.call-self-view-option {
+  display: grid;
+  place-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.call-self-view-option:hover { color: var(--color-on-solid); }
+.call-self-view-option:has(input:checked) {
+  background: color-mix(in srgb, var(--color-primary) 62%, transparent);
+  color: var(--color-on-solid);
+  font-weight: 600;
+}
+.call-self-view-option:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
+.call-self-view-option:has(input:disabled) { cursor: not-allowed; color: var(--color-text-disabled); }
+.call-self-view-option:has(input:disabled):hover { color: var(--color-text-disabled); }
+/* The choice kept while the camera is off (「아바타」): the disabled face, still readable as the one shown. */
+.call-self-view-option:has(input:disabled:checked) { background: var(--color-disabled); color: var(--color-muted); }
+.call-self-view-option:has(input:disabled:checked):hover { color: var(--color-muted); }
+
 .call-background-panel .self-view-picker { justify-content: center; gap: 6px; flex-wrap: nowrap; }
 .call-background-panel .self-view-option { width: 64px; }
 .call-background-panel .self-view-label { color: var(--color-muted); }
 .call-background-panel .self-view-option:has(input:checked) .self-view-label { color: var(--color-on-solid); }
-.call-background-note {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 11.5px;
-  line-height: 16px;
-  text-align: center;
-  word-break: keep-all;
-}
 @media (max-width: 520px) {
   .call-background-panel .self-view-picker { flex-wrap: wrap; max-width: 220px; margin-inline: auto; }
 }
@@ -1243,9 +1326,9 @@
    stage's own width decides (one query; the window's width says nothing about how much room the chat leaves). */
 @container connection-stage (max-width: 640px) {
   .connection-stage,
-  .connection-floating-notices { --connection-self-h: 98px; }
+  .connection-floating-notices { --connection-self-h: 120px; }
   .connection-stage .connection-self.desktop-window {
-    width: 128px;
+    width: calc(160px * var(--self-scale, 1));
   }
   .connection-self.desktop-window .connection-avatar {
     width: 44px;
@@ -1256,7 +1339,7 @@
 @container connection-stage (max-width: 400px) {
   .connection-stage,
   .connection-floating-notices { --connection-self-h: 92px; }
-  .connection-stage .connection-self.desktop-window { width: 112px; }
+  .connection-stage .connection-self.desktop-window { width: calc(112px * var(--self-scale, 1)); }
 }
 
 /* 「말 걸기 빈도」 in the titlebar's middle, after 「대화 모드」 (2026-12-01; it was on the stage's top left, where the

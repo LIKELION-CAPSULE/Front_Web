@@ -1,5 +1,5 @@
 import { ApiError, toApiError, unwrapApiResponse, type ApiClient } from '../../shared/api/client.ts'
-import type { MessageRequest, MessageResponse, MessageStreamAudio, MessageStreamAudioEnd, MessageStreamReply } from '../../shared/api/types.ts'
+import type { ExpressionRef, MessageLine, MessageRequest, MessageResponse, MessageStreamAudio, MessageStreamAudioEnd, MessageStreamReply } from '../../shared/api/types.ts'
 
 /** First send plus two resends with the same `requestId`. */
 export const MESSAGE_STREAM_ATTEMPTS = 3
@@ -11,6 +11,43 @@ function parseJson(data: string): unknown {
 function messagePayload(value: unknown): MessageResponse {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ApiError('답장 응답을 확인하지 못했어요.', 502)
   return value as MessageResponse
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+const text = (value: unknown) => typeof value === 'string' && value.trim() ? value : null
+
+/** A server face `{ name, file }` (20 `lines[].expression`, 28 `audio.expression`): one that names nothing, or is not an object, is no face. */
+export function expressionRef(value: unknown): ExpressionRef | null {
+  if (!isRecord(value)) return null
+  const name = text(value.name), file = text(value.file)
+  return name || file ? { ...(name ? { name } : {}), file } : null
+}
+
+/**
+ * 20 · 28 `done` `lines` (2026-12-01): the reply sentence by sentence with each sentence's face. All or nothing: a
+ * missing, empty or malformed list (a line that is not an object or has no text) is `undefined`, and the reply keeps
+ * one face (`expression`) as with an old server. A line's face that is not an object is no face (`null`).
+ */
+export function messageLines(value: unknown): MessageLine[] | undefined {
+  if (!Array.isArray(value) || !value.length) return undefined
+  const lines: MessageLine[] = []
+  for (const item of value) {
+    if (!isRecord(item) || !text(item.content)) return undefined
+    lines.push({ content: item.content as string, emotion: text(item.emotion), expression: expressionRef(item.expression) })
+  }
+  return lines
+}
+
+/** The response with its `lines` checked (`messageLines`): kept only when they are usable. */
+function withLines(response: MessageResponse): MessageResponse {
+  const { lines: raw, ...rest } = response
+  const lines = messageLines(raw)
+  return lines ? { ...rest, lines } : rest
+}
+
+/** A 28 `audio` piece with its `expression` checked (`expressionRef`; null: the face before stays). */
+export function audioPiece(value: Record<string, unknown>): MessageStreamAudio {
+  return { ...(value as MessageStreamAudio), expression: expressionRef(value.expression) }
 }
 
 /** User-facing text for `error` event codes; the backend's `message` repeats the code. */
@@ -95,7 +132,8 @@ export async function streamMessage(client: Pick<ApiClient, 'stream'>, connectio
   const { attempts = MESSAGE_STREAM_ATTEMPTS, signal } = options
   // The last line shown (internal format taken out, spokenReply): kept through a reply with nothing to show yet.
   let shown: string | null = null
-  const spoken = (response: MessageResponse): MessageResponse => {
+  const spoken = (payload: MessageResponse): MessageResponse => {
+    const response = withLines(payload)
     if (typeof response.content !== 'string') return response
     return { ...response, content: spokenReply(response.content) ?? shown ?? '' }
   }
@@ -109,7 +147,7 @@ export async function streamMessage(client: Pick<ApiClient, 'stream'>, connectio
       const early = handlers.onAudio ? new Promise<MessageResponse>(resolve => { doneArrived = resolve }) : null
       const streaming = client.stream<MessageResponse>(`/connections/${connectionId}/messages/stream`, { method: 'POST', body, signal }, event => {
         // Voice pieces also follow `done`; nothing else does.
-        if (event.event === 'audio') { const audio = parseJson(event.data); if (audio && typeof audio === 'object') handlers.onAudio?.(audio as MessageStreamAudio); return }
+        if (event.event === 'audio') { const audio = parseJson(event.data); if (isRecord(audio)) handlers.onAudio?.(audioPiece(audio)); return }
         if (event.event === 'audio_end') { const end = parseJson(event.data); if (end && typeof end === 'object') handlers.onAudioEnd?.(end as MessageStreamAudioEnd); return }
         if (received.done) return
         if (event.event === 'reply') {
@@ -144,6 +182,7 @@ export async function streamMessage(client: Pick<ApiClient, 'stream'>, connectio
 
 /** API 20 `POST /connections/{id}/messages`: the same request answered with one JSON response (no streaming, no voice). */
 export async function postMessage(client: Pick<ApiClient, 'request'>, connectionId: number, body: MessageRequest) {
-  const response = await client.request<MessageResponse>(`/connections/${connectionId}/messages`, { method: 'POST', body })
+  const raw = await client.request<MessageResponse>(`/connections/${connectionId}/messages`, { method: 'POST', body })
+  const response = isRecord(raw) ? withLines(raw) : raw
   return typeof response?.content === 'string' ? { ...response, content: spokenReply(response.content) ?? '' } : response
 }

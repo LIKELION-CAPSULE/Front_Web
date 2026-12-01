@@ -16,22 +16,27 @@ type Actions = {
 }
 
 /**
- * The tour's guide (user decision 2026-11-30): the 캡슐 마스코트, large, with a large dark speech bubble beside it — the
- * line, the progress dots and 「그만보기 · 이전 · 다음」 under it (no separate control bar). The last step is a card in the
- * middle of the screen: the mascot cheering over the line and 「메이트 만나러 가기」.
+ * The tour's guide (user decision 2026-11-30): the 캡슐 마스코트, large, with a large dark speech bubble beside it — a bold
+ * title and the line under it (2026-12-01), an optional 「눌러 보세요」 hint, the progress dots and 「그만보기 · 이전 · 다음」
+ * under it (no separate control bar). The last step is a card in the middle of the screen: the mascot cheering over the
+ * title, the line, the small notes and 「메이트 만나러 가기」.
  *
  * Placed by the controller (`place`, screen px; tour-placement.ts); hidden (still focusable) while the next step's
  * target is awaited. The bubble's size is reported for the placement (`onMeasure`, screen px); the mascot's size comes
  * with the place (it shrinks where the room is tight).
  */
-export function TourGuide({ say, note, index, total, title, live, place, center, narrow, art, reduced, actions, onMeasure, ref }: {
+export function TourGuide({ heading, say, notes, hint, index, total, screen, live, place, center, narrow, art, reduced, actions, onMeasure, ref }: {
+  /** The bold first line. */
+  heading: string
   say: string
-  /** A small line under it (the last card). */
-  note?: string
+  /** Small lines under it (the last card). */
+  notes?: readonly string[]
+  /** An invitation under the line (「메이트를 눌러 보세요」). */
+  hint?: string
   index: number
   total: number
   /** The step's screen (in the dialog's name). */
-  title: string
+  screen: string
   /** Announced on every step (aria-live). */
   live: string
   place: GuidePlace | null
@@ -95,20 +100,18 @@ export function TourGuide({ say, note, index, total, title, live, place, center,
       data-glide={(glide && placed) || undefined}
       style={style}
     >
-      <div
-        ref={bubble}
-        className="tour-guide-bubble"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="service-tour-title"
-        aria-describedby="service-tour-description"
-      >
+      {/* The dialog itself is the tour's root (ServiceTour.tsx), so the press target over the mate is inside it too. */}
+      <div ref={bubble} className="tour-guide-bubble">
         <h2 id="service-tour-title" className="sr-only">
-          캡슐 사용법 <span className="service-tour-count">{index + 1} / {total}</span> {title}
+          캡슐 사용법 <span className="service-tour-count">{index + 1} / {total}</span> {screen}
         </h2>
         <p id="service-tour-description" className="sr-only" aria-live="polite" aria-atomic="true">{live}</p>
-        <p key={say} className="tour-guide-say">{say}</p>
-        {note && center && <p className="tour-guide-note">{note}</p>}
+        <div key={`${heading}|${say}`} className="tour-guide-text">
+          <p className="tour-guide-title">{heading}</p>
+          <p className="tour-guide-say">{say}</p>
+        </div>
+        {hint && !center && <p className="tour-guide-hint">{hint}</p>}
+        {center && notes?.map((note) => <p key={note} className="tour-guide-note">{note}</p>)}
         <div className="tour-guide-foot">
           {!center && (
             <ol className="tour-guide-dots" aria-hidden="true">

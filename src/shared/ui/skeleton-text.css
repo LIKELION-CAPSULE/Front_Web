@@ -1,0 +1,17 @@
+/*
+ * SkeletonText: a bar for one row of text. The row is as tall as the real text (the element takes the line-height of the
+ * text it stands in for, a non-breaking space inside), and the bar itself is the middle of it, so two rows in a row
+ * read as two bars. Unlayered, like page-skeleton.css: it must out-rank the bars' default `rounded-control` utility.
+ */
+.skeleton-text {
+  display: block;
+  box-sizing: border-box;
+  height: 1lh;
+  border-block: 0.2lh solid transparent;
+  border-radius: 0.18em;
+  /* `!important`: the raised variant's `background` shorthand would reset the clip and paint the transparent border. */
+  background-clip: padding-box !important;
+  color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}

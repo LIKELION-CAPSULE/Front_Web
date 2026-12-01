@@ -1,5 +1,6 @@
 import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
 import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { useSessionSync } from '@/features/backend/use-session-sync'
@@ -19,10 +20,12 @@ import { useDocumentPip } from '@/features/mates/use-document-pip'
 import { PIP_UNSUPPORTED } from '@/features/mates/document-pip'
 import AccountSettingsDialog from '@/features/profile/components/AccountSettingsDialog'
 import { withParticle } from '@/shared/lib/korean'
-import { appZoom } from '@/shared/lib/app-zoom'
+import { appZoom, toCss } from '@/shared/lib/app-zoom'
+import { talkNoteCenter } from '@/features/mates/talk-note-position'
 import { CALL_STAGE_GRADIENT, mateAvatar, mateCallBackground, mateHeroPortrait, matePortrait } from '@/features/mates/artwork'
 import { Live2DFigure } from '@/features/live2d/components/Live2DFigure'
 import { useExpressionDirector } from '@/features/live2d/use-live2d'
+import { ReplyFaces } from '@/features/live2d/line-faces'
 import { useNow } from '@/features/session/use-now'
 import { ChatComposer } from '@/features/session/components/ChatComposer'
 import { TypingMessage } from '@/features/session/components/TypingMessage'
@@ -35,7 +38,8 @@ import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
 import { Icon } from '@/shared/ui/Icon'
 import { AnimatedClock } from '@/shared/ui/AnimatedClock'
 import { clock } from '@/shared/lib/format'
-import { ApiError } from '@/shared/api/client'
+import { api, ApiError } from '@/shared/api/client'
+import { deleteChatMessage } from '@/features/backend/server-api'
 import { CREDIT_PRICING, callCreditsShort } from '@/features/credits/credit-utils'
 import NotFoundPage from './NotFoundPage'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
@@ -53,8 +57,8 @@ import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { DevicePrivacyInfo } from '@/features/media/components/DevicePrivacyInfo'
 import { SelfTileBody } from '@/features/mates/components/SelfTileBody'
 import { useDraggableSelfTile } from '@/features/mates/use-draggable-self-tile'
-import { CAMERA_BACKGROUND_FALLBACK_NOTICE, virtualBackgroundSupported } from '@/features/media/camera-backgrounds'
-import { cameraBackgroundMenu, cameraBackgroundTooltip } from '@/features/media/camera-background-menu'
+import { CAMERA_BACKGROUND_FALLBACK_NOTICE } from '@/features/media/camera-backgrounds'
+import { CAMERA_BACKGROUND_TOOLTIP, cameraBackgroundMenu } from '@/features/media/camera-background-menu'
 import { CameraBackgroundMenu } from '@/features/media/components/CameraBackgroundMenu'
 import { Brand } from '@/shared/ui/Brand'
 import { CloseButton } from '@/shared/ui/CloseButton'
@@ -64,6 +68,10 @@ import { takePickup } from '@/features/mates/pickup-sequence'
 import { useChatHistory } from '@/features/mates/use-chat-history'
 import { ChatHistoryStatus } from '@/features/mates/components/ChatHistoryStatus'
 import { ChatLogGroups } from '@/features/mates/components/ChatLogGroups'
+import { EventLineNote } from '@/features/mates/components/EventLineNote'
+import { rememberCallTap } from '@/features/mates/call-tap-count'
+import { addEventNote, eventLineKind, serverEventNotes, takenOverNotes, visibleEventNotes, type EventNote } from '@/features/mates/call-event-notes'
+import { deleteChatLine } from '@/features/mates/chat-room'
 import { CallDialogueBox } from '@/features/mates/components/CallDialogueBox'
 import { CallAffinityCard } from '@/features/mates/components/CallAffinityCard'
 import { affinityStart, liveAffinity } from '@/features/mates/call-affinity-live'
@@ -78,7 +86,7 @@ import { callIntimacy, callIntimacyStart, recallCallIntimacy, rememberCallIntima
 import { pickStageLine } from '@/features/mates/call-dialogue'
 import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
-import { ReplyActions, ReportedReply } from '@/features/mates/components/ReplyActions'
+import { LineActions, MESSAGE_DELETE_COPY, MessageDeleteDialog, ReplyActions, ReportedReply } from '@/features/mates/components/ReplyActions'
 import { CreditShortNotice } from '@/features/mates/components/CreditShortNotice'
 import { CREDIT_NOTICE_COPY, creditShortage, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
@@ -140,18 +148,31 @@ export default function ConnectionPage() {
   const backend = useBackend()
   const creditDisplay = useCreditDisplay()
   const { showPipSpeech, settings, updateSettings, modeConfirmed = true } = useConnectionPreferences()
-  // 「말 걸기 빈도」 on the stage: a short note of what the choice means, for a moment after choosing.
-  const [talkNote, setTalkNote] = useState('')
+  // 「말 걸기 빈도」 on the stage: a short note of what the choice means, for a moment after choosing. It sits under the
+  // button that was pressed (talk-note-position.ts: that button's centre, pulled inside the window), not the group's middle.
+  const [talkNote, setTalkNote] = useState<{ text: string; anchor: number } | null>(null)
+  const talkNoteRef = useRef<HTMLParagraphElement>(null)
+  const titlebarCenterRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!talkNote) return
-    const timer = setTimeout(() => setTalkNote(''), 1500)
+    const timer = setTimeout(() => setTalkNote(null), 1500)
     return () => clearTimeout(timer)
   }, [talkNote])
-  const chooseTalk = (value: (typeof TALK_OPTIONS)[number]['value']) => {
+  // Measured before paint: the note's own width (it depends on the wording) decides how far in it must stay.
+  useLayoutEffect(() => {
+    const note = talkNoteRef.current
+    const bar = titlebarCenterRef.current
+    if (!talkNote || !note || !bar) return
+    const centre = talkNoteCenter(talkNote.anchor, note.getBoundingClientRect().width, window.innerWidth)
+    note.style.left = `${toCss(centre - bar.getBoundingClientRect().left)}px`
+  }, [talkNote])
+  const chooseTalk = (value: (typeof TALK_OPTIONS)[number]['value'], button: HTMLElement | null) => {
     updateSettings({ talk: value })
-    setTalkNote(TALK_OPTIONS.find((option) => option.value === value)?.description ?? '')
+    const text = TALK_OPTIONS.find((option) => option.value === value)?.description ?? ''
+    const rect = button?.getBoundingClientRect()
+    setTalkNote(text ? { text, anchor: rect ? rect.left + rect.width / 2 : window.innerWidth / 2 } : null)
   }
-  const { state } = useDemo()
+  const { state, dispatch } = useDemo()
   const { devices, controller, observation, flushFocus } = useMedia()
   // The connection belongs here when it was matched to this launch mate (DemoProvider: by id, else by server name).
   const active = state.activeSession?.mateId === mateId ? state.activeSession : null
@@ -193,6 +214,15 @@ export default function ConnectionPage() {
   const [finishError, setFinishError] = useState('')
   const [error, setError] = useState('')
   const [speech, setSpeech] = useState({ id: 0, at: 0, text: '' })
+  // Her event lines (먼저 말 걸기 · 반응 · 쓰다듬기) kept for the chat log (call-event-notes.ts): this browser's, not the server's.
+  const [eventNotes, setEventNotes] = useState<EventNote[]>([])
+  const logEventLine = (connectionId: string | undefined, event: string, text: string) => {
+    if (!connectionId) return
+    setEventNotes(previous => {
+      const at = Date.now()
+      return addEventNote(previous, { id: `event:${connectionId}:${at}:${previous.length}`, at, connectionId, kind: eventLineKind(event), text })
+    })
+  }
   const [speakingMessages, setSpeakingMessages] = useState<ReadonlySet<string>>(new Set())
   const speaking = speakingMessages.size > 0
   /** The dialogue box is typing a line (CallDialogueBox: on while letters appear, off when a page is shown or it goes). */
@@ -255,6 +285,8 @@ export default function ConnectionPage() {
     setVoiceIntro(true)
   }
   const camera = devices.camera.stream
+  // 「보이는 모습」 아바타 with the camera on: the 「나」 tile shows my avatar, idling (self-tile.ts).
+  const selfAvatarShown = Boolean(camera) && settings.selfView === 'avatar'
   // The 「나」 tile's virtual background (settings 「내 화면 배경」). One that cannot run goes back to 「없음」, saved,
   // with one line among the stage's notices for a few seconds.
   const [selfViewNote, setSelfViewNote] = useState(false)
@@ -263,12 +295,13 @@ export default function ConnectionPage() {
     const timer = setTimeout(() => setSelfViewNote(false), 5000)
     return () => clearTimeout(timer)
   }, [selfViewNote])
-  // The dock's 「배경」 panel (the same value as the settings' 「내 화면 배경」). No button where a virtual background cannot run.
+  // The dock's 「배경」 panel (the same value as the settings' 「내 화면 배경」). Without virtual background support the
+  // choice shows behind the avatar only (SelfTileBody).
   const [backgroundOpen, setBackgroundOpen] = useState(false)
-  const [backgroundReady] = useState(() => virtualBackgroundSupported())
   const closeBackground = useCallback(() => setBackgroundOpen(false), [])
   // The 「나」 tile can be taken and put anywhere on the stage (pointer drag, or arrow keys on the focused tile); it rests
-  // clear of the dock and the 친밀도 card, and its place is remembered in this browser (self-tile-position.ts).
+  // clear of the dock and the 친밀도 card, and its place is remembered in this browser (self-tile-position.ts). Its size can be
+  // changed too (the bottom corners' handles, or + / − / 0 on the focused tile), remembered the same way.
   const selfTileRef = useRef<HTMLElement>(null)
   const selfTileHintId = useId()
   const selfTileLiveRef = useRef<HTMLSpanElement>(null)
@@ -388,6 +421,11 @@ export default function ConnectionPage() {
     const renew = setInterval(() => stage?.setTalking?.(true), VOICE_TALK_RENEW_MS)
     return () => clearInterval(renew)
   }, [backend.live2dStage, mouthTalking, voiceSpeaking])
+  // A reply's face lasts while she talks — the mouth's signal, plus her voice still on its way or in a long gap (no
+  // mouth then, but the line is not over) — and a moment after (expression-scheduler.ts `followTalk`). Call screen,
+  // PiP window (same stage) and the practice call alike.
+  const faceTalking = mouthTalking || mouthVoice === 'waiting'
+  useEffect(() => { expressions.setTalking(faceTalking) }, [expressions, faceTalking])
   useEffect(() => {
     const stage = backend.live2dStage
     // Cubism stages only (a v2 stage has no `setMouthSource`): the mouth follows the voice's level. Reduced motion: none.
@@ -414,6 +452,9 @@ export default function ConnectionPage() {
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [pipWindow, stopVoices])
   const cue = useCallback((input: Parameters<typeof expressions.cue>[0]) => expressions.cue(input), [expressions])
+  // A reply's faces sentence by sentence (line-faces.ts): with her voice, each piece's face as it starts playing; else
+  // the face of the sentence the dialogue box is typing (its `onProgress`). An old server's reply keeps one face.
+  const [replyFaces] = useState(() => new ReplyFaces())
   const navigateToRecord = useCallback((recordId: string, afterHangup = false) => {
     const target = `/connections/${recordId}`
     const reduced = prefersReducedMotion()
@@ -463,6 +504,9 @@ export default function ConnectionPage() {
       setStillBounce((value) => value + 1)
     }
     setSpeech((previous) => ({ id: previous.id + 1, at: Date.now(), text: reaction.line }))
+    logEventLine(active?.id, 'TAP', reaction.line)
+    // The record after the hang-up says how many times (call-tap-count.ts: this tab's own count).
+    rememberCallTap(active?.id)
     if (reaction.audio) void tapVoice.play(reaction.audio)
   }
   // The stage no longer changes its layout on a click (user decision): a click on the mate herself is a tap.
@@ -499,7 +543,10 @@ export default function ConnectionPage() {
     onReaction: (result, event, voiceTicket) => {
       const reply = result.characters?.find(value => String(value.characterId) === mate?.characterId)
       const content = reply?.content
-      if (content) setSpeech(previous => ({ id: previous.id + 1, at: Date.now(), text: content }))
+      if (content) {
+        setSpeech(previous => ({ id: previous.id + 1, at: Date.now(), text: content }))
+        logEventLine(active?.id, event, content)
+      }
       // 19 `audioBase64`: the line's voice (asked with `tts`, made when the setting is on and credits cover it). It came
       // seconds after it was asked for: it plays only if the call still wants a voice now, and is dropped when the voice
       // was stopped since (its ticket is from before that).
@@ -515,20 +562,55 @@ export default function ConnectionPage() {
   })
   const localMessages = state.messages.filter(message => message.characterId === mate?.characterId && /^\d+$/.test(message.sessionId))
   // The dialogue box (C1 「대사창」): her newest line of this call — a reply (typing in as it streams) or an event line
-  // (반응·먼저 말 걸기·탭) — until it closes; nothing while hanging up. Event lines are not in the chat log, so the box
-  // has them read; a reply only while the chat (the log) is closed, once it is complete.
+  // (반응·먼저 말 걸기·탭) — until it closes; nothing while hanging up. Event lines are in the chat log too (call-event-notes.ts), so
+  // the box has a line read only while the chat (the log) is closed — a reply once it is complete.
   const liveReply = active ? localMessages.findLast(message => message.sender === 'character' && message.sessionId === active.id && !openingIds.has(message.id)) : undefined
   const stageLine = ending ? null : pickStageLine([
     liveReply ? { key: liveReply.id, text: liveReply.text, at: liveReply.createdAt ?? 0 } : null,
     speech.text ? { key: `event:${speech.id}`, text: speech.text, at: speech.at } : null,
   ], lineDone)
-  const stageLineRead = !stageLine ? '' : stageLine.key !== liveReply?.id ? stageLine.text : !chatOpen && liveReply.delivery !== 'pending' ? stageLine.text : ''
+  // An event line is in the open chat log now (the log's live region reads it), so the box reads it only while the chat is closed.
+  const stageLineRead = !stageLine ? '' : stageLine.key !== liveReply?.id ? (chatOpen ? '' : stageLine.text) : !chatOpen && liveReply.delivery !== 'pending' ? stageLine.text : ''
   // 32: the server's history in the chat; the running connection's lines stay this browser's (use-chat-history.ts).
   const chat = useChatHistory({
     userId: state.profile.userId, characterId: mate?.characterId, open: chatOpen && Boolean(shown), local: localMessages, activeConnectionId: active?.id ?? null,
     hasConversation: mate ? backend.mateDetails[mate.id]?.hasConversation : undefined,
   })
-  const messages = chat.messages
+  // The lines she said first (32 `trigger`: the greeting, quiet talk, away, back) are the log's side bubbles, kept for every
+  // connection and after a reload; the rest are the conversation. This call's own lines of those kinds (put in the log the
+  // moment they arrive) give way to the server's once it holds them (call-event-notes.ts); a tap is this browser's only.
+  const serverLines = serverEventNotes(chat.messages)
+  const messages = chat.messages.filter(message => !message.trigger)
+  const eventLines = [...serverLines, ...visibleEventNotes(eventNotes, active?.id, serverLines)]
+  // 「지우기」 (55) of a line with a server id: a confirmation, the line out at once, the focus back to the log, and a word for a screen reader.
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; messageId: string; note?: EventNote } | null>(null)
+  const [deleteStatus, setDeleteStatus] = useState('')
+  const askDelete = (line: { id: string; messageId?: string }, note?: EventNote) => { if (line.messageId) setPendingDelete({ id: line.id, messageId: line.messageId, note }) }
+  const confirmDelete = () => {
+    const target = pendingDelete
+    setPendingDelete(null)
+    if (!target || !mate || state.profile.userId === undefined) return
+    const characterId = mate.characterId
+    setDeleteStatus('')
+    setError('')
+    // Her live copy of a deleted server line goes too (it would show again in its place); a failed delete shows it back with the server's.
+    if (target.note) {
+      const taken = new Set(takenOverNotes(eventNotes, target.note))
+      if (taken.size) setEventNotes(previous => previous.filter(note => !taken.has(note.id)))
+    }
+    const outcome = deleteChatLine(state.profile.userId, characterId, target, messageId => deleteChatMessage(api, Number(characterId), messageId),
+      id => dispatch({ type: 'MESSAGE_REMOVE', id }))
+    // The line is out already (the first thing it does): the focus goes to the log, where the delete button was.
+    requestAnimationFrame(() => {
+      const log = messageList.current
+      if (!log) return
+      if (!log.hasAttribute('tabindex')) log.setAttribute('tabindex', '-1')
+      log.focus({ preventScroll: true })
+    })
+    void outcome.then(result => {
+      if (result === 'failed') { setError(MESSAGE_DELETE_COPY.failed); setDeleteStatus(MESSAGE_DELETE_COPY.failed) } else setDeleteStatus(MESSAGE_DELETE_COPY.done)
+    })
+  }
   // 21 `stageUp` arriving during this call: one chat note per stage, at the time it came (the log shows it in order).
   const [stageNotes, setStageNotes] = useState<StageNote[]>([])
   const reachedNow = active && sync.stageUp ? normalizeAffinityStage(sync.stageUp.stage, sync.stageUp.stageName) : null
@@ -544,6 +626,16 @@ export default function ConnectionPage() {
   // `stageUp` at once (the same stage as the log's line and the stage's card). 20 / 28 `affinity` (호감도) is not used.
   // 17 resume has no relation: the stage this tab last showed for the connection (session storage) keeps the chip.
   const visuals = backend.visuals
+  // 16 `greeting.line` (her first words, when the server writes one): in the log at once, taken over by the server's line later.
+  const greetingLogged = useRef(new Set<string>())
+  useEffect(() => {
+    if (!active || !visuals || String(visuals.connectionId) !== active.id || !('greeting' in visuals)) return
+    const line = visuals.greeting?.line?.trim()
+    if (!line || greetingLogged.current.has(active.id)) return
+    greetingLogged.current.add(active.id)
+    const at = Date.now(), connectionId = active.id
+    setEventNotes(previous => addEventNote(previous, { id: `event:${connectionId}:${at}:greeting`, at, connectionId, kind: 'greeting', text: line }))
+  }, [active, visuals])
   const startRelation = active && visuals && 'relation' in visuals && String(visuals.connectionId) === active.id ? visuals.relation : null
   const settledMates = useMyMates()
   const settledRelation = mate ? settledMates.byMate.get(mate.id)?.relation : undefined
@@ -553,10 +645,10 @@ export default function ConnectionPage() {
   const relationStage = relation?.stage ?? 0
   const relationName = relation?.stageName
   // The 친밀도 card (call-affinity-live.ts): the value 37 last settled for this mate plus the time this connection has
-  // earned since (`sync.presentSeconds`: camera on and a face seen, what 21 reports), held at 100% until 21 `stageUp`.
+  // earned since (`sync.connectedSeconds`: the whole connection time, camera or not, what the server's affinity counts), held at 100% until 21 `stageUp`.
   const affinityBase = affinityStart({ settled: settledRelation, callStartStage: startRelation?.stage, loaded: settledMates.status === 'ready' || settledMates.data !== null })
   const affinityView = active && relation
-    ? liveAffinity({ start: affinityBase ?? { stage: relation.stage }, earnedSeconds: sync.presentSeconds, confirmedStage: relation.stage })
+    ? liveAffinity({ start: affinityBase ?? { stage: relation.stage }, earnedSeconds: sync.connectedSeconds, confirmedStage: relation.stage })
     : null
   // Its names: this call's stage name when it is the confirmed stage, else the table's (a stage reached by the estimate).
   const affinityStage = affinityView
@@ -640,7 +732,7 @@ export default function ConnectionPage() {
   const [voiceMissingNote, setVoiceMissingNote] = useState<'none' | 'shown' | 'done'>('none')
   const lastText = messages.at(-1)?.text
   const latestReply = messages.findLast(message => message.sender === 'character')
-  useEffect(scrollLatest, [messages.length, lastText, chatOpen, scrollLatest])
+  useEffect(scrollLatest, [messages.length, eventLines.length, lastText, chatOpen, scrollLatest])
   useEffect(() => {
     const input = () => { idle.current.input(Date.now()); attemptedIdleEnd.current = false }
     const surfaces = pip.window ? [window, pip.window] : [window]
@@ -706,7 +798,9 @@ export default function ConnectionPage() {
     // A new reply is on its way: the voice before it stops, and this reply's voice (if asked) starts as it arrives.
     const tts = ttsWanted
     let turn: VoiceTurn | null = null
-    if (tts) turn = voice.player.begin()
+    const characterId = Number(mate.characterId)
+    const faces = replyFaces.begin((expression, line) => cue({ characterId, expression, event: 'MESSAGE', stage: 'speech', text: line }))
+    if (tts) turn = voice.player.begin(faces.piece)
     else voice.player.stop()
     // Whether this turn's voice came at all: judged once the reply is in (`done.voice`) and the voice is over.
     let pieces = 0
@@ -720,8 +814,8 @@ export default function ConnectionPage() {
       const result = await backend.sendMessage(mate.characterId, text, inputType, {
         tts,
         onAudio: audio => { if (audio?.data) pieces++; turn?.push(audio) },
-        onAudioEnd: end => { voiceEnd = end; turn?.end(end); noteMissingVoice() },
-        onClose: () => { if (voiceEnd === undefined) voiceEnd = null; turn?.end(null); noteMissingVoice() },
+        onAudioEnd: end => { voiceEnd = end; turn?.end(end); noteMissingVoice(); faces.voiceEnded(pieces) },
+        onClose: () => { if (voiceEnd === undefined) voiceEnd = null; turn?.end(null); noteMissingVoice(); faces.voiceEnded(pieces) },
       })
       if (!mounted.current) return false
       setCreditShort(null)
@@ -729,7 +823,7 @@ export default function ConnectionPage() {
       noteMissingVoice()
       // Asked for voice but it came as text (credits short): said once.
       if (shouldNoteVoiceFallback({ requestedVoice: tts, voice: result.voice, noted: voiceNote !== 'none' })) setVoiceNote('shown')
-      if (result.characterId) cue({ characterId: result.characterId, expression: result.expression, event: 'MESSAGE', stage: 'speech', text: result.content })
+      if (result.characterId) faces.done(result)
       // The box empties when a typed line goes (sendTyped); a line sent another way (누르고 말하기, a quick reply, the
       // credit notice's retry) clears it only if the box still holds that very line.
       setDraft(current => (current === text ? '' : current))
@@ -830,7 +924,7 @@ export default function ConnectionPage() {
   const callMinutes = Math.floor(sessionStudySeconds(shown, ending?.at ?? now) / 60)
   const replyOnItsWay = (sending || speaking) && !ending
   // The empty chat: nothing said and nothing on its way, once the first read is done (or failed: the status says so).
-  const chatEmpty = messages.length === 0 && !sending && !chat.room.failed && !(chat.room.loading.latest && !chat.room.loaded)
+  const chatEmpty = messages.length === 0 && eventLines.length === 0 && !sending && !chat.room.failed && !(chat.room.loading.latest && !chat.room.loaded)
   const isAdvanced = backend.connectionMode === 'advanced'
   const canSwitchMode = !finishing
   const credits = creditDisplay.value
@@ -859,8 +953,8 @@ export default function ConnectionPage() {
   )
   const leaveQuote = selectLeaveQuote(backend.mateDetails[mate.id], mate)
   const cameraBusy = devices.camera.status === 'requesting'
-  const backgroundMenu = cameraBackgroundMenu({ cameraOn: !!camera, supported: backgroundReady })
-  // Grouped (GlassDock `group`): 대화 (누르고 말하기 · 채팅 · 메이트 음성) | 기기 (카메라 · 배경) | 화면 (PIP · 전체화면 · 설정) | 끊기.
+  const backgroundMenu = cameraBackgroundMenu({ value: settings.cameraBackground, selfView: settings.selfView })
+  // Grouped (GlassDock `group`): 대화 (누르고 말하기 · 채팅 · 메이트 음성) | 기기 (카메라 · 내 화면) | 화면 (PIP · 전체화면 · 설정) | 끊기.
   // The dock's 누르고 말하기 stays next to the composer's: with the chat closed it is the only one on screen.
   const dockItems: GlassDockItem[] = [
     {
@@ -910,30 +1004,32 @@ export default function ConnectionPage() {
       busy: cameraBusy,
       onAction: toggleCamera,
     },
-    // 「배경」 next to the camera (folds into 「…」 first when the dock narrows; the camera, the microphone and 끊기 never do).
-    // Also open with the camera off: the choice is kept and the panel says it shows once the camera is on.
-    ...(backgroundMenu.visible ? [{
+    // 「내 화면」 next to the camera (folds into 「…」 first when the dock narrows; the camera, the microphone and 끊기 never
+    // do): 「보이는 모습」 (내 모습 · 아바타) and the background. Always usable: with the camera off the background is the
+    // backdrop behind my avatar. On while anything but 「없음」 · 「내 모습」 is chosen (camera-background-menu.ts).
+    {
       group: '기기',
       key: 'background',
-      label: '배경',
-      tooltip: cameraBackgroundTooltip({ value: settings.cameraBackground, cameraOn: !!camera }),
+      label: '내 화면',
+      tooltip: CAMERA_BACKGROUND_TOOLTIP,
       icon: 'image',
+      active: backgroundMenu.active,
       expanded: backgroundOpen,
       hasPopup: 'dialog',
       secondary: true,
-      popoverLabel: '내 화면 배경',
-      popover: <CameraBackgroundMenu value={settings.cameraBackground} cameraOn={!!camera} onChange={updateSettings} />,
+      popoverLabel: CAMERA_BACKGROUND_TOOLTIP,
+      popover: <CameraBackgroundMenu value={settings.cameraBackground} selfView={settings.selfView} cameraOn={Boolean(camera)} onChange={updateSettings} />,
       onDismiss: closeBackground,
       onAction: () => setBackgroundOpen((open) => !open),
-    } satisfies GlassDockItem] : []),
+    },
     {
       // Picture-in-picture artwork (a small window over a large one), not 「minimize」, which reads as 「exit full screen」.
       // While the window is open the button brings it forward (DocumentPip.open focuses it).
       group: '화면',
       key: 'pip',
-      // Without Document PiP (Safari, Firefox) it stays in place, dimmed, and says where PIP works (no error).
-      label: pip.status === 'open' ? 'PIP 창으로 가기' : 'PIP로 띄우기',
-      tooltip: !pip.supported ? PIP_UNSUPPORTED : pip.status === 'open' ? 'PIP 창으로 가기' : 'PIP로 띄우기 · 작은 창으로 곁에 두기',
+      // Without Document PiP (Safari, Firefox) it stays in place, dimmed, and says where 미니 모드 works (no error).
+      label: pip.status === 'open' ? '미니 모드 창으로 가기' : '미니 모드로 띄우기',
+      tooltip: !pip.supported ? PIP_UNSUPPORTED : '미니 모드',
       icon: 'pip',
       pressed: pip.status === 'open',
       disabled: pip.status === 'opening',
@@ -1011,7 +1107,7 @@ export default function ConnectionPage() {
 
         {/* The middle of the bar (2026-12-01): 대화 모드 │ 말 걸기 — the two choices she is talked to by, together (they
             were split between the bar's right end and the stage's top left). */}
-        <div className="connection-titlebar-center">
+        <div ref={titlebarCenterRef} className="connection-titlebar-center">
           <div className="connection-mode-segment" role="group" aria-label="대화 모드">
             <button
               type="button"
@@ -1052,15 +1148,15 @@ export default function ConnectionPage() {
                 tabIndex={settings.talk === option.value ? 0 : -1}
                 title={option.description}
                 className="connection-talk-option"
-                onClick={() => chooseTalk(option.value)}
+                onClick={(event) => chooseTalk(option.value, event.currentTarget)}
                 onKeyDown={(event) => {
                   const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
                   if (!step) return
                   event.preventDefault()
                   const index = TALK_OPTIONS.findIndex((item) => item.value === settings.talk)
                   const next = TALK_OPTIONS[(index + step + TALK_OPTIONS.length) % TALK_OPTIONS.length]!
-                  chooseTalk(next.value)
                   const group = event.currentTarget.parentElement
+                  chooseTalk(next.value, group?.querySelectorAll<HTMLElement>('.connection-talk-option')[TALK_OPTIONS.indexOf(next)] ?? null)
                   requestAnimationFrame(() => group?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus())
                 }}
               >
@@ -1068,7 +1164,7 @@ export default function ConnectionPage() {
               </button>
             ))}
           </div>
-          {talkNote && <p className="connection-talk-note" role="status">{talkNote}</p>}
+          {talkNote && <p ref={talkNoteRef} className="connection-talk-note" role="status">{talkNote.text}</p>}
         </div>
 
         {/* The right end, all open (no 「⋯」, user decision 2026-11-27): ? | 남은 크레딧 | 연결 시간. 친밀도 moved to the
@@ -1148,25 +1244,30 @@ export default function ConnectionPage() {
               aria-roledescription="옮길 수 있는 창"
               data-movable=""
               aria-describedby={selfTileHintId}
-              {...selfTileDrag}
+              {...selfTileDrag.tile}
             >
-              <span id={selfTileHintId} className="sr-only">끌어서 옮길 수 있어요. 키보드로는 방향키로 옮기고, Shift와 함께 누르면 더 크게 움직여요. Home 키를 누르면 기본 위치로 돌아와요.</span>
+              <span id={selfTileHintId} className="sr-only">끌어서 옮길 수 있어요. 키보드로는 방향키로 옮기고, Shift와 함께 누르면 더 크게 움직여요. Home 키를 누르면 기본 위치로 돌아와요. 아래쪽 모서리를 끌거나 더하기·빼기 키를 누르면 크기를 바꾸고, 0 키를 누르면 기본 크기로 돌아와요.</span>
               <div className="connection-self-titlebar">
                 <span className="connection-self-title">나</span>
                 <span
                   className="connection-self-camera-state"
                   data-camera-on={Boolean(camera) || undefined}
+                  data-avatar={selfAvatarShown || undefined}
                   aria-hidden="true"
                 >
                   <span className="connection-self-camera-dot" />
                   <Icon name={camera ? 'video' : 'videoOff'} size={12} />
+                  {/* Camera on, shown as the avatar (「보이는 모습」 아바타): a small avatar mark. */}
+                  {selfAvatarShown && <span className="connection-self-camera-avatar"><Icon name="user" size={12} /></span>}
                 </span>
               </div>
               <div className="connection-self-body">
-                {/* Camera on: me (+ background). Camera off: my Live2D avatar over the episode's background, blurred;
-                    the still while it loads, fails, or with reduced motion / a low-end device (self-tile.ts). */}
+                {/* Camera on: me (+ background), or with 「아바타」 my Live2D avatar idling. Camera off: my
+                    avatar idling over 「내 배경」; the still while it loads, fails, or with reduced motion / a low-end
+                    device (self-tile.ts). */}
                 <SelfTileBody
                   camera={camera}
+                  selfView={settings.selfView}
                   cameraBackground={settings.cameraBackground}
                   onBackgroundFallback={selfViewFallback}
                   avatar={backend.visuals?.avatar}
@@ -1183,6 +1284,10 @@ export default function ConnectionPage() {
                   }
                 />
               </div>
+              {/* The corner handles (bottom left / right): drag to resize with the proportions kept, double click for the
+                  default size. Pointer only; the keyboard's way is + / − / 0 on the tile (see the hint above). */}
+              <span className="connection-self-resize" data-edge="left" aria-hidden="true" title="끌어서 크기 조절 · 두 번 누르면 기본 크기" {...selfTileDrag.resizeHandle('left')} />
+              <span className="connection-self-resize" data-edge="right" aria-hidden="true" title="끌어서 크기 조절 · 두 번 누르면 기본 크기" {...selfTileDrag.resizeHandle('right')} />
             </section>
             {/* The tile's place after a key step (and why it did not move): read out politely. */}
             <span ref={selfTileLiveRef} className="sr-only" role="status" aria-live="polite" aria-atomic="true" />
@@ -1196,6 +1301,7 @@ export default function ConnectionPage() {
               linger={voicePlaying}
               announce={stageLineRead}
               onTypingChange={setLineTyping}
+              onProgress={replyFaces.typed}
               onDone={setLineDone}
               above={(pushToTalk.snapshot.status !== 'idle' || pushToTalk.snapshot.notice || (pushToTalk.privacy && !pip.window)) && (
                 <div className="connection-stt" data-status={pushToTalk.snapshot.status} role="status" aria-live="polite">
@@ -1257,7 +1363,7 @@ export default function ConnectionPage() {
                 </button>
               )}
               {/* With the chat open, the log's stage-up line says it (the card would repeat it next to the panel). */}
-              {showAffinity && <StageUpNotice stageUp={sync.stageUp} world={mateFeatures.world} mateId={mate.id} mateName={mate.name} inLog={chatOpen} />}
+              {showAffinity && <StageUpNotice stageUp={sync.stageUp} world={mateFeatures.world} mateId={mate.id} episodes={episodes} mateName={mate.name} inLog={chatOpen} />}
               {stageCreditWarning && (
                 <div className="connection-notice-card">
                   <FeedbackMessage tone="warning">크레딧이 부족해요. 기본 대화로 계속할 수 있어요.</FeedbackMessage>
@@ -1341,8 +1447,10 @@ export default function ConnectionPage() {
                 mateFace={mateFace}
                 userName={state.profile.name}
                 now={now}
-                notes={showAffinity ? callNotes : undefined}
-                renderNote={note => <StageUpLine stage={note.stage} stageName={note.stageName} unlocked={note.unlocked} world={mateFeatures.world} mateId={mate.id} mateName={mate.name} />}
+                notes={showAffinity ? [...callNotes, ...eventLines] : eventLines}
+                renderNote={note => 'kind' in note
+                  ? <EventLineNote note={note} mateName={mate.name} onDelete={note.messageId && state.profile.userId !== undefined ? () => askDelete({ id: note.id, messageId: note.messageId }, note) : undefined} />
+                  : <StageUpLine stage={note.stage} stageName={note.stageName} unlocked={note.unlocked} world={mateFeatures.world} mateId={mate.id} episodes={episodes} mateName={mate.name} />}
                 typing={sending && messages.at(-1)?.sender !== 'character'}
                 renderText={message => (
                   message.sender === 'character' && message.requestId && chat.room.reported.has(message.requestId) ? (
@@ -1359,15 +1467,22 @@ export default function ConnectionPage() {
                     message.text
                   )
                 )}
-                // 40 · 41 on a confirmed reply (not in the PIP window).
-                renderActions={message => (
-                  message.sender === 'character' && message.requestId && message.delivery !== 'pending' && state.profile.userId !== undefined &&
-                    !chat.room.reported.has(message.requestId) ? (
-                      <ReplyActions userId={state.profile.userId} characterId={mate.characterId} requestId={message.requestId} rating={chat.room.ratings[message.requestId] ?? null} />
-                    ) : null
-                )}
+                // The user's lines and her replies: 「지우기」 (55) on a line the server has an id for; her replies also 40 · 41.
+                renderActions={message => {
+                  if (message.delivery === 'pending' || state.profile.userId === undefined) return null
+                  const onDelete = message.messageId ? () => askDelete(message) : undefined
+                  if (message.sender === 'character' && message.requestId && !chat.room.reported.has(message.requestId)) {
+                    return <ReplyActions userId={state.profile.userId} characterId={mate.characterId} requestId={message.requestId} rating={chat.room.ratings[message.requestId] ?? null} onDelete={onDelete} />
+                  }
+                  return onDelete && !(message.sender === 'character' && message.requestId) ? <LineActions onDelete={onDelete} /> : null
+                }}
               />
             </div>
+            <p className="sr-only" role="status">{deleteStatus}</p>
+            {pendingDelete && createPortal(
+              <MessageDeleteDialog onConfirm={confirmDelete} onClose={() => setPendingDelete(null)} />,
+              document.body,
+            )}
             {unread > 0 && (
               <button type="button" className="connection-new-pill" onClick={jumpToLatest}>
                 새 메시지{unread > 1 ? ` ${unread}개` : ''}<span aria-hidden="true"> ↓</span>
@@ -1459,11 +1574,12 @@ export default function ConnectionPage() {
             dismiss: pushToTalk.dismiss,
           }}
           speech={showPipSpeech ? (latestReply && (latestReply.createdAt ?? 0) >= speech.at ? latestReply.text : speech.text) : undefined}
-          // The call stage's own parts, small: the same background and world, the call time, 말하는 중 / her reply on its way.
+          // The call stage's own parts, small: the same background and 친밀도, the call time, 말하는 중 / her reply on its way.
           speaking={mouthTalking}
           waiting={showPipSpeech && sending && !ending}
           background={callBackground}
           world={headerWorld}
+          affinity={showAffinity && affinityView ? { view: affinityView, stageName: affinityStage.stageName, nextStageName: affinityStage.nextStageName, leveled: stageLeveled } : null}
           time={clock(sessionStudySeconds(shown, ending?.at ?? now))}
           onReturn={() => { window.focus(); pip.close() }}
         />

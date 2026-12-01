@@ -192,13 +192,13 @@ async function pip() {
   const { context, page } = await call()
   const supported = await page.evaluate(() => 'documentPictureInPicture' in window)
   if (!supported) { note('this browser has no Document PiP: PiP playback is left to a manual check'); await context.close(); return }
-  await page.getByRole('button', { name: /PIP로 띄우기/ }).click()
+  await page.getByRole('button', { name: /미니 모드로 띄우기/ }).click()
   await page.waitForTimeout(1500)
   const opened = await page.evaluate(() => Boolean(window.documentPictureInPicture?.window))
   if (!opened) { note('the PiP window did not open here (headless): PiP playback is left to a manual check'); await context.close(); return }
   await turnVoiceOn(page)
   await page.evaluate(() => { window.__voice.slow = true })
-  await say(page, 'PIP에서도 들려?')
+  await say(page, '미니 모드에서도 들려?')
   await page.waitForTimeout(800)
   const before = await voice(page)
   await page.evaluate(() => {

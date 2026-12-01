@@ -29,7 +29,7 @@ export const LOCAL_ROOM_ID = LOCAL_CHARACTER_ID
 /** @deprecated see LOCAL_ROOM_ID. */
 export const LOCAL_DOHYUN_ROOM_ID = LOCAL_DOHYUN_CHARACTER_ID
 export const LOCAL_STORAGE_KEY = 'capsule-local-beta:v1'
-/** 채린's local reply and closing line: her persona lines (mate-lines.ts), as 서도현's are his. */
+/** 채린's local reply and closing line (and the pre-made voice of it: a sample from the tap voices, `closingLineAudioUrl` 2026-12-01): her persona lines (mate-lines.ts), as 서도현's are his. */
 export const LOCAL_REPLY = '…그거 나도 몰라. 같이 찾아보든가. 너 혼자 끙끙대는 거 보기 답답하니까.'
 const CHAERIN_CLOSING_LINE = '다 했네? …뭐, 오늘은 좀 봐줄게. 수고했어.'
 
@@ -39,9 +39,9 @@ const CHAERIN_CLOSING_LINE = '다 했네? …뭐, 오늘은 좀 봐줄게. 수�
  * Replies and closing lines are each mate's own (서도현's from his persona, mate-lines.ts), never mixed.
  */
 export const LOCAL_MATES = [
-  { characterId: LOCAL_CHARACTER_ID, name: '채린', mateId: 'chaerin', reply: LOCAL_REPLY, closingLine: CHAERIN_CLOSING_LINE, myRole: '함께 공부하는 학생' },
+  { characterId: LOCAL_CHARACTER_ID, name: '채린', mateId: 'chaerin', reply: LOCAL_REPLY, closingLine: CHAERIN_CLOSING_LINE, closingLineAudioUrl: '/voice/tap/chaerin/EP01-1.mp3', myRole: '함께 공부하는 학생' },
   { characterId: LOCAL_DOHYUN_CHARACTER_ID, name: '서진', mateId: 'dohyun',
-    reply: '잠깐 봐봐. …아, 이거네. 여기부터 다시 해.', closingLine: '다 했네. 오늘 좀 열심히 했다? 수고했어.', myRole: '어릴 때부터 함께 자란 소꿉친구이자 공부 메이트' },
+    reply: '잠깐 봐봐. …아, 이거네. 여기부터 다시 해.', closingLine: '다 했네. 오늘 좀 열심히 했다? 수고했어.', closingLineAudioUrl: '/voice/tap/dohyun/EP01-1.mp3', myRole: '어릴 때부터 함께 자란 소꿉친구이자 공부 메이트' },
 ] as const
 export type LocalMate = (typeof LOCAL_MATES)[number]
 /** The local mate of a character id (채린 for unknown ids, as in data saved before 서도현 existed). */
@@ -89,6 +89,8 @@ export const localScenarios = ['normal', 'empty', 'loading', 'failure', 'exhaust
 export type LocalScenario = typeof localScenarios[number]
 /** A running connection; the totals are the last heartbeat's (API 21), as the server keeps them for 17. */
 type Session = { id: number; startedAt: number; characterId?: number; studySeconds: number; presentSeconds: number; cameraOnSeconds?: number; pipSeconds?: number
+  /** The most strokes 21 · 22 reported (the server keeps only a larger value). */
+  tapCount?: number
   /** The episode the local server picked at 16 (`EP03`), kept to the end like the server's. */
   episode?: string }
 /** One day's attendance credit: what is left of it and when it goes (the server's `CreditGrant` of kind ATTENDANCE). */
@@ -106,6 +108,13 @@ type LocalData = {
   points: number; settings: { voice: boolean; advanced: boolean }; rewardedCodes: string[]
   /** QA record pattern; absent in data saved before patterns existed. */
   recordPattern?: RecordPattern
+  /** How this account signed up (`/me` `loginType`); absent = EMAIL (data saved before, the sample account). */
+  loginType?: 'EMAIL' | 'KAKAO'
+  /**
+   * The proposed `GET /me/consents` records by term code (`at`: when it was agreed, `withdrawnAt`: the last withdrawal).
+   * Absent in data saved before: the sample account then has every term agreed at first read (consent()).
+   */
+  consents?: Record<string, { agreed: boolean; at?: number; withdrawnAt?: number; termVersionId?: number }>
 }
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
 
@@ -143,7 +152,7 @@ function patternRecords(pattern: RecordPattern, now: number): StudyRecord[] {
     const report: ReportResponse = { connectionId: sessionId, mate: { id: mate.characterId, name: mate.name, myRole: mate.myRole },
       startedAt: new Date(session.startedAt).toISOString(), endedAt: new Date(session.endedAt).toISOString(), endType: 'NORMAL',
       connectedSeconds: session.seconds, presentSeconds: Math.max(0, session.seconds - 60), cameraOnSeconds: session.seconds, awaySeconds: Math.min(60, session.seconds), returnCount: 1,
-      messageCount: 3, relation: localIntimacy(), closingLine: mate.closingLine, referralReward: null, betaFeedbackAvailable: false }
+      messageCount: 3, relation: localIntimacy(), closingLine: mate.closingLine, closingLineAudioUrl: mate.closingLineAudioUrl, referralReward: null, betaFeedbackAvailable: false }
     return toRecord(report)
   })
 }
@@ -383,7 +392,7 @@ export class LocalBetaStore {
     onboardingRequired: this.data.onboardingRequired || !this.data.details.birthDate, profileImage: image ?? null,
     activeConnection: this.summary(), birthDate: this.data.details.birthDate ?? null, isMinor: false,
     honorific: null, aboutMe: this.data.details.aboutMe || null, referralCode: this.data.invitation.code,
-    credits: this.credits(), loginType: 'EMAIL', unreadNotifications: 0 })
+    credits: this.credits(), loginType: this.data.loginType ?? 'EMAIL', unreadNotifications: 0 })
   /** The mate of the running connection (채린 for sessions saved before 서도현 existed). */
   activeMate = () => localMate(this.data.active?.characterId)
   summary = (): ActiveConnectionSummary | null => {
@@ -392,8 +401,9 @@ export class LocalBetaStore {
     return { connectionId: this.data.active.id, mateId: mate.characterId, mateName: mate.name, startedAt: new Date(this.data.active.startedAt).toISOString() }
   }
   login() { this.data.authenticated = true; this.changed(); return { accessToken: 'local-beta-access', ...this.me() } }
+  /** A Kakao first sign-up (49) starts onboarding as a KAKAO account: its sign-up form had no invite-code field. */
   beginOnboarding() {
-    this.reset('empty'); this.data.details = { aboutMe: '' }; this.data.onboardingRequired = true
+    this.reset('empty'); this.data.details = { aboutMe: '' }; this.data.onboardingRequired = true; this.data.loginType = 'KAKAO'
     return this.login()
   }
   setPreviewExpression(value: string | null) { this.previewExpression = value }
@@ -422,6 +432,28 @@ export class LocalBetaStore {
     this.changed()
     return null
   }
+  /** The proposed consent record of a term: the sample account agreed to everything (marketing too) when it was made. */
+  consent(code: string, termVersionId: number) {
+    const saved = this.data.consents?.[code]
+    if (saved) return saved
+    this.data.consents = { ...this.data.consents, [code]: { agreed: true, at: this.consentSeedAt, termVersionId } }
+    return this.data.consents[code]!
+  }
+  private consentSeedAt = Date.now() - 3 * 86_400_000
+  /** The proposed `PUT /me/consents/{code}` for an optional term. */
+  setConsent(code: string, termVersionId: number, agreed: boolean) {
+    const before = this.consent(code, termVersionId)
+    this.data.consents![code] = agreed
+      ? { agreed: true, at: this.now(), termVersionId }
+      : { agreed: false, ...(before.at ? { at: before.at } : {}), withdrawnAt: this.now(), termVersionId: before.termVersionId ?? termVersionId }
+    this.changed()
+    return this.data.consents![code]!
+  }
+  /** What a new account agreed to at sign-up: `agreed` by code (4 · 49 `agreedTermVersionIds`). */
+  recordSignupConsents(terms: readonly { code: string; termVersionId: number; agreed: boolean }[]) {
+    this.data.consents = Object.fromEntries(terms.map(term => [term.code, term.agreed ? { agreed: true, at: this.now(), termVersionId: term.termVersionId } : { agreed: false, termVersionId: term.termVersionId }]))
+    this.changed()
+  }
   setSettings = (settings: Partial<LocalData['settings']>) => { this.data.settings = { ...this.data.settings, ...settings }; this.changed() }
   start(characterId: number = LOCAL_CHARACTER_ID) {
     if (this.data.active) return this.data.active
@@ -430,8 +462,9 @@ export class LocalBetaStore {
     return this.data.active
   }
   /** API 21: keeps the last totals (17 resumes from them). */
-  heartbeat(totals: ConnectionTotals) {
+  heartbeat(totals: ConnectionTotals, tapCount?: number) {
     if (!this.data.active) return
+    if (tapCount !== undefined) this.data.active.tapCount = Math.max(this.data.active.tapCount ?? 0, tapCount)
     Object.assign(this.data.active, { studySeconds: totals.connectedSeconds, presentSeconds: totals.presentSeconds, cameraOnSeconds: totals.cameraOnSeconds, pipSeconds: totals.pipSeconds })
     this.changed()
   }
@@ -443,9 +476,9 @@ export class LocalBetaStore {
    */
   reply(requestId: string, content: string, advanced = this.data.settings.advanced, voiceAsked = this.data.settings.voice) {
     const old = this.replies.get(requestId)
-    if (old) return { ...old, voice: false }
+    if (old) return { ...old, voice: false, resend: true }
     const persisted = this.data.messages.find(message => message.id === `local-reply-${requestId}`)
-    if (persisted) return { content: persisted.text, affinity: this.affinity(), charged: 0, voice: false }
+    if (persisted) return { content: persisted.text, affinity: this.affinity(), charged: 0, voice: false, resend: true }
     const wallet = this.data.wallet
     if (advanced && wallet.attendance + wallet.invitation < 30) return null
     const voice = voiceAsked && wallet.attendance + wallet.invitation >= (advanced ? 50 : 20)
@@ -459,7 +492,7 @@ export class LocalBetaStore {
     const sessionId = String(this.data.active!.id), characterId = String(mate.characterId)
     this.data.messages.push({ id: `local-user-${requestId}`, requestId, sessionId, characterId, sender: 'user', text: content, voice: false, delivery: 'confirmed', createdAt: this.now() },
       { id: `local-reply-${requestId}`, requestId, sessionId, characterId, sender: 'character', text: mate.reply, voice: false, delivery: 'confirmed', createdAt: this.now() })
-    const result = { content: mate.reply, affinity: this.affinity(), charged: cost, voice }
+    const result = { content: mate.reply, affinity: this.affinity(), charged: cost, voice, resend: false }
     this.replies.set(requestId, result); this.changed(); return result
   }
   /** 19 with `tts: true` and 「메이트 음성」 on: the line's voice costs 20; without 20 credits the line comes as text. */
@@ -474,17 +507,21 @@ export class LocalBetaStore {
     return true
   }
   /** API 22. */
-  finish(totals: ConnectionTotals, endType: EndType = 'NORMAL') {
+  finish(totals: ConnectionTotals, endType: EndType = 'NORMAL', tapCount?: number) {
     const active = this.data.active!
+    // 22's own `tapCount` counts like 21's (the server keeps the larger); the report says 0 for none.
+    const taps = Math.max(active.tapCount ?? 0, tapCount ?? 0)
     const mate = this.activeMate()
     const messageCount = this.data.messages.filter(message => message.sessionId === String(active.id) && message.sender === 'character').length
     // Cancelled during the pickup (22 CANCELLED): left out of every list and count, and no first-connection reward.
     const cancelled = endType === 'CANCELLED'
     const reward = !cancelled && this.rewardFirstConnection()
+    // 22 · 23 `firstMeet`: the first connection with this mate (none of this mate's records before; false when cancelled).
+    const firstMeet = !cancelled && !this.data.records.some(record => record.characterIds[0] === String(mate.characterId))
     const report: ReportResponse = { connectionId: active.id, mate: { id: mate.characterId, name: mate.name, myRole: mate.myRole }, startedAt: new Date(active.startedAt).toISOString(), endedAt: new Date(this.now()).toISOString(), endType,
       connectedSeconds: totals.connectedSeconds, presentSeconds: totals.presentSeconds, cameraOnSeconds: totals.cameraOnSeconds,
-      awaySeconds: Math.max(0, totals.cameraOnSeconds - totals.presentSeconds), returnCount: 0, messageCount,
-      relation: localIntimacy(), closingLine: mate.closingLine, referralReward: reward ? { amount: 1000 } : null, betaFeedbackAvailable: true }
+      awaySeconds: Math.max(0, totals.cameraOnSeconds - totals.presentSeconds), returnCount: 0, messageCount, tapCount: taps, firstMeet,
+      relation: localIntimacy(), closingLine: mate.closingLine, closingLineAudioUrl: mate.closingLineAudioUrl, referralReward: reward ? { amount: 1000 } : null, betaFeedbackAvailable: true }
     const record = toRecord(report)
     // New camera measurements belong to MediaProvider, never to a generated percentage.
     delete record.cameraFocus

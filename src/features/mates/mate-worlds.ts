@@ -105,11 +105,13 @@ export const WORLD_COPY = {
   stageUp: '새 세계관이 열렸어요',
   lockedOpen: '해금 조건 보기',
   lockedTitle: '아직 해금되지 않은 세계관이에요!',
-  lockedText: '친밀도가 오르면 새로운 장소와 모습이 열려요.',
   lockedFirst: '처음 연결하면 첫 세계관이 열려요.',
 } as const
 
 /** 「EP.03」 */
+/** The hue (deg) of an episode's placeholder picture (`--world-hue`): each world its own tint while it has no background. */
+export const worldHue = (episode: number) => 250 + episode * 14
+
 export const episodeLabel = (episode: number) => `EP.${String(episode).padStart(2, '0')}`
 
 /** What a world is called: its name (「도서관에서」), or its place when it has none. */
@@ -316,6 +318,19 @@ export function worldOpenedAt(
   if (!Number.isInteger(stage) || stage < 1 || stage > WORLD_COUNT) return null
   const server = worldContentFromServer(serverItemsFromUnlocked(unlocked))
   return mateWorldsForStage(stage, { content: server.length ? server : content }).find((world) => world.unlockStage === stage) ?? null
+}
+
+/**
+ * The world a stage-up opened, from the best content there is — the same order as the screens that list the worlds
+ * (내 메이트, 메이트 상세): 50's episodes first; without them (loading, failed, an older server) 22 · 23 `unlocked` items,
+ * then the planning examples (development only), else the 「준비 중」 placeholder.
+ */
+export function openedWorldFrom(
+  stage: number,
+  { episodes, unlocked, samples }: { episodes?: readonly MateWorldContent[] | null; unlocked?: Parameters<typeof serverItemsFromUnlocked>[0]; samples?: readonly MateWorldContent[] | null },
+): MateWorld | null {
+  if (episodes?.length) return worldOpenedAt(stage, undefined, episodes)
+  return worldOpenedAt(stage, unlocked, samples ?? [])
 }
 
 /** 「새 세계관이 열렸어요 · EP.01 도서관에서」 (or 「… · EP.03 도서관」 without a name) */

@@ -138,7 +138,6 @@ export default function LoginPage() {
   }
   async function complete(result: LoginResponse, registeredReferral = false) {
     const me = await backend.authenticate(result)
-    setSignupDraft(null)
     if (registeredReferral) clearStoredReferralCode()
     rememberLoginProvider('EMAIL')
     window.dispatchEvent(
@@ -154,6 +153,8 @@ export default function LoginPage() {
       me.onboardingRequired ? `/onboarding?next=${encodeURIComponent(next)}` : next,
       { replace: true },
     )
+    // The draft is not cleared here: that would unmount the verification form and un-hide the sign-up form (a flash of
+    // the previous step) until the route changes. Leaving this page discards it with the component state.
   }
   // The welcome notice (without the consent screen): every required term of `GET /terms`, else the two known ones.
   const requiredTerms = consentTerms(backend.terms).filter((term) => term.required)

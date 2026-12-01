@@ -1,5 +1,6 @@
 import {
   advanceExpression, cancelPendingExpression, createExpressionSchedule, expressionRequest, nextExpressionDeadline, requestExpression,
+  setExpressionTalking,
   type ExpressionCommand, type ExpressionCue, type ExpressionSchedule,
 } from './expression-scheduler.ts'
 import type { SessionModelStage } from './session-model.ts'
@@ -29,6 +30,11 @@ export class ExpressionDirector {
     const request = expressionRequest(keyed)
     if (request) this.run(requestExpression(this.schedule, request, this.now()))
     // Talking follows the text actually typing on screen (ConnectionPage → stage.setTalking), not the cue.
+  }
+
+  /** Her talking (the same signal as her mouth): a reply's face holds while it is on and a moment after it goes off. */
+  setTalking(talking: boolean) {
+    this.run(setExpressionTalking(this.schedule, talking, this.now()))
   }
 
   cancelPending() {

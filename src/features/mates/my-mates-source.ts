@@ -3,6 +3,7 @@ import type { AvailableMate } from './catalog.ts'
 import { frontMateOf } from './connected-mate.ts'
 import { CAPSULE_COUNT, capsulesForConnection, leavesCapsules } from './capsule-jar/capsule-floor-layout.ts'
 import type { CapsuleRecord } from './capsule-jar/capsule-jar-types.ts'
+import { normalizeAffinityStage } from './affinity-stages.ts'
 
 /** 37 내 메이트 → the my-mates page (use-my-mates.ts reads it). Pure, so the tests import it directly. */
 
@@ -55,4 +56,28 @@ export function estimatedCapsuleCount(view: Pick<MyMateView, 'connectionCount' |
   if (!olderCount) return recent
   const olderSeconds = Math.max(0, view.totalConnectedSeconds - view.recent.reduce((sum, connection) => sum + connection.connectedSeconds, 0))
   return recent + Math.max(olderCount * CAPSULE_COUNT.min, Math.round(olderSeconds / 60 / CAPSULE_COUNT.minutesPerCapsule))
+}
+
+/**
+ * 내 메이트의 메이트 순서 (2026-12-01 user request): 가장 친한 메이트가 앞으로 — 친밀도 단계가 높은 순, 같은 단계면 누적
+ * 함께한 시간이 많은 순, 그것도 같으면 최근에 연결한 순. 서버 기록이 없는 메이트(만난 적 없음)는 맨 뒤(단계 0). 모두 같으면
+ * 목록(카탈로그) 순서를 지킨다(안정 정렬).
+ */
+export function closenessOf(view: Pick<MyMateView, 'relation' | 'totalConnectedSeconds' | 'lastConnectedAt'> | undefined) {
+  const relation = view?.relation
+  // A stage sent without names (37 `stageName: null`) is still a stage; a name alone is put on the table.
+  const stage = normalizeAffinityStage(relation?.stage, relation?.stageName)?.stage ?? (typeof relation?.stage === 'number' ? relation.stage : 0)
+  return { stage, seconds: view?.totalConnectedSeconds ?? 0, last: view?.lastConnectedAt ?? 0 }
+}
+
+export function compareByCloseness(a: ReturnType<typeof closenessOf>, b: ReturnType<typeof closenessOf>): number {
+  return b.stage - a.stage || b.seconds - a.seconds || b.last - a.last
+}
+
+/** The mates, the closest first (see `closenessOf`); `viewOf` finds a mate's 37 view. */
+export function mostCloseFirst<T>(mates: readonly T[], viewOf: (mate: T) => Parameters<typeof closenessOf>[0]): T[] {
+  return mates
+    .map((mate) => ({ mate, closeness: closenessOf(viewOf(mate)) }))
+    .sort((a, b) => compareByCloseness(a.closeness, b.closeness))
+    .map((entry) => entry.mate)
 }

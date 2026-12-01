@@ -10,17 +10,17 @@ import { MateWorldDialog, MateWorldLockedDialog, MateWorldTile, MateWorldTilePla
  * or move with ← → between the cards (each is a button: Tab reaches them too) — and the edge with more beyond it
  * fades. An open world opens its detail (MateWorldDialog), a locked one (its picture blurred, a lock) what opens it
  * (MateWorldLockedDialog). A mate not met yet shows all five locked with the level that opens each.
- * Use: the worlds from `mateWorldsForStage` / `useMateWorlds` (use-mate-worlds.ts), `<MateWorldStrip worlds={worlds} mateName={name} />`.
+ * Use: the worlds from `mateWorldsForStage` / `useMateWorlds` (use-mate-worlds.ts), `<MateWorldStrip worlds={worlds} mateName={name} mateId={id} />`.
  * `worlds` null: the five cards are still on their way (37 is loading) — the same section with placeholder cards of the
  * same size (a heading, five pictures and two lines each), so what is below the strip stays where it will be; the real
  * cards then take their place in the same element (no new entrance, only a short fade of the cards).
  */
-export function MateWorldStrip({ worlds, mateName, className, tour }: {
+export function MateWorldStrip({ worlds, mateName, mateId, className }: {
   worlds: readonly MateWorld[] | null
   mateName: string
+  /** The mate's id: her still stands in the opened world's picture (MateWorldDialog). */
+  mateId?: string
   className?: string
-  /** `data-tour` anchor (the service tour). */
-  tour?: string
 }) {
   const [detail, setDetail] = useState<MateWorld | null>(null)
   const [locked, setLocked] = useState<MateWorld | null>(null)
@@ -39,8 +39,6 @@ export function MateWorldStrip({ worlds, mateName, className, tour }: {
       className={cn('mate-world-strip', className)}
       aria-labelledby="mate-world-strip-title"
       aria-busy={loading || undefined}
-      // The tour points at the real cards only (a placeholder is not what a step describes).
-      data-tour={loading ? undefined : tour}
       data-loading={loading || undefined}
       data-after-placeholder={!loading && afterPlaceholder ? '' : undefined}
     >
@@ -69,7 +67,7 @@ export function MateWorldStrip({ worlds, mateName, className, tour }: {
         {worlds
           ? worlds.map((world) => (
               <li key={world.id}>
-                <MateWorldTile world={world} layout="card" onOpen={setDetail} onLocked={setLocked} />
+                <MateWorldTile world={world} layout="card" mateId={mateId} onOpen={setDetail} onLocked={setLocked} />
               </li>
             ))
           : Array.from({ length: WORLD_COUNT }, (_, index) => (
@@ -78,7 +76,7 @@ export function MateWorldStrip({ worlds, mateName, className, tour }: {
               </li>
             ))}
       </ul>
-      {detail && <MateWorldDialog world={detail} mateName={mateName} onClose={() => setDetail(null)} />}
+      {detail && <MateWorldDialog world={detail} mateName={mateName} mateId={mateId} onClose={() => setDetail(null)} />}
       {locked && <MateWorldLockedDialog world={locked} stage={stage} onClose={() => setLocked(null)} />}
     </section>
   )

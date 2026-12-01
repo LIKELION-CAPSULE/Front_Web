@@ -18,7 +18,7 @@
 | Swagger UI | `https://api.capsule.ai.kr/swagger-ui/index.html` (Railway 주소 `https://backendlab-production-3052.up.railway.app`도 같은 서버) |
 | OpenAPI 원본 | `GET https://api.capsule.ai.kr/v3/api-docs` — 두 주소의 응답이 바이트 단위로 같음 (2026-11-25 확인) |
 | OpenAPI 버전 · 제목 | `3.1.0` · `캡슐 API` (`dev`) |
-| 규모 | **41개 경로 · 44개 작업 · 114개 스키마** (번호 1~11, 16~48. 12~15는 없음) |
+| 규모 | **41개 경로 · 44개 작업 · 114개 스키마** (번호 1~11, 16~48. 12~15는 없음). 이 11-25 스냅샷 기준이다. 뒤의 스냅샷(11-29 · 출석)과 운영 확인으로 50~55가 더해져 §3 표는 **50개**다(카카오 가입 49는 이 문서가 다루지 않음) |
 | 보관 원본 | [BACKEND_OPENAPI_2026-11-25.json](BACKEND_OPENAPI_2026-11-25.json) |
 | 원본 SHA-256 | `1a478f659fb3d5442aebda17436760d2b429775b9996a57061033db530264662` |
 | 명세 원본 | 백엔드 저장소 `docs/specs/api.md` (OpenAPI `info.description`이 가리키는 파일) |
@@ -80,7 +80,7 @@
 - 응답 필드는 대부분 null일 수 있다. OpenAPI에 nullable 표시가 없으니 스키마 사전의 "없으면 null"을 따른다.
 - 프런트는 같은 출처 프록시 `/api/backend/*`를 거쳐 부른다(`server/backend-proxy.ts`). 프록시는 경로를 그대로 `/api/*`로 넘기고 경로 허용 목록은 없다. 응답에는 `cache-control: no-store`를 붙인다.
 
-## 3. 전체 엔드포인트 (44개)
+## 3. 전체 엔드포인트 (50개)
 
 번호는 OpenAPI `summary`의 번호다. 분류는 OpenAPI 태그를 따랐다(태그 `공부 세션` · `리포트`는 이름만 옛것이고 내용은 연결이다). "요청"의 `(필수)`는 본문 자체가 필수라는 뜻이고, 안의 필드 필수 여부는 [스키마 사전](#8-스키마-사전)을 본다. 성공 상태는 **코드 기준**이며, OpenAPI 표기와 다르면 괄호에 적었다.
 
@@ -88,7 +88,7 @@
 
 | 번호 | 메서드·경로 | 설명 | 요청 | 응답 |
 |---|---|---|---|---|
-| 1 | `GET /api/terms` | 가입 화면의 필수 약관 2종 최신 버전 | 없음 | `200` → [TermsResponse](#termsresponse) |
+| 1 | `GET /api/terms` | 가입 화면의 약관 4종(`SERVICE` · `PRIVACY` · `PRIVACY_COLLECTION` · `MARKETING`) 최신 버전 | 없음 | `200` → [TermsResponse](#termsresponse) |
 | 2 | `POST /api/auth/email/verification` | 6자리 인증번호 발송(5분). 1분에 1번 | [EmailRequest](#emailrequest) (필수) | `202` → [ExpiresResponse](#expiresresponse) |
 | 3 | `POST /api/auth/email/verification/confirm` | 인증번호 확인 → 가입용 토큰(10분). 5회 틀리면 번호 폐기 | [ConfirmRequest](#confirmrequest) (필수) | `200` → [VerificationResponse](#verificationresponse) |
 | 4 | `POST /api/auth/email/signup` | 가입 + 바로 로그인. **생년월일 · 기기 값 필수**, 만 14세 미만 거부, 정원 초과 403 | [SignupRequest](#signuprequest) (필수) | `201`(OpenAPI 200) → [LoginResponse](#loginresponse) |
@@ -135,11 +135,12 @@
 | 번호 | 메서드·경로 | 설명 | 요청 | 응답 |
 |---|---|---|---|---|
 | 19 | `POST /api/connections/{connectionId}/events/{eventId}/reaction` | `eventId`로 메이트 대사(LLM) · 표정. `tts: true`면 대사 음성(20 크레딧) | [ReactionRequest](#reactionrequest) (필수) | `200` → [ReactionResponse](#reactionresponse) |
-| 20 | `POST /api/connections/{connectionId}/messages` | 대화 → 답장 · 표정 · 호감도 · 크레딧 · 안전 · 배경. 음성 없음 | [MessageRequest](#messagerequest) (필수) | `200` → [MessageResponse](#messageresponse) |
-| 28 | `POST /api/connections/{connectionId}/messages/stream` | 20과 같은 대화를 SSE로. 음성은 여기서만 | [MessageRequest](#messagerequest) (필수) | `200` `text/event-stream` (OpenAPI [SseEmitter](#sseemitter)) |
+| 20 | `POST /api/connections/{connectionId}/messages` | 대화 → 답장 · 문장별 표정(`lines`, 2026-12-01) · 호감도 · 크레딧 · 안전 · 배경. 음성 없음 | [MessageRequest](#messagerequest) (필수) | `200` → [MessageResponse](#messageresponse) |
+| 28 | `POST /api/connections/{connectionId}/messages/stream` | 20과 같은 대화를 SSE로. 음성은 여기서만(조각마다 그 문장의 표정 `expression`, 2026-12-01) | [MessageRequest](#messagerequest) (필수) | `200` `text/event-stream` (OpenAPI [SseEmitter](#sseemitter)) |
 | 32 | `GET /api/mates/{mateId}/messages` | 이 메이트와의 대화방 기록(이전 연결 포함), 최신순 커서 | query `cursor` · `size` | `200` → [ChatRoomResponse](#chatroomresponse) |
 | 40 | `PUT /api/messages/{requestId}/rating` | 답장 평가 UP · DOWN · null(취소) | [MessageRatingRequest](#messageratingrequest) (필수) | `204` |
 | 41 | `POST /api/messages/{requestId}/report` | 답장 신고. 대화방과 다음 답장의 이전 대화에서 빠짐 | [MessageReportRequest](#messagereportrequest) (필수) | `201` → [MessageReportResponse](#messagereportresponse) |
+| 55 | `DELETE /api/mates/{mateId}/messages/{messageId}` | 대화방의 메시지 하나 지우기(내 말 · 메이트 줄 모두). 32의 `messageId`. 이미 지운 것도 204. 지운 메시지는 대화방과 다음 답장의 이전 대화에서 빠진다. 이미 정리된 기억(지난 대화 카드 · 기억한 사실)은 남는다 — 완전히 지우려면 47 (백엔드 #353 · #354, 2026-12-01) | 없음 | `204` |
 | 47 | `POST /api/mates/{mateId}/conversation/reset` | 대화 초기화: 대화방 기록 가림 · 지난 대화 카드 · 기억한 사실 삭제. 연결 중이면 409 | 없음 | `204` |
 
 ### 3.5. 연결 기록 (태그: 리포트)
@@ -170,7 +171,8 @@
 | 7 · 24 | cookie `refresh_token` | string | 아니요 | 없거나 폐기된 토큰이어도 24는 204 |
 | 17 · 18 · 19 · 20 · 21 · 22 · 23 · 28 | path `connectionId` | integer (int64) | 예 | 내 연결이 아니면 404 `CONNECTION_NOT_FOUND` |
 | 19 | path `eventId` | integer (int64) | 예 | 18 응답의 값 |
-| 31 · 32 · 46 · 47 | path `mateId` | integer (int64) | 예 | 없거나 비활성 404 `MATE_NOT_FOUND` |
+| 31 · 32 · 46 · 47 · 55 | path `mateId` | integer (int64) | 예 | 없거나 비활성 404 `MATE_NOT_FOUND` |
+| 55 | path `messageId` | string · integer | 예 | 32 `messages[].messageId`. 남의 · 다른 메이트의 메시지는 404 `MESSAGE_NOT_FOUND` |
 | 32 | query `cursor` | string | 아니요 | 앞 응답의 `nextCursor` |
 | 32 · 34 | query `size` | integer | 아니요 | 기본 20, 최대 50. 범위 밖 400 |
 | 34 | query `filter` | string | 아니요 | `ALL`(기본) · `ATTENDANCE` · `USE` · `INVITE` |
@@ -194,7 +196,7 @@
 
 ```text
 GET  /api/login-mates                   → 로그인 화면 메이트 모델 (로그인 없이)
-GET  /api/terms                         → 필수 약관 버전 id
+GET  /api/terms                         → 약관 버전 id (필수 + 선택)
 POST /api/auth/email/verification       → 202 { expiresInSeconds: 300 }
 POST /api/auth/email/verification/confirm → { verificationToken }
 (초대 링크로 왔으면) GET /api/referrals/{code} → { inviterNickname, rewardOnFirstConnection }
@@ -224,9 +226,9 @@ POST /api/connections { mateId }
   다시 보임                   → 18 { type: RETURN } → 19
   말 걸기 타이머               → 18 { type: IDLE_TALK } → 19 (IDLE 대사)
   사용자 말                    → 28 stream (또는 20)
-  1분마다                     → 21 heartbeat { connectedSeconds, presentSeconds, cameraOnSeconds, pipSeconds }
+  1분마다                     → 21 heartbeat { connectedSeconds, presentSeconds, cameraOnSeconds, pipSeconds, tapCount? }
 끊기:
-  POST /api/connections/{id}/end { 누적 4개, endType } → ReportResponse
+  POST /api/connections/{id}/end { 누적 4개, tapCount?, endType } → ReportResponse
   GET  /api/connections/{id}                          → 같은 ReportResponse (새로고침)
 ```
 
@@ -246,7 +248,7 @@ POST /api/connections { mateId }
 
 **비정상 종료.** heartbeat가 2분 넘게 없으면 끊긴 상태로 기다린다. 8 · 11의 `activeConnection` → 이어하기 팝업 → 17. 6시간 동안 이어하지 않으면 배치가 `AUTO_CLOSED`로 마감하고 마지막 heartbeat 값으로 정산한다. 17이 409 `CONNECTION_ENDED`면 23으로 간다.
 
-**heartbeat · 끊기 검사.** `0 ≤ presentSeconds ≤ cameraOnSeconds ≤ connectedSeconds ≤ 시작부터 지난 시간`, `0 ≤ pipSeconds ≤ connectedSeconds`. 어기거나 본문이 없으면 400 `INVALID_CONNECTION_TIME`. 21은 400이어도 생존 신호(`last_heartbeat_at`)는 갱신한다.
+**heartbeat · 끊기 검사.** `0 ≤ presentSeconds ≤ cameraOnSeconds ≤ connectedSeconds ≤ 시작부터 지난 시간`, `0 ≤ pipSeconds ≤ connectedSeconds`, `0 ≤ tapCount ≤ 100,000`(보냈다면). 어기거나 본문이 없으면 400 `INVALID_CONNECTION_TIME`. 21은 400이어도 생존 신호(`last_heartbeat_at`)는 갱신한다.
 
 ### 4.3. 이벤트와 반응 (18 · 19)
 
@@ -259,7 +261,8 @@ POST /api/connections { mateId }
 
 코드 근거: `session/domain/SessionEvent.java:32`(허용 type), `session/service/SessionService.java:515`(18 반응), `dialogue/service/DialogueService.java:800`(19 trigger). 그 밖의 type(옛 `FOCUS` · `BREAK` · `DROWSY` · `YAWN` · `WAVE` · `HEAD_TURN`)은 400 `INVALID_EVENT`. 같은 (`type`, `occurredAt`) 재전송은 200 + 기존 응답.
 
-- 인사는 18 · 19가 아니라 16 응답의 `greeting`이다(`trigger: GREETING`, 지금 `line`은 null이고 `expression`만 있음).
+- 인사는 18 · 19가 아니라 16 응답의 `greeting`이다(`trigger: GREETING`; `expression`과 함께 `line`도 온다 — 백엔드 #353 · #354 이후. 예전엔 null).
+- 메이트가 먼저 한 말(인사 · 먼저 말 걸기 · 자리 비움 · 돌아옴)은 서버가 저장해 32 `messages[]`에 `trigger` + `messageId`로 돌려준다. 프런트는 연결 중에는 16 `greeting.line`과 19 대사를 도착 즉시 채팅에 넣고, 32를 다시 읽으면 같은 연결 · 같은 종류 · 같은 문장 · 5분 안의 시각인 서버 줄이 그 줄을 대신한다(중복 없음). 쓰다듬기 반응은 서버가 모르는 프런트 고정 대사라 이 브라우저에서만 보이고 새로고침하면 사라진다.
 - 18의 `reaction.expression`은 **문자열** 표정 이름이다. 19 · 20 · 28의 `expression`은 객체 [ExpressionRef](#expressionref)다.
 - 19는 LLM이 대사를 만들고 결정 모델이 표정을 고른다. 7초를 넘거나 실패하면 미리 쓴 대사(`fallback: true`).
 - 19의 응답 `requestId`가 마지막으로 보낸 값이 아니면 버린다(복귀했는데 늦게 온 '자리 비웠어?' 방지).
@@ -274,7 +277,7 @@ POST /api/connections { mateId }
 
 - 요청 `{ requestId, characterId, content(1~300자), inputType(TEXT · QUICK · VOICE), mode?, tts? }`. `characterId`는 연결 중인 메이트 id(= `mateId`).
 - 같은 `requestId`는 한 번만 처리하고 저장된 답장을 돌려준다(재전송은 `affinity.delta` 0, 표정 null, 속도 제한에 안 셈).
-- **28 이벤트:** `reply`(지금까지 글 전체) 0번 이상 → `done`(20 응답 전체) 1번. 음성이 켜진 턴은 `audio { seq, format: "mp3", data }` 조각이 사이사이와 `done` 뒤에 오고 마지막에 `audio_end { chunks, complete }`. 스트림 도중 오류는 `done` 대신 `error`. 스트림을 열기 전 오류는 보통 JSON 오류 응답이다.
+- **28 이벤트:** `reply`(지금까지 글 전체) 0번 이상 → `done`(20 응답 전체) 1번. 음성이 켜진 턴은 `audio { seq, format: "mp3", data, expression }` 조각이 사이사이와 `done` 뒤에 오고 마지막에 `audio_end { chunks, complete }`. 스트림 도중 오류는 `done` 대신 `error`. 스트림을 열기 전 오류는 보통 JSON 오류 응답이다.
 - 28은 `Accept: text/event-stream, application/json`을 보낸다. `EventSource`가 아니라 `fetch`로 부른다.
 - 첫 글자를 7초 안에 못 보내면 대체 대사(`reply` 없이 `done`만). 첫 글자를 보낸 뒤에는 끝까지 기다린다.
 - 안전: 사용자 말을 LLM 전에 검사해서 위반이면 정해진 거절 대사 + `safety: "WARNING"`. 24시간 안에 3번이면 24시간 대화 정지(20 · 28이 403 `CHAT_SUSPENDED`, `detail.until`). 탐지 기준은 확정 필요(지금은 아무것도 잡지 않음).
@@ -306,7 +309,7 @@ POST /api/connections { mateId }
 
 ### 4.7. 친밀도 규칙 (`api.md` 22, 숫자는 추천값)
 
-- 인정 시간 = min(이번 `presentSeconds`, 오늘 남은 인정 한도). 하루 한도 2시간.
+- 인정 시간 = min(이번 `connectedSeconds`, 오늘 남은 인정 한도). 하루 한도 2시간. (12/1 #346 · #347 배포부터 `connectedSeconds` 기준. 카메라를 꺼도 쌓이고, 21 `stageUp` 미리보기도 같다. 그 전에는 `presentSeconds`였다.)
 - 그날 이 메이트와 대화가 한 턴도 없으면 인정 시간은 절반.
 - 단계 = 누적 인정 시간: 1 (0) · 2 (1시간) · 3 (5시간) · 4 (15시간) · 5 (40시간). 내려가지 않음.
 - 단계가 오르면 해금 콘텐츠(`EXPRESSION` · `VOICE_LINE`)가 열린다. 21 `stageUp`은 연결 중 미리보기, 실제 정산은 22.
@@ -376,6 +379,7 @@ POST /api/connections { mateId }
 | 36 | 400 `INVALID_REQUEST` · `REFERRAL_SELF` · `REFERRAL_EXPIRED` · `REFERRAL_SAME_DEVICE` · 404 `REFERRAL_CODE_NOT_FOUND` · 409 `REFERRAL_ALREADY_ENTERED` |
 | 38 | 400 `INVALID_REQUEST`(`range` 없음 · 형식) |
 | 39 | 404 `REFERRAL_CODE_NOT_FOUND` · 429 `TOO_MANY_REQUESTS` |
+| 55 | 404 `MESSAGE_NOT_FOUND`(남의 · 다른 메이트의 메시지). 이미 지운 메시지는 204 |
 | 40 | 400 `INVALID_REQUEST` · 404 `MESSAGE_NOT_FOUND` |
 | 41 | 400 `INVALID_REQUEST` · 404 `MESSAGE_NOT_FOUND` · 409 `ALREADY_REPORTED` |
 | 42 | 400 `INVALID_REQUEST` · 409 `FEEDBACK_ALREADY_TODAY` |
@@ -407,6 +411,7 @@ POST /api/connections { mateId }
 | 고정 대사 감정값 | `fallback: true`일 때 `emotion` 값 (19) |
 | 스크린샷 첨부 | 베타 피드백 첨부는 파일 저장소가 정해지면 (42) |
 | 친밀도 전체 단계 표 | 프런트 요청(2026-11-29): 단계 1~5의 이름과 필요 함께한 시간(누적 기준)을 내려 주기. 지금은 현재 · 다음 단계 이름과 다음까지 남은 시간만 와서, 프런트 표(PRD: 처음 만남 0 · 아는 사이 1h · 친구 5h · 친한 친구 15h · 단짝 40h)로 나머지를 채운다. 운영에서 2단계가 「친한 사이」로 와 표와 다르다. 제안: 37 `relation`(또는 50)에 `stages: [{ stage, name, requiredSeconds }]`, 그리고 현재 단계 구간을 정확히 보이도록 `stageSeconds`(이번 단계에서 쌓인 시간) · `stageTargetSeconds`(이번 단계 전체) |
+| 약관 동의 내역 조회 · 선택 약관 동의/철회 | 프런트 요청(2026-12-01, PR #247 초안): 계정 설정 「약관」 탭에서 내가 동의했는지 보여 주고 마케팅(선택)은 켜고 끌 수 있게. 지금은 API가 없어 프런트는 이 기능을 끄고(`VITE_ACCOUNT_CONSENTS_API` 미설정) 보기만 둔다. 제안: **`GET /api/me/consents`** → `{ consents: [{ code, termVersionId(동의한 버전), name, required, agreed, agreedAt, withdrawnAt, latestTermVersionId }] }`, **`PUT /api/me/consents/{code}`**(선택 약관만) 요청 `{ agreed: false }`(철회) · `{ agreed: true, termVersionId }`(재동의) → 같은 모양 한 건. 필수 약관 철회는 400 `TERMS_REQUIRED`, 없는 코드는 404. 철회 시각을 남기고 가입 때 `agreedTermVersionIds`로 낸 것이 최초 동의가 된다. 준비되면 알려 주세요: 계약이 다르면 프런트는 `features/backend/consents-port.ts` 한 파일만 고치고, `VITE_ACCOUNT_CONSENTS_API=on`으로 켠다 |
 
 ## 8. 스키마 사전
 
@@ -501,7 +506,7 @@ POST /api/connections { mateId }
 
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
-| `messages` | array<[Message](#message)> | — | 최신순 [Message](#message). 신고(41) · 초기화(47)한 메시지는 빠짐 |
+| `messages` | array<[Message](#message)> | — | 최신순 [Message](#message). 신고(41) · 초기화(47) · 지움(55)한 메시지는 빠짐 |
 | `nextCursor` | string | — | 다음 요청 `cursor`. 더 없으면 null |
 
 ### ConnectionListItem
@@ -615,6 +620,7 @@ POST /api/connections { mateId }
 | `presentSeconds` | integer (int32) | — | 카메라가 켜져 있고 얼굴이 보인 시간. 필수 |
 | `cameraOnSeconds` | integer (int32) | — | 카메라를 켠 시간. 필수 |
 | `pipSeconds` | integer (int32) | — | PIP로 띄운 시간. 필수 |
+| `tapCount` | integer (int32) | — | 이번 연결에서 메이트를 쓰다듬은 횟수 누적(2026-12-01, 선택). 21과 같음. 없으면 마지막 heartbeat 값. 프론트는 `use-session-sync.ts`가 21과 같은 값(탭의 sessionStorage 누적, 0이면 생략)을 보냄 |
 | `endType` | string | — | `NORMAL`(기본) · `AUTO_AWAY`(자리 비움 · 입력 없음 10분) · `MINOR_LIMIT`(청소년 3시간) · `CANCELLED`(전화 받기 연출 중 사용자 취소, 백엔드 #253 · 2026-11-28 배포: 그 연결은 홈 시간·37 내 메이트·38 내 기록의 모든 값에서 빠지고 시간 값은 받은 그대로, 보통 0. 프론트는 `use-connect-mate.ts`가 이번 클릭으로 시작한 연결만 0 누적값과 함께 보냄). 모르는 값 400 `INVALID_REQUEST` |
 
 ### EnterReferralRequest
@@ -736,6 +742,7 @@ POST /api/connections { mateId }
 | `presentSeconds` | integer (int32) | — | 함께한 시간 = 카메라 켜짐 + 얼굴 보임 |
 | `cameraOnSeconds` | integer (int32) | — | 카메라 켠 시간 |
 | `pipSeconds` | integer (int32) | — | PIP 시간. 검사: `0 ≤ present ≤ cameraOn ≤ connected ≤ 경과`, `0 ≤ pip ≤ connected` |
+| `tapCount` | integer (int32) | — | 이번 연결에서 메이트를 쓰다듬은 횟수, 연결 시작부터 누적(2026-12-01, 선택). 검사 `0 ≤ tapCount ≤ 100,000`(어기면 400 `INVALID_CONNECTION_TIME`). 서버는 지금까지 받은 값보다 큰 값만 저장(줄어든 값 · 늦게 온 heartbeat는 무시). 없으면 지난 값 그대로. 프론트는 0이면 생략하고 100,000을 넘기지 않음 |
 
 ### HeartbeatResponse
 
@@ -969,7 +976,9 @@ POST /api/connections { mateId }
 
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
-| `requestId` | string (uuid) | — | 사용자 말과 그 답장이 같은 값. 40 · 41의 경로 값 |
+| `requestId` | string (uuid) | — | 사용자 말과 그 답장이 같은 값. 40 · 41의 경로 값. 메이트가 먼저 한 말(`trigger`가 있는 줄)은 없을 수 있다(프런트 가정 — 운영 응답으로 확인 필요) |
+| `messageId` | integer · string | — | 줄 하나의 id(#353 · #354). 55의 경로 값. 프런트는 문자열로 보관하고, 없는 줄은 「지우기」를 보이지 않는다 |
+| `trigger` | string | — | 메이트가 먼저 건 말이면 `GREETING` · `IDLE` · `AWAY` · `AWAY_2` · `RETURN`, 보통 답장 · 사용자 말은 null. 모르는 문자열은 프런트가 일반 메이트 줄로 읽는다 |
 | `sender` | string | — | `USER` · `MATE` |
 | `content` | string | — | 내용 |
 | `inputType` | string | — | 사용자 말만 `TEXT` · `QUICK` · `VOICE`, 답장은 null |
@@ -1024,9 +1033,10 @@ POST /api/connections { mateId }
 | `requestId` | string (uuid) | — | 요청 그대로 |
 | `characterId` | integer (int64) | — | 요청 그대로 |
 | `content` | string | — | 답장 |
-| `emotion` | string | — | 표정 이름(표시 · 기록용, 고정 enum 아님) |
+| `emotion` | string | — | 표정 이름(표시 · 기록용, 고정 enum 아님). 첫 문장의 표정 |
 | `motion` | [MotionRef](#motionref) | — | [MotionRef](#motionref). 보통 null |
-| `expression` | [ExpressionRef](#expressionref) | — | [ExpressionRef](#expressionref) |
+| `expression` | [ExpressionRef](#expressionref) | — | [ExpressionRef](#expressionref). 첫 문장의 표정 |
+| `lines` | array | — | 문장마다 `{ content, emotion(표정 이름 · null), expression(`{ name, file }` · null) }` 순서대로(2026-12-01, 옛 서버는 없음). 공백 하나로 이으면 `content`. 대체 대사 · 안전 경고 · 재전송은 `content` 전체 한 줄에 표정 null. 프론트(`message-stream.ts` `messageLines` · `line-faces.ts`): 목록이 없거나 한 칸이라도 잘못되면(객체 아님 · 글 없음) 통째로 버리고 `expression` 하나만 쓴다. 표정 칸이 객체가 아니면 null(앞 표정 유지). 음성이 켜진 턴(`voice` true)은 28 `audio.expression`을 그 조각이 실제로 소리 나기 시작할 때 켜고(null이면 앞 표정 유지), 아니면 대사창 타이핑이 그 문장의 첫 글자에 들어설 때 켠다(공백 뺀 글자 수로 문장 경계를 잡음). 음성이 켜진 턴인데 조각이 하나도 안 오면 타이핑을 따른다. 표정은 서버 `file` 우선, 없으면 이름. 마지막 표정은 말이 끝나고 1.5초 뒤 풀림 |
 | `affinity` | [AffinityChange](#affinitychange) | — | [AffinityChange](#affinitychange) |
 | `fallback` | boolean | — | LLM 7초 초과 등으로 대체 대사를 썼는지 |
 | `audioBase64` | string | — | 늘 null (음성은 28 `audio` 이벤트) |
@@ -1168,7 +1178,7 @@ POST /api/connections { mateId }
 |---|---|---|---|
 | `trigger` | string | — | `GREETING`(16) · `AWAY` · `RETURN` · `IDLE` |
 | `intensity` | integer (int32) | — | AWAY면 이 연결에서 몇 번째 자리 비움(1~3), 아니면 null |
-| `line` | string | — | 지금은 늘 null. 대사는 19로 |
+| `line` | string | — | 16 `greeting`은 인사 문장이 온다(백엔드 #353 · #354 이후, 예전엔 null). 대사 스트림은 19로 |
 | `expression` | string | — | **문자열** 표정 이름(반응표). 없으면 null |
 | `audio` | — | — | 지금은 늘 null |
 
@@ -1280,9 +1290,12 @@ POST /api/connections { mateId }
 | `cameraOnSeconds` | integer (int32) | — | 카메라 켠 시간(연결 기록 '함께한 시간(캠)') |
 | `messageCount` | integer (int32) | — | 답장까지 받은 대화 턴 수 |
 | `returnCount` | integer (int32) | — | 자리 비운 뒤 돌아온 횟수 |
+| `tapCount` | integer (int32) | — | 이번 연결에서 쓰다듬은 횟수(21 · 22로 받은 누적값 중 가장 큰 값, 없으면 0. 2026-12-01). 연결 기록 칩 「쓰다듬기 N번」은 이 값이 1 이상이면 이 값, 아니면(옛 서버는 필드 없음) 이 탭의 sessionStorage 값, 0이면 칩 숨김 (`adapters.reportTapCount` · `call-tap-count.ts resolveCallTapCount`) |
+| `firstMeet` | boolean | — | 이 연결이 이 메이트와의 첫 연결이면 true(취소한 연결은 false, 2026-12-01). 첫 만남에는 1단계 에피소드(EP.01, 50 `unlockStage` 1)가 열리므로 연결 기록이 「새 세계관이 열렸어요 · EP.01 …」 줄을 보여 준다. 첫 만남은 단계 **상승이 아니다**: 친밀도 상승 카드·「한 걸음 가까워졌어요」는 그대로 없고 세계관 줄만 나온다. 단계 상승(`stageUp`)이면 새 단계의 세계관이 우선. 없거나 false면 이전과 같다 (`adapters.reportFirstMeet` · `record-affinity.ts recordOpensStage`) |
 | `mate` | [MateRef](#materef) | — | [MateRef](#materef) |
 | `relation` | [IntimacyView](#intimacyview) | — | [IntimacyView](#intimacyview) |
 | `closingLine` | string | — | 완료 대사(새로고침해도 같음) |
+| `closingLineAudioUrl` | string | — | `closingLine`을 미리 녹음한 mp3의 CDN URL(`voice/closing/<메이트 코드>/<번호>.mp3`). 문장이 매핑과 글자 그대로 같을 때만 URL, 아니면 null(옛 서버는 필드 없음). 재생 시점은 프론트가 정함(2026-12-01 결정): **통화를 끊은 직후 처음 보는 연결 기록 화면에서만 한 번**(최근 캡슐·내 기록에서 다시 연 기록, 새로고침 후에는 재생 안 함), 메이트 음성 켬 + 볼륨 0 초과일 때만, 크레딧 차감 없음. 재생하는 동안 메이트 입(talk)과 대사창 「말하는 중」. 자동 재생이 브라우저에 막히면 조용히 넘어가고 대사창 옆 작은 재생 버튼(문구 없이 아이콘) 제공. URL 검증: https(같은 출처는 http도)·mp3·계정 정보 없음, 호스트는 페이지 출처·API 출처·에셋 저장소 출처(`ENGINE_SOURCES`·`VITE_ENGINE_ALLOWLIST`의 origin)만 (`adapters.reportClosingLineAudioUrl` · `closing-audio.ts` · `use-closing-line-audio.ts`) |
 | `referralReward` | [ReferralRewardView](#referralrewardview) | — | [ReferralRewardView](#referralrewardview). 없으면 null |
 | `betaFeedbackAvailable` | boolean | — | 오늘 베타 평가(42 RATING)를 아직 안 했으면 true |
 
@@ -1300,6 +1313,7 @@ POST /api/connections { mateId }
 | `presentSeconds` | integer (int32) | — | 마지막 heartbeat 값 |
 | `cameraOnSeconds` | integer (int32) | — | 마지막 heartbeat 값 |
 | `pipSeconds` | integer (int32) | — | 마지막 heartbeat 값 |
+| `tapCount` | integer (int32) | — | 지금까지 받은 쓰다듬기 횟수(21 · 22 `tapCount` 중 가장 큰 값, 없으면 0. 2026-12-01). 새로고침 · 다른 탭에서 이어할 때 여기서부터 이어서 센다: 프론트는 이 탭의 sessionStorage 값과 비교해 **큰 쪽**을 시작값으로 삼고(`DemoProvider installSession` → `call-tap-count.ts adoptServerCallTaps`), 0~100,000 정수가 아니거나 필드가 없으면(옛 서버) 무시한다(`adapters.resumeTapCount`) |
 | `minorRemainingSeconds` | integer (int32) | — | 청소년 남은 시간 또는 null |
 | `serverTime` | string (date-time) | — | 서버 시각 |
 | `backgrounds` | array<[BackgroundView](#backgroundview)> | — | [BackgroundView](#backgroundview) |
@@ -1330,7 +1344,7 @@ POST /api/connections { mateId }
 | `verificationToken` | string | — | 3에서 받은 토큰(10분) |
 | `password` | string | — | 8자 이상, 72바이트 이하 |
 | `nickname` | string | — | 1~20자 |
-| `agreedTermVersionIds` | array<integer (int64)> | — | 필수 약관 버전 id |
+| `agreedTermVersionIds` | array<integer (int64)> | — | 동의한 약관 버전 id (`required`인 약관은 모두, 선택 약관은 동의한 것만) |
 | `birthDate` | string | — | `YYYY-MM-DD`. **필수**. 만 14세 미만 `UNDER_14` |
 | `deviceHash` | string | — | 프런트가 만든 기기 값 1~64자. **필수** |
 
@@ -1374,7 +1388,7 @@ POST /api/connections { mateId }
 | `settings` | [SettingsInfo](#settingsinfo) | — | [SettingsInfo](#settingsinfo). 연결 화면이 29를 따로 부르지 않게 |
 | `serverTime` | string (date-time) | — | 서버 시각(타이머 보정) |
 | `firstMeet` | boolean | — | 이 메이트와 처음이면 true |
-| `greeting` | [ReactionView](#reactionview) | — | [ReactionView](#reactionview) 인사(`GREETING`). `line` · `audio`는 지금 null |
+| `greeting` | [ReactionView](#reactionview) | — | [ReactionView](#reactionview) 인사(`GREETING`). `line`에 인사 문장이 온다(#353 · #354 이후, 예전엔 null). `audio`는 지금 null |
 | `minorRemainingSeconds` | integer (int32) | — | 청소년이면 오늘 남은 시간, 아니면 null |
 | `relation` | [Now](#now) | — | [Now](#now) |
 | `credits` | [Credits](#credits) | — | [Credits](#credits) |
@@ -1390,7 +1404,7 @@ POST /api/connections { mateId }
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
 | `termVersionId` | integer (int64) | — | 동의할 때 보낼 id |
-| `code` | string | — | `SERVICE` · `PRIVACY` |
+| `code` | string | — | `SERVICE`(이용약관) · `PRIVACY`(개인정보 처리방침) · `PRIVACY_COLLECTION`(개인정보 수집 및 이용 동의) · `MARKETING`(마케팅 정보 수신 동의, 선택) |
 | `name` | string | — | 표시 이름 |
 | `required` | boolean | — | 필수 여부 |
 | `content` | string | — | 약관 전문 |
@@ -1401,7 +1415,7 @@ POST /api/connections { mateId }
 
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
-| `terms` | array<[TermVersion](#termversion)> | — | 최신 필수 약관 2종 |
+| `terms` | array<[TermVersion](#termversion)> | — | 최신 약관 4종(위 `code`). 프런트는 목록을 그대로 보이고(필수 먼저, 선택 뒤), 코드가 늘어도 코드 수정 없이 나온다 |
 
 ### Unlock
 

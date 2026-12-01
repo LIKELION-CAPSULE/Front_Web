@@ -88,7 +88,7 @@
   top: 0;
   left: 0;
   border-radius: 18px;
-  box-shadow: 0 0 0 2px color-mix(in srgb, #8053F2 60%, transparent), 0 0 32px 4px color-mix(in srgb, #8053F2 35%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 60%, transparent), 0 0 32px 4px color-mix(in srgb, var(--color-primary) 35%, transparent);
   opacity: 0;
   pointer-events: none;
   /* Gone at once when a step ends (never an empty ring over the next screen); it fades in where it lands. */

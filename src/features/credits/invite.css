@@ -21,7 +21,8 @@
 }
 
 /* Set like the home hero's 「오늘도 캡슐과 함께해요!」: upright, heavy, one word in the purple gradient. */
-.invite-hero-title {
+.invite-hero-title,
+.invite-skeleton-title {
   margin: 0;
   font-size: clamp(40px, 4.6vw, 64px);
   font-weight: 800;
@@ -38,7 +39,8 @@
   color: transparent;
 }
 
-.invite-hero-sub {
+.invite-hero-sub,
+.invite-skeleton-sub {
   margin: 20px 0 0;
   font-size: 18px;
   line-height: 1.6;
@@ -592,4 +594,14 @@
   .invite-mascot {
     animation: none;
   }
+}
+
+/* Loading (CreditsSkeleton.tsx): the art's box, with the art's own size and corners. */
+.invite-art.invite-skeleton-art {
+  border-radius: var(--radius-panel);
+}
+
+/* Loading (CreditsSkeleton.tsx): the art's box, with the art's own size and corners. */
+.invite-art.invite-skeleton-art {
+  border-radius: var(--radius-panel);
 }

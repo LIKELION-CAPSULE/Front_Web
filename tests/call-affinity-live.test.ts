@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { affinityStart, liveAffinity, tableStageSeconds } from '../src/features/mates/call-affinity-live.ts'
+import { PresenceClock } from '../src/features/backend/presence-clock.ts'
 
 const HOUR = 3600
 // The local mock's sample: stage 3 (친구), 8.5h of 10h done, 1.5h left (37 `stageProgress` 85).
@@ -117,4 +118,22 @@ test('gauge valuetext: percent with what it counts to (the card hides that line 
   assert.equal(affinityValueText(85, { held: false, leftSeconds: 30 }, null), '85%, 다음 단계까지 1분 미만 남음')
   assert.equal(affinityValueText(100, { held: true, leftSeconds: 0 }, '친구'), '100%, 곧 단계가 올라요')
   assert.equal(affinityValueText(40, { held: false, leftSeconds: null }, '친구'), '40%')
+})
+
+// The call card feeds `connectedSeconds` (the server counts affinity by it since 2026-12-01, #346 · #347), not presentSeconds.
+test('camera off: presentSeconds stays 0 but connectedSeconds moves the card, and 100% still holds', () => {
+  const clock = new PresenceClock()
+  const epoch = Date.parse('2026-12-01T01:00:00Z')
+  for (let second = 0; second <= 600; second += 10) clock.sample(second, epoch + second * 1000, 'off')
+  const totals = clock.totals(600)
+  assert.equal(totals.presentSeconds, 0)
+  assert.equal(totals.connectedSeconds, 600)
+  const before = liveAffinity({ start, earnedSeconds: 0 })
+  const after = liveAffinity({ start, earnedSeconds: totals.connectedSeconds })
+  assert.ok(after.ratio! > before.ratio!, 'the gauge rises with the camera off')
+  assert.equal(after.leftSeconds, 1.5 * HOUR - 600)
+  assert.equal(liveAffinity({ start, earnedSeconds: totals.presentSeconds }).ratio, before.ratio, 'presentSeconds would have stood still')
+  // Past the end of the stage the card stops at 100% and waits for 21 `stageUp`.
+  const long = clock.totals(1.5 * HOUR + 600)
+  assert.deepEqual(liveAffinity({ start, earnedSeconds: long.connectedSeconds }), { stage: 3, top: false, ratio: 1, leftSeconds: 0, held: true })
 })

@@ -37,8 +37,8 @@ export function removeAccountSnapshots(storage: SnapshotStorage, userId: number)
   removeMatching(storage, key => keys.has(key) || prefixes.some(prefix => key.startsWith(prefix)))
 }
 
-/** Per-connection leftovers of this tab's calls, keyed by connection id (no account id): the intimacy chip and the call room's background. */
-const TAB_CALL_PREFIXES = ['capsule-call-intimacy:', 'capsule-call-background:'] as const
+/** Per-connection leftovers of this tab's calls, keyed by connection id (no account id): the intimacy chip, the call room's background, the stroke count and the «closing voice played» mark. */
+const TAB_CALL_PREFIXES = ['capsule-call-intimacy:', 'capsule-call-background:', 'capsule-call-taps:', 'capsule-call-closing:'] as const
 
 /**
  * This tab's sign-in, signup and call leftovers that carry no account id (the onboarding draft holds the nickname):

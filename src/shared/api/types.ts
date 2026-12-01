@@ -80,6 +80,26 @@ export type TermVersion = {
 }
 export type TermsResponse = { terms?: TermVersion[] }
 
+/**
+ * PROPOSED (not in the backend yet — docs/BACKEND_API.md §7): this account's agreements. `GET /me/consents` →
+ * `{ consents: ConsentItem[] }`; `PUT /me/consents/{code}` (optional terms only) → one `ConsentItem`.
+ * The front end reads them only through backend/consents-port.ts, so the real contract changes that one file.
+ */
+export type ConsentItem = {
+  code?: string
+  /** The version agreed to (not necessarily the latest one). */
+  termVersionId?: number
+  name?: string
+  required?: boolean
+  agreed?: boolean
+  agreedAt?: string | null
+  withdrawnAt?: string | null
+  latestTermVersionId?: number
+}
+export type ConsentsResponse = { consents?: ConsentItem[] }
+/** `{ agreed: false }` withdraws; `{ agreed: true, termVersionId }` agrees (again) to that version. */
+export type ConsentUpdateRequest = { agreed: boolean; termVersionId?: number }
+
 export type EmailRequest = { email: string }
 export type ExpiresResponse = { expiresInSeconds?: number }
 export type ConfirmRequest = { email: string; code: string }
@@ -271,7 +291,7 @@ export type Me = { nickname?: string; honorific?: string | null; profileImageUrl
 export type ReactionView = {
   trigger?: 'GREETING' | 'AWAY' | 'RETURN' | 'IDLE' | (string & {})
   intensity?: number | null
-  /** Always null for now; lines come from 19. */
+  /** 16 `greeting`: her first words (backend #353 · #354; null on an older server). Other reactions carry no line yet; dialogue comes from 19. */
   line?: string | null
   expression?: string | null
   audio?: unknown
@@ -324,6 +344,8 @@ export type ResumeResponse = {
   background?: string | null
   episode?: string | null
   outfit?: OutfitView | null
+  /** Strokes so far: the largest 21 · 22 total, 0 when none (backend 2026-12-01); the count continues from it. Absent on an older server. */
+  tapCount?: number
 }
 
 /** 18: `PRESENT` · `AWAY` · `RETURN` · `IDLE_TALK` only; anything else is 400 `INVALID_EVENT`. */
@@ -372,7 +394,12 @@ export type ConnectionTotals = {
   cameraOnSeconds: number
   pipSeconds: number
 }
-export type HeartbeatRequest = ConnectionTotals
+/**
+ * 21 · 22 `tapCount` (backend api.md, 2026-12-01): the strokes of the mate in this connection so far, a total since the start
+ * (optional; the server keeps only a value larger than what it already has, 0 ≤ n ≤ 100,000; 22 without it keeps 21's last).
+ */
+export type TapCountField = { tapCount?: number }
+export type HeartbeatRequest = ConnectionTotals & TapCountField
 
 export type Unlocked = {
   type?: 'EXPRESSION' | 'VOICE_LINE' | (string & {})
@@ -393,7 +420,7 @@ export type HeartbeatResponse = {
 /** 22. `CANCELLED` (backend #253, 2026-11-28): the user cancelled during the pickup; the server leaves that connection out of
  * every count and time (home, 37 내 메이트, 38 내 기록). */
 export type EndType = 'NORMAL' | 'AUTO_AWAY' | 'MINOR_LIMIT' | 'CANCELLED'
-export type EndRequest = ConnectionTotals & { endType?: EndType }
+export type EndRequest = ConnectionTotals & TapCountField & { endType?: EndType }
 
 export type AffinityChange = {
   delta?: number
@@ -419,14 +446,24 @@ export type MessageRequest = {
   tts?: boolean
 }
 
+/**
+ * 20 · 28 `done` `lines[]` (backend #360 · #362, 2026-12-01): the reply sentence by sentence, in order, each with its face.
+ * Joined with one space they are `content`. A fallback line, a safety warning or a resend is one line (all of
+ * `content`) with no face. Old servers send no `lines`.
+ */
+export type MessageLine = { content: string; emotion: string | null; expression: ExpressionRef | null }
+
 /** 20 response, 28 `done`. */
 export type MessageResponse = {
   requestId?: string
   characterId?: number
   content?: string
+  /** The first sentence's face (`lines[0]`). */
   emotion?: string
   motion?: MotionRef | null
   expression?: ExpressionRef | null
+  /** Checked by message-stream.ts `messageLines`: absent when the server sent none or any line was malformed. */
+  lines?: MessageLine[]
   affinity?: AffinityChange
   fallback?: boolean
   /** Always null (voice comes as 28 `audio` events). */
@@ -441,8 +478,11 @@ export type MessageResponse = {
 
 /** 28 `reply`: the whole reply so far — replace the bubble text, never append. */
 export type MessageStreamReply = { content?: string }
-/** 28 `audio`: an mp3 piece. */
-export type MessageStreamAudio = { seq?: number; format?: 'mp3' | (string & {}); data?: string }
+/**
+ * 28 `audio`: an mp3 piece. `expression` (2026-12-01): the face of the sentence this piece reads, shown when the piece
+ * starts playing; null (or an old server without it) keeps the face before.
+ */
+export type MessageStreamAudio = { seq?: number; format?: 'mp3' | (string & {}); data?: string; expression?: ExpressionRef | null }
 /** 28 `audio_end`. */
 export type MessageStreamAudioEnd = { chunks?: number; complete?: boolean }
 
@@ -474,9 +514,18 @@ export type ReportResponse = {
   /** Turns answered by the mate. */
   messageCount?: number
   returnCount?: number
+  /** Strokes of the mate in this connection (the largest 21 · 22 total; 0 when none; absent on a server older than 2026-12-01). */
+  tapCount?: number
+  /**
+   * This connection was the first with this mate (false for a cancelled one; backend 2026-12-01). The first meeting opens the
+   * stage-1 world (EP.01, 50 `unlockStage` 1), so the record can say 「새 세계관이 열렸어요」. Absent on an older server.
+   */
+  firstMeet?: boolean
   mate?: MateRef
   relation?: IntimacyView | null
   closingLine?: string | null
+  /** The closing line's pre-made voice (CDN mp3 `voice/closing/<mate code>/<n>.mp3`; backend 2026-12-01). Null when the sentence is not a recorded one. */
+  closingLineAudioUrl?: string | null
   referralReward?: ReferralRewardView | null
   betaFeedbackAvailable?: boolean
 }
@@ -516,9 +565,15 @@ export type FeedbackCreated = { feedbackId?: number }
 
 // ── Chat room (32, 40, 41, 47) ────────────────────────────────────────────────────────────
 
+/** 32 `trigger`: what made a mate line she said first (backend #353 · #354): the greeting, quiet talk, away (twice) and back. */
+export type ChatTrigger = 'GREETING' | 'IDLE' | 'AWAY' | 'AWAY_2' | 'RETURN'
 export type ChatMessage = {
-  /** Same for the user's line and its reply; the path value of 40 · 41. */
-  requestId?: string
+  /** Same for the user's line and its reply; the path value of 40 · 41. A line she said first may come without one. */
+  requestId?: string | null
+  /** The line's own id (backend #353 · #354): the path value of 55 (delete). Number or string; kept as a string. */
+  messageId?: string | number | null
+  /** Set on a line the mate said first (`GREETING` · `IDLE` · `AWAY` · `AWAY_2` · `RETURN`); null on a user's line or a reply. An unknown string is a plain line. */
+  trigger?: ChatTrigger | (string & {}) | null
   sender?: 'USER' | 'MATE'
   content?: string
   inputType?: 'TEXT' | 'QUICK' | 'VOICE' | null

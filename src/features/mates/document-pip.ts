@@ -25,7 +25,7 @@ export class DocumentPipController {
     if (this.snapshot.window && !this.snapshot.window.closed) { this.snapshot.window.focus(); return Promise.resolve(true) }
     if (this.pending) return this.pending
     if (!this.api) {
-      this.update({ status: 'closed', window: null, error: 'PIP를 지원하지 않는 브라우저예요.' })
+      this.update({ status: 'closed', window: null, error: '미니 모드를 지원하지 않는 브라우저예요.' })
       return Promise.resolve(false)
     }
     const generation = ++this.generation
@@ -71,7 +71,7 @@ export class DocumentPipController {
  * Said wherever PIP is offered in a browser without Document PiP (Safari, Firefox): the call dock's button and its
  * 「추가 도구」 item (dimmed, this as their tooltip; pressing shows it), the settings' PIP section, the tour's call line.
  */
-export const PIP_UNSUPPORTED = 'PIP는 Chrome·Edge에서 쓸 수 있어요'
+export const PIP_UNSUPPORTED = '미니 모드는 Chrome·Edge에서 쓸 수 있어요'
 
 /** Whether this window can open a PIP window (Document Picture-in-Picture). */
 export function pipSupported(source: Window | undefined = typeof window === 'undefined' ? undefined : window): boolean {

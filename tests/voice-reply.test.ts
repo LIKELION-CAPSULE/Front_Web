@@ -305,7 +305,7 @@ test('a voice turn that came without voice (credits short) closes as its stream 
   assert.equal(closed, 1)
 })
 
-test('local mock: tts with 「메이트 음성」 on streams the test tone in pieces and charges 20; off, no voice', async () => {
+test('local mock: tts with 「메이트 음성」 on streams the test tone in pieces (two a sentence, with its face) and charges 20; off, no voice', async () => {
   const server = await createServer({ configFile: false, envDir: false, logLevel: 'silent',
     server: { middlewareMode: true, hmr: false, watch: null }, resolve: { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } } })
   try {
@@ -320,11 +320,14 @@ test('local mock: tts with 「메이트 음성」 on streams the test tone in pi
     const stream = await (await request(`${path}/messages/stream`, { requestId: 'voice-1', characterId: LOCAL_CHARACTER_ID, content: '안녕', inputType: 'TEXT', mode: 'BASIC', tts: true })).text()
     const events = [...stream.matchAll(/event: (\w+)\ndata: (.*)\n/g)].map(match => [match[1], JSON.parse(match[2]!)] as const)
     const names = events.map(([name]) => name)
-    assert.deepEqual(names, ['reply', 'audio', 'reply', 'audio', 'done', 'audio', 'audio_end'], 'pieces between the replies and after done')
-    assert.deepEqual(events.filter(([name]) => name === 'audio').map(([, value]) => value.seq), [0, 1, 2])
+    assert.deepEqual(names, ['reply', 'audio', 'reply', 'audio', 'done', 'audio', 'audio', 'audio', 'audio', 'audio_end'], 'pieces between the replies and after done')
+    // Each sentence in two pieces (2026-12-01), each piece with its sentence's face (28 `audio.expression`).
+    const audio = events.filter(([name]) => name === 'audio').map(([, value]) => value)
+    assert.deepEqual(audio.map(value => value.seq), [0, 1, 2, 3, 4, 5])
+    assert.deepEqual(audio.map(value => value.expression?.name), ['웃음', '웃음', '수줍음', '수줍음', '삐짐', '삐짐'])
     assert.equal(events.find(([name]) => name === 'done')![1].voice, true)
     assert.equal(events.find(([name]) => name === 'done')![1].charged, 20)
-    assert.deepEqual(events.at(-1)![1], { chunks: 3, complete: true })
+    assert.deepEqual(events.at(-1)![1], { chunks: 6, complete: true })
     assert.equal(before - credits(), 20)
     // 「메이트 음성」 off (30): tts asks, but no voice and no charge.
     await request('/me/settings', { voiceEnabled: false }, 'PATCH')

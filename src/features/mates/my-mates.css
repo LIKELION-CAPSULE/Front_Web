@@ -168,7 +168,6 @@
   background: radial-gradient(ellipse 80% 60% at 50% 30%, #221d33, #16141f 70%);
 }
 .my-mates-scene .capsule-jar-list { height: 100%; max-height: none; }
-.my-mates-scene-loading { height: 100%; border-radius: 28px; background: #16141f; }
 
 /* The big mate (MatePreview): head to waist, filling the panel's height (the hero still and the expression stills
    share that framing; the live model's camera reproduces it, my-mates-framing.ts). No room picture, no backdrop,
@@ -283,32 +282,15 @@
   text-align: center;
 }
 .my-mates-empty-title { margin: 0; font-size: 17px; font-weight: 600; color: var(--color-ink); word-break: keep-all; }
-/* Loading (MyMatesSkeleton.tsx): the panel, the two mate cards and the column's blocks at their own sizes. */
+/* Loading (MyMatesSkeleton.tsx): the panel and the two mate cards at their own sizes; the column's blocks are the real ones. */
 .my-mates-skeleton-switcher { display: flex; align-items: flex-start; gap: 0; height: 116px; padding-left: 4px; }
 .my-mates-skeleton-card { width: 78px; height: 110px; border-radius: 12px; }
 .my-mates-skeleton-card + .my-mates-skeleton-card { width: 74px; height: 100px; margin: 12px 0 0 -6px; }
 .my-mates-skeleton-panel { height: 100%; border-radius: 28px; }
-.my-mates-skeleton-info { display: flex; flex-direction: column; gap: 14px; }
-.my-mates-skeleton-block { flex: none; border-radius: 18px; }
-/* The real blocks' heights (mate-time-column.css · affinity-roadmap.css), window by window. 최근 캡슐 takes the rest
-   of the column like the real card (at least 96px; its rows share that room); narrow screens: its four-row room. */
-.my-mates-skeleton-total { height: 108px; }
-.my-mates-skeleton-affinity { height: 282px; }
-.my-mates-skeleton-recent { flex: 1 1 0; min-height: 96px; }
-/* 「만나러 가기」 (48) and the 「프로필 보기」 row (30). */
-.my-mates-skeleton-actions { grid-template-rows: 48px 30px; align-items: center; }
-@media (min-width: 960px) and (max-height: 800px) {
-  .my-mates-skeleton-info { gap: 8px; }
-  .my-mates-skeleton-total { height: 68px; }
-  .my-mates-skeleton-affinity { height: 246px; }
-}
-@media (min-width: 960px) and (max-height: 760px) {
-  .my-mates-skeleton-affinity { height: 171px; }
-}
-@media (max-width: 959px) {
-  .my-mates-skeleton-recent { flex: none; height: 227px; }
-}
-.my-mates-skeleton-actions { display: grid; gap: 14px; margin-top: auto; }
+/* 「전체 보기」's box. */
+.my-mates-skeleton-toggle { width: 68px; height: 26px; border-radius: 999px; }
+/* The scene's own Suspense fallback (MyMatesPage): the panel as a bar, not a colour of its own. */
+.my-mates-scene-loading { height: 100%; border-radius: 28px; }
 
 /* Narrow screens: the panel (lower), then the column (mate picker first). */
 @media (max-width: 959px) {

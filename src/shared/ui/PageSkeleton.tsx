@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { SkeletonScreen } from '@/shared/lib/loading-screen'
 import { AppFrame } from '@/app/layouts/AppFrame'
 import { AppNavigation } from '@/app/components/AppNavigation'
@@ -7,6 +8,7 @@ import { HeaderAccountPreview } from '@/app/components/HeaderAccount'
 import { useBackend } from '@/features/backend/backend-context'
 import { useDemo } from '@/features/demo/demo-context'
 import { availableMates } from '@/features/mates/catalog'
+import { HOME_COPY } from '@/features/home/home-copy'
 import { MateWorldStrip } from '@/features/mates/components/MateWorldStrip'
 import { resolveMateFeatures } from '@/features/mates/mate-features'
 import { CreditsAppWindow } from '@/features/credits/components/CreditsAppWindow'
@@ -15,9 +17,8 @@ import { MyMatesSkeletonBody } from '@/features/mates/components/MyMatesSkeleton
 import { RecordsSkeletonBody } from '@/features/reports/components/RecordsSkeleton'
 import { ConnectionRecordSkeletonBody } from '@/features/reports/components/ConnectionRecordSkeleton'
 import { AppPanel } from './AppPanel'
-import { Brand } from './Brand'
 import { Icon } from './Icon'
-import { SkeletonLine } from './SkeletonLine'
+import { SkeletonLine, SkeletonText } from './SkeletonLine'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/home/home.css'
 import '@/features/mates/mates.css'
@@ -42,7 +43,6 @@ const labels: Record<SkeletonScreen, string> = {
   invite: '초대 정보를 불러오고 있어요.',
   onboarding: '프로필 선택 화면을 불러오고 있어요.',
   mate: '메이트를 불러오고 있어요.',
-  connection: '연결 화면을 불러오고 있어요.',
   'connection-record': '연결 기록을 불러오고 있어요.',
 }
 
@@ -60,7 +60,7 @@ function Account() {
     <div className="header-account ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
       <span className="credit-chip">
         <span className="credit-coin inline-flex"><Icon name="coin" size={17} /></span>
-        <SkeletonLine className="h-4 w-11" />
+        <SkeletonLine className="h-5 w-10" />
       </span>
       <span className="notification-bell"><span className="notification-bell-button"><SkeletonLine className="size-5 rounded-full" /></span></span>
       <span className="header-avatar-btn flex items-center justify-center rounded-full"><SkeletonLine className="size-7 rounded-full" /></span>
@@ -81,11 +81,15 @@ function Home() {
         <div className="home-hero-inner">
           <div className="home-hero-copy">
             <div className="home-hero-title page-skeleton-title">
-              <span><SkeletonLine className="w-[4.9em]" /></span>
-              <span><SkeletonLine className="w-[3.6em]" /></span>
+              <span><SkeletonLine className="w-[5.6em]" /></span>
+              <span><SkeletonLine className="w-[4em]" /></span>
             </div>
-            <div className="home-hero-sub"><span data-active><SkeletonLine className="mt-[0.35em] h-[0.9em] w-[19em] max-w-full" /></span></div>
-            <SkeletonLine className="home-hero-cta home-hero-cta-pending min-h-14" />
+            {/* HomeHero's own rows while attendance is read: the line's text is there (hidden) for its height, the bar over it. */}
+            <p className="home-hero-sub">
+              <span>{HOME_COPY.heroSub}</span>
+              <span className="home-hero-sub-pending" data-active aria-hidden="true"><span className="skeleton-line" /></span>
+            </p>
+            <SkeletonLine className="home-hero-cta home-hero-cta-pending min-h-16" />
           </div>
         </div>
       </section>
@@ -127,7 +131,11 @@ function Credits({ invite }: { invite: boolean }) {
   )
 }
 
-/** Step 1 of onboarding: the avatar arc and stage on the left, the form panel on the right. */
+/**
+ * Step 1 of onboarding on the page's own classes: the avatar arc (the real `.avatar-arc` with its five stills placed by
+ * the same `--arc` offsets) and the stage with the name and greeting rows on the left, the form panel on the right (the
+ * title, the nickname field, the button; the step meter only some sign-ups have is left out), so the panel and the caption have the real rows' heights.
+ */
 function Onboarding() {
   return (
     <div className="auth-panel-layout" data-app-header>
@@ -136,27 +144,29 @@ function Onboarding() {
         <div className="onboarding">
           <div className="onboarding-step-one">
             <div className="avatar-picker" data-layout="arc" data-size="large">
-              <div className="avatar-arc page-skeleton-arc">
-                <SkeletonLine className="size-14 rounded-full" />
-                <SkeletonLine className="size-[88px] rounded-full" />
-                <SkeletonLine className="size-14 rounded-full" />
+              <div className="avatar-arc">
+                <span className="avatar-arc-line" />
+                {[-2, -1, 0, 1, 2].map(arc => (
+                  <span key={arc} className="avatar-arc-option" style={{ '--arc': arc } as CSSProperties}><span className="skeleton-line avatar-arc-thumb" /></span>
+                ))}
               </div>
               <div className="avatar-picker-main">
                 <div className="avatar-picker-stage"><SkeletonLine className="page-skeleton-avatar" /></div>
                 <div className="avatar-picker-caption">
-                  <SkeletonLine className="h-9 w-36" />
-                  <SkeletonLine className="mt-2 h-5 w-64" />
+                  <p className="avatar-picker-name"><SkeletonText className="w-36" /></p>
+                  <p className="avatar-picker-greeting"><SkeletonText className="w-64" /></p>
                 </div>
               </div>
             </div>
             <div className="onboarding-panel">
-              <div className="onboarding-panel-body">
-                <SkeletonLine raised className="h-4 w-16" />
-                <SkeletonLine raised className="h-11 w-48" />
-                <SkeletonLine raised className="h-6 w-56" />
-                <SkeletonLine raised className="mt-2 h-4 w-14" />
-                <SkeletonLine raised className="h-12 w-full" />
-                <SkeletonLine raised className="h-[54px] w-full" />
+              <div className="onboarding-panel-clip">
+                <div className="onboarding-panel-inner">
+                  <div className="onboarding-panel-body">
+                    <h1 className="onboarding-title type-page-title"><SkeletonText raised className="w-48" /></h1>
+                    <div className="block"><div className="block"><span className="field-label"><SkeletonText raised className="w-14" /></span><SkeletonLine raised className="onboarding-skeleton-input" /></div></div>
+                    <SkeletonLine raised className="onboarding-primary" />
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -207,43 +217,6 @@ function Mate() {
   )
 }
 
-/** The call screen: the titlebar (logo · the mate | the info chips · the timer), the stage and the chat column. */
-function Connection() {
-  return (
-    <main className="connection-page">
-      <div className="connection-screen">
-        <header className="desktop-window-titlebar mate-window-titlebar-static connection-titlebar">
-          <div className="connection-titlebar-left">
-            <span className="connection-titlebar-brand"><Brand /></span>
-            <span className="connection-titlebar-divider" aria-hidden="true" />
-            <SkeletonLine className="h-5 w-32" />
-          </div>
-          <div className="connection-titlebar-right">
-            <SkeletonLine className="size-8 rounded-full" />
-            <SkeletonLine className="h-8 w-[117px] rounded-full" />
-            <SkeletonLine className="h-8 w-[194px] rounded-full" />
-            <SkeletonLine className="h-8 w-[103px] rounded-full" />
-            <SkeletonLine className="h-8 w-[97px]" />
-          </div>
-        </header>
-        <div className="connection-content" data-chat>
-          <div className="connection-stage-wrap">
-            <SkeletonLine className="page-skeleton-stage" />
-            <SkeletonLine raised className="page-skeleton-dock" />
-          </div>
-          <div className="page-skeleton-chat">
-            <div className="flex items-center gap-3">
-              <SkeletonLine raised className="size-10 rounded-full" />
-              <div className="grid gap-2"><SkeletonLine raised className="h-4 w-16" /><SkeletonLine raised className="h-3.5 w-24" /></div>
-            </div>
-            <SkeletonLine raised className="mt-auto h-12 w-full rounded-full" />
-          </div>
-        </div>
-      </div>
-    </main>
-  )
-}
-
 function Record() {
   // Right after hanging up the record screen has no site header (ConnectionRecordPage `bare`); the router keeps the
   // navigation's state in history.state.usr.
@@ -266,7 +239,6 @@ function Content({ screen }: { screen: SkeletonScreen }) {
     case 'invite': return <Credits invite />
     case 'onboarding': return <Onboarding />
     case 'mate': return <Mate />
-    case 'connection': return <Connection />
     case 'connection-record': return <Record />
   }
 }

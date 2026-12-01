@@ -228,20 +228,6 @@ export async function loadRecordsScope(
 ): Promise<RecordsData> {
   const scopeMates = selected ? [selected] : mates
   const parts = await Promise.all(scopeMates.map(async mate => ({ mate, view: await readMate(mate) })))
-  return recordsScope(range, selected, parts)
-}
-
-/**
- * What the records page draws from each mate's own 38 answer for the range (`parts`, in the scope's order): the part of
- * `loadRecordsScope` after the reads, so the tour's example records (tour-sample-records.ts) go through the very same
- * rules as real ones.
- */
-export function recordsScope(
-  range: RecordRange,
-  selected: RecordsMate | null,
-  parts: readonly { mate: RecordsMate; view: RecordsView }[],
-): RecordsData {
-  const scopeMates = parts.map(part => part.mate)
   const totals = parts.length === 0
     ? emptyRecordsView(range)
     : parts.length === 1

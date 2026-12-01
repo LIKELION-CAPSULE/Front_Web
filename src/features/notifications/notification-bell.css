@@ -51,6 +51,11 @@
     backdrop-filter: blur(18px) saturate(140%);
   }
 }
+/* Phone width: the bell sits ~70px in from the right edge, so a right-aligned 360px panel runs off the left of the screen.
+   Fixed with both sides 16px in (top stays where it would be: 50px under the bell's top = the button + the 10px gap). */
+@media (max-width: 479px) {
+  .notification-panel { position: fixed; top: auto; right: 16px; left: 16px; width: auto; margin-top: 50px; }
+}
 .notification-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 8px 18px; }
 .notification-panel-title { margin: 0; color: var(--color-ink); font-size: var(--text-body-compact); font-weight: 700; }
 .notification-read-all { border-radius: var(--radius-control); padding: 4px 8px; color: var(--color-muted); font-size: var(--text-caption); }
@@ -95,8 +100,6 @@ li:not([data-unread]) .notification-item-title { color: var(--color-muted); font
 .notification-empty { display: grid; justify-items: center; gap: 6px; padding: 28px 12px; text-align: center; }
 .notification-empty p { margin: 0; }
 .notification-empty-title { color: var(--color-ink); font-size: var(--text-body-compact); }
-.notification-skeleton { display: grid; gap: 10px; padding: 8px 10px 14px; }
-.notification-skeleton .skeleton-line { height: 40px; border-radius: var(--radius-control); }
 .notification-more { margin: 6px 0 0; color: var(--color-subtle); font-size: var(--text-caption); text-align: center; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -148,6 +148,7 @@ export const reviewScenarios: ReviewScenario[] = [
   { id: 'connection-start-error', group: '메이트·연결', title: '연결 · 시작 오류', path: '/connect/chaerin', fault: 'start', steps: [click('연결하기')], note: '서버 연결 실패와 재시도' },
   { id: 'connection-record', group: '메이트·연결', title: '연결 기록', path: '/connections/9001', cameraFocus: { observedMs: 1500000, focusedMs: 1380000, returns: 2 }, note: '연결 끊음 창·함께한 시간(연결 시간)·카메라로 함께한 시간·친밀도와 다시 연결' },
   { id: 'connection-record-levelup', group: '메이트·연결', title: '연결 기록 · 친밀도 단계 상승', path: '/connections/9001', cameraFocus: { observedMs: 1500000, focusedMs: 1380000, returns: 2 }, note: '친밀도 단계 상승(아는 사이 → 친구)·다음 단계 진행 막대·「새 세계관이 열렸어요 · EP.03 주말 오후의 카페」와 「세계관 보기」(내 메이트로)' },
+  { id: 'connection-record-first-meet', group: '메이트·연결', title: '연결 기록 · 첫 연결(처음 만남)', path: '/connections/9001', cameraFocus: { observedMs: 1500000, focusedMs: 1380000, returns: 2 }, note: '첫 연결: 단계 상승 카드가 아니라 일반 기록 + 「새 세계관이 열렸어요 · EP.01」 줄(세계관 배경 썸네일, 누르면 세계관 창)' },
   { id: 'connection-record-camoff-chat', group: '메이트·연결', title: '연결 기록 · 카메라 꺼짐 + 대화 4번', path: '/connections/9001', note: '카메라를 켜지 않았고 대화는 4번 나눈 연결: 「카메라 꺼짐」·「대화 4번」 칩, 친밀도 진행' },
   { id: 'connection-record-short', group: '메이트·연결', title: '연결 기록 · 5초 연결', path: '/connections/9001', cameraFocus: { observedMs: 5000, focusedMs: 5000, returns: 0 }, note: '아주 짧은 연결(5초): 히어로 숫자 「5초」, 대화 없음 「조용히 함께」' },
   { id: 'connection-record-nocam', group: '메이트·연결', title: '연결 기록 · 카메라 없음', path: '/connections/9001', note: '카메라 측정 없음·마무리 대사 없음·친밀도 값 없음 숨김 확인' },
@@ -240,7 +241,7 @@ export const reviewScenarios: ReviewScenario[] = [
   { id: 'home-loading', group: '온보딩·홈', title: '홈 데이터 로딩', path: '/', fault: 'home-pending', loading: 'home', note: '홈으로 이동할 계정임을 확인한 뒤의 데이터 대기' },
   // Route skeletons (PageSkeleton.tsx), held: start-up waits for /home, so RouteLoading draws the address's screen.
   ...([['my-mates', '/mates/me', '내 메이트'], ['records', '/records', '내 기록'], ['credits', '/credits', '내 크레딧'], ['invite', '/credits/invite', '친구 초대'],
-    ['mate', '/mates/chaerin', '메이트 상세'], ['connection', '/connect/chaerin', '통화'], ['connection-record', '/connections/9001', '연결 기록']] as const)
+    ['mate', '/mates/chaerin', '메이트 상세'], ['connection-record', '/connections/9001', '연결 기록']] as const)
     .map(([screen, path, name]): ReviewScenario => ({ id: `route-skeleton-${screen}`, group: '화면 전환 스켈레톤', title: `${name} · 스켈레톤`, path, fault: 'home-pending', loading: screen, note: '화면 전환·새로고침 때의 라우트 스켈레톤(고정)' })),
   { id: 'app-error', group: '온보딩·홈', title: '앱 연결 실패', path: '/', fault: 'bootstrap', note: '홈 화면·연결 실패 알림·다시 연결하기' },
   { id: 'account-profile', group: '계정·공통', title: '계정 설정 · 프로필', path: '/', steps: account, note: '좌측 아바타·닉네임·메뉴와 우측 프로필 편집' },
@@ -249,7 +250,7 @@ export const reviewScenarios: ReviewScenario[] = [
   { id: 'account-profile-beta', group: '계정·공통', title: '계정 설정 · 나에 대해', path: '/', accountContract: true, steps: account, note: '신규 계정 계약 모의 포트: 닉네임·나에 대해 입력/저장(호칭은 2026-11-26 결정으로 없앰)·실제 신규 API 아님' },
   { id: 'account-profile-nocontract', group: '계정·공통', title: '계정 설정 · 프로필(계약 없음)', path: '/', steps: account, note: 'saveBetaProfile 없음: 나에 대해 숨김' },
   { id: 'account-narrow', group: '계정·공통', title: '계정 설정 · 좁은 창 가로 탭', path: '/', defaultWidth: '640', accountContract: true, steps: account, note: '720px 미만 컨테이너에서 가로 탭·프로필 하단 로그아웃 전환' },
-  { id: 'account-settings', group: '계정·공통', title: '계정 설정 · 설정', path: '/?account=settings', note: '메이트와 대화·메이트 음성(기본 꺼짐·켜면 답장마다 20 크레딧 안내·볼륨·속도)·마이크 · 카메라·PIP. 장치 목록 조회 시 권한 요청 없음' },
+  { id: 'account-settings', group: '계정·공통', title: '계정 설정 · 설정', path: '/?account=settings', note: '메이트와 대화·메이트 음성(기본 꺼짐·켜면 답장마다 20 크레딧 안내·볼륨·속도)·마이크 · 카메라·미니 모드. 장치 목록 조회 시 권한 요청 없음' },
   { id: 'account-security', group: '계정·공통', title: '계정 설정 · 보안', path: '/', steps: security, note: '이메일 미리 채움·처음부터 펼친 회원탈퇴 확인 카드(포커스는 입력칸으로 가지 않음)' },
   { id: 'account-password-edit', group: '계정·공통', title: '보안 · 재설정 이메일 입력', path: '/', steps: security, note: '보안 탭에서 바로 보이는 이메일 입력·재설정 링크 요청' },
   { id: 'account-password-requested', group: '계정·공통', title: '보안 · 재설정 메일 접수', path: '/', steps: passwordRequest, note: '가상 202 응답·실제 메일 발송 없음' },
@@ -271,7 +272,7 @@ export const reviewScenarios: ReviewScenario[] = [
   { id: 'not-found-guest', group: '계정·공통', title: '없는 주소 · 404 화면(로그아웃)', path: '/review-not-found', guest: true, note: '로그인으로 보내지 않고 같은 404 화면: 버튼은 「로그인」과 「서비스 소개」(랜딩)' },
   { id: 'mate-not-found', group: '계정·공통', title: '없는 메이트 · 404 화면', path: '/mates/review-missing', note: '/home에 없는 메이트(/mates/:id·/connect/:id)도 없는 주소와 같은 404 화면(헤더·푸터 없음, 주소 유지). 로그아웃 상태는 로그인으로' },
   { id: 'record-not-found', group: '계정·공통', title: '없는 연결 기록 · 404 화면', path: '/connections/999999', note: '이 계정에 없는 연결 기록(서버 404)도 같은 404 화면. 진행 중인 연결의 기록 주소는 전처럼 연결 화면으로' },
-  { id: 'pip-preview', group: '메이트·연결', title: '연결 · PIP 창 미리보기', path: '/', pipPreview: true, note: '실제 ConnectionPip을 PIP 창 크기(기본 360×554) 상자에 상태별로: 기본·말하는 중·듣는 중·긴 대사(대사창 안 스크롤)·첫 사용 안내·다시 보내기·답장 기다리는 중·정지 그림과 배경 없음. 통화 화면처럼 머리(이름·같은 반 짝꿍·연결 시간·돌아가기)·EP 세계관 칩·흐린 배경·대사창·도크. ?pipSize=300x460처럼 크기, ?pipState=listening처럼 한 상태만. 메이트는 정지 그림' },
+  { id: 'pip-preview', group: '메이트·연결', title: '연결 · 미니 모드 창 미리보기', path: '/', pipPreview: true, note: '실제 ConnectionPip을 미니 모드 창 크기(기본 360×554) 상자에 상태별로: 기본·말하는 중·듣는 중·긴 대사(대사창 안 스크롤)·첫 사용 안내·다시 보내기·답장 기다리는 중·정지 그림과 배경 없음. 통화 화면처럼 머리(7px 단색 점·이름·같은 반 짝꿍·연결 시간·돌아가기)·관계 줄 옆 짧은 EP.01 태그·무대 왼쪽 위 친밀도 카드(단계·게이지·%)·흐린 배경·대사창·도크. ?pipSize=300x460처럼 크기, ?pipState=listening처럼 한 상태만. 메이트는 정지 그림' },
   { id: 'component-showcase', group: '공용 컴포넌트', title: '공용 컴포넌트 · 확인 창·알림', path: '/', showcase: true, note: '실제 공용 Dialog(톤 없음·danger·info·credit·celebrate)와 NotificationStack(성공·안내·주의·오류)을 한 화면에서. 버튼으로 창을 열고, ?dialog=plain|danger|info|credit|celebrate로 처음부터 연 상태로 공유. 2026-11-28 모달 시안(dialog-design-*)·토스트 후보를 대신함' },
   { id: 'mobile-notice', group: '계정·공통', title: '모바일 접속 안내 (SCR-40) · 초대 링크', path: '/?ref=CAP-7K2Q', defaultWidth: 'mobile', note: '휴대폰 접속 시 안내(시안 M2 「스크롤 소개」 적용, 2026-11-27). 초대 링크로 들어온 상태: 첫 화면 버튼 위 초대 카드 「초대 코드 CAP-7K2Q가 저장됐어요 · PC에서 가입하고 첫 연결을 마치면 둘 다 1,000 크레딧」. 내려서 첫 화면 버튼이 사라지면 아래 고정 막대(PC로 링크 보내기·복사 아이콘). 기능 카드 아래 「PC에서 이렇게 시작해요」 3단계, 초대 링크라 3단계에 「초대 코드는 자동으로 들어가요」' },
   { id: 'mobile-notice-plain', group: '계정·공통', title: '모바일 접속 안내 (SCR-40)', path: '/', defaultWidth: 'mobile', note: '휴대폰 접속 시 안내: 조는 채린 장면·헤드라인·소개·「PC로 링크 보내기」·「링크 복사」, 「캡슐 둘러보기」로 기능 카드 3장·「PC에서 이렇게 시작해요」 3단계(초대 문구 없음)·약관(모달)·AI 고지. 스크롤하면 아래 고정 막대. 공유 기능이 없는 브라우저는 「링크 복사」만' },

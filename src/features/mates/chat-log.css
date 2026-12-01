@@ -24,6 +24,50 @@
 
 /* The app's own line (the stage-up note): centred. */
 .chat-log-note { display: flex; justify-content: center; margin: 0 0 16px; }
+/* Her event lines (EventLineNote: 먼저 말 걸기 · 반응 · 쓰다듬기): the same note slot, but on her side, under her face's column,
+   as a small side bubble (a dashed edge, smaller text, no tail) with its own label — it reads as something she said by herself, not as
+   a reply to a message. */
+.chat-log-note:has(> .chat-log-aux) { justify-content: flex-start; margin-bottom: 14px; }
+.chat-log-aux { display: grid; gap: 3px; min-width: 0; max-width: 100%; margin-left: 40px; }
+.chat-log-aux-label {
+  margin-left: 2px;
+  color: var(--color-subtle);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 16px;
+}
+.chat-log-aux .chat-log-time { opacity: 1; }
+/* 「지우기」 of a server-given line: out of the way until the bubble is hovered or focused, then beside its time. */
+.chat-log-aux-delete {
+  display: inline-grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--color-subtle);
+  opacity: 0;
+  transition: opacity 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+.chat-log-aux:is(:hover, :focus-within) .chat-log-aux-delete { opacity: 1; }
+.chat-log-aux-delete:hover { background: var(--color-control); color: var(--color-ink); }
+.chat-log-aux-delete:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
+@media (hover: none) { .chat-log-aux-delete { opacity: 1; } }
+.chat-log-aux-bubble {
+  width: fit-content;
+  max-width: min(100%, 260px);
+  margin: 0;
+  border: 1px dashed color-mix(in srgb, var(--color-ink) 22%, transparent);
+  border-radius: 12px;
+  padding: 6px 11px;
+  background: color-mix(in srgb, var(--chat-mate-bubble) 55%, transparent);
+  color: var(--color-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 
 .chat-log-group {
   display: flex;

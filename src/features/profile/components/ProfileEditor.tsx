@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useDemo } from '@/features/demo/demo-context'
 import { useBackend } from '@/features/backend/backend-context'
 import { Button } from '@/shared/ui/Button'
@@ -7,26 +7,10 @@ import { FormField } from '@/shared/ui/FormField'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
 import { AvatarDial } from './AvatarDial'
+import { useLowHeight } from './use-low-height'
 import { resolveCurrentAvatar } from '../current-avatar'
 import { ABOUT_ME_MAX_LENGTH, nicknameError } from '../profile-input'
 import { NICKNAME_MAX_INPUT_UNITS } from '@/shared/api/constraints'
-
-/**
- * The dialog is `min(760px, 90dvh)` tall (account-settings.css): below ~600px (a viewport under 667px) the vertical arc
- * has too little height, so the stills go back to one row under the stage.
- */
-const LOW_HEIGHT = '(max-height: 666px)'
-function subscribeLowHeight(onChange: () => void) {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {}
-  const media = window.matchMedia(LOW_HEIGHT)
-  media.addEventListener('change', onChange)
-  return () => media.removeEventListener('change', onChange)
-}
-const useLowHeight = () => useSyncExternalStore(
-  subscribeLowHeight,
-  () => typeof window.matchMedia === 'function' && window.matchMedia(LOW_HEIGHT).matches,
-  () => false,
-)
 
 /**
  * The account settings profile tab, laid out like onboarding step 1: the avatar arc at the content's left edge
@@ -123,7 +107,7 @@ export function ProfileEditor({
             }
           }}
         >
-          <div className="profile-editor-stage" data-tour="account-avatar">
+          <div className="profile-editor-stage">
             <AvatarDial
               size="compact"
               layout={lowHeight ? 'row' : 'arc'}

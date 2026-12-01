@@ -16,6 +16,7 @@ import { streamMessage } from '@/features/backend/message-stream'
 import { accountScope } from '@/features/backend/account-scope'
 import { EndedConnectionError, isConnectionEnded } from '@/features/backend/ended-connection'
 import * as adapt from '@/features/backend/adapters'
+import { adoptServerCallTaps } from '@/features/mates/call-tap-count'
 import { getMateRooms, registerReportRoom, setMateRooms } from '@/features/mates/mate-rooms'
 import { flushSessionEvents, getSessionTotals, readSessionStorageItem } from '@/features/backend/use-session-sync'
 import type { BackendContextValue } from '@/features/backend/backend-context'
@@ -580,6 +581,8 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     modelEntry.current = entry
     try {
       const active = adapt.session(dto)
+      // A resumed connection (17) goes on counting strokes from the server's total, not from this tab's 0 (call-tap-count.ts).
+      if (active.initialTotals) adoptServerCallTaps(active.id, adapt.resumeTapCount(dto as ResumeResponse))
       // By id, else by the server name (one persona listed twice: 서진 id 2 · 3), so the call opens as that mate.
       const mate = frontMateOf(active.characterIds[0], dto.mate?.name, availableMates(meta.home))
       if (mate) active.mateId = mate.id

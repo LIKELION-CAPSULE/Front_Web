@@ -165,11 +165,10 @@
   padding-top: 16px;
 }
 
+/* 「로그아웃」: the design system's `danger` button (a 종료 action on a normal screen: danger-bg + danger text), not a ghost
+   in muted grey that read as part of the tab list (2026-12-01). */
 .account-settings-dialog .account-settings-logout {
   width: 100%;
-  justify-content: flex-start;
-  padding-inline: 12px;
-  color: var(--color-muted);
   font-size: 13.5px;
 }
 
@@ -591,7 +590,12 @@
   .settings-row { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 14px; }
   .settings-row-control { justify-content: flex-start; }
   .settings-select.form-input { width: 100%; }
+  /* 약관·동의: a short name and a 「보기」 button stay on one line. */
+  .settings-row--link { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  .settings-row--link .settings-row-control { justify-content: flex-end; }
 }
+/* 약관 tab: a switch (optional terms) beside 「보기」. */
+.settings-row--link .settings-row-control { align-items: center; gap: 12px; }
 
 /* Security Tab */
 .account-settings-action-card {
@@ -680,14 +684,16 @@
 
   .account-settings-menu {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    /* Equal columns where there is room; never narrower than the label (「프로필」 wrapped to two lines at 390px). */
+    grid-template-columns: repeat(4, minmax(max-content, 1fr));
+    gap: 4px;
   }
 
   .account-settings-tab {
     justify-content: center;
-    padding-inline: 8px;
-    gap: 6px;
+    padding-inline: 6px;
+    gap: 4px;
+    white-space: nowrap;
   }
 
   .account-settings-mobile-logout {
@@ -807,3 +813,39 @@
 
 /* (from the retired account-content.css) */
 .profile-editor, .profile-editor-form { min-width: 0; }
+
+/* Loading (AccountSettingsSkeleton.tsx): what has no text of its own — the avatar's stage and the form's boxes. */
+.account-skeleton-stage {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+}
+
+.account-skeleton-avatar {
+  width: min(288px, 80%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.account-skeleton-input.skeleton-line {
+  min-height: 48px;
+  border-radius: var(--radius-control);
+}
+
+.account-skeleton-save.skeleton-line {
+  min-height: 50px;
+  margin-top: 22px;
+  border-radius: var(--radius-control);
+}
+
+/* A row label drawn as a bar keeps the real text's line box (the text hidden) and the bar lies over it. */
+.account-skeleton-ghost {
+  position: relative;
+}
+
+.account-skeleton-ghost > .skeleton-text {
+  position: absolute;
+  top: 0;
+  left: 0;
+}

@@ -1,6 +1,7 @@
 import type { Message } from '../demo/types.ts'
 import type { ChatMessage, ChatRoomResponse } from '../../shared/api/types.ts'
 import { ApiError } from '../../shared/api/client.ts'
+import { isMateTrigger } from './call-event-notes.ts'
 
 /**
  * 32 대화방 (`GET /mates/{mateId}/messages`, newest first, cursor pages) for the call screen's chat panel.
@@ -30,10 +31,12 @@ export type ChatRoomState = {
   ratings: Readonly<Record<string, ReplyRating>>
   /** Replies this browser reported (folded until the next read leaves them out). */
   reported: ReadonlySet<string>
+  /** Lines (message ids) this browser deleted (55): out of the list at once, back if the delete fails. */
+  removed: ReadonlySet<string>
 }
 
 const empty: ChatRoomState = {
-  messages: [], nextCursor: null, loaded: false, readAt: 0, loading: { latest: false, older: false }, failed: null, ratings: {}, reported: new Set(),
+  messages: [], nextCursor: null, loaded: false, readAt: 0, loading: { latest: false, older: false }, failed: null, ratings: {}, reported: new Set(), removed: new Set(),
 }
 const rooms = new Map<string, ChatRoomState>()
 const listeners = new Set<() => void>()
@@ -86,18 +89,34 @@ export function forgetAllChatRooms() {
 
 const isRating = (value: unknown): value is ReplyRating => value === 'UP' || value === 'DOWN' || value === null
 
-/** One 32 message as the app's message. Malformed items fail the page (502), like the other adapters. */
+/** The server's line id (32 `messageId`: a number or a string) as a string; undefined when absent or unusable. */
+function messageIdOf(value: unknown): string | undefined {
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0 ? String(value) : undefined
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined
+}
+
+/**
+ * One 32 message as the app's message. Malformed items fail the page (502), like the other adapters.
+ * - `messageId` (backend #353 · #354) is kept as a string: what 「지우기」 (55) deletes.
+ * - A mate line with a known `trigger` (`GREETING` · `IDLE` · `AWAY` · `AWAY_2` · `RETURN`) is one she said first; it may
+ *   come without a `requestId` (it answers no message), so its id is its `messageId`. An unknown `trigger` string is a plain
+ *   line (a reply) and needs its `requestId` as ever.
+ */
 export function chatMessage(item: ChatMessage, characterId: string): Message & { rating: ReplyRating } {
   const createdAt = typeof item?.createdAt === 'string' ? Date.parse(item.createdAt) : NaN
-  if (typeof item?.requestId !== 'string' || !item.requestId || (item.sender !== 'USER' && item.sender !== 'MATE') ||
+  const requestId = typeof item?.requestId === 'string' && item.requestId ? item.requestId : undefined
+  const messageId = messageIdOf(item?.messageId)
+  const trigger = item?.sender === 'MATE' && isMateTrigger(item.trigger) ? item.trigger : undefined
+  if ((!requestId && !(trigger && messageId)) || (item.sender !== 'USER' && item.sender !== 'MATE') ||
     typeof item.content !== 'string' || !Number.isFinite(createdAt) || !(typeof item.connectionId === 'number' && item.connectionId > 0)) {
     throw new ApiError('대화 기록 응답을 확인하지 못했어요.', 502)
   }
   const sender = item.sender === 'USER' ? 'user' : 'character'
   return {
-    id: `${item.requestId}:${sender === 'user' ? 'user' : 'reply'}`,
-    requestId: item.requestId, sessionId: String(item.connectionId), characterId, sender, text: item.content, voice: false,
-    delivery: 'confirmed', createdAt, rating: sender === 'character' && isRating(item.rating) ? item.rating : null,
+    id: trigger && messageId ? `line:${messageId}` : `${requestId}:${sender === 'user' ? 'user' : 'reply'}`,
+    ...(requestId ? { requestId } : {}), ...(messageId ? { messageId } : {}), ...(trigger ? { trigger } : {}),
+    sessionId: String(item.connectionId), characterId, sender, text: item.content, voice: false,
+    delivery: 'confirmed', createdAt, rating: sender === 'character' && !trigger && isRating(item.rating) ? item.rating : null,
   }
 }
 
@@ -120,7 +139,11 @@ export function mergeChatHistory(
 ): Message[] {
   if (!historyLoaded) return [...local].sort(order)
   const localById = new Map(local.map(message => [message.id, message]))
-  const result = history.map(message => localById.get(message.id) ?? message)
+  // This browser's copy of a line keeps its id (the typing state of a reply on screen); the server's `messageId` is carried onto it.
+  const result = history.map(message => {
+    const copy = localById.get(message.id)
+    return copy ? (message.messageId && copy.messageId !== message.messageId ? { ...copy, messageId: message.messageId } : copy) : message
+  })
   const listed = new Set(history.map(message => message.id))
   for (const message of local) {
     if (listed.has(message.id)) continue
@@ -233,6 +256,47 @@ export function nextRating(current: ReplyRating, chosen: 'UP' | 'DOWN'): ReplyRa
 export function setReplyRating(userId: number, characterId: string, requestId: string, rating: ReplyRating) {
   update(userId, characterId, room => ({ ...room, ratings: { ...room.ratings, [requestId]: rating } }))
 }
+/** 55: the line goes out of the list at once (the delete is on its way) … */
+export function markChatLineRemoved(userId: number, characterId: string, id: string) {
+  update(userId, characterId, room => ({ ...room, removed: new Set([...room.removed, id]) }))
+}
+/** … and comes back when the delete failed. */
+export function restoreChatLine(userId: number, characterId: string, id: string) {
+  update(userId, characterId, room => {
+    if (!room.removed.has(id)) return room
+    const removed = new Set(room.removed)
+    removed.delete(id)
+    return { ...room, removed }
+  })
+}
+export type DeleteOutcome = 'deleted' | 'gone' | 'failed'
+
+/**
+ * 55: deletes one line. It is out of the list first (optimistic); `send` is the request. Done (204, which an already deleted
+ * line also answers) or already gone (404 `MESSAGE_NOT_FOUND`: another mate's, someone else's or deleted elsewhere): it stays out.
+ * Any other failure brings the line back, and the caller says so. `send` is a parameter so the state can be tested without a server.
+ * `forget` runs once the line is known to be gone (done or already gone): it takes this browser's own copy out of the app's
+ * messages (and so of the connection cache), which would otherwise bring it back when the same connection is resumed.
+ */
+export async function deleteChatLine(
+  userId: number,
+  characterId: string,
+  line: { id: string; messageId: string },
+  send: (messageId: string) => Promise<unknown>,
+  forget?: (id: string) => void,
+): Promise<DeleteOutcome> {
+  markChatLineRemoved(userId, characterId, line.id)
+  try {
+    await send(line.messageId)
+    forget?.(line.id)
+    return 'deleted'
+  } catch (reason) {
+    if (reason instanceof ApiError && (reason.status === 404 || reason.code === 'MESSAGE_NOT_FOUND')) { forget?.(line.id); return 'gone' }
+    restoreChatLine(userId, characterId, line.id)
+    return 'failed'
+  }
+}
+
 export function markReplyReported(userId: number, characterId: string, requestId: string) {
   update(userId, characterId, room => ({ ...room, reported: new Set([...room.reported, requestId]) }))
 }

@@ -4,6 +4,9 @@ import type { IntimacyView, MateCard, MateRelation, MeResponse, ReportResponse, 
 import { ApiError } from '../../shared/api/client.ts'
 import { mateProfileByName } from '../mates/catalog.ts'
 import { episodeFromCode } from '../mates/mate-worlds.ts'
+import { MAX_CALL_TAPS } from '../mates/call-tap-count.ts'
+import { closingAudioUrl } from '../mates/closing-audio.ts'
+import type { AllowlistOptions } from '../mate-render/mate-source.ts'
 
 export function id(value: unknown): string {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) throw new ApiError('서버 식별자를 확인하지 못했어요.', 502)
@@ -103,6 +106,42 @@ export function session(dto: StartResponse | ResumeResponse, now = Date.now()): 
   }
   if (start === undefined) active.initialTotals = resumeTotals(dto as ResumeResponse, connected)
   return active
+}
+
+/**
+ * 22 · 23 `tapCount`: a whole number ≥ 0 (the server answers 0 for none), else undefined — an older server's missing field or
+ * a malformed one is not a count (the record then falls back to this tab's own, call-tap-count.ts), never an error.
+ */
+export function reportTapCount(dto: Pick<ReportResponse, 'tapCount'> | undefined): number | undefined {
+  const value = dto?.tapCount
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined
+}
+
+/**
+ * 22 · 23 `closingLineAudioUrl`: the closing line's pre-made voice when it is a URL the page may play (an mp3 on this origin,
+ * the API origin or the configured asset storage over https, closing-audio.ts), else undefined: null, missing (an older
+ * server) or not allowed is a record without a voice, never an error.
+ */
+export function reportClosingLineAudioUrl(dto: Pick<ReportResponse, 'closingLineAudioUrl'> | undefined, options: AllowlistOptions = {}): string | undefined {
+  return closingAudioUrl(dto?.closingLineAudioUrl, options)
+}
+
+/**
+ * 17 `tapCount`: the strokes counted so far (the largest 21 · 22 total, 0 for none) — a whole number from 0 to 100,000, else
+ * undefined (an older server's missing field, a negative, fractional, too large or non-numeric value is ignored, never an
+ * error). The call continues counting from it (call-tap-count.ts `adoptServerCallTaps`).
+ */
+export function resumeTapCount(dto: Pick<ResumeResponse, 'tapCount'> | undefined): number | undefined {
+  const value = dto?.tapCount
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= MAX_CALL_TAPS ? value : undefined
+}
+
+/**
+ * 22 · 23 `firstMeet`: true only when the server said exactly true (the first connection with this mate; false for a cancelled
+ * one). Missing (an older server), false or any other value is false: the record is then what it was without the field.
+ */
+export function reportFirstMeet(dto: Pick<ReportResponse, 'firstMeet'> | undefined): boolean {
+  return dto?.firstMeet === true
 }
 
 /** 22 · 23 → a connection record. */

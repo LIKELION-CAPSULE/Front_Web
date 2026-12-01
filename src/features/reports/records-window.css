@@ -277,7 +277,9 @@
 .records-summary-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr));
-  align-items: start;
+  /* stretch: every cell is as tall as the tallest (the 함께한 시간 cell with its camera line), so the dividers
+     (each cell's left border) run the whole height of the card with or without that line (2026-12-01). */
+  align-items: stretch;
   min-width: 0;
   padding: 12px 6px;
   border-radius: 18px;
@@ -513,25 +515,17 @@
   font-weight: 700;
 }
 
-/* 「오늘」: the grid's today mark (a small dot in the text colour) with the word, as a quiet pill. */
+/* 「오늘」: just the word, as a quiet pill (the dot was dropped 2026-12-01; the grid's own today mark is in the grid). */
 .records-day-head-today {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 1px 9px 1px 7px;
+  padding: 1px 9px;
   border-radius: 999px;
   background: rgb(255 255 255 / 0.08);
   color: var(--color-ink);
   font-size: 12px;
   line-height: 18px;
   font-weight: 700;
-}
-.records-day-head-today::before {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  content: '';
 }
 
 .records-day-head-empty {
@@ -756,14 +750,7 @@
   word-break: keep-all;
 }
 
-.records-empty-sub {
-  margin: -4px 0 4px;
-  color: var(--color-muted);
-  font-size: 14px;
-  word-break: keep-all;
-}
-
-/* Loading (RecordsSkeleton.tsx): the overview and the board at their own sizes. */
+/* Loading (RecordsSkeleton.tsx): the real rows with bars; only what has no text of its own is set here. */
 .records-skeleton-comment {
   display: flex;
   align-items: flex-end;
@@ -778,14 +765,16 @@
   border-radius: 18px;
 }
 
-.records-skeleton-summary {
-  height: 92px;
-  border-radius: 18px;
+/* The view toggle's box (its two buttons and the padding round them). */
+.records-skeleton-toggle {
+  width: 104px;
+  height: 34px;
+  border-radius: 999px;
 }
 
-.records-skeleton-board {
-  height: 306px;
-  border-radius: 18px;
+/* The selected day's head plays no entrance here: the real one does, when the data replaces this. */
+.records-day-head.records-day-head--skeleton {
+  animation: none;
 }
 
 @media (max-width: 1099px) {
@@ -817,6 +806,22 @@
 
   .records-summary-grid[data-cols='4'] > .records-stat-card:nth-child(3) {
     border-left: 0;
+  }
+}
+
+/* Phone width: the main number (「1시간 45분 30초」, one line) needs the whole row, or it runs into the next cell; 함께한 날
+   and 연결 횟수 share the row below it, 함께한 메이트 (the longest title) takes the last. */
+@media (max-width: 479px) {
+  .records-summary-grid[data-cols='4'] > .records-stat-card--primary,
+  .records-summary-grid[data-cols='4'] > .records-stat-card:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+  .records-summary-grid[data-cols='4'] > .records-stat-card:nth-child(2),
+  .records-summary-grid[data-cols='4'] > .records-stat-card:nth-child(4) {
+    border-left: 0;
+  }
+  .records-summary-grid[data-cols='4'] > .records-stat-card:nth-child(3) {
+    border-left: 1px solid rgb(255 255 255 / 0.06);
   }
 }
 

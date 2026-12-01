@@ -9,20 +9,25 @@ import { MateWorldDialog } from '@/features/mates/components/MateWorldTile'
 import { MatePreview } from '@/features/mates/components/MatePreview'
 import { recordStillImage } from '@/features/mates/record-stills'
 import { recallCallBackground } from '@/features/mates/call-scene-background'
+import { resolveCallTapCount } from '@/features/mates/call-tap-count'
 import { matePortrait } from '@/features/mates/artwork'
 import { focusDetectedSeconds } from '@/features/session/focus'
 import { AppNavigation } from '@/app/components/AppNavigation'
 import { HeaderAccount } from '@/app/components/HeaderAccount'
 import { SiteHeader } from '@/app/components/SiteHeader'
 import { CapsuleRecordCard, CapsuleRecordLayout } from '@/features/reports/components/CapsuleRecordCard'
-import { ConnectionRecordCardSkeleton, ConnectionRecordLoadingActions } from '@/features/reports/components/ConnectionRecordSkeleton'
+import { ConnectionRecordCardSkeleton, ConnectionRecordLoadingActions, ConnectionRecordMateSkeleton } from '@/features/reports/components/ConnectionRecordSkeleton'
 import { recordModeLabel } from '@/features/reports/capsule-record'
-import { reportSettlement } from '@/features/backend/adapters'
+import { reportClosingLineAudioUrl, reportFirstMeet, reportSettlement, reportTapCount } from '@/features/backend/adapters'
+import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
+import { useClosingLineAudio } from '@/features/mates/use-closing-line-audio'
 import { formatNextStageCaption, resolveStageProgress } from '@/features/mates/affinity-progress'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
+import { previewStagePair, recordAffinity, recordAffinityMotion, recordOpensStage } from '@/features/reports/record-affinity'
 import { resolveMateFeatures } from '@/features/mates/mate-features'
-import { worldOpenedAt, worldStageUpLine } from '@/features/mates/mate-worlds'
+import { episodeLabel, openedWorldFrom, WORLD_COPY, worldHue, worldName } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
+import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
 import { Button, ButtonLink } from '@/shared/ui/Button'
 import NotFoundPage from '@/pages/NotFoundPage'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
@@ -61,10 +66,20 @@ export default function ConnectionRecordPage() {
 
   const mateId = matchedMate?.id
   const detail = mateId ? backend.mateDetails[mateId] : undefined
-  // 세계관 examples for the stage-up line (development with the local mock; production: none).
+  // The stage-up's world: 50's episodes (as 내 메이트 · 메이트 상세); the examples only in development with the local
+  // mock (production: none).
   const worldsOn = resolveMateFeatures(import.meta.env.DEV, null).world
+  const worldEpisodes = useMateEpisodes({ enabled: worldsOn, mateId: matchedMate?.characterId })
   const worldSamples = useMateWorldContent({ enabled: worldsOn, mateId, mateName: profile?.name, mateImage: matchedMate?.image })
   const loadMateDetail = backend.loadMateDetail
+
+  // The closing line's pre-made voice (22 · 23 `closingLineAudioUrl`): once, straight after the hang-up, with 메이트 음성 on.
+  // A record opened from 내 기록 · 캡슐 or after a reload is silent (use-closing-line-audio.ts).
+  const closingVoice = useClosingLineAudio({
+    connectionId: record ? String(record.id) : undefined,
+    url: reportClosingLineAudioUrl(record?.serverReport, engineAllowlist()),
+    fresh: entrance === 'hangup',
+  })
 
   useEffect(() => {
     if (!mateId || !loadMateDetail || detail) return
@@ -104,29 +119,31 @@ export default function ConnectionRecordPage() {
       <>
         {header}
         <main id="main-content" tabIndex={-1} className="connection-record-page focus:outline-none" data-entrance={entrance} data-bare={bare || undefined}>
-          <CapsuleRecordLayout mate={<div className="capsule-record-mate-skeleton" aria-hidden="true" />}>
-            <section
-              className="capsule-record-card connection-record-window"
-              aria-labelledby="connection-record-title"
-              data-loading-screen={!error ? 'connection-record' : undefined}
-            >
-              {error ? (
-                <div role="alert">
-                  <h1 id="connection-record-title" className="capsule-record-title">연결 기록을 불러오지 못했어요.</h1>
-                  <p className="capsule-record-summary">잠시 뒤 다시 시도해 주세요.</p>
-                  <div className="capsule-record-error-actions">
-                    <Button onClick={retry}>다시 시도</Button>
-                    <ButtonLink to="/" variant="secondary">홈으로</ButtonLink>
+          <CapsuleRecordLayout mate={<ConnectionRecordMateSkeleton />}>
+            <div className="capsule-record-stack">
+              <section
+                className="capsule-record-card connection-record-window"
+                aria-labelledby="connection-record-title"
+                data-loading-screen={!error ? 'connection-record' : undefined}
+              >
+                {error ? (
+                  <div role="alert">
+                    <h1 id="connection-record-title" className="capsule-record-title">연결 기록을 불러오지 못했어요.</h1>
+                    <p className="capsule-record-summary">잠시 뒤 다시 시도해 주세요.</p>
+                    <div className="capsule-record-error-actions">
+                      <Button onClick={retry}>다시 시도</Button>
+                      <ButtonLink to="/" variant="secondary">홈으로</ButtonLink>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div aria-busy="true">
-                  <h1 id="connection-record-title" className="sr-only">연결 기록</h1>
-                  <span className="sr-only" role="status">연결 기록을 불러오고 있어요.</span>
-                  <ConnectionRecordCardSkeleton actions={bare ? <ConnectionRecordLoadingActions /> : undefined} />
-                </div>
-              )}
-            </section>
+                ) : (
+                  <div aria-busy="true">
+                    <h1 id="connection-record-title" className="sr-only">연결 기록</h1>
+                    <span className="sr-only" role="status">연결 기록을 불러오고 있어요.</span>
+                    <ConnectionRecordCardSkeleton actions={bare ? <ConnectionRecordLoadingActions /> : undefined} />
+                  </div>
+                )}
+              </section>
+            </div>
           </CapsuleRecordLayout>
         </main>
       </>
@@ -139,29 +156,49 @@ export default function ConnectionRecordPage() {
   const mate = matchedMate
   const report = record.serverReport
   const relation = reportSettlement(report)
-  const recordLevelUp = Boolean(relation?.levelUp && relation.stageName?.trim())
+  // The affinity of the record (record-affinity.ts): the stage's name is the server's, else the stage table's (서도현's
+  // 22 came without one: the line had no stage and its bar collapsed); the previous stage's name is the table's for
+  // `stageBefore`; where the connection's own part of the bar started follows from `creditedSeconds`.
+  const affinity = recordAffinity(report?.relation)
+  const recordLevelUp = Boolean(affinity?.levelUp)
   const levelUp = devLevelUp ?? recordLevelUp
-  // A forced stage-up (dev only) borrows the wireframe's stages when the record has none.
+  // A forced stage-up (dev only) on a record that did not rise shows a consistent pair (previewStagePair), never the record's
+  // first stage after a borrowed later one (「아는 사이 → 처음 만남」).
   const devPreview = devLevelUp === true && !recordLevelUp
-  const stage = {
-    previous: relation?.previousStageName?.trim() || (devPreview ? '아는 사이' : undefined),
-    current: relation?.stageName?.trim() || (devPreview ? '친구' : undefined),
-  }
+  const preview = devPreview ? previewStagePair(affinity) : null
+  const stage = preview
+    ? { previous: preview.previous, current: preview.current }
+    : {
+        previous: affinity?.previousStageName || relation?.previousStageName?.trim() || undefined,
+        current: affinity?.stageName || relation?.stageName?.trim() || undefined,
+      }
   const creditExhausted = Boolean(
     backend.wallet && backend.wallet.attendance + backend.wallet.invitation <= 0,
   )
-  // A stage-up opens that stage's world (mate-worlds.ts): the new stage from the record, put on the stage table by its
-  // name; its place when 22 · 23 `relation.unlocked[]` names one (the type is not fixed yet) or from the examples.
-  const newStage = levelUp ? normalizeAffinityStage(relation?.stage, stage.current)?.stage : undefined
+  // A stage-up opens that stage's world (mate-worlds.ts `openedWorldFrom`): the new stage from the record, put on the stage
+  // table by its name; its content from 50's episodes, else 22 · 23 `relation.unlocked[]` (the type is not fixed yet) or
+  // the examples. The
+  // first meeting (22 · 23 `firstMeet`, or the first stage reached) opens EP.01 without a stage-up: the regular card carries the
+  // same line (`recordOpensStage`).
+  const newStage = preview
+    ? preview.stage
+    : levelUp
+      ? normalizeAffinityStage(affinity?.stage ?? relation?.stage, stage.current)?.stage
+      : recordOpensStage(affinity, reportFirstMeet(report)) ?? undefined
   const openedWorld = worldsOn && newStage
-    ? worldOpenedAt(newStage, devPreview ? undefined : report?.relation?.unlocked, worldSamples ?? [])
+    ? openedWorldFrom(newStage, { episodes: worldEpisodes, unlocked: devPreview ? undefined : report?.relation?.unlocked, samples: worldSamples })
     : null
-  const stageProgress = resolveStageProgress(relation)
+  // The bar: the server's progress, else the one the seconds left give; with a stage and nothing else it still shows, empty.
+  const stageProgress = resolveStageProgress(relation) ?? affinity?.progress ?? (stage.current ? 0 : undefined)
+  // Straight after the hang-up the bar plays from where this connection started; a record opened later (내 기록, 내 메이트)
+  // shows the final value. (Reduced motion: the card shows the final value too.)
+  const progressMotion = entrance === 'hangup' && !devPreview ? recordAffinityMotion(affinity) : null
 
   // The model's record face; the still before it wears the same one (record-stills.ts).
   const recordFace = levelUp ? 'celebrate' : 'smile'
   // The room the call was in (kept per connection when it started; a stage-up's new world is not it), else the usual room.
   const sceneBackground = recallCallBackground(String(record.id))
+  const tapCount = resolveCallTapCount(String(record.id), reportTapCount(report))
   const previewScope = `record:${state.profile.userId ?? 'guest'}:${profile.id}:${record.id}:${modelAttempt}`
 
   return (
@@ -187,10 +224,16 @@ export default function ConnectionRecordPage() {
               stillImage={recordStillImage(profile.id, recordFace)}
               sceneBackground={sceneBackground}
               onRetry={() => setModelAttempt((value) => value + 1)}
+              talking={closingVoice.speaking}
+              onSettled={closingVoice.onStageSettled}
             />
           }
           quote={report?.closingLine?.trim() || undefined}
           quoteHandwriting={mateHandwriting(profile.id)}
+          quoteVoice={{
+            speaking: closingVoice.speaking,
+            button: closingVoice.offer ? { playing: closingVoice.playing, onToggle: closingVoice.toggle } : undefined,
+          }}
           modeLabel={recordModeLabel(undefined /* 22 · 23 have no `mode` yet (backend request) */)}
           endedAt={record.endedAt}
           floaterSeed={String(record.id)}
@@ -200,12 +243,23 @@ export default function ConnectionRecordPage() {
             togetherSeconds: record.cameraFocus ? focusDetectedSeconds(record) : null,
             connectionSeconds: record.studySeconds,
             dialogueCount: typeof report?.messageCount === 'number' ? report.messageCount : undefined,
+            // The server's total of strokes (22 · 23), else this tab's own count; nothing when there is none.
+            tapCount: tapCount || undefined,
           }}
           nextStageCaption={formatNextStageCaption(relation) ?? undefined}
           stageProgress={stageProgress ?? undefined}
+          progressMotion={progressMotion}
+          revealBaseMs={entrance === 'hangup' ? 900 : 120}
           unlock={
             openedWorld
-              ? { line: worldStageUpLine(openedWorld), imageUrl: openedWorld.backgroundUrl, onOpen: () => setWorldOpen(true) }
+              ? {
+                  caption: WORLD_COPY.stageUp,
+                  episode: episodeLabel(openedWorld.episode),
+                  place: openedWorld.placeholder ? undefined : worldName(openedWorld),
+                  imageUrl: openedWorld.backgroundUrl,
+                  hue: worldHue(openedWorld.episode),
+                  onOpen: () => setWorldOpen(true),
+                }
               : undefined
           }
           homeTo="/"
@@ -220,7 +274,7 @@ export default function ConnectionRecordPage() {
           }
         />
         {worldOpen && openedWorld && (
-          <MateWorldDialog world={openedWorld} mateName={name} onClose={() => setWorldOpen(false)} />
+          <MateWorldDialog world={openedWorld} mateName={name} mateId={profile.id} onClose={() => setWorldOpen(false)} />
         )}
         {import.meta.env.DEV && (
           <button

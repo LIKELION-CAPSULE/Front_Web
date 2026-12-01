@@ -12,23 +12,27 @@ import { affinityValueText } from '../call-affinity-text'
  * holds at 100% until the server confirms the stage (`view.held`); at the last stage it says 「최고 단계」 instead of a gauge.
  * `leveled`: the stage just went up (a short emphasis; none under reduced motion, the stylesheet keeps it still).
  * The gauge moves by a transform with a one-second transition, so a per-second update looks continuous.
+ * `compact` (the PIP window, 2026-12-01: it replaced the world chip there): the stage, the gauge and the percent only —
+ * the same numbers (affinityPercent) and the same pink — in one small card; no time line.
  */
-export function CallAffinityCard({ view, stageName, nextStageName, leveled = false, tour }: {
+export function CallAffinityCard({ view, stageName, nextStageName, leveled = false, compact = false, tour }: {
   view: LiveAffinity
   stageName: string
   nextStageName: string | null
   leveled?: boolean
+  compact?: boolean
   tour?: string
 }) {
   const percent = view.ratio === null ? null : affinityPercent(view.ratio, view.held)
   return (
-    <section className="connection-affinity-card" aria-label="친밀도" data-leveled={leveled || undefined} data-top={view.top || undefined} data-tour={tour}>
+    <section className="connection-affinity-card" aria-label="친밀도" data-leveled={leveled || undefined} data-compact={compact || undefined} data-top={view.top || undefined} data-tour={tour}>
       <p className="connection-affinity-head">
         <Icon name="heart" size={13} />
         <span className="connection-affinity-stage">{affinityStageLabel(view.stage, stageName)}</span>
+        {compact && percent !== null && !view.top && <span className="connection-affinity-percent connection-affinity-head-percent">{percent}%</span>}
       </p>
       {view.top ? (
-        <p className="connection-affinity-line connection-affinity-top">최고 단계 · 가장 가까운 사이</p>
+        <p className="connection-affinity-line connection-affinity-top">{compact ? '최고 단계' : '최고 단계 · 가장 가까운 사이'}</p>
       ) : percent !== null && (
         <>
           <div
@@ -43,12 +47,12 @@ export function CallAffinityCard({ view, stageName, nextStageName, leveled = fal
           >
             <span className="connection-affinity-fill" style={{ '--fill': view.ratio ?? 0 } as CSSProperties} />
           </div>
-          <p className="connection-affinity-line">다음 단계까지 <span className="connection-affinity-percent">{percent}%</span></p>
-          {view.held ? (
+          {!compact && <p className="connection-affinity-line">다음 단계까지 <span className="connection-affinity-percent">{percent}%</span></p>}
+          {!compact && (view.held ? (
             <p className="connection-affinity-line connection-affinity-left">곧 단계가 올라요</p>
           ) : view.leftSeconds !== null && (
             <p className="connection-affinity-line connection-affinity-left">{nextStageLeftCaption(nextStageName, view.leftSeconds)}</p>
-          )}
+          ))}
         </>
       )}
     </section>

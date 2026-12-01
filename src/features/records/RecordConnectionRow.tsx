@@ -21,10 +21,8 @@ const timeFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', ho
  * One connection of the selected day on /records: its start–end time, the mate, "함께한 시간" (the connection time) and
  * the camera time only when measured. (The 「최근 연결」 list that showed dates was removed 2026-11-26.)
  * Shown short as 「40분 · 카메라 25분」 (user decision 2026-11-29); screen readers still hear the full names.
- * `sample`: a connection of the tour's example records (tour-sample-records.ts) — there is no connection record behind it,
- * so the row is no link.
  */
-export function RecordConnectionRow({ record, mateName, sample = false }: { record: StudyRecord; mateName?: string; sample?: boolean }) {
+export function RecordConnectionRow({ record, mateName }: { record: StudyRecord; mateName?: string }) {
   const cameraSeconds = record.cameraFocus ? focusDetectedSeconds(record) : 0
   const leveledUp = Boolean(record.serverReport?.relation?.stageUp)
   const parts: ReactNode[] = []
@@ -32,26 +30,22 @@ export function RecordConnectionRow({ record, mateName, sample = false }: { reco
   parts.push(<span key="together" className="records-row-together"><TogetherLabel />{duration(record.studySeconds)}</span>)
   if (cameraSeconds > 0) parts.push(<span key="camera" className="records-row-camera"><CameraLabel />{duration(cameraSeconds)}</span>)
 
-  const meta = (
-    <span className="records-row-meta">
-      <span className="records-row-when">
-        {`${timeFormat.format(record.startedAt)} – ${timeFormat.format(record.endedAt)}`}
-      </span>
-      {parts.map((part, index) => (
-        <span key={index} className="records-row-part">
-          <span className="records-row-sep" aria-hidden="true">
-            ·
-          </span>
-          {part}
-        </span>
-      ))}
-      {leveledUp && <span className="records-row-badge">단계 상승</span>}
-    </span>
-  )
-  if (sample) return <div className="records-row records-row--sample">{meta}</div>
   return (
     <Link to={`/connections/${record.id}`} className="records-row">
-      {meta}
+      <span className="records-row-meta">
+        <span className="records-row-when">
+          {`${timeFormat.format(record.startedAt)} – ${timeFormat.format(record.endedAt)}`}
+        </span>
+        {parts.map((part, index) => (
+          <span key={index} className="records-row-part">
+            <span className="records-row-sep" aria-hidden="true">
+              ·
+            </span>
+            {part}
+          </span>
+        ))}
+        {leveledUp && <span className="records-row-badge">단계 상승</span>}
+      </span>
       <Icon name="chevron" size={16} className="records-row-chevron" />
     </Link>
   )

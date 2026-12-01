@@ -63,7 +63,7 @@ export type RoadmapRelation = {
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 
 /** The current stage's span, from the table when it agrees with the server's numbers, else from the server's numbers. */
-function stageSpan(stage: number, left: number | null, ratio: number | null): number | null {
+export function stageSpan(stage: number, left: number | null, ratio: number | null): number | null {
   const here = AFFINITY_STAGES.find((item) => item.stage === stage)
   const next = AFFINITY_STAGES.find((item) => item.stage === stage + 1)
   const table = here && next ? (next.hours - here.hours) * 3600 : null

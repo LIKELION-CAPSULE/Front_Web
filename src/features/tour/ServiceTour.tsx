@@ -9,11 +9,12 @@ import { Button } from '@/shared/ui/Button'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { SCREEN_LABELS, tourHref, tourSteps, type TourAvoid, type TourStep } from './tour-steps'
 import { focusTourTrigger, markTourSeen, takeTourNext, takeTourOrigin } from './tour-start'
-import { chooseGuidePlace, type Box, type Size } from './tour-placement'
+import { chooseGuidePlace, type AvoidBox, type Box, type Size } from './tour-placement'
 import { Spotlight, insideScreen, type SpotRect } from './tour-spotlight'
 import { reachProgress } from './tour-motion'
 import { mascotArt } from './tour-mascot'
 import { TourGuide } from './TourGuide'
+import { TourMateTap } from './TourMateTap'
 import { pipSupported } from '@/features/mates/document-pip'
 import './service-tour.css'
 
@@ -23,22 +24,22 @@ import './service-tour.css'
  * User decision 2026-11-30: the 캡슐 마스코트 guides instead of 채린's cursor. A step lights its marks together (the rest
  * of the screen is blurred and a little darkened, tour-spotlight.ts) and the mascot, large, says the line in a dark
  * bubble beside it, in an empty part of the screen (tour-placement.ts) — on the practice call never over the dock, the
- * chat or the mate's face. Under the line: the progress dots and 「그만보기 · 이전 · 다음」. The last step is a card in the
- * middle with the mascot cheering and 「메이트 만나러 가기」.
+ * chat or the mate's face. In the bubble: a bold title, the line under it, the progress dots and 「그만보기 · 이전 ·
+ * 다음」. The last step is a card in the middle with the mascot cheering and 「메이트 만나러 가기」.
  *
  * - Steps and screens change only when the user presses 「다음」/「이전」 (the controller navigates). Nothing on the real
- *   screen is pressed, typed into, played or opened.
+ *   screen is pressed, typed into, played or opened — except that the 「대화·반응」 step lets the user press the practice
+ *   mate's face (TourMateTap.tsx: her small reaction on the practice screen, nothing real).
  * - The lit area moves from step to step on a spring (minimum-jerk, 300–800 ms by distance); the guide glides to its
  *   new place. A target out of view scrolls in while the light already moves there (measured as it will be).
  * - The tour stays mounted from screen to screen (TourOverlay sits outside App's route Suspense): on a new screen the
- *   light holds still and the guide fades out until the screen's first mark shows up. Only a modal dialog opening moves
- *   the tour layer (a remount, TourLayer): the light carries on from where it was.
+ *   light holds still and the guide fades out until the screen's first mark shows up.
  * - The address keeps the step, so a reload resumes it. 「그만보기」 (or Esc) returns to the screen the tour started from.
  * - After arriving, the controller waits for the step's first mark (a MutationObserver, up to `waitMs`); one that does
  *   not show up in time is skipped in the direction of travel.
  * - Nothing is measured per frame: the light is placed when a step is ready, and again only on a scroll, a resize or a
  *   size change of what it lights.
- * - The lock (inert app, no scrolling, the top-layer sheet and its move into the account modal) belongs to TourLayer,
+ * - The lock (inert app, no scrolling, the top-layer sheet) belongs to TourLayer,
  *   which holds it from the first frame, before this chunk has loaded; this renders inside it.
  * - Without a mate (none came back from the server) there is nothing to show: the tour says so and closes.
  * - Reduced motion: no blur (a darker dim instead), no glide, the mascot holds still; the light is placed at once.
@@ -73,10 +74,6 @@ function mascotSizes(zoom: number): Size[] {
   const heights = [largest, largest * 0.86, largest * 0.74, 200, MASCOT_MIN_PX].map(Math.round).filter((height, at, all) => height <= largest && all.indexOf(height) === at)
   return heights.sort((a, b) => b - a).map((height) => ({ width: height * MASCOT_ASPECT * zoom, height: height * zoom }))
 }
-/** The light's last place when the tour unmounted (a modal dialog moves the layer), for the next mount. */
-let carried: { spot: SpotRect; at: number } | null = null
-const CARRY_OVER_MS = 4000
-
 function findTarget(targets: readonly string[]): Element | null {
   for (const selector of targets) {
     const element = document.querySelector(selector)
@@ -102,9 +99,9 @@ function spotOf(elements: readonly Element[]): SpotRect | null {
 const boxOf = (spot: SpotRect): Box => ({ left: spot.left, top: spot.top, right: spot.left + spot.width, bottom: spot.top + spot.height })
 
 /** What the step keeps clear of the guide (screen px). */
-function avoidBoxes(avoid: readonly TourAvoid[] | undefined): Box[] {
-  const boxes: Box[] = []
-  for (const { selector, area } of avoid ?? []) {
+function avoidBoxes(avoid: readonly TourAvoid[] | undefined): AvoidBox[] {
+  const boxes: AvoidBox[] = []
+  for (const { selector, area, weight } of avoid ?? []) {
     const element = document.querySelector(selector)
     const rect = element?.getBoundingClientRect()
     if (!rect || !rect.width || !rect.height) continue
@@ -114,6 +111,7 @@ function avoidBoxes(avoid: readonly TourAvoid[] | undefined): Box[] {
       top: rect.top + rect.height * part.top,
       right: rect.left + rect.width * part.right,
       bottom: rect.top + rect.height * part.bottom,
+      ...(weight ? { weight } : {}),
     })
   }
   return boxes
@@ -175,8 +173,6 @@ function onScreen(step: TourStep, pathname: string, search: URLSearchParams, mat
       return pathname === `/tour/call/${mateId}`
     case 'my-mates':
       return pathname === '/mates/me'
-    case 'records':
-      return pathname === '/records'
   }
 }
 
@@ -187,11 +183,12 @@ export default function ServiceTour() {
   const userId = useDemo().state.profile.userId
   const reduced = useReducedMotion()
   const search = useMemo(() => new URLSearchParams(location.search), [location.search])
-  const mateId = availableMates(home)[0]?.id ?? ''
+  const firstMate = availableMates(home)[0]
+  const mateId = firstMate?.id ?? ''
   const featureOverride = search.get('features')
   const context = useMemo(() => {
     const features = resolveMateFeatures(import.meta.env.DEV, featureOverride)
-    return { mateId, features: { affinity: features.affinity, world: features.affinity && features.world }, pip: pipSupported() }
+    return { mateId, features: { affinity: features.affinity }, pip: pipSupported() }
   }, [mateId, featureOverride])
   const steps = useMemo(() => tourSteps(context), [context])
   const stepId = search.get('tour')
@@ -307,14 +304,13 @@ export default function ServiceTour() {
   const dimRef = useRef<HTMLDivElement>(null)
   const ringRef = useRef<HTMLDivElement>(null)
   /** The step's lit box and what the guide keeps clear (screen px), as they will be once any scroll ends. */
-  const [aim, setAim] = useState<{ id: string; spot: SpotRect | null; avoid: Box[] } | null>(null)
+  const [aim, setAim] = useState<{ id: string; spot: SpotRect | null; avoid: AvoidBox[] } | null>(null)
   const stepRef = useRef(step)
   useLayoutEffect(() => { stepRef.current = step })
   useLayoutEffect(() => {
     if (!dimRef.current || !ringRef.current) return
-    const start = carried && performance.now() - carried.at < CARRY_OVER_MS ? carried.spot : null
     // A resize, or a size change of what is lit: the guide is placed again (a scroll moves the light only).
-    return light.attach(dimRef.current, ringRef.current, start, (box) => {
+    return light.attach(dimRef.current, ringRef.current, (box) => {
       setAim((old) => (old && box && old.id === stepRef.current.id ? { ...old, spot: box, avoid: avoidBoxes(stepRef.current.avoid) } : old))
     })
   }, [light, mateId])
@@ -329,8 +325,7 @@ export default function ServiceTour() {
     if (!ready || !element) return []
     return step.marks.flatMap((mark, at) => {
       const found = at === 0 ? element : findTarget(mark.targets)
-      // `lit`: the box around the target that is lit.
-      return found ? [(mark.lit && found.closest(mark.lit)) || found] : []
+      return found ? [found] : []
     })
   }, [ready, element, step])
 
@@ -340,7 +335,7 @@ export default function ServiceTour() {
     if (!ready) return
     let alive = true
     let frame = 0
-    const aimAt = (next: { spot: SpotRect | null; avoid: Box[] }) => {
+    const aimAt = (next: { spot: SpotRect | null; avoid: AvoidBox[] }) => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => { if (alive) setAim({ id: step.id, ...next }) })
     }
@@ -397,7 +392,9 @@ export default function ServiceTour() {
   const centred = outro && leaving !== step.id && aim?.id === step.id
   const art = mascotArt(step.pose)
 
-  const live = `${index + 1}/${steps.length}, ${SCREEN_LABELS[step.screen]}. ${step.say}${outro ? ' 메이트 만나러 가기 또는 다시 보기를 고를 수 있어요.' : ''}`
+  const live = `${index + 1}/${steps.length}, ${SCREEN_LABELS[step.screen]}. ${step.title}. ${step.say}${step.hint ? ` ${step.hint}.` : ''}${outro ? ` ${(step.notes ?? []).join(' ')} 메이트 만나러 가기 또는 다시 보기를 고를 수 있어요.` : ''}`
+  // 「대화·반응」: the practice mate can be pressed while her step shows (not while it is being left).
+  const tapMate = Boolean(step.tapMate) && ready && leaving !== step.id
 
   // No mate to show (the server listed none, or home is still loading): say so; nothing waits or navigates.
   if (!mateId) {
@@ -418,7 +415,17 @@ export default function ServiceTour() {
   }
 
   return (
-    <div className="service-tour" data-reduced={reduced || undefined} data-outro={centred || undefined}>
+    // The one modal dialog of the tour: the bubble's text and buttons and the press target over the mate (a
+    // sibling of the guide, see TourMateTap.tsx) are all inside its boundary.
+    <div
+      className="service-tour"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="service-tour-title"
+      aria-describedby="service-tour-description"
+      data-reduced={reduced || undefined}
+      data-outro={centred || undefined}
+    >
       {/* The blurred dim with its lit hole: shades and corner caps (tour-spotlight.ts). */}
       <div ref={dimRef} className="service-tour-dim" data-shades="" aria-hidden="true">
         <div className="service-tour-shade" data-side="top" />
@@ -432,13 +439,17 @@ export default function ServiceTour() {
       </div>
       <div ref={ringRef} className="service-tour-spot" aria-hidden="true" />
 
+      {tapMate && <TourMateTap name={firstMate?.name ?? '메이트'} reduced={reduced} />}
+
       <TourGuide
         ref={guide}
+        heading={step.title}
         say={step.say}
-        note={step.note}
+        notes={step.notes}
+        hint={step.hint}
         index={index}
         total={steps.length}
-        title={SCREEN_LABELS[step.screen]}
+        screen={SCREEN_LABELS[step.screen]}
         live={live}
         place={place}
         center={centred}
@@ -476,11 +487,11 @@ class TourLight {
   }
 
   /**
-   * Mounts on the dim and the ring (the hole starts at `start`, else closed); `onChange` hears a resize or a size change
+   * Mounts on the dim and the ring (the hole starts closed); `onChange` hears a resize or a size change
    * of what is lit (not a scroll). Returns the cleanup.
    */
-  attach(dim: HTMLElement, ring: HTMLElement, start: SpotRect | null, onChange: (box: SpotRect | null) => void) {
-    const spotlight = new Spotlight(dim, ring, start)
+  attach(dim: HTMLElement, ring: HTMLElement, onChange: (box: SpotRect | null) => void) {
+    const spotlight = new Spotlight(dim, ring, null)
     this.spotlight = spotlight
     let frame = 0
     let report = false
@@ -521,7 +532,6 @@ class TourLight {
     window.addEventListener('scroll', onScroll, { capture: true, passive: true })
     window.addEventListener('resize', onResize)
     return () => {
-      carried = { spot: spotlight.drawn, at: performance.now() }
       window.removeEventListener('scroll', onScroll, { capture: true })
       window.removeEventListener('resize', onResize)
       this.resize?.disconnect()

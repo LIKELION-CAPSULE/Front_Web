@@ -206,3 +206,83 @@ test('announcements: where the tile is, and why it did not move', () => {
   assert.match(selfTileAnnouncement('blocked', '가운데'), /막혀/)
   assert.match(selfTileAnnouncement('home', '오른쪽 위'), /기본 위치/)
 })
+
+// ---- the tile's size (2026-12-01) ----
+import {
+  anchoredMaxScale, clampScale, dragScale, loadSelfTileScale, parseSelfTileScale, resizedOrigin, saveSelfTileScale, scaleLimits, selfTileScaleAnnouncement,
+  stepScale, SELF_TILE_MAX_SHARE, SELF_TILE_MAX_WIDTH, SELF_TILE_MIN_WIDTH, SELF_TILE_SCALE_KEY,
+} from '../src/features/mates/self-tile-position.ts'
+
+const base: Size = { w: 160, h: 120 }
+
+test('scale limits: the default is always inside; the minimum is the least width; the maximum is the stage share', () => {
+  const l = scaleLimits(base, { w: 626, h: 732 })
+  assert.equal(l.min, SELF_TILE_MIN_WIDTH / 160)
+  assert.equal(l.max, ((626 - 24) * SELF_TILE_MAX_SHARE) / 160)
+  assert.ok(l.min < 1 && 1 < l.max)
+  // A wide stage is held by the absolute width.
+  assert.equal(scaleLimits({ w: 220, h: 160 }, { w: 1700, h: 900 }).max, SELF_TILE_MAX_WIDTH / 220)
+  // A stage too small to give more keeps the default; a base already narrower than the minimum cannot shrink.
+  assert.equal(scaleLimits(base, { w: 200, h: 200 }).max, 1)
+  assert.equal(scaleLimits({ w: 100, h: 80 }, { w: 626, h: 732 }).min, 1)
+})
+
+test('clampScale holds the scale inside the limits', () => {
+  const l = { min: 0.7, max: 2 }
+  assert.equal(clampScale(0.1, l), 0.7)
+  assert.equal(clampScale(5, l), 2)
+  assert.equal(clampScale(1.3, l), 1.3)
+})
+
+test('a corner drag keeps the proportions: the width and the height each ask for a scale and they are averaged', () => {
+  assert.equal(dragScale({ edge: 'right', dx: 0, dy: 0, start: base, base }), 1)
+  assert.equal(dragScale({ edge: 'right', dx: 80, dy: 60, start: base, base }), 1.5)
+  // The left corner grows to the left: dx negative is bigger.
+  assert.equal(dragScale({ edge: 'left', dx: -80, dy: 60, start: base, base }), 1.5)
+  assert.equal(dragScale({ edge: 'left', dx: 80, dy: -60, start: base, base }), 0.5)
+  // A drag along one axis only is half-way (the tile does not stretch).
+  assert.equal(dragScale({ edge: 'right', dx: 160, dy: 0, start: base, base }), 1.5)
+})
+
+test('the corner opposite the handle stays: the most it grows is the room on the handle side and below', () => {
+  const stage: Size = { w: 626, h: 732 }
+  // Dragging the right corner of a tile at x=400: room to the right is 626-12-400.
+  assert.equal(anchoredMaxScale({ edge: 'right', origin: { x: 400, y: 12 }, start: base, base, stage }), (626 - 12 - 400) / 160)
+  // Dragging the left corner: the right edge (x + w = 560) stays; room is 560-12.
+  assert.equal(anchoredMaxScale({ edge: 'left', origin: { x: 400, y: 12 }, start: base, base, stage }), (400 + 160 - 12) / 160)
+  // Near the bottom, the height is what limits.
+  assert.equal(anchoredMaxScale({ edge: 'right', origin: { x: 12, y: 700 }, start: base, base, stage }), (732 - 12 - 700) / 120)
+})
+
+test('resizedOrigin: the right corner keeps the top-left; the left corner keeps the right edge', () => {
+  const next: Size = { w: 240, h: 180 }
+  assert.deepEqual(resizedOrigin({ x: 100, y: 20 }, base, next, 'right'), { x: 100, y: 20 })
+  assert.deepEqual(resizedOrigin({ x: 100, y: 20 }, base, next, 'left'), { x: 20, y: 20 })
+})
+
+test('+/- steps (Shift: big) end at the limits, and say so', () => {
+  const l = { min: 0.7, max: 1.5 }
+  assert.equal(stepScale(1, 1, false, l), 1.1)
+  assert.equal(stepScale(1, -1, true, l), 0.75)
+  assert.equal(stepScale(1.45, 1, true, l), 1.5)
+  assert.equal(stepScale(0.72, -1, false, l), 0.7)
+  assert.equal(stepScale(1.1 + 0.1, 1, false, l), 1.3) // no 1.3000000000000003
+  assert.equal(selfTileScaleAnnouncement('resized', 1.1), '나 화면 크기: 110%')
+  assert.match(selfTileScaleAnnouncement('largest', 1.5), /더 키울 수 없어요/)
+  assert.match(selfTileScaleAnnouncement('smallest', 0.7), /더 줄일 수 없어요/)
+  assert.match(selfTileScaleAnnouncement('default', 1), /기본 크기/)
+})
+
+test('the remembered size: junk reads as the default; 1 and null forget it; blocked storage is harmless', () => {
+  assert.equal(parseSelfTileScale(1.4), 1.4)
+  for (const junk of [0, -1, NaN, Infinity, '1.4', null, undefined, {}, 11]) assert.equal(parseSelfTileScale(junk), null)
+  const storage = memoryStorage()
+  saveSelfTileScale(1.40004, storage)
+  assert.equal(storage.values.get(SELF_TILE_SCALE_KEY), '1.4')
+  assert.equal(loadSelfTileScale(storage), 1.4)
+  saveSelfTileScale(1, storage)
+  assert.equal(storage.values.has(SELF_TILE_SCALE_KEY), false)
+  assert.equal(loadSelfTileScale(memoryStorage({ [SELF_TILE_SCALE_KEY]: 'not json' })), null)
+  assert.doesNotThrow(() => saveSelfTileScale(1.5, { setItem() { throw new Error('full') }, removeItem() { throw new Error('full') } }))
+  assert.equal(loadSelfTileScale(null), null)
+})

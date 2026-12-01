@@ -1,0 +1,27 @@
+/* The coins flying from the home check-in button to the header's credit chip (credit-fly.ts). Frame positions come
+   from the script; these are only the overlay and the coin. */
+.credit-fly-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.credit-fly-coin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--color-warning) 55%, transparent));
+  will-change: transform;
+}
+
+.credit-fly-coin > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

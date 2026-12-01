@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { useDemo } from '@/features/demo/demo-context'
@@ -25,6 +25,9 @@ import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
 import { Icon } from '@/shared/ui/Icon'
 import { Brand } from '@/shared/ui/Brand'
 import { QUICK_REPLIES, TALK_OPTIONS } from '@/features/mates/connection-preferences'
+import { MateTap } from '@/features/mates/mate-tap'
+import { CAMERA_BACKGROUND_TOOLTIP } from '@/features/media/camera-background-menu'
+import { PRACTICE_TAP_EVENT, announcePracticeLine } from './tour-tap'
 import { clock } from '@/shared/lib/format'
 import { withParticle } from '@/shared/lib/korean'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
@@ -41,8 +44,9 @@ const PRACTICE_AFFINITY: LiveAffinity = { stage: 1, top: false, ratio: 0.37, lef
 /**
  * Practice call screen for the service tour (`/tour/call/:mateId?tour=…`). Same look as the real call screen
  * (ConnectionPage: the same classes and shared parts — titlebar, stage, 「나」 tile, glass dock, chat), but with fake
- * state only: no session is created, no credits are used, no camera or microphone is requested, no PIP window opens and
- * no event, reaction or message API is called. Every control is inert (the tour keeps the app inert anyway).
+ * state only: no session is created, no credits are used, no camera or microphone is requested, no 미니 모드 window opens
+ * and no event, reaction or message API is called. Every control is inert (the tour keeps the app inert anyway), except
+ * that the 「대화·반응」 step lets the user press the mate's face: she hops and says one of her lines, locally.
  * The mate is the still portrait. Outside the tour the address leads home.
  */
 export default function TourCallPage() {
@@ -56,10 +60,33 @@ export default function TourCallPage() {
   // 「말하는 중」 on the box's name tag while her greeting types (as on the call screen).
   const [greeting, setGreeting] = useState(false)
   const stageWrapRef = useRef<HTMLDivElement>(null)
-  const showAffinity = resolveMateFeatures(import.meta.env.DEV, null).affinity
+  const showAffinity = resolveMateFeatures(import.meta.env.DEV, new URLSearchParams(location.search).get('features')).affinity
   // The call screen's 「남은 크레딧」 chip, from the same balance (use-credit-display.ts); nothing is asked for here.
   const credits = useCreditDisplay().value
   const mate = availableMates(backend.home).find((value) => value.id === mateId)
+  // The 「대화·반응」 step lets the user press her face (TourMateTap.tsx → tour-tap.ts): the call's own reaction without
+  // the face and the voice (a hop and one of her scene's lines in the dialogue box), nothing sent anywhere. The lines
+  // and the cooldown are the real call's (mate-tap.ts); the practice scene is the first one.
+  const [tapper] = useState(() => new MateTap())
+  const [tapLine, setTapLine] = useState<{ key: string; text: string; at: number } | null>(null)
+  const [bounce, setBounce] = useState(0)
+  const taps = useRef(0)
+  const practiceMateId = mate?.id
+  useEffect(() => {
+    if (!practiceMateId) return
+    const onTap = () => {
+      const reaction = tapper.tap(practiceMateId, 1, false)
+      if (!reaction) return
+      const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      if (!calm) setBounce((value) => value + 1)
+      taps.current += 1
+      setTapLine({ key: `practice-tap-${taps.current}`, text: reaction.line, at: Date.now() })
+      // Read out by the tour layer (this screen is inert under the tour, so its own live region is silent).
+      announcePracticeLine(reaction.line)
+    }
+    window.addEventListener(PRACTICE_TAP_EVENT, onTap)
+    return () => window.removeEventListener(PRACTICE_TAP_EVENT, onTap)
+  }, [practiceMateId, tapper])
   if (!new URLSearchParams(location.search).get('tour') || !mate) return <Navigate to="/" replace />
 
   const greet = mateLineForState(mate.id, 'greet', getDefaultLineForState) ?? '왔네! 오늘도 같이 하자.'
@@ -76,8 +103,11 @@ export default function TourCallPage() {
     // 「메이트 음성」 shown as on the call screen (off, its default); nothing is asked for here.
     { group: '대화', key: 'voice', label: '메이트 음성 켜기', tooltip: '메이트 음성 켜기', icon: 'volumeOff', pressed: false, onAction: NOOP },
     { group: '기기', key: 'camera', label: '카메라 켜기', tooltip: '카메라 켜기', icon: 'videoOff', device: true, onAction: NOOP },
-    // As on the call screen: dimmed, saying where PIP works, in a browser without Document PiP (Safari).
-    { group: '화면', key: 'pip', label: 'PIP로 띄우기', tooltip: pipReady ? 'PIP로 띄우기 · 작은 창으로 곁에 두기' : PIP_UNSUPPORTED, icon: 'pip', unavailable: !pipReady, secondary: true, onAction: NOOP },
+    // 「내 화면」 as on the call screen (ConnectionPage, #266): next to the camera, the same icon and tooltip. Inert like the
+    // rest (the tour keeps the app inert): no panel opens, nothing is saved or asked for.
+    { group: '기기', key: 'background', label: '내 화면', tooltip: CAMERA_BACKGROUND_TOOLTIP, icon: 'image', secondary: true, onAction: NOOP },
+    // As on the call screen: dimmed, saying where 미니 모드 works, in a browser without Document PiP (Safari).
+    { group: '화면', key: 'pip', label: '미니 모드로 띄우기', tooltip: pipReady ? '미니 모드' : PIP_UNSUPPORTED, icon: 'pip', unavailable: !pipReady, secondary: true, onAction: NOOP },
     { group: '화면', key: 'fullscreen', label: '전체화면 전환', tooltip: '전체화면', icon: 'expand', secondary: true, onAction: NOOP },
     { group: '화면', key: 'settings', label: '설정', tooltip: '설정', icon: 'sliders', secondary: true, onAction: NOOP },
     { group: '끊기', key: 'leave', label: '연결 끊기', tooltip: '연결 끊기', icon: 'phoneOff', tone: 'danger', onAction: NOOP },
@@ -98,12 +128,12 @@ export default function TourCallPage() {
           </div>
           {/* The middle of the bar (the call screen's): 대화 모드 │ 말 걸기. */}
           <div className="connection-titlebar-center">
-            <div className="connection-mode-segment" role="group" aria-label="대화 모드" data-tour="call-mode">
+            <div className="connection-mode-segment" role="group" aria-label="대화 모드">
               <button type="button" className="connection-mode-option" data-active aria-pressed onClick={NOOP}><span>기본<span className="connection-mode-detail connection-mode-detail--free"> · 크레딧 없음</span></span></button>
               <button type="button" className="connection-mode-option" aria-pressed={false} onClick={NOOP}><span>고급<span className="connection-mode-detail"> · 1턴 {CREDIT_PRICING.advanced}</span></span></button>
             </div>
             <span className="connection-titlebar-divider" aria-hidden="true" />
-            <div className="connection-talk" role="radiogroup" aria-label="말 걸기 빈도" data-tour="call-talk">
+            <div className="connection-talk" role="radiogroup" aria-label="말 걸기 빈도">
               <span className="connection-talk-label" aria-hidden="true"><Icon name="chat" size={13} /><span className="connection-talk-label-text">말 걸기</span></span>
               {TALK_OPTIONS.map((option) => (
                 <button key={option.value} type="button" role="radio" aria-checked={option.value === 'sometimes'} title={option.description} className="connection-talk-option" onClick={NOOP}>
@@ -137,7 +167,7 @@ export default function TourCallPage() {
                   <img src={mateCallBackground(mate.id).landscape} alt="" aria-hidden="true" className="connection-mate-bg-img" draggable={false} onError={() => setBgFailed(true)} />
                 )}
                 <div className="connection-mate-figure">
-                  <img src={matePortrait(mate.id, mate.image)} width={800} height={600} alt="" className="connection-mate-fallback-img" />
+                  <img key={bounce} data-bounce={bounce > 0 || undefined} src={matePortrait(mate.id, mate.image)} width={800} height={600} alt="" className="connection-mate-fallback-img" />
                 </div>
               </section>
               {/* `call-self` (top-right) and `call-line` (the dialogue box): kept clear by the tour mascot (tour-steps.ts
@@ -157,7 +187,7 @@ export default function TourCallPage() {
                 </div>
               </section>
               {/* The call screen's dialogue box (CallDialogueBox) with her greeting: types once, then stays. */}
-              <CallDialogueBox name={mate.name} line={{ key: 'practice-greet', text: greet, at: 0 }} speaking={greeting} onTypingChange={setGreeting} persist tour="call-line" />
+              <CallDialogueBox name={mate.name} line={tapLine ?? { key: 'practice-greet', text: greet, at: 0 }} speaking={greeting} onTypingChange={setGreeting} persist tour="call-line" />
             </div>
             <div className="tour-call-dock" data-tour="call-dock">
               <GlassDock className="connection-controls" ariaLabel="연결 컨트롤" containerRef={stageWrapRef} items={dockItems} moreLabel="추가 도구" moreMenuLabel="추가 연결 도구" />

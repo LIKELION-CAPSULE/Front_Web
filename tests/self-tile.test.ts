@@ -2,8 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   applyRecordingMouth, RECORDING_SYLLABLE_MS, recordingMouthLevel, recordingMouthSource, SELF_AVATAR_STAGE_OPTIONS, SELF_TILE_FRAME,
-  selfAvatarWanted, selfTilePlacement, selfTileView,
+  parseSelfView, selfAvatarBackdrop, selfAvatarWanted, selfTilePlacement, selfTileView, selfViewShown,
 } from '../src/features/mates/self-tile.ts'
+import { toServerSettings } from '../src/features/mates/connection-settings-sync.ts'
+import { CAMERA_BACKGROUND_CHOICES, CAMERA_BACKGROUND_IMAGES } from '../src/features/media/camera-backgrounds.ts'
 import { measureFigure, type FigureSource, type Live2DFigureBounds } from '../src/features/live2d/live2d-stage.ts'
 import { localAvatarFigure, localAvatarItems } from '../src/features/local-demo/local-avatars.ts'
 
@@ -31,6 +33,44 @@ test('turning the camera on and off switches between camera and avatar', () => {
     return selfTileView({ cameraOn, avatarWanted, avatarStatus: avatarWanted ? 'ready' : 'missing' })
   })
   assert.deepEqual(sequence, ['avatar', 'camera', 'avatar'])
+})
+
+test('「보이는 모습」: camera off is always 「아바타」 (the choice kept), camera on is the choice', () => {
+  for (const choice of ['camera', 'avatar'] as const) {
+    assert.equal(selfViewShown({ cameraOn: false, choice }), 'avatar', choice)
+    assert.equal(selfViewShown({ cameraOn: true, choice }), choice)
+  }
+  assert.equal(parseSelfView('avatar'), 'avatar')
+  for (const value of [undefined, null, 'still', 1]) assert.equal(parseSelfView(value), 'camera', String(value))
+  assert.deepEqual(toServerSettings({ selfView: 'avatar' }), {}, 'browser only: never sent to the server (30 refuses unknown keys)')
+})
+
+test('camera on with 「아바타」: the avatar loads (idling, no face following); the camera picture is not shown', () => {
+  const avatarWanted = selfAvatarWanted({ cameraOn: true, choice: 'avatar', ...capable })
+  assert.equal(avatarWanted, true)
+  const view = selfTileView({ cameraOn: true, choice: 'avatar', avatarWanted, avatarStatus: 'ready' })
+  assert.equal(view, 'avatar')
+  assert.equal(selfTileView({ cameraOn: true, choice: 'avatar', avatarWanted, avatarStatus: 'loading' }), 'still', 'the still while it loads, not the camera')
+  // 「내 모습」: the camera.
+  assert.equal(selfAvatarWanted({ cameraOn: true, choice: 'camera', ...capable }), false)
+  assert.equal(selfTileView({ cameraOn: true, choice: 'camera', avatarWanted: false, avatarStatus: 'missing' }), 'camera')
+})
+
+test('switching camera and 「보이는 모습」: camera ↔ avatar as the table says', () => {
+  const steps: [boolean, 'camera' | 'avatar'][] = [[false, 'camera'], [true, 'camera'], [true, 'avatar'], [false, 'avatar'], [true, 'avatar'], [true, 'camera']]
+  const sequence = steps.map(([cameraOn, choice]) => {
+    const avatarWanted = selfAvatarWanted({ cameraOn, choice, ...capable })
+    return selfTileView({ cameraOn, choice, avatarWanted, avatarStatus: avatarWanted ? 'ready' : 'missing' })
+  })
+  assert.deepEqual(sequence, ['avatar', 'camera', 'avatar', 'avatar', 'avatar', 'camera'])
+})
+
+test('「아바타」 with reduced motion or a low-end device: the still', () => {
+  for (const flags of [{ reducedMotion: true, lowEnd: false }, { reducedMotion: false, lowEnd: true }]) {
+    const avatarWanted = selfAvatarWanted({ cameraOn: true, choice: 'avatar', ...flags })
+    assert.equal(avatarWanted, false)
+    assert.equal(selfTileView({ cameraOn: true, choice: 'avatar', avatarWanted, avatarStatus: 'missing' }), 'still')
+  }
 })
 
 test('reduced motion or a low-end device keeps the still and loads nothing', () => {
@@ -167,4 +207,28 @@ test('a figure that cannot be measured is null (the stage keeps the layout)', ()
   assert.equal(measureFigure(source([])), null)
   assert.equal(measureFigure(source([{ x: 0, y: 0, width: 0, height: 0 }])), null)
   assert.equal(measureFigure({ ...source([]), getDrawableIDs: () => { throw new Error('destroyed') } }), null)
+})
+
+test('camera off: 「내 배경」 behind the avatar — 없음 soft episode blur, 흐림 stronger, a picture as it is (2026-12-01)', () => {
+  const episode = '/episode.webp'
+  const backdrop = (choice: (typeof CAMERA_BACKGROUND_CHOICES)[number]['id'], view: 'avatar' | 'still' | 'camera' = 'avatar', ep: string | null = episode) =>
+    selfAvatarBackdrop({ view, choice, episode: ep ?? undefined, picture: CAMERA_BACKGROUND_IMAGES[choice] })
+  assert.deepEqual(backdrop('none'), { src: episode, look: 'soft' }, '없음 keeps the old look')
+  assert.deepEqual(backdrop('blur'), { src: episode, look: 'strong' })
+  for (const choice of CAMERA_BACKGROUND_CHOICES.filter((item) => item.kind === 'image')) {
+    assert.deepEqual(backdrop(choice.id), { src: CAMERA_BACKGROUND_IMAGES[choice.id], look: 'picture' }, choice.label)
+    assert.deepEqual(backdrop(choice.id, 'avatar', null), { src: CAMERA_BACKGROUND_IMAGES[choice.id], look: 'picture' }, 'a picture needs no episode')
+  }
+  // Without an episode background there is nothing to blur.
+  assert.equal(backdrop('none', 'avatar', null), null)
+  assert.equal(backdrop('blur', 'avatar', null), null)
+})
+
+test('the backdrop never shows on camera; behind the still only once something other than 없음 is chosen', () => {
+  for (const choice of CAMERA_BACKGROUND_CHOICES) {
+    const picture = CAMERA_BACKGROUND_IMAGES[choice.id]
+    assert.equal(selfAvatarBackdrop({ view: 'camera', choice: choice.id, episode: '/e.webp', picture }), null, choice.label)
+  }
+  assert.equal(selfAvatarBackdrop({ view: 'still', choice: 'none', episode: '/e.webp', picture: null }), null, 'the still as before')
+  assert.deepEqual(selfAvatarBackdrop({ view: 'still', choice: 'blur', episode: '/e.webp', picture: null }), { src: '/e.webp', look: 'strong' })
 })

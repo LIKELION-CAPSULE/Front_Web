@@ -20,7 +20,7 @@
 //   PLAYWRIGHT_CHROMIUM=<installed Chromium, optional> \
 //     node scripts/check-service-tour.mjs http://127.0.0.1:5231 [scenario …]
 //
-// Scenarios: full slow wrong-step empty guest steps leave signup (default: all). Prints one line per check and exits
+// Scenarios: full slow wrong-step empty guest steps tap no-minimode leave signup (default: all). Prints one line per check and exits
 // with 1 when any fails.
 /* global window, document, location, innerWidth, innerHeight, requestAnimationFrame, PopStateEvent, HTMLVideoElement, getComputedStyle -- page.evaluate / init script bodies run in the browser */
 
@@ -29,7 +29,7 @@ import { startWatchdog, warmUpDevServer } from './lib/browser-check-guard.mjs'
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
 const [origin = 'http://127.0.0.1:5231', ...picked] = process.argv.slice(2)
 const watchdog = startWatchdog('check-service-tour', Number(process.env.CHECK_TIMEOUT_MS) || 15 * 60_000)
-const scenarios = picked.length ? picked : ['slow', 'wrong-step', 'empty', 'guest', 'steps', 'leave', 'signup', 'full']
+const scenarios = picked.length ? picked : ['slow', 'wrong-step', 'empty', 'guest', 'steps', 'tap', 'no-minimode', 'leave', 'signup', 'full']
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--headless=new'] })
 const failures = []
 const check = (name, ok, detail = '') => {
@@ -78,9 +78,11 @@ function spies({ emptyMates = false } = {}) {
   }, { emptyMates }]
 }
 
-async function open({ reducedMotion = false, emptyMates = false, slowTour = 0, viewport = { width: 1440, height: 900 } } = {}) {
+async function open({ reducedMotion = false, emptyMates = false, slowTour = 0, noPip = false, viewport = { width: 1440, height: 900 } } = {}) {
   const context = await browser.newContext({ viewport, reducedMotion: reducedMotion ? 'reduce' : 'no-preference' })
   await context.addInitScript(...spies({ emptyMates }))
+  // A browser without Document PiP (Safari, Firefox): the 미니 모드 step must not offer it.
+  if (noPip) await context.addInitScript(() => { Object.defineProperty(window, 'documentPictureInPicture', { value: undefined, configurable: true }) })
   if (slowTour) {
     // A slow network for the tour controller's chunk only (dev: the module itself; production: its hashed chunk).
     await context.route(/\/(src\/features\/tour\/ServiceTour\.tsx|assets\/ServiceTour-[^/]+\.js)(\?|$)/, async (route) => {
@@ -146,7 +148,10 @@ const guideOver = (page) => page.evaluate(() => {
   const hit = (box, other) => box.left < other.right - 1 && other.left < box.right - 1 && box.top < other.bottom - 1 && other.top < box.bottom - 1
   const over = []
   const spot = document.querySelector('.service-tour-spot[data-spot]')?.getBoundingClientRect()
-  if (spot && parts.some((box) => hit(box, spot))) over.push('lit area')
+  // The 「대화·반응」 step lights the whole call (the mate, her line and the chat input together): the guide then sits on its
+  // empty left edge, over the lit area by necessity.
+  const wide = spot && spot.width * spot.height > innerWidth * innerHeight * 0.6
+  if (spot && !wide && parts.some((box) => hit(box, spot))) over.push('lit area')
   if (parts.some((box) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight)) over.push('off screen')
   if (location.pathname.startsWith('/tour/call/')) {
     const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect()
@@ -207,7 +212,7 @@ async function empty() {
   const { context, page } = await open({ emptyMates: true })
   const trigger = page.locator('.mate-tutorial-trigger')
   check('no mates: 「사용법 보기」 is disabled', await trigger.isDisabled().catch(() => false))
-  await page.goto(`${origin}/?tour=call-talk`, { waitUntil: 'networkidle' })
+  await page.goto(`${origin}/?tour=call-chat`, { waitUntil: 'networkidle' })
   await page.waitForTimeout(1500)
   const text = await page.locator(panel).innerText().catch(() => '')
   check('no mates: a direct tour link explains and offers to close (no wait, no /mates/ address)', /메이트/.test(text) && /닫기/.test(text) && !/\/mates\/(\?|$)/.test(page.url()), `${page.url()} | ${text.replace(/\n/g, ' ')}`)
@@ -235,7 +240,7 @@ async function steps() {
   await startFromHome(page)
   const since = await mark(page)
   const first = await count(page)
-  check('steps: the tour has 6 steps', first.total === 6, `${first.n}/${first.total}`)
+  check('steps: the tour has 5 steps (메이트 선택, 대화·반응, 미니 모드, 친밀도·세계관, 마무리)', first.total === 5, `${first.n}/${first.total}`)
   check('steps: no separate control bar (the controls are under the line)', (await page.locator(panel).count()) === 0)
   await page.waitForSelector('.tour-guide[data-shown]', { timeout: 8000 }).catch(() => {})
   // The lit edge shows once the light's move has ended.
@@ -247,7 +252,13 @@ async function steps() {
     say: Number.parseFloat(getComputedStyle(document.querySelector('.tour-guide-say')).fontSize),
     lit: Boolean(document.querySelector('.service-tour-spot[data-spot]')),
   }))
-  check('steps: the mascot (large, 280px or more on home) and its bubble show, with one dot per step on the first', parts.mascot >= 280 && parts.dots === 6 && parts.current === 0, JSON.stringify(parts))
+  check('steps: the mascot (large, 280px or more on home) and its bubble show, with one dot per step on the first', parts.mascot >= 280 && parts.dots === 5 && parts.current === 0, JSON.stringify(parts))
+  check('steps: a bold title over the line, both in the bubble', await page.evaluate(() => {
+    const title = document.querySelector('.tour-guide-title'), line = document.querySelector('.tour-guide-say')
+    return Boolean(title && line && Number(getComputedStyle(title).fontWeight) >= 700 && /메이트/.test(title.textContent ?? ''))
+  }))
+  // On home only the mascot speaks: the attendance path's own 채린 line is hidden (one bubble only).
+  check('steps: on home only the mascot speaks (the attendance path’s 채린 line is hidden)', !(await page.evaluate(() => [...document.querySelectorAll('.attendance-path-dialogue')].some((node) => node.checkVisibility({ visibilityProperty: true })))))
   check('steps: the line is at least 15px', parts.say >= 15, String(parts.say))
   check('steps: the first step lights its target', parts.lit)
   check('steps: 이전 is not offered on the first step', (await page.locator(`${guide} [data-tour-prev]`).count()) === 0)
@@ -259,7 +270,7 @@ async function steps() {
   }))))
   check('steps: on 다음 the old ring and guide vanish at once', Number(between.ring) === 0 && Number(between.guide) === 0, JSON.stringify(between))
   await page.waitForTimeout(1500)
-  check('steps: 다음 goes on to the practice call', new URL(page.url()).pathname.startsWith('/tour/call/') && new URL(page.url()).searchParams.get('tour') === 'call-talk', page.url())
+  check('steps: 다음 goes on to the practice call', new URL(page.url()).pathname.startsWith('/tour/call/') && new URL(page.url()).searchParams.get('tour') === 'call-chat', page.url())
   await page.waitForTimeout(800)
   check('steps: on the practice call the guide keeps clear of the dock, the chat and the face', JSON.stringify(await guideOver(page)) === '[]', JSON.stringify(await guideOver(page)))
   const callMascot = await page.evaluate(() => Math.round(document.querySelector('.tour-guide[data-shown] .tour-guide-mascot')?.getBoundingClientRect().height ?? 0))
@@ -267,12 +278,6 @@ async function steps() {
   await page.locator(`${guide} [data-tour-prev]`).click()
   await page.waitForTimeout(1500)
   check('steps: 이전 comes back to the first step', new URL(page.url()).pathname === '/' && new URL(page.url()).searchParams.get('tour') === 'home-mates', page.url())
-  // The home attendance step: the attendance path's own line stays hidden (one bubble only).
-  await nextUntil(page, (url) => url.searchParams.get('tour') === 'home-attendance')
-  await page.waitForSelector('.tour-guide[data-shown]', { timeout: 10000 }).catch(() => {})
-  await page.waitForTimeout(600)
-  const pathLine = await page.evaluate(() => [...document.querySelectorAll('.attendance-path-dialogue')].some((node) => node.checkVisibility({ visibilityProperty: true })))
-  check('steps: on the attendance step only the mascot speaks (the path’s 채린 line is hidden)', !pathLine)
   await nothingReal(page, 'steps', since)
   await context.close()
 }
@@ -299,7 +304,7 @@ async function leave() {
   check('그만보기: focus back on 「사용법 보기」', await page.evaluate(() => document.activeElement?.classList.contains('mate-tutorial-trigger')))
   // Leaving by history (the address without ?tour).
   await startFromHome(page)
-  await nextUntil(page, (url) => url.pathname === '/records')
+  await nextUntil(page, (url) => url.pathname === '/mates/me')
   await page.waitForTimeout(1200)
   await page.evaluate(() => { window.history.pushState(null, '', '/records'); window.dispatchEvent(new PopStateEvent('popstate')) })
   await page.waitForTimeout(800)
@@ -393,9 +398,9 @@ async function full({ reducedMotion = false } = {}) {
   check(`${label}: reached the end (${n}/${total})`, n === total && total > 0)
   check(`${label}: every step showed its guide`, seen.size === total, [...seen].join(','))
   check(`${label}: the mascot and its bubble never cover the lit area, the screen edge, or the call's dock, chat and face`, covered.length === 0, covered.join(' ; '))
-  check(`${label}: the last step is a card in the middle with the cheering mascot and where the settings are`, await page.evaluate(() => {
+  check(`${label}: the last step is a card in the middle with the cheering mascot, the day’s credits and where the settings are`, await page.evaluate(() => {
     const card = document.querySelector('.tour-guide[data-shown][data-layout="center"] .tour-guide-bubble')?.getBoundingClientRect()
-    return Boolean(card && Math.abs(card.left + card.width / 2 - innerWidth / 2) < 4 && document.querySelector('.tour-guide-mascot[data-pose="cheer"]') && /설정/.test(document.querySelector('.tour-guide-note')?.textContent ?? ''))
+    return Boolean(card && Math.abs(card.left + card.width / 2 - innerWidth / 2) < 4 && document.querySelector('.tour-guide-mascot[data-pose="cheer"]') && /설정/.test([...document.querySelectorAll('.tour-guide-note')].map((node) => node.textContent).join(' ')) && /출석.*1,500/.test(document.querySelector('.tour-guide-note')?.textContent ?? ''))
   }))
   check(`${label}: never left for the real call screen`, !/\/connect\//.test(page.url()))
   await nothingReal(page, label, since)
@@ -406,7 +411,52 @@ async function full({ reducedMotion = false } = {}) {
   await context.close()
 }
 
-const run = { slow, 'wrong-step': wrongStep, empty, guest, steps, signup, leave, full: async () => { await full(); await full({ reducedMotion: true }) } }
+/** 「대화·반응」: the one thing the tour lets the user press — the practice mate's face (her small, local reaction). */
+async function tap() {
+  const { context, page } = await open()
+  await startFromHome(page)
+  const since = await mark(page)
+  await nextUntil(page, (url) => url.searchParams.get('tour') === 'call-chat')
+  await page.waitForSelector('.tour-mate-tap', { timeout: 15000 })
+  await page.waitForTimeout(3500)
+  const line = () => page.evaluate(() => document.querySelector('.call-dialogue-slot .call-dialogue-text, .call-dialogue-slot')?.textContent?.replace(/\s+/g, ' ') ?? '')
+  const before = await line()
+  const zone = await page.locator('.tour-mate-tap').boundingBox()
+  const face = await page.evaluate(() => {
+    const figure = document.querySelector('[data-tour="call-mate"] .connection-mate-figure')?.getBoundingClientRect()
+    return figure && { left: figure.left + figure.width * 0.29, top: figure.top + figure.height * 0.2, width: figure.width * 0.44, height: figure.height * 0.52 }
+  })
+  check('tap: a press target sits over the mate’s face, no bigger', Boolean(zone && face) && Math.abs(zone.x - face.left) < 2 && Math.abs(zone.y - face.top) < 2 && Math.abs(zone.width - face.width) < 2 && Math.abs(zone.height - face.height) < 2, JSON.stringify({ zone, face }))
+  check('tap: the bubble invites the press, and 다음 is still the primary action', await page.evaluate(() => /메이트를 눌러/.test(document.querySelector('.tour-guide-hint')?.textContent ?? '') && document.activeElement?.hasAttribute('data-tour-next')))
+  await page.locator('.tour-mate-tap').click()
+  await page.waitForTimeout(1600)
+  const after = await line()
+  check('tap: she answers with one of her lines in the dialogue box, and hops', after !== before && await page.evaluate(() => document.querySelector('.connection-mate-fallback-img')?.hasAttribute('data-bounce') === true), `${before} → ${after}`)
+  check('tap: the ring that invited the press stops after the first one', await page.evaluate(() => document.querySelector('.tour-mate-tap')?.hasAttribute('data-pressed') === true))
+  check('tap: the tour is still on its step (a press never moves it)', new URL(page.url()).searchParams.get('tour') === 'call-chat', page.url())
+  await nothingReal(page, 'tap', since)
+  // Only this step: the next one has no target, and the screen under the tour stays inert.
+  await page.locator(`${guide} [data-tour-next]`).click()
+  await page.waitForTimeout(1800)
+  check('tap: the next step (미니 모드) has no press target', (await page.locator('.tour-mate-tap').count()) === 0 && new URL(page.url()).searchParams.get('tour') === 'call-minimode', page.url())
+  check('tap: the screen under the tour stays inert', (await lockState(page)).rootInert)
+  await nothingReal(page, 'tap (미니 모드)', since)
+  await context.close()
+}
+
+/** A browser without Document PiP: the 미니 모드 step says where it works instead of offering it. */
+async function noMinimode() {
+  const { context, page } = await open({ noPip: true })
+  await startFromHome(page)
+  await nextUntil(page, (url) => url.searchParams.get('tour') === 'call-minimode')
+  await page.waitForSelector('.tour-guide[data-shown]', { timeout: 10000 }).catch(() => {})
+  const text = await page.locator('.tour-guide-say').innerText()
+  check('no 미니 모드: the step names Chrome·Edge and does not offer it', /Chrome·Edge/.test(text) && !/켜면/.test(text), text)
+  check('no 미니 모드: the dock’s button is dimmed (unavailable) and lit', await page.evaluate(() => document.querySelector('[data-tour="call-dock"] [data-action="pip"]')?.getAttribute('aria-disabled') === 'true') && (await page.locator('.service-tour-spot[data-spot]').count()) === 1)
+  await context.close()
+}
+
+const run = { tap, 'no-minimode': noMinimode, slow, 'wrong-step': wrongStep, empty, guest, steps, signup, leave, full: async () => { await full(); await full({ reducedMotion: true }) } }
 watchdog.step('warm-up')
 await warmUpDevServer(browser, origin, ['/', '/mates/me', '/records', '/mates/chaerin'])
 for (const name of scenarios) {

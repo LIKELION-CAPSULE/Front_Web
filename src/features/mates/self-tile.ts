@@ -1,27 +1,87 @@
 import type { Live2DFigureBounds, Live2DFramePlacement } from '../live2d/live2d-stage.ts'
+import type { CameraBackgroundId } from '../media/camera-backgrounds.ts'
 
 /*
- * What the call screen's 「나」 tile shows (user decision 2026-12-01):
+ * What the call screen's 「나」 tile shows (user decisions 2026-12-01; 「보이는 모습」 in the dock's 「내 화면」 panel):
  *
- * | camera on                | the camera (+ the chosen virtual background, media/camera-backgrounds.ts)       |
- * | camera off               | the user's Live2D avatar, idling (breath, blink), over the episode's background, blurred |
- * | avatar loading or failed | the still (profile image) as before                                            |
- * | reduced motion, low-end  | the still; the avatar is never loaded                                          |
+ * | camera on, 「내 모습」 (default) | the camera (+ the chosen virtual background, media/camera-backgrounds.ts)          |
+ * | camera on, 「아바타」            | the user's Live2D avatar, idling (breath, blink), over the chosen backdrop (below);  |
+ * |                                  | the camera's picture is never drawn                                               |
+ * | camera off                       | the avatar, idling, over the backdrop: 「아바타」 whatever was chosen                  |
+ * | avatar loading or failed         | the still (profile image) as before                                               |
+ * | reduced motion, low-end          | the still; the avatar is never loaded                                             |
  *
- * While 누르고 말하기 records, the avatar's mouth opens and closes in a simple 「O o」 rhythm (not the microphone level).
+ * The avatar never follows the user's face or the cursor (user decision 2026-12-01: the sample avatars will be replaced
+ * by our own model, so nothing may depend on their tracking parameters). While 누르고 말하기 records, its mouth opens
+ * and closes in a simple 「O o」 rhythm (not the microphone level).
  */
 
 export type SelfTileView = 'camera' | 'avatar' | 'still'
 export type SelfAvatarStatus = 'missing' | 'loading' | 'ready' | 'error'
+/** 「보이는 모습」: with the camera on, the camera (「내 모습」) or the avatar (「아바타」). A browser setting. */
+export type SelfViewChoice = 'camera' | 'avatar'
+export const SELF_VIEW_CHOICES: readonly { value: SelfViewChoice; label: string }[] = [
+  { value: 'camera', label: '내 모습' },
+  { value: 'avatar', label: '아바타' },
+]
+export const DEFAULT_SELF_VIEW: SelfViewChoice = 'camera'
 
-/** Whether the avatar model may be loaded now: only with the camera off, motion allowed and a capable device. */
-export function selfAvatarWanted({ cameraOn, reducedMotion, lowEnd }: { cameraOn: boolean; reducedMotion: boolean; lowEnd: boolean }) {
-  return !cameraOn && !reducedMotion && !lowEnd
+export function parseSelfView(value: unknown): SelfViewChoice {
+  return value === 'avatar' || value === 'camera' ? value : DEFAULT_SELF_VIEW
 }
 
-export function selfTileView({ cameraOn, avatarWanted, avatarStatus }: { cameraOn: boolean; avatarWanted: boolean; avatarStatus: SelfAvatarStatus }): SelfTileView {
-  if (cameraOn) return 'camera'
+/** What 「보이는 모습」 is now: the choice with the camera on; 「아바타」 (fixed, the choice kept) with it off. */
+export function selfViewShown({ cameraOn, choice }: { cameraOn: boolean; choice: SelfViewChoice }): SelfViewChoice {
+  return cameraOn ? choice : 'avatar'
+}
+
+/** Whether the avatar model may be loaded now: shown instead of the camera, motion allowed and a capable device. */
+export function selfAvatarWanted({ cameraOn, choice = DEFAULT_SELF_VIEW, reducedMotion, lowEnd }: {
+  cameraOn: boolean
+  choice?: SelfViewChoice
+  reducedMotion: boolean
+  lowEnd: boolean
+}) {
+  return selfViewShown({ cameraOn, choice }) === 'avatar' && !reducedMotion && !lowEnd
+}
+
+export function selfTileView({ cameraOn, choice = DEFAULT_SELF_VIEW, avatarWanted, avatarStatus }: {
+  cameraOn: boolean
+  choice?: SelfViewChoice
+  avatarWanted: boolean
+  avatarStatus: SelfAvatarStatus
+}): SelfTileView {
+  if (selfViewShown({ cameraOn, choice }) === 'camera') return 'camera'
   return avatarWanted && avatarStatus === 'ready' ? 'avatar' : 'still'
+}
+
+/** How the backdrop is drawn (connections.css `.connection-self-avatar-bg[data-backdrop]`). */
+export type SelfBackdropLook = 'soft' | 'strong' | 'picture'
+export type SelfBackdrop = { src: string; look: SelfBackdropLook }
+
+/**
+ * The 「내 배경」 behind the avatar, with the camera off or 「아바타」 chosen (user decision 2026-12-01: the same choice as
+ * the camera's virtual background, so it shows without a camera too):
+ *
+ * | 없음        | the episode's background, softly blurred (as before)   | `soft`    |
+ * | 흐림        | the episode's background, blurred more                 | `strong`  |
+ * | a picture   | that picture, sharp                                    | `picture` |
+ *
+ * With the avatar shown, and also behind the still once something other than 없음 is chosen (reduced motion, a
+ * low-end device, the avatar loading); without an episode background 없음 and 흐림 show none.
+ */
+export function selfAvatarBackdrop({ view, choice, episode, picture }: {
+  view: SelfTileView
+  choice: CameraBackgroundId
+  /** The episode's background (the mate stage's picture). */
+  episode: string | undefined
+  /** The chosen picture background (camera-backgrounds.ts `CAMERA_BACKGROUND_IMAGES`), `null` for 없음 and 흐림. */
+  picture: string | null
+}): SelfBackdrop | null {
+  if (view === 'camera' || (view === 'still' && choice === 'none')) return null
+  if (picture) return { src: picture, look: 'picture' }
+  if (!episode) return null
+  return { src: episode, look: choice === 'blur' ? 'strong' : 'soft' }
 }
 
 /**

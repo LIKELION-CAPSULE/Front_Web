@@ -23,12 +23,19 @@ test('verified onboarding requirements take priority over the originally request
 test('verified destinations use their screen, with retired account URLs loading the home background', () => {
   for (const [path, screen] of Object.entries({
     '/': 'home', '/?source=login': 'home', '/?account=profile': 'home', '/?account=schedule': 'home', '/onboarding': 'onboarding', '/mypage': 'home',
-    '/mates/chaerin': 'mate', '/connect/chaerin': 'connection', '/connections/9001': 'connection-record', '/mypage#schedule': 'home', '/mypage?add=1': 'home',
+    '/mates/chaerin': 'mate', '/connections/9001': 'connection-record', '/mypage#schedule': 'home', '/mypage?add=1': 'home',
     '/mates/me': 'my-mates', '/mates/me/': 'my-mates', '/records': 'records', '/records?range=month': 'records', '/credits': 'credits',
     '/credits/invite': 'invite', '/credits/charge': 'invite', '/invite': 'invite',
   })) {
     assert.equal(resolveLoadingScreen(path, identified), screen)
     assert.equal(resolveLoadingScreen(path, ready), screen)
+  }
+})
+
+test('the call screen has no skeleton: its address keeps the common loading screen', () => {
+  for (const path of ['/connect/chaerin', '/connect/1']) {
+    assert.equal(resolveLoadingScreen(path, identified), null)
+    assert.equal(resolveLoadingScreen(path, ready), null)
   }
 })
 
