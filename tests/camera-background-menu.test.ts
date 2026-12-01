@@ -49,8 +49,9 @@ test('the tooltip is one fixed name (the camera and the choice do not change it)
   for (const file of ['../src/features/media/camera-background-menu.ts', '../src/features/media/components/CameraBackgroundMenu.tsx']) {
     const source = readFileSync(new URL(file, import.meta.url), 'utf8')
     assert.doesNotMatch(source, /카메라를 켜면 (배경이 )?적용돼요|이 기기 안에서만 만들어요/, file)
-    // Camera off, 「보이는 모습」 is only disabled: no visible line explains it (a screen reader hears one, sr-only).
-    assert.doesNotMatch(source.replace(/<span[^>]*className="sr-only"[^>]*>[^<]*<\/span>/g, ''), /카메라가 꺼져/, file)
+    // Camera off, 「보이는 모습」 is only disabled: no visible line explains it — a screen reader hears one (sr-only) and a
+    // hover `title` says it (the `offHint` const).
+    assert.doesNotMatch(source.replace(/<span[^>]*className="sr-only"[^>]*>[^<]*<\/span>/g, '').replace(/const offHint = [^\n]*\n/, ''), /카메라가 꺼져/, file)
   }
 })
 
