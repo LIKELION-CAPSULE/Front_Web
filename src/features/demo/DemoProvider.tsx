@@ -36,6 +36,7 @@ import { birthDateError } from '@/features/auth/birth-date'
 import { nicknameError } from '@/features/profile/profile-input'
 import type { MateContentPort } from '@/features/mates/mate-contract'
 import { checkedMateDetail } from '@/features/mates/mate-contract'
+import { keepConversation, withConversation } from '@/features/mates/mate-conversation'
 import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
 import { forgetAllChatRooms, forgetChatRoom } from '@/features/mates/chat-room'
 import { rememberCallBackground } from '@/features/mates/call-scene-background'
@@ -481,9 +482,25 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     const value = await accountScope(() => epoch.current).wait(queries.current.load(`mate:${mate.characterId}`, async () =>
       checkedMateDetail(await matePort.load(userId, adapt.numericId(mate.characterId)), adapt.numericId(mate.characterId)), MATE_MAX_AGE))
     if (version !== (mateVersions.current.get(mate.characterId) ?? 0) || read !== (mateReads.current.get(mate.characterId) ?? 0)) throw new ApiError('요청을 처리하지 못했어요.', 409)
-    setMeta(previous => previous.mateDetails[mateId] === value ? previous : { ...previous, mateDetails: { ...previous.mateDetails, [mateId]: value } })
+    setMeta(previous => {
+      const shown = keepConversation(previous.mateDetails[mateId], value)
+      return previous.mateDetails[mateId] === shown ? previous : { ...previous, mateDetails: { ...previous.mateDetails, [mateId]: shown } }
+    })
     return value
   }, [matePort, meta.home])
+  /**
+   * A connection with this mate started or resumed, or a line was sent: the chat room (32) has lines now, so a detail that
+   * said `hasConversation: false` (31) says true, and the next 31 read (on a start, `invalidate`) asks the server again.
+   */
+  const noteConversation = useCallback((characterId: string | undefined, frontId: string | undefined, reread: boolean) => {
+    if (!characterId) return
+    if (reread) queries.current.invalidate(`mate:${characterId}`)
+    setMeta(previous => {
+      const ids = availableMates(previous.home).filter(mate => mate.characterId === characterId || mate.id === frontId).map(mate => mate.id)
+      const mateDetails = withConversation(previous.mateDetails, ids)
+      return mateDetails === previous.mateDetails ? previous : { ...previous, mateDetails }
+    })
+  }, [])
   /**
    * 47: hides this mate's chat room and remembered facts on the server (204). This browser then drops the mate's message
    * cache, its chat-room history (32) and the detail (`hasConversation` changes); intimacy, unlocks and records stay, as
@@ -620,6 +637,7 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       patch({ activeSession: active, firstVisit: false })
       invalidateSessionQueries()
       setMeta(previous => ({ ...previous, visuals: dto, activeSummary: null }))
+      noteConversation(active.characterIds[0], active.mateId, true)
       // The record page after the hang-up shows the room of this call (22 · 23 carry no background).
       rememberCallBackground(active.id, adapt.connectionBackground(dto))
       // …and the outfit she wore (until 22 · 23 send it; call-outfit.ts).
@@ -629,7 +647,7 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       } catch { /* Server report still works without browser storage. */ }
       return active
     } finally { if (modelEntry.current === entry) modelEntry.current = null }
-  }, [patch, invalidateSessionQueries, models, releaseModel, meta.home])
+  }, [patch, invalidateSessionQueries, models, releaseModel, meta.home, noteConversation])
   const resumeSession = useCallback(async (sessionId: string) => {
     const requestedId = adapt.numericId(sessionId)
     const id = String(requestedId)
@@ -832,6 +850,7 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       if (result.requestId !== requestId || adapt.id(result.characterId) !== characterId || !result.content) throw new ApiError('답장 응답을 확인하지 못했어요.', 502)
       // The balance after this turn (고급 모드 · 메이트 음성), for the chips (server-credits.ts).
       if (generation === epoch.current) noteServerCredits(result.credits)
+      if (generation === epoch.current) noteConversation(characterId, current.mateId, false)
       if (!live()) return result
       // `done` holds the final text; it also creates the bubble when no `reply` came (fallback line, or a resend that
       // waited for the original request and gets its stored reply with no expression and affinity delta 0).
@@ -850,7 +869,7 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       // 「기본 모드로 계속」 switches and sends the same line again).
       throw error
     } finally { operations.delete(key) }
-  }, [patch, updateAffinity])
+  }, [patch, updateAffinity, noteConversation])
   /** API 23 `GET /connections/{id}`: the record of an ended connection (409 `CONNECTION_IN_PROGRESS` while it runs). */
   const loadReport = useCallback(async (sessionId: string) => {
     if (stateRef.current.records.some(value => value.id === sessionId)) return
