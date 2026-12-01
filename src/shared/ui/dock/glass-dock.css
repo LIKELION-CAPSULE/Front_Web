@@ -64,7 +64,8 @@
     color: #1b1726;
   }
 
-  .glass-dock-item > button[aria-pressed='true']:not([data-device]) {
+  .glass-dock-item > button[aria-pressed='true']:not([data-device]),
+  .glass-dock-item > button[aria-expanded='true'][aria-haspopup='dialog'] {
     background: #b993f5e6;
     color: #25173d;
   }
@@ -205,6 +206,11 @@
     box-shadow: 0 8px 30px #0005, inset 0 1px 0 #ffffff45, inset 0 -1px 0 #ffffff0a;
     -webkit-backdrop-filter: blur(24px) saturate(140%);
     backdrop-filter: blur(24px) saturate(140%);
+  }
+
+  /* A panel opened from a dock button (the call's 「배경」): its owner styles what is inside. */
+  .glass-dock-panel {
+    padding: 12px;
   }
 
   .glass-dock-more {
