@@ -78,7 +78,7 @@ import { addEventNote, eventLineKind, serverEventNotes, takenOverNotes, visibleE
 import { deleteChatLine } from '@/features/mates/chat-room'
 import { CallDialogueBox } from '@/features/mates/components/CallDialogueBox'
 import { CallAffinityCard } from '@/features/mates/components/CallAffinityCard'
-import { affinityStart, liveAffinity } from '@/features/mates/call-affinity-live'
+import { affinityStart, callAffinityView } from '@/features/mates/call-affinity-live'
 import { useMyMates } from '@/features/mates/use-my-mates'
 import { CallMateTitle } from '@/features/mates/components/CallMateTitle'
 import { callWorld } from '@/features/mates/call-world'
@@ -668,9 +668,8 @@ export default function ConnectionPage() {
   // The 친밀도 card (call-affinity-live.ts): the value 37 last settled for this mate plus the time this connection has
   // earned since (`sync.connectedSeconds`: the whole connection time, camera or not, what the server's affinity counts), held at 100% until 21 `stageUp`.
   const affinityBase = affinityStart({ settled: settledRelation, callStartStage: startRelation?.stage, loaded: settledMates.status === 'ready' || settledMates.data !== null })
-  const affinityView = active && relation
-    ? liveAffinity({ start: affinityBase ?? { stage: relation.stage }, earnedSeconds: sync.connectedSeconds, confirmedStage: relation.stage })
-    : null
+  // A first connection resumed in a new tab has no relation yet: the card counts from the stage-1 base (callAffinityView).
+  const affinityView = callAffinityView({ connected: Boolean(active), relation, base: affinityBase, earnedSeconds: sync.connectedSeconds })
   // Its names: this call's stage name when it is the confirmed stage, else the table's (a stage reached by the estimate).
   const affinityStage = affinityView
     ? normalizeAffinityStage(

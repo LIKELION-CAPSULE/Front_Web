@@ -137,3 +137,23 @@ test('camera off: presentSeconds stays 0 but connectedSeconds moves the card, an
   const long = clock.totals(1.5 * HOUR + 600)
   assert.deepEqual(liveAffinity({ start, earnedSeconds: long.connectedSeconds }), { stage: 3, top: false, ratio: 1, leftSeconds: 0, held: true })
 })
+
+// Production bug (review 2026-12-02): the first connection with a mate, resumed (17) in a new tab, had no confirmed stage
+// (17 sends no relation, 37 lists none yet, nothing in this tab's storage), so the card was gated off for the whole call
+// although `affinityStart` gives the start of stage 1.
+test('callAffinityView: a first connection resumed in a new tab shows the card from the stage-1 base', async () => {
+  const { callAffinityView } = await import('../src/features/mates/call-affinity-live.ts')
+  const { callIntimacy, callIntimacyStart } = await import('../src/features/mates/call-intimacy.ts')
+  const base = affinityStart({ settled: undefined, callStartStage: undefined, loaded: true })
+  const relation = callIntimacy(callIntimacyStart(null, undefined), null)
+  assert.equal(relation, null)
+  const view = callAffinityView({ connected: true, relation, base, earnedSeconds: 600 })
+  assert.ok(view)
+  assert.equal(view.stage, 1)
+  assert.ok(view.ratio !== null && view.ratio > 0)
+  // Nothing to count from and no stage: no card; no connection: no card.
+  assert.equal(callAffinityView({ connected: true, relation: null, base: null, earnedSeconds: 600 }), null)
+  assert.equal(callAffinityView({ connected: false, relation: null, base, earnedSeconds: 600 }), null)
+  // With a confirmed stage it is what it was: the base, else that stage alone.
+  assert.deepEqual(callAffinityView({ connected: true, relation: { stage: 2 }, base: null, earnedSeconds: 0 }), liveAffinity({ start: { stage: 2 }, earnedSeconds: 0, confirmedStage: 2 }))
+})
