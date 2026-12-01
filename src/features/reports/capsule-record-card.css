@@ -78,6 +78,27 @@
   color: var(--color-ink);
 }
 
+/* The scene the call was in (MatePreview `sceneBackground`, a landscape picture cropped "cover" into the column) behind
+   the mate: softly blurred and shaded toward the page's violet night, so the closing line and the card read over it.
+   Only the scene: the usual room (no scene, or it failed to load) stays as drawn. */
+.capsule-record-mate .mate-scene-bg-img {
+  filter: blur(2.5px) saturate(0.92);
+  /* The blur's soft edge stays outside the stage. */
+  transform: scale(1.04);
+}
+
+.capsule-record-mate .mate-scene-bg-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-canvas) 34%, transparent) 0%,
+    color-mix(in srgb, var(--color-primary) 16%, color-mix(in srgb, var(--color-canvas) 30%, transparent)) 48%,
+    color-mix(in srgb, var(--color-canvas) 64%, transparent) 100%
+  );
+}
+
 /* The hero still keeps MatePreview's own framing (mates.css: contain, centre bottom) — the one the Live2D camera
    reproduces (computePreviewView). Drawing it any other way here (it was cover + top) made her jump in size and place
    when the model replaced the still (2026-12-01). */

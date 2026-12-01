@@ -59,6 +59,7 @@ export function MatePreview({
   framing,
   pixelScale,
   stillImage,
+  sceneBackground,
 }: {
   mateId: string
   model?: MateModelInfo
@@ -85,6 +86,11 @@ export function MatePreview({
    * motion). Undefined: the hero still.
    */
   stillImage?: string
+  /**
+   * The place behind the mate instead of her usual room (the connection record: the scene the call was in), shaded and
+   * softly blurred for the text over it. On failure (or undefined) the usual room.
+   */
+  sceneBackground?: string
 }) {
   const { previewModelFactory } = useBackend()
   const reduced = useReducedMotion()
@@ -116,7 +122,13 @@ export function MatePreview({
   const status = source.kind === 'aliving' ? aliving.status : legacy.status
   const retry = source.kind === 'aliving' ? aliving.retry : legacy.retry
   const setAlivingExpression = aliving.setExpression
-  const [bgFailed, setBgFailed] = useState(false)
+  // Background: the scene (if any), else the usual room; a picture that fails is skipped, the violet gradient last.
+  const [failedBackgrounds, setFailedBackgrounds] = useState<readonly string[]>([])
+  const roomBackground = mateCallBackground(mateId).portrait
+  const backgroundSrc = [sceneBackground, roomBackground].find(
+    (url): url is string => Boolean(url) && !failedBackgrounds.includes(url!),
+  )
+  const sceneShown = Boolean(sceneBackground) && backgroundSrc === sceneBackground
 
   // Reaction state machine (reuses existing greet / idleLong / error lines & expressions)
   const [reactionState, setReactionState] = useState<MateReactionState>('idle')
@@ -299,17 +311,19 @@ export function MatePreview({
       aria-busy={status === 'loading'}
       style={{ background: CALL_STAGE_GRADIENT }}
     >
-      {/* Shared portrait room background; falls back to violet gradient */}
-      {!bgFailed && (
+      {/* Shared portrait room background (or the scene, `sceneBackground`); falls back to violet gradient */}
+      {backgroundSrc && (
         <img
-          src={mateCallBackground(mateId).portrait}
+          key={backgroundSrc}
+          src={backgroundSrc}
           alt=""
           aria-hidden="true"
-          className="desktop-mate-bg-img"
+          className={sceneShown ? 'desktop-mate-bg-img mate-scene-bg-img' : 'desktop-mate-bg-img'}
           draggable={false}
-          onError={() => setBgFailed(true)}
+          onError={() => setFailedBackgrounds((list) => (list.includes(backgroundSrc) ? list : [...list, backgroundSrc]))}
         />
       )}
+      {sceneShown && <div className="mate-scene-bg-shade" aria-hidden="true" />}
 
       {/* Static transparent portrait (v2 hero): shown first, while Live2D loads, on failure and under reduced motion.
           It stays under the fading-in Live2D layer and is hidden only once the crossfade is over (mates.css). */}

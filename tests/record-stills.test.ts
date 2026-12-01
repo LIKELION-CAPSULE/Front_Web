@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { CUBISM_TO_V2_EXPRESSION } from '../src/features/mate-render/expression-map.ts'
 import { CHAERIN_V2_RENDERS } from '../src/features/mate-render/aliving-view.ts'
+import { recallCallBackground, rememberCallBackground, sceneBackgroundUrl } from '../src/features/mates/call-scene-background.ts'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -65,3 +66,36 @@ test('record stage fills its column on narrow windows (not the detail page 48dvh
   assert.match(rule, /max-height: none/)
 })
 
+test('call scene background: kept per connection, only http(s) addresses, storage failures are harmless', () => {
+  const map = new Map<string, string>()
+  const storage = { getItem: (key: string) => map.get(key) ?? null, setItem: (key: string, value: string) => { map.set(key, value) } }
+  rememberCallBackground('41', 'https://cdn.example.com/bg/ep02.webp', storage)
+  assert.equal(recallCallBackground('41', storage), 'https://cdn.example.com/bg/ep02.webp')
+  assert.equal(recallCallBackground('42', storage), undefined)
+  rememberCallBackground('43', undefined, storage)
+  rememberCallBackground('44', 'javascript:alert(1)', storage)
+  assert.equal(recallCallBackground('43', storage), undefined)
+  assert.equal(recallCallBackground('44', storage), undefined)
+  assert.equal(sceneBackgroundUrl('/src/assets/worlds/chaerin/ep02-landscape.webp', 'http://127.0.0.1:5241'), 'http://127.0.0.1:5241/src/assets/worlds/chaerin/ep02-landscape.webp')
+  assert.equal(sceneBackgroundUrl('data:image/png;base64,AA', 'https://capsule.ai.kr'), undefined)
+  const broken = { getItem: () => { throw new Error('denied') }, setItem: () => { throw new Error('denied') } }
+  assert.doesNotThrow(() => rememberCallBackground('41', 'https://cdn.example.com/a.webp', broken))
+  assert.equal(recallCallBackground('41', broken), undefined)
+  assert.equal(recallCallBackground('41', undefined), undefined)
+})
+
+test('record page: the scene of the call behind the mate (16 · 17), the usual room when it is missing or fails', () => {
+  // Remembered where every start / resume response is installed (/end clears the visuals; 22 · 23 have no background).
+  assert.match(read('../src/features/demo/DemoProvider.tsx'), /rememberCallBackground\(active\.id, adapt\.connectionBackground\(dto\)\)/)
+  const page = read('../src/pages/ConnectionRecordPage.tsx')
+  assert.match(page, /const sceneBackground = recallCallBackground\(String\(record\.id\)\)/)
+  assert.match(page, /sceneBackground=\{sceneBackground\}/)
+  const preview = read('../src/features/mates/components/MatePreview.tsx')
+  // The scene first, then the room; a failed picture is skipped (the room stays the fallback).
+  assert.match(preview, /\[sceneBackground, roomBackground\]\.find\(/)
+  assert.match(preview, /!failedBackgrounds\.includes\(url!\)/)
+  // Only the scene is shaded and blurred, and only on the record page.
+  const css = read('../src/features/reports/capsule-record-card.css')
+  assert.match(/\.capsule-record-mate \.mate-scene-bg-img \{([^}]*)\}/.exec(css)?.[1] ?? '', /filter: blur\(/)
+  assert.match(css, /\.capsule-record-mate \.mate-scene-bg-shade \{/)
+})

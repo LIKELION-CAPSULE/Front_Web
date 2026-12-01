@@ -36,6 +36,7 @@ import type { MateContentPort } from '@/features/mates/mate-contract'
 import { checkedMateDetail } from '@/features/mates/mate-contract'
 import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
 import { forgetAllChatRooms, forgetChatRoom } from '@/features/mates/chat-room'
+import { rememberCallBackground } from '@/features/mates/call-scene-background'
 import type { BetaFeaturePort, BetaFeatureSnapshot } from '@/features/backend/beta-feature-port'
 import { clearServerCredits, noteServerCredits } from '@/features/backend/server-credits'
 import { clearServerDataCache } from '@/features/backend/server-data-cache'
@@ -613,6 +614,8 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       patch({ activeSession: active, firstVisit: false })
       invalidateSessionQueries()
       setMeta(previous => ({ ...previous, visuals: dto, activeSummary: null }))
+      // The record page after the hang-up shows the room of this call (22 · 23 carry no background).
+      rememberCallBackground(active.id, adapt.connectionBackground(dto))
       try {
         localStorage.setItem(`capsule-session:${stateRef.current.profile.userId}:${active.id}`, JSON.stringify({ roomId: active.roomId, startedAt: active.startedAt, focus: active.focus, mateId: active.mateId }))
       } catch { /* Server report still works without browser storage. */ }
