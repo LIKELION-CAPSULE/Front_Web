@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBackend } from '@/features/backend/backend-context'
 import { getCreditTransactions, getCredits, getMyReferral } from '@/features/backend/server-api'
 import { serverCreditsWriter } from '@/features/backend/server-credits'
@@ -70,7 +70,13 @@ export function useCreditActivity(filter: CreditTransactionFilter) {
   const cache = `credits-activity:${version}:${filter}`
   const [attempt, setAttempt] = useState(0)
   const [list, setList] = useState<ActivityState | null>(null)
-  const key = `${filter}:${attempt}`
+  const key = `${userId}:${version}:${filter}:${attempt}`
+  const keyRef = useRef(key)
+  const loadingMoreRef = useRef(false)
+  useEffect(() => {
+    keyRef.current = key
+    loadingMoreRef.current = false
+  }, [key])
   useEffect(() => {
     if (!ready) return
     let alive = true
@@ -93,8 +99,9 @@ export function useCreditActivity(filter: CreditTransactionFilter) {
   }, [list, key, attempt, userId, cache])
   const retry = useCallback(() => setAttempt(value => value + 1), [])
   const loadMore = useCallback(async () => {
-    if (!current?.nextCursor || current.more === 'loading') return
+    if (!current?.nextCursor || current.more === 'loading' || loadingMoreRef.current) return
     const cursor = current.nextCursor
+    loadingMoreRef.current = true
     // From what shows: the kept first page too, while its read is on its way (it then joins, not replaces, these pages).
     const shown = current
     setList(previous => creditMoreLoading(previous, shown))
@@ -103,6 +110,8 @@ export function useCreditActivity(filter: CreditTransactionFilter) {
       setList(previous => creditMoreLanded(previous, key, cursor, page))
     } catch {
       setList(previous => creditMoreFailed(previous, key, cursor))
+    } finally {
+      if (keyRef.current === key) loadingMoreRef.current = false
     }
   }, [current, key, filter])
   return {

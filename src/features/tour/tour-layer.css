@@ -53,6 +53,7 @@
   left: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   background: var(--tour-dim);
   -webkit-backdrop-filter: var(--tour-blur);
   backdrop-filter: var(--tour-blur);
@@ -129,7 +130,7 @@
 /* A label never breaks inside its button. */
 .service-tour-actions > * { white-space: nowrap; }
 
-.service-tour-loading-text { margin: 0; color: var(--color-ink); font-size: var(--text-body-compact); line-height: var(--text-body-compact--line-height); font-weight: 600; white-space: nowrap; }
+.service-tour-loading-text { margin: 0; color: var(--color-ink); font-size: var(--text-body-compact); line-height: var(--text-body-compact--line-height); font-weight: 600; }
 
 @media (max-width: 479px) {
   .service-tour-panel { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }

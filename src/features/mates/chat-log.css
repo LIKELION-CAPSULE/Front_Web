@@ -198,6 +198,16 @@
 .connection-messages .chat-log-group article:not(:hover, :focus-within) .reply-actions:has([aria-pressed='true']) > :not([aria-pressed='true']) { display: none; }
 .connection-messages .chat-log-group article:not(:hover, :focus-within) .reply-actions:has([aria-pressed='true']) .reply-action { min-width: 24px; height: 24px; }
 
+/* Touch devices: keep actions in-flow beneath the bubble with pointer-events enabled so they never cover prior text or drop first taps. */
+@media (hover: none) {
+  .chat-log-group .reply-actions {
+    position: static;
+    width: fit-content;
+    margin-top: 4px;
+    pointer-events: auto;
+  }
+}
+
 @media (max-width: 960px) {
   .connection-messages .chat-log-bubble { max-width: min(100%, 236px); }
 }

@@ -673,7 +673,7 @@
 
   .account-settings-sidebar {
     overflow: visible;
-    padding: 34px 64px 12px 14px;
+    padding: 48px 14px 12px;
   }
 
   .account-settings-identity,
@@ -687,6 +687,11 @@
     /* Equal columns where there is room; never narrower than the label (「프로필」 wrapped to two lines at 390px). */
     grid-template-columns: repeat(4, minmax(max-content, 1fr));
     gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .account-settings-menu::-webkit-scrollbar {
+    display: none;
   }
 
   .account-settings-tab {

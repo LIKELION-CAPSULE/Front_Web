@@ -54,7 +54,7 @@
 /* Phone width: the bell sits ~70px in from the right edge, so a right-aligned 360px panel runs off the left of the screen.
    Fixed with both sides 16px in (top stays where it would be: 50px under the bell's top = the button + the 10px gap). */
 @media (max-width: 479px) {
-  .notification-panel { position: fixed; top: auto; right: 16px; left: 16px; width: auto; margin-top: 50px; }
+  .notification-panel { position: fixed; top: calc(var(--site-header-height, 100px) + 8px); right: 16px; left: 16px; width: auto; margin-top: 0; }
 }
 .notification-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 8px 18px; }
 .notification-panel-title { margin: 0; color: var(--color-ink); font-size: var(--text-body-compact); font-weight: 700; }

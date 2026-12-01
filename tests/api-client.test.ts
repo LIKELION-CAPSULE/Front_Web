@@ -245,3 +245,13 @@ test('a rejected fresh access token clears the login instead of looping refresh'
   assert.equal(refreshes, 1)
   assert.equal(expired, 1)
 })
+
+test('mid-body read failures become retryable Korean ApiError(0) and raw English error strings fall back to Korean', async () => {
+  const failingBody = new Response('ok')
+  failingBody.text = () => Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'))
+  const client = new ApiClient(async () => failingBody)
+  await assert.rejects(client.request('/home'), error => error instanceof ApiError && error.status === 0 && /[가-힣]/.test(error.message))
+
+  const springError = toApiError(500, { status: 500, error: 'Internal Server Error', message: 'Internal Server Error' })
+  assert.equal(springError.message, '요청을 처리하지 못했어요. (500)')
+})

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 import { CAMERA_BACKGROUND_IMAGES, type CameraBackgroundId } from './camera-backgrounds'
 import { SegmentationClient } from './segmentation-client'
 import { FrameBudget, frameDue, frameSize, VIRTUAL_BACKGROUND_FRAME_MS, VIRTUAL_BACKGROUND_STUCK_MS } from './virtual-background-budget'
@@ -85,14 +85,33 @@ export function useVirtualBackground({ videoRef, canvasRef, stream, background, 
   background: CameraBackgroundId
   onFallback: () => void
 }): VirtualBackgroundState {
-  // Ready state of the running activation only (see the cleanup below): one per effect run, never carried to the next.
+  // Ready state of the running activation only (see the cleanup below): one per stream activation, kept warm across background swaps.
   const [state, setState] = useState<{ key: string; value: Exclude<VirtualBackgroundState, 'off'> } | null>(null)
-  const key = stream && background !== 'none' ? `${stream.id}:${background}` : ''
+  const enabled = Boolean(stream && background !== 'none')
+  const activationKey = enabled ? stream!.id : ''
   const fallback = useEffectEvent(onFallback)
+  const imageStateRef = useRef<{ src: string | null | undefined; image: HTMLImageElement | null }>({
+    src: CAMERA_BACKGROUND_IMAGES[background],
+    image: null,
+  })
+  const clientRef = useRef<SegmentationClient | null>(null)
+
+  // Swap background images without tearing down the 14 MB MediaPipe ImageSegmenter worker.
+  useEffect(() => {
+    const src = CAMERA_BACKGROUND_IMAGES[background]
+    imageStateRef.current = { src, image: null }
+    if (!enabled || !src) return
+    let active = true
+    void loadImage(src).then(
+      (loaded) => { if (active && imageStateRef.current.src === src) imageStateRef.current = { src, image: loaded } },
+      () => { if (active) clientRef.current?.fail() },
+    )
+    return () => { active = false }
+  }, [background, enabled])
 
   useEffect(() => {
     const video = videoRef.current, canvas = canvasRef.current
-    if (!stream || background === 'none' || !video || !canvas) return
+    if (!stream || !enabled || !video || !canvas) return
     const output = canvas.getContext('2d', { alpha: false })
     const person = document.createElement('canvas').getContext('2d')
     const small = document.createElement('canvas').getContext('2d')
@@ -104,9 +123,7 @@ export function useVirtualBackground({ videoRef, canvasRef, stream, background, 
       onStatus: (status) => { if (status === 'ready' && active) schedule() },
       onError: () => { if (!active) return; active = false; clearTimeout(timer); fallback() },
     })
-    const imageSrc = CAMERA_BACKGROUND_IMAGES[background]
-    let image: HTMLImageElement | null = null
-    if (imageSrc) void loadImage(imageSrc).then((loaded) => { image = loaded }, () => { if (active) client.fail() })
+    clientRef.current = client
     const visible = () => document.visibilityState === 'visible'
     function schedule() {
       clearTimeout(timer)
@@ -118,6 +135,7 @@ export function useVirtualBackground({ videoRef, canvasRef, stream, background, 
       const now = performance.now()
       if (busy && now - sentAt > VIRTUAL_BACKGROUND_STUCK_MS) { client.fail(); return }
       if (client.getStatus() !== 'ready' || !frameDue({ now, lastAt, busy, visible: visible() })) return
+      const { src: imageSrc, image } = imageStateRef.current
       if (video!.readyState < 2 || (imageSrc && !image)) return
       const size = frameSize(video!.videoWidth, video!.videoHeight)
       if (!size) return
@@ -128,8 +146,11 @@ export function useVirtualBackground({ videoRef, canvasRef, stream, background, 
         .then((result) => {
           if (!result) return
           if (active) {
-            composite(layers, result.frame, result.mask, image)
-            if (!shown) { shown = true; setState({ key: `${stream!.id}:${background}`, value: 'on' }) }
+            const current = imageStateRef.current
+            if (!current.src || current.image) {
+              composite(layers, result.frame, result.mask, current.image)
+              if (!shown) { shown = true; setState({ key: activationKey, value: 'on' }) }
+            }
           }
           result.frame.close()
           result.mask.close()
@@ -145,13 +166,14 @@ export function useVirtualBackground({ videoRef, canvasRef, stream, background, 
       active = false
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisibility)
+      if (clientRef.current === client) clientRef.current = null
       client.close()
-      // This activation's 「on」 ends with it: choosing 없음 and then the same background again (same stream, same key)
+      // This activation's 「on」 ends with it: choosing 없음 and then a background again (same stream)
       // starts over at 「preparing」 on its new canvas, instead of reusing the old ready state over a blank canvas.
       setState(null)
     }
-  }, [stream, background, videoRef, canvasRef])
+  }, [stream, enabled, activationKey, videoRef, canvasRef])
 
-  if (!key) return 'off'
-  return state?.key === key ? state.value : 'preparing'
+  if (!activationKey) return 'off'
+  return state?.key === activationKey ? state.value : 'preparing'
 }

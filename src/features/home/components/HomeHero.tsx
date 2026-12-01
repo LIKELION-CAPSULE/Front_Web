@@ -60,7 +60,7 @@ export function HomeHero({ mate }: { mate: AvailableMate | null }) {
 
       <div className="home-hero-inner">
         <div className="home-hero-copy">
-          <h1 id="home-hero-title" className="home-hero-title">
+          <h1 id="home-hero-title" tabIndex={-1} className="home-hero-title focus:outline-none">
             {title.before}
             <span className="home-hero-accent">{title.accent}</span>
             <span className="home-hero-sparkle" aria-hidden="true" />

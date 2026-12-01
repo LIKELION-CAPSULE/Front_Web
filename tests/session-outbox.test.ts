@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { ApiError } from '../src/shared/api/client.ts'
 import { flushSessionOutbox } from '../src/features/backend/session-outbox.ts'
 import type { StateEvent } from '../src/features/backend/presence-clock.ts'
 
@@ -53,4 +54,16 @@ test('a failed event remains queued for retry without losing the following event
   assert.equal(current.outbox.length, 2)
   await flushSessionOutbox(current, async event => { sent.push(event.type) }, () => {})
   assert.deepEqual(sent, ['AWAY', 'RETURN'])
+})
+
+test('non-retryable 4xx event error drops the poisoned event so later events are not head-of-line blocked', async () => {
+  const current = fixture(), sent: string[] = []
+  await assert.rejects(
+    flushSessionOutbox(current, async () => { throw new ApiError('bad event', 400, 'INVALID_EVENT') }, () => {}),
+    error => error instanceof ApiError && error.code === 'INVALID_EVENT',
+  )
+  assert.deepEqual(current.outbox.map(item => item.type), ['RETURN'])
+  await flushSessionOutbox(current, async event => { sent.push(event.type) }, () => {})
+  assert.deepEqual(sent, ['RETURN'])
+  assert.equal(current.outbox.length, 0)
 })

@@ -232,6 +232,10 @@ export class AlivingSessionStage implements SessionModelStage {
     }
     if (this.frame !== null) this.frameWindow?.cancelAnimationFrame(this.frame)
     this.frame = null
+    if (this.restTimer !== null) {
+      clearTimeout(this.restTimer)
+      this.restTimer = null
+    }
     this.frameWindow = null
     this.pendingPointer = null
     this.gaze = { x: 0, y: 0 }
@@ -259,6 +263,10 @@ export class AlivingSessionStage implements SessionModelStage {
   }
 
   private resetGazeTarget = () => {
+    if (this.restTimer !== null) {
+      clearTimeout(this.restTimer)
+      this.restTimer = null
+    }
     this.pendingPointer = null
     this.gazeTarget = { x: 0, y: 0 }
     this.scheduleGaze()
@@ -272,9 +280,14 @@ export class AlivingSessionStage implements SessionModelStage {
     }
   }
   private frameWindow: Window | null = null
+  private restTimer: ReturnType<typeof setTimeout> | null = null
 
   private onPointerMove = (event: PointerEvent) => {
     if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
+    if (this.restTimer !== null) {
+      clearTimeout(this.restTimer)
+      this.restTimer = null
+    }
     this.pendingPointer = { x: event.clientX, y: event.clientY }
     this.lastPointerAt = performance.now()
     this.scheduleGaze()
@@ -317,9 +330,19 @@ export class AlivingSessionStage implements SessionModelStage {
     this.renderer.lookAt(this.gaze.x, this.gaze.y + nod)
     const settled = !nodding && Math.abs(this.gazeTarget.x - this.gaze.x) < 0.002 && Math.abs(this.gazeTarget.y - this.gaze.y) < 0.002
     const resting = this.gazeTarget.x === 0 && this.gazeTarget.y === 0
-    // Keep easing until settled; while the pointer is off the front, wake once more when the rest time is up.
-    if (!settled || (!resting && this.trackingWindow)) this.scheduleGaze()
-    else this.lastGazeFrame = 0
+    // Keep easing until settled; once settled off-center, use a single timer instead of spinning RAF until GAZE_REST_MS elapses.
+    if (!settled) {
+      this.scheduleGaze()
+    } else {
+      this.lastGazeFrame = 0
+      if (!resting && this.trackingWindow && this.restTimer === null) {
+        const waitMs = Math.max(16, Math.ceil(GAZE_REST_MS - (at - this.lastPointerAt)))
+        this.restTimer = setTimeout(() => {
+          this.restTimer = null
+          if (!this.destroyed) this.resetGazeTarget()
+        }, waitMs)
+      }
+    }
   }
 
   /** A small nod (a tap on the mate). Not under reduced motion. */

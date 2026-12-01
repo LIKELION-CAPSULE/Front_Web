@@ -382,6 +382,11 @@ export class AlivingRenderer implements MateRenderer {
     }
   }
 
+  private onContextLost = (event: Event) => {
+    event.preventDefault()
+    if (!this.destroyed) this.failRendering(new Error('WebGL context lost'))
+  }
+
   private ensureCanvas(): HTMLCanvasElement {
     if (this.canvas) return this.canvas
     const canvas = document.createElement('canvas')
@@ -390,6 +395,7 @@ export class AlivingRenderer implements MateRenderer {
     canvas.style.display = 'block'
     canvas.style.background = 'transparent'
     canvas.setAttribute('aria-hidden', 'true')
+    canvas.addEventListener?.('webglcontextlost', this.onContextLost)
     this.canvas = canvas
     return canvas
   }
@@ -440,10 +446,14 @@ export class AlivingRenderer implements MateRenderer {
       // Already torn down.
     }
     if (this.canvas) {
-      try {
-        this.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
-      } catch {
-        // Ignore if context is already lost
+      this.canvas.removeEventListener?.('webglcontextlost', this.onContextLost)
+      // Only release a WebGL context when a player actually created one; calling getContext() before boot creates a new one.
+      if (player) {
+        try {
+          this.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
+        } catch {
+          // Ignore if context is already lost
+        }
       }
     }
     this.canvas = null
