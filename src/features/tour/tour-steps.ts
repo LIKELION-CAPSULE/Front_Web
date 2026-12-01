@@ -98,7 +98,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     id: 'call-talk', screen: 'call', pose: 'pointing', waitMs: 6000, avoid: CALL_AVOID, narrow: true,
     marks: [{ targets: ['[data-tour="call-dock"] .connection-controls'] }],
-    say: '채팅이나 누르고 말하기로 얘기해. PIP로 띄워 두면 다른 일 하면서도 같이 있고, 끝낼 땐 끊기!',
+    say: '채팅이나 누르고 말하기로 얘기해. 미니 모드로 띄워 두면 다른 일 하면서도 같이 있고, 끝낼 땐 끊기!',
     sayWithoutPip: '채팅이나 누르고 말하기로 얘기하면 돼. 끝낼 땐 끊기!',
   },
   {

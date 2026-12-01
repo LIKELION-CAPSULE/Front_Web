@@ -1017,9 +1017,9 @@ export default function ConnectionPage() {
       // While the window is open the button brings it forward (DocumentPip.open focuses it).
       group: '화면',
       key: 'pip',
-      // Without Document PiP (Safari, Firefox) it stays in place, dimmed, and says where PIP works (no error).
-      label: pip.status === 'open' ? 'PIP 창으로 가기' : 'PIP로 띄우기',
-      tooltip: !pip.supported ? PIP_UNSUPPORTED : 'PIP',
+      // Without Document PiP (Safari, Firefox) it stays in place, dimmed, and says where 미니 모드 works (no error).
+      label: pip.status === 'open' ? '미니 모드 창으로 가기' : '미니 모드로 띄우기',
+      tooltip: !pip.supported ? PIP_UNSUPPORTED : '미니 모드',
       icon: 'pip',
       pressed: pip.status === 'open',
       disabled: pip.status === 'opening',

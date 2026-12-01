@@ -76,8 +76,8 @@ export default function TourCallPage() {
     // 「메이트 음성」 shown as on the call screen (off, its default); nothing is asked for here.
     { group: '대화', key: 'voice', label: '메이트 음성 켜기', tooltip: '메이트 음성 켜기', icon: 'volumeOff', pressed: false, onAction: NOOP },
     { group: '기기', key: 'camera', label: '카메라 켜기', tooltip: '카메라 켜기', icon: 'videoOff', device: true, onAction: NOOP },
-    // As on the call screen: dimmed, saying where PIP works, in a browser without Document PiP (Safari).
-    { group: '화면', key: 'pip', label: 'PIP로 띄우기', tooltip: pipReady ? 'PIP로 띄우기 · 작은 창으로 곁에 두기' : PIP_UNSUPPORTED, icon: 'pip', unavailable: !pipReady, secondary: true, onAction: NOOP },
+    // As on the call screen: dimmed, saying where 미니 모드 works, in a browser without Document PiP (Safari).
+    { group: '화면', key: 'pip', label: '미니 모드로 띄우기', tooltip: pipReady ? '미니 모드' : PIP_UNSUPPORTED, icon: 'pip', unavailable: !pipReady, secondary: true, onAction: NOOP },
     { group: '화면', key: 'fullscreen', label: '전체화면 전환', tooltip: '전체화면', icon: 'expand', secondary: true, onAction: NOOP },
     { group: '화면', key: 'settings', label: '설정', tooltip: '설정', icon: 'sliders', secondary: true, onAction: NOOP },
     { group: '끊기', key: 'leave', label: '연결 끊기', tooltip: '연결 끊기', icon: 'phoneOff', tone: 'danger', onAction: NOOP },

@@ -72,7 +72,7 @@ test('each screen has its own address; the first mate is used for the detail and
 test('every line is one or two short sentences in the mascot’s 반말, and names what its step lights', () => {
   const features: Record<string, readonly string[]> = {
     'home-mates': ['메이트', '연결'],
-    'call-talk': ['채팅', '누르고 말하기', 'PIP', '끊기'],
+    'call-talk': ['채팅', '누르고 말하기', '미니 모드', '끊기'],
     'my-mates': ['시간', '캡슐', '친밀도', '세계관'],
     records: ['날짜', '기록'],
     'home-attendance': ['출석', '크레딧', '대화 모드', '음성'],
@@ -122,9 +122,9 @@ test('without PIP (Safari) the call step does not offer it, and keeps the rest o
   const withPip = tourSteps({ ...ALL_ON, pip: true }).find((step) => step.id === 'call-talk')!
   const unset = tourSteps(ALL_ON).find((step) => step.id === 'call-talk')!
   const without = tourSteps({ ...ALL_ON, pip: false }).find((step) => step.id === 'call-talk')!
-  assert.match(withPip.say, /PIP/)
+  assert.match(withPip.say, /미니 모드/)
   assert.equal(unset.say, withPip.say, 'omitted: PIP is offered')
-  assert.doesNotMatch(without.say, /PIP/)
+  assert.doesNotMatch(without.say, /미니 모드/)
   for (const word of ['채팅', '누르고 말하기', '끊기']) assert.ok(without.say.includes(word), word)
   assert.deepEqual(without.marks, withPip.marks)
   // Only the call step changes; the other steps speak the same lines.
@@ -132,7 +132,7 @@ test('without PIP (Safari) the call step does not offer it, and keeps the rest o
   assert.deepEqual(a.map((step) => step.id), b.map((step) => step.id))
   for (const [i, step] of a.entries()) if (step.id !== 'call-talk') assert.equal(b[i]!.say, step.say)
   // No other line names PIP, so no other step needs its own line.
-  for (const step of TOUR_STEPS) if (!step.sayWithoutPip) assert.doesNotMatch(`${step.say} ${step.sayWithout ?? ''} ${step.note ?? ''}`, /PIP/, step.id)
+  for (const step of TOUR_STEPS) if (!step.sayWithoutPip) assert.doesNotMatch(`${step.say} ${step.sayWithout ?? ''} ${step.note ?? ''}`, /미니 모드/, step.id)
 })
 
 test('practice call: the mate\'s frame follows her greeting typing (data-speaking), like the real call screen', async () => {
