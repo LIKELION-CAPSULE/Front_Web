@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { affinityStageLabel, normalizeAffinityStage } from '@/features/mates/affinity-stages'
-import { worldOpenedAt, worldStageUpLine } from '@/features/mates/mate-worlds'
+import { openedWorldFrom, worldStageUpLine, type MateWorldContent } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import type { StageUp } from '@/shared/api/types'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
@@ -12,16 +12,19 @@ const STAGE_UP_NOTICE_MS = 12_000
 /**
  * 통화 중 친밀도 단계 상승 (21 heartbeat `stageUp`): one quiet card among the call's floating notices — the new stage
  * (「친밀도 3단계 · 친구」, the words every other screen uses; the titlebar chip moves to it at once) and, with the
- * world feature, the world it opened (「새 세계관이 열렸어요 · EP.03 도서관」; seen in 내 메이트 after the call).
+ * world feature, the world it opened (「새 세계관이 열렸어요 · EP.03 도서관」, from 50's episodes as everywhere else: mate-worlds.ts `openedWorldFrom`; seen in 내 메이트
+ * after the call).
  * Shown once per stage. The call's own background and outfit do not change (not decided).
  *
  * `inLog` (the chat is open, 2026-11-28): the chat log carries the same news as its own line (`StageUpLine`), so the
  * card draws nothing — its timer still runs, so closing the chat a while later does not bring an old card back.
  */
-export function StageUpNotice({ stageUp, world, mateId, mateName, inLog = false }: {
+export function StageUpNotice({ stageUp, world, mateId, episodes, mateName, inLog = false }: {
   stageUp: StageUp | null
   world: boolean
   mateId: string
+  /** 50's episodes, as the call screen already reads them for its world chip (use-mate-episodes.ts; no read of its own). */
+  episodes: readonly MateWorldContent[] | null
   mateName: string
   inLog?: boolean
 }) {
@@ -36,7 +39,7 @@ export function StageUpNotice({ stageUp, world, mateId, mateName, inLog = false 
     return () => window.clearTimeout(timer)
   }, [open, stageNumber])
   if (!open || !stage || inLog) return null
-  const opened = world ? worldOpenedAt(stage.stage, stageUp?.unlocked, samples ?? []) : null
+  const opened = world ? openedWorldFrom(stage.stage, { episodes, unlocked: stageUp?.unlocked, samples }) : null
   return (
     <div className="connection-notice-card connection-stage-up" data-stage={stage.stage}>
       <FeedbackMessage tone="success">
@@ -57,16 +60,18 @@ export function StageUpNotice({ stageUp, world, mateId, mateName, inLog = false 
  * 올랐어요 · 3단계 친구」 in the affection pink on a round pill with the pixel heart, and the world it opened under it (world feature).
  * Logged where the stage-up arrived (21 heartbeat `stageUp`); this browser's line, not the server's history.
  */
-export function StageUpLine({ stage, stageName, unlocked, world, mateId, mateName }: {
+export function StageUpLine({ stage, stageName, unlocked, world, mateId, episodes, mateName }: {
   stage: number
   stageName: string
   unlocked?: StageUp['unlocked']
   world: boolean
   mateId: string
+  /** 50's episodes (see StageUpNotice). */
+  episodes: readonly MateWorldContent[] | null
   mateName: string
 }) {
   const samples = useMateWorldContent({ enabled: world, mateId, mateName })
-  const opened = world ? worldOpenedAt(stage, unlocked, samples ?? []) : null
+  const opened = world ? openedWorldFrom(stage, { episodes, unlocked, samples }) : null
   return (
     <p className="chat-log-stage-up">
       <span className="chat-log-stage-up-main">
