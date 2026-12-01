@@ -11,6 +11,7 @@ import { ScrollMoreHint } from '@/shared/ui/ScrollMoreHint'
 import { ProfileEditor } from './ProfileEditor'
 import { AccountSecurityPanel } from './AccountSecurityPanel'
 import { ConnectionSettingsPanel } from './ConnectionSettingsPanel'
+import { AccountTermsSection } from './AccountTermsSection'
 import '@/features/mates/mates.css'
 import './account-settings.css'
 
@@ -18,6 +19,7 @@ const menus = [
   { id: 'profile', label: '프로필', icon: 'user' },
   { id: 'settings', label: '설정', icon: 'sliders' },
   { id: 'security', label: '보안', icon: 'lock' },
+  { id: 'terms', label: '약관', icon: 'info' },
 ] as const satisfies readonly { id: string; label: string; icon: IconName }[]
 type AccountView = (typeof menus)[number]['id']
 
@@ -215,7 +217,7 @@ export default function AccountSettingsDialog({
             <div className="account-settings-main" hidden={view === 'profile'}>
               {/* The title stays above the scrolling rows, beside the close button, so nothing scrolls under the
                   button (the panels no longer carry their own title). */}
-              <h2 className="account-settings-title account-settings-main-title">{view === 'security' ? '보안' : '설정'}</h2>
+              <h2 className="account-settings-title account-settings-main-title">{view === 'security' ? '보안' : view === 'terms' ? '약관' : '설정'}</h2>
               <div ref={main} className="account-settings-main-scroll">
                 <section
                   role="tabpanel"
@@ -234,6 +236,15 @@ export default function AccountSettingsDialog({
                   className="account-settings-panel"
                 >
                   {view === 'security' && <AccountSecurityPanel busy={busy} onBusyChange={setBusy} />}
+                </section>
+                <section
+                  role="tabpanel"
+                  id={`${prefix}-panel-terms`}
+                  aria-labelledby={`${prefix}-tab-terms`}
+                  hidden={view !== 'terms'}
+                  className="account-settings-panel"
+                >
+                  {view === 'terms' && <AccountTermsSection />}
                 </section>
               </div>
               {/* The rows below the fold (마이크 · 카메라, PIP; 회원탈퇴) say they are there in a dedicated footer slot (never covering rows). */}

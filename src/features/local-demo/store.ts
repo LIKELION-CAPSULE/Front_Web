@@ -106,6 +106,13 @@ type LocalData = {
   points: number; settings: { voice: boolean; advanced: boolean }; rewardedCodes: string[]
   /** QA record pattern; absent in data saved before patterns existed. */
   recordPattern?: RecordPattern
+  /** How this account signed up (`/me` `loginType`); absent = EMAIL (data saved before, the sample account). */
+  loginType?: 'EMAIL' | 'KAKAO'
+  /**
+   * The proposed `GET /me/consents` records by term code (`at`: when it was agreed, `withdrawnAt`: the last withdrawal).
+   * Absent in data saved before: the sample account then has every term agreed at first read (consent()).
+   */
+  consents?: Record<string, { agreed: boolean; at?: number; withdrawnAt?: number; termVersionId?: number }>
 }
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
 
@@ -383,7 +390,7 @@ export class LocalBetaStore {
     onboardingRequired: this.data.onboardingRequired || !this.data.details.birthDate, profileImage: image ?? null,
     activeConnection: this.summary(), birthDate: this.data.details.birthDate ?? null, isMinor: false,
     honorific: null, aboutMe: this.data.details.aboutMe || null, referralCode: this.data.invitation.code,
-    credits: this.credits(), loginType: 'EMAIL', unreadNotifications: 0 })
+    credits: this.credits(), loginType: this.data.loginType ?? 'EMAIL', unreadNotifications: 0 })
   /** The mate of the running connection (채린 for sessions saved before 서도현 existed). */
   activeMate = () => localMate(this.data.active?.characterId)
   summary = (): ActiveConnectionSummary | null => {
@@ -392,8 +399,9 @@ export class LocalBetaStore {
     return { connectionId: this.data.active.id, mateId: mate.characterId, mateName: mate.name, startedAt: new Date(this.data.active.startedAt).toISOString() }
   }
   login() { this.data.authenticated = true; this.changed(); return { accessToken: 'local-beta-access', ...this.me() } }
+  /** A Kakao first sign-up (49) starts onboarding as a KAKAO account: its sign-up form had no invite-code field. */
   beginOnboarding() {
-    this.reset('empty'); this.data.details = { aboutMe: '' }; this.data.onboardingRequired = true
+    this.reset('empty'); this.data.details = { aboutMe: '' }; this.data.onboardingRequired = true; this.data.loginType = 'KAKAO'
     return this.login()
   }
   setPreviewExpression(value: string | null) { this.previewExpression = value }
@@ -421,6 +429,28 @@ export class LocalBetaStore {
     if (!this.data.rewardedCodes.includes(code)) this.data.rewardedCodes.push(code)
     this.changed()
     return null
+  }
+  /** The proposed consent record of a term: the sample account agreed to everything (marketing too) when it was made. */
+  consent(code: string, termVersionId: number) {
+    const saved = this.data.consents?.[code]
+    if (saved) return saved
+    this.data.consents = { ...this.data.consents, [code]: { agreed: true, at: this.consentSeedAt, termVersionId } }
+    return this.data.consents[code]!
+  }
+  private consentSeedAt = Date.now() - 3 * 86_400_000
+  /** The proposed `PUT /me/consents/{code}` for an optional term. */
+  setConsent(code: string, termVersionId: number, agreed: boolean) {
+    const before = this.consent(code, termVersionId)
+    this.data.consents![code] = agreed
+      ? { agreed: true, at: this.now(), termVersionId }
+      : { agreed: false, ...(before.at ? { at: before.at } : {}), withdrawnAt: this.now(), termVersionId: before.termVersionId ?? termVersionId }
+    this.changed()
+    return this.data.consents![code]!
+  }
+  /** What a new account agreed to at sign-up: `agreed` by code (4 · 49 `agreedTermVersionIds`). */
+  recordSignupConsents(terms: readonly { code: string; termVersionId: number; agreed: boolean }[]) {
+    this.data.consents = Object.fromEntries(terms.map(term => [term.code, term.agreed ? { agreed: true, at: this.now(), termVersionId: term.termVersionId } : { agreed: false, termVersionId: term.termVersionId }]))
+    this.changed()
   }
   setSettings = (settings: Partial<LocalData['settings']>) => { this.data.settings = { ...this.data.settings, ...settings }; this.changed() }
   start(characterId: number = LOCAL_CHARACTER_ID) {

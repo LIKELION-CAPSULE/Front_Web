@@ -17,6 +17,15 @@ export const LOCAL_TERMS = [
   { termVersionId: 990504, code: 'MARKETING', name: '마케팅 정보 수신 동의', required: false, content: '### 로컬 mock 예시\n\n개발 서버에서만 보이는 예시 본문이에요. 새 소식과 이벤트 안내를 받을지 고를 수 있어요(선택).' },
 ] as const
 
+/** The proposed 22 consents: one term's record in the response shape (`GET /me/consents`, `PUT /me/consents/{code}`). */
+function consentItem(store: LocalBetaStore, term: (typeof LOCAL_TERMS)[number]) {
+  const record = store.consent(term.code, term.termVersionId)
+  return { code: term.code, termVersionId: record.termVersionId ?? term.termVersionId, name: term.name, required: term.required, agreed: term.required ? true : record.agreed,
+    agreedAt: record.agreed && record.at ? new Date(record.at).toISOString() : null, withdrawnAt: record.withdrawnAt ? new Date(record.withdrawnAt).toISOString() : null, latestTermVersionId: term.termVersionId }
+}
+/** What a sign-up agreed to, from its `agreedTermVersionIds`. */
+const signupConsents = (ids: unknown) => LOCAL_TERMS.map(term => ({ code: term.code, termVersionId: term.termVersionId, agreed: Array.isArray(ids) && ids.includes(term.termVersionId) }))
+
 /** Sign-up (4 email, 49 Kakao) needs every required term's version id among `agreedTermVersionIds` (else 400 TERMS_REQUIRED). */
 function requiredTermsAgreed(ids: unknown): boolean {
   return Array.isArray(ids) && LOCAL_TERMS.filter(term => term.required).every(term => ids.includes(term.termVersionId))
@@ -289,7 +298,9 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       if (!requiredTermsAgreed(body.agreedTermVersionIds)) return error('TERMS_REQUIRED', 400)
       if (qa('capsule-local-beta-full') === '1') return error('BETA_FULL', 403)
       usedSignupTokens.add(body.signupToken)
-      return reply({ ...store.beginOnboarding(), isNewUser: true })
+      const created = store.beginOnboarding()
+      store.recordSignupConsents(signupConsents(body.agreedTermVersionIds))
+      return reply({ ...created, isNewUser: true })
     }
     if (path === '/auth/email/signup' && method === 'POST' && qa('capsule-local-beta-full') === '1') return error('BETA_FULL', 403)
     if (path === '/auth/email/signup' && method === 'POST') {
@@ -299,6 +310,8 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       store.data.details.birthDate = body.birthDate
       store.profile(body.nickname)
       store.data.onboardingRequired = true
+      store.data.loginType = 'EMAIL'
+      store.recordSignupConsents(signupConsents(body.agreedTermVersionIds))
       return reply(store.login(), 201)
     }
     if (path === '/auth/email/verification') return reply({ expiresInSeconds: 300 }, 202)
@@ -325,6 +338,17 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       return reply(store.me(image()))
     }
     if (path === '/me') return reply(store.me(image()))
+    // Proposed (not in the backend yet): this account's agreements. A required term cannot be withdrawn (400 TERMS_REQUIRED).
+    if (path === '/me/consents' && method === 'GET') return reply({ consents: LOCAL_TERMS.map(term => consentItem(store, term)) })
+    const consentPath = path.match(/^\/me\/consents\/([A-Z_]+)$/)
+    if (consentPath && method === 'PUT') {
+      const term = LOCAL_TERMS.find(item => item.code === consentPath[1])
+      if (!term) return error('TERM_NOT_FOUND', 404)
+      if (term.required) return error('TERMS_REQUIRED', 400)
+      if (typeof body.agreed !== 'boolean' || body.agreed && body.termVersionId !== term.termVersionId) return error('INVALID_REQUEST', 400)
+      store.setConsent(term.code, term.termVersionId, body.agreed)
+      return reply(consentItem(store, term))
+    }
     if (path === '/me/settings' && method === 'PATCH') {
       // QA: `sessionStorage['capsule-local-settings-fail'] = '1'` makes saving fail (the settings tab's 「다시 저장」).
       let failing = false
