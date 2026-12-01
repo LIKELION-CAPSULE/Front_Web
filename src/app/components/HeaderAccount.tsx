@@ -48,7 +48,7 @@ function CreditChip({ value, landing, pending, preview = false }: ReturnType<typ
   return <Link to="/credits" className="credit-chip" aria-label={pending ? '남은 크레딧 불러오는 중' : `남은 크레딧 ${number(value ?? 0)}`} aria-busy={pending || undefined} title="남은 크레딧" data-tour={preview ? undefined : 'credits'}>
     <span ref={icon} data-credit-target={preview ? undefined : ''} className="credit-coin inline-flex"><Icon name="coin" size={17} /></span>
     {pending
-      ? <span className="skeleton-line inline-block h-4 w-10 rounded-control" data-credit-pending aria-hidden="true" />
+      ? <span className="skeleton-line inline-block h-5 w-10 rounded-control" data-credit-pending aria-hidden="true" />
       : <span className="font-sans tabular-nums text-label font-semibold text-ink">{number(value ?? 0)}</span>}
   </Link>
 }

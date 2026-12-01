@@ -7,6 +7,7 @@ import { HeaderAccountPreview } from '@/app/components/HeaderAccount'
 import { useBackend } from '@/features/backend/backend-context'
 import { useDemo } from '@/features/demo/demo-context'
 import { availableMates } from '@/features/mates/catalog'
+import { HOME_COPY } from '@/features/home/home-copy'
 import { MateWorldStrip } from '@/features/mates/components/MateWorldStrip'
 import { resolveMateFeatures } from '@/features/mates/mate-features'
 import { CreditsAppWindow } from '@/features/credits/components/CreditsAppWindow'
@@ -60,7 +61,7 @@ function Account() {
     <div className="header-account ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
       <span className="credit-chip">
         <span className="credit-coin inline-flex"><Icon name="coin" size={17} /></span>
-        <SkeletonLine className="h-4 w-11" />
+        <SkeletonLine className="h-5 w-10" />
       </span>
       <span className="notification-bell"><span className="notification-bell-button"><SkeletonLine className="size-5 rounded-full" /></span></span>
       <span className="header-avatar-btn flex items-center justify-center rounded-full"><SkeletonLine className="size-7 rounded-full" /></span>
@@ -81,11 +82,15 @@ function Home() {
         <div className="home-hero-inner">
           <div className="home-hero-copy">
             <div className="home-hero-title page-skeleton-title">
-              <span><SkeletonLine className="w-[4.9em]" /></span>
-              <span><SkeletonLine className="w-[3.6em]" /></span>
+              <span><SkeletonLine className="w-[5.6em]" /></span>
+              <span><SkeletonLine className="w-[4em]" /></span>
             </div>
-            <div className="home-hero-sub"><span data-active><SkeletonLine className="mt-[0.35em] h-[0.9em] w-[19em] max-w-full" /></span></div>
-            <SkeletonLine className="home-hero-cta home-hero-cta-pending min-h-14" />
+            {/* HomeHero's own rows while attendance is read: the line's text is there (hidden) for its height, the bar over it. */}
+            <p className="home-hero-sub">
+              <span>{HOME_COPY.heroSub}</span>
+              <span className="home-hero-sub-pending" data-active aria-hidden="true"><span className="skeleton-line" /></span>
+            </p>
+            <SkeletonLine className="home-hero-cta home-hero-cta-pending min-h-16" />
           </div>
         </div>
       </section>
