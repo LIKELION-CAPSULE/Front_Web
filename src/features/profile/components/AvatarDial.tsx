@@ -95,7 +95,7 @@ function StageStill({ avatar, poster, fallback, onDone }: { avatar?: AvatarItem;
  * - The model itself is never recoloured, filtered or reshaped (license); only the light behind it and the fade at
  *   the bottom edge belong to the stage.
  */
-export function AvatarDial({ avatars, value, onChange, disabled = false, size = 'large', layout = 'row', previewActive = true, fallback, greeting, railHint = false, loading = false }: {
+export function AvatarDial({ avatars, value, onChange, disabled = false, size = 'large', layout = 'row', previewActive = true, fallback, greeting, railHint = false, pageKeys = false, loading = false }: {
   avatars: readonly AvatarItem[]
   value?: number
   onChange: (id: number) => void
@@ -117,6 +117,11 @@ export function AvatarDial({ avatars, value, onChange, disabled = false, size = 
    * a few seconds or at the first change (onboarding, where the arc is met first).
    */
   railHint?: boolean
+  /**
+   * `arc` only: ↑ ↓ choose from anywhere on the page, not only once a still has the focus (onboarding's hint says so;
+   * the account settings dialog has no such hint and keeps the keys on the radios). See avatar-page-keys.ts.
+   */
+  pageKeys?: boolean
   /**
    * The choices are still being read (account settings opens before `GET /avatars` answers): the name is a placeholder
    * and an empty list is not called empty yet (no 「선택할 수 있는 아바타가 없어요」 that turns into the list).
@@ -374,7 +379,7 @@ export function AvatarDial({ avatars, value, onChange, disabled = false, size = 
       {choices.length > 1 && <p id={hintId} className="sr-only">위아래 방향키, 휠, 위아래로 끌기로 다른 아바타를 고를 수 있어요.</p>}
       {choices.length
         ? <AvatarArcRail choices={choices} selectedIndex={selectedIndex} disabled={disabled} reduced={reduced} name={radioName}
-          portraitOf={avatar => <AvatarPortrait avatar={avatar} fallback={fallback} />} onChoose={(index, focus) => choose(index, focus)} />
+          portraitOf={avatar => <AvatarPortrait avatar={avatar} fallback={fallback} />} onChoose={(index, focus) => choose(index, focus)} pageKeys={pageKeys} />
         // The rail keeps its place: one empty slot where the choice would sit, the note under it.
         : <div className="avatar-arc" data-empty>
           <span className="avatar-arc-empty-slot" aria-hidden="true" />
