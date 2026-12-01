@@ -1290,6 +1290,7 @@ POST /api/connections { mateId }
 | `messageCount` | integer (int32) | — | 답장까지 받은 대화 턴 수 |
 | `returnCount` | integer (int32) | — | 자리 비운 뒤 돌아온 횟수 |
 | `tapCount` | integer (int32) | — | 이번 연결에서 쓰다듬은 횟수(21 · 22로 받은 누적값 중 가장 큰 값, 없으면 0. 2026-12-01). 연결 기록 칩 「쓰다듬기 N번」은 이 값이 1 이상이면 이 값, 아니면(옛 서버는 필드 없음) 이 탭의 sessionStorage 값, 0이면 칩 숨김 (`adapters.reportTapCount` · `call-tap-count.ts resolveCallTapCount`) |
+| `firstMeet` | boolean | — | 이 연결이 이 메이트와의 첫 연결이면 true(취소한 연결은 false, 2026-12-01). 첫 만남에는 1단계 에피소드(EP.01, 50 `unlockStage` 1)가 열리므로 연결 기록이 「새 세계관이 열렸어요 · EP.01 …」 줄을 보여 준다. 첫 만남은 단계 **상승이 아니다**: 친밀도 상승 카드·「한 걸음 가까워졌어요」는 그대로 없고 세계관 줄만 나온다. 단계 상승(`stageUp`)이면 새 단계의 세계관이 우선. 없거나 false면 이전과 같다 (`adapters.reportFirstMeet` · `record-affinity.ts recordOpensStage`) |
 | `mate` | [MateRef](#materef) | — | [MateRef](#materef) |
 | `relation` | [IntimacyView](#intimacyview) | — | [IntimacyView](#intimacyview) |
 | `closingLine` | string | — | 완료 대사(새로고침해도 같음) |

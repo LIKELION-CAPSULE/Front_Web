@@ -501,6 +501,11 @@ export type ReportResponse = {
   returnCount?: number
   /** Strokes of the mate in this connection (the largest 21 · 22 total; 0 when none; absent on a server older than 2026-12-01). */
   tapCount?: number
+  /**
+   * This connection was the first with this mate (false for a cancelled one; backend 2026-12-01). The first meeting opens the
+   * stage-1 world (EP.01, 50 `unlockStage` 1), so the record can say 「새 세계관이 열렸어요」. Absent on an older server.
+   */
+  firstMeet?: boolean
   mate?: MateRef
   relation?: IntimacyView | null
   closingLine?: string | null

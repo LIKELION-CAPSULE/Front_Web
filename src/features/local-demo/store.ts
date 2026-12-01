@@ -516,9 +516,11 @@ export class LocalBetaStore {
     // Cancelled during the pickup (22 CANCELLED): left out of every list and count, and no first-connection reward.
     const cancelled = endType === 'CANCELLED'
     const reward = !cancelled && this.rewardFirstConnection()
+    // 22 · 23 `firstMeet`: the first connection with this mate (none of this mate's records before; false when cancelled).
+    const firstMeet = !cancelled && !this.data.records.some(record => record.characterIds[0] === String(mate.characterId))
     const report: ReportResponse = { connectionId: active.id, mate: { id: mate.characterId, name: mate.name, myRole: mate.myRole }, startedAt: new Date(active.startedAt).toISOString(), endedAt: new Date(this.now()).toISOString(), endType,
       connectedSeconds: totals.connectedSeconds, presentSeconds: totals.presentSeconds, cameraOnSeconds: totals.cameraOnSeconds,
-      awaySeconds: Math.max(0, totals.cameraOnSeconds - totals.presentSeconds), returnCount: 0, messageCount, tapCount: taps,
+      awaySeconds: Math.max(0, totals.cameraOnSeconds - totals.presentSeconds), returnCount: 0, messageCount, tapCount: taps, firstMeet,
       relation: localIntimacy(), closingLine: mate.closingLine, closingLineAudioUrl: mate.closingLineAudioUrl, referralReward: reward ? { amount: 1000 } : null, betaFeedbackAvailable: true }
     const record = toRecord(report)
     // New camera measurements belong to MediaProvider, never to a generated percentage.

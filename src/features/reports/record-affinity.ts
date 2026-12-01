@@ -92,6 +92,17 @@ export function recordAffinity(relation: IntimacyView | null | undefined): Recor
   }
 }
 
+/**
+ * The stage whose world the record says «opened» (「새 세계관이 열렸어요」), or null. The server's `firstMeet` (22 · 23: the first
+ * connection with this mate) opens the stage-1 world, EP.01 (50 `unlockStage` 1) — a first meeting is NOT a stage-up (no
+ * rising card, no 「한 걸음 가까워졌어요」), only this line. A stage-up (`relation.stageUp`) opens the new stage's world, and
+ * that one wins when both are sent; the first stage reached from nothing is still stage 1. No `firstMeet` (an older server),
+ * false, or nothing risen: null, as before.
+ */
+export function recordOpensStage(affinity: RecordAffinity | null, firstMeet: boolean): number | null {
+  return affinity?.opensStage ?? (firstMeet ? 1 : null)
+}
+
 /** What the bar does after a hang-up: from where, whether it fills the old stage first, and the 「+N%」 / 「+N분」 it shows. */
 export type RecordAffinityMotion = {
   from: number

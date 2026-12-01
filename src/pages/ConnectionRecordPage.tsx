@@ -18,12 +18,12 @@ import { SiteHeader } from '@/app/components/SiteHeader'
 import { CapsuleRecordCard, CapsuleRecordLayout } from '@/features/reports/components/CapsuleRecordCard'
 import { ConnectionRecordCardSkeleton, ConnectionRecordLoadingActions } from '@/features/reports/components/ConnectionRecordSkeleton'
 import { recordModeLabel } from '@/features/reports/capsule-record'
-import { reportClosingLineAudioUrl, reportSettlement, reportTapCount } from '@/features/backend/adapters'
+import { reportClosingLineAudioUrl, reportFirstMeet, reportSettlement, reportTapCount } from '@/features/backend/adapters'
 import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
 import { useClosingLineAudio } from '@/features/mates/use-closing-line-audio'
 import { formatNextStageCaption, resolveStageProgress } from '@/features/mates/affinity-progress'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
-import { previewStagePair, recordAffinity, recordAffinityMotion } from '@/features/reports/record-affinity'
+import { previewStagePair, recordAffinity, recordAffinityMotion, recordOpensStage } from '@/features/reports/record-affinity'
 import { resolveMateFeatures } from '@/features/mates/mate-features'
 import { episodeLabel, WORLD_COPY, worldName, worldOpenedAt } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
@@ -172,12 +172,13 @@ export default function ConnectionRecordPage() {
   )
   // A stage-up opens that stage's world (mate-worlds.ts): the new stage from the record, put on the stage table by its
   // name; its place when 22 · 23 `relation.unlocked[]` names one (the type is not fixed yet) or from the examples. The
-  // first meeting opens EP.01 without a stage-up: the regular card carries the same line (`opensStage`).
+  // first meeting (22 · 23 `firstMeet`, or the first stage reached) opens EP.01 without a stage-up: the regular card carries the
+  // same line (`recordOpensStage`).
   const newStage = preview
     ? preview.stage
     : levelUp
       ? normalizeAffinityStage(affinity?.stage ?? relation?.stage, stage.current)?.stage
-      : affinity?.opensStage ?? undefined
+      : recordOpensStage(affinity, reportFirstMeet(report)) ?? undefined
   const openedWorld = worldsOn && newStage
     ? worldOpenedAt(newStage, devPreview ? undefined : report?.relation?.unlocked, worldSamples ?? [])
     : null

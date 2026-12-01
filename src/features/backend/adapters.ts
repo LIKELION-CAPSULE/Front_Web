@@ -125,6 +125,14 @@ export function reportClosingLineAudioUrl(dto: Pick<ReportResponse, 'closingLine
   return closingAudioUrl(dto?.closingLineAudioUrl, options)
 }
 
+/**
+ * 22 · 23 `firstMeet`: true only when the server said exactly true (the first connection with this mate; false for a cancelled
+ * one). Missing (an older server), false or any other value is false: the record is then what it was without the field.
+ */
+export function reportFirstMeet(dto: Pick<ReportResponse, 'firstMeet'> | undefined): boolean {
+  return dto?.firstMeet === true
+}
+
 /** 22 · 23 → a connection record. */
 export function report(dto: ReportResponse): StudyRecord {
   if (!dto.mate) throw new ApiError('연결 기록의 메이트 정보를 확인하지 못했어요.', 502)
