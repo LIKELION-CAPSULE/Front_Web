@@ -29,7 +29,7 @@ export const LOCAL_ROOM_ID = LOCAL_CHARACTER_ID
 /** @deprecated see LOCAL_ROOM_ID. */
 export const LOCAL_DOHYUN_ROOM_ID = LOCAL_DOHYUN_CHARACTER_ID
 export const LOCAL_STORAGE_KEY = 'capsule-local-beta:v1'
-/** 채린's local reply and closing line: her persona lines (mate-lines.ts), as 서도현's are his. */
+/** 채린's local reply and closing line (and the pre-made voice of it: a sample from the tap voices, `closingLineAudioUrl` 2026-12-01): her persona lines (mate-lines.ts), as 서도현's are his. */
 export const LOCAL_REPLY = '…그거 나도 몰라. 같이 찾아보든가. 너 혼자 끙끙대는 거 보기 답답하니까.'
 const CHAERIN_CLOSING_LINE = '다 했네? …뭐, 오늘은 좀 봐줄게. 수고했어.'
 
@@ -39,9 +39,9 @@ const CHAERIN_CLOSING_LINE = '다 했네? …뭐, 오늘은 좀 봐줄게. 수�
  * Replies and closing lines are each mate's own (서도현's from his persona, mate-lines.ts), never mixed.
  */
 export const LOCAL_MATES = [
-  { characterId: LOCAL_CHARACTER_ID, name: '채린', mateId: 'chaerin', reply: LOCAL_REPLY, closingLine: CHAERIN_CLOSING_LINE, myRole: '함께 공부하는 학생' },
+  { characterId: LOCAL_CHARACTER_ID, name: '채린', mateId: 'chaerin', reply: LOCAL_REPLY, closingLine: CHAERIN_CLOSING_LINE, closingLineAudioUrl: '/voice/tap/chaerin/EP01-1.mp3', myRole: '함께 공부하는 학생' },
   { characterId: LOCAL_DOHYUN_CHARACTER_ID, name: '서진', mateId: 'dohyun',
-    reply: '잠깐 봐봐. …아, 이거네. 여기부터 다시 해.', closingLine: '다 했네. 오늘 좀 열심히 했다? 수고했어.', myRole: '어릴 때부터 함께 자란 소꿉친구이자 공부 메이트' },
+    reply: '잠깐 봐봐. …아, 이거네. 여기부터 다시 해.', closingLine: '다 했네. 오늘 좀 열심히 했다? 수고했어.', closingLineAudioUrl: '/voice/tap/dohyun/EP01-1.mp3', myRole: '어릴 때부터 함께 자란 소꿉친구이자 공부 메이트' },
 ] as const
 export type LocalMate = (typeof LOCAL_MATES)[number]
 /** The local mate of a character id (채린 for unknown ids, as in data saved before 서도현 existed). */
@@ -152,7 +152,7 @@ function patternRecords(pattern: RecordPattern, now: number): StudyRecord[] {
     const report: ReportResponse = { connectionId: sessionId, mate: { id: mate.characterId, name: mate.name, myRole: mate.myRole },
       startedAt: new Date(session.startedAt).toISOString(), endedAt: new Date(session.endedAt).toISOString(), endType: 'NORMAL',
       connectedSeconds: session.seconds, presentSeconds: Math.max(0, session.seconds - 60), cameraOnSeconds: session.seconds, awaySeconds: Math.min(60, session.seconds), returnCount: 1,
-      messageCount: 3, relation: localIntimacy(), closingLine: mate.closingLine, referralReward: null, betaFeedbackAvailable: false }
+      messageCount: 3, relation: localIntimacy(), closingLine: mate.closingLine, closingLineAudioUrl: mate.closingLineAudioUrl, referralReward: null, betaFeedbackAvailable: false }
     return toRecord(report)
   })
 }
@@ -519,7 +519,7 @@ export class LocalBetaStore {
     const report: ReportResponse = { connectionId: active.id, mate: { id: mate.characterId, name: mate.name, myRole: mate.myRole }, startedAt: new Date(active.startedAt).toISOString(), endedAt: new Date(this.now()).toISOString(), endType,
       connectedSeconds: totals.connectedSeconds, presentSeconds: totals.presentSeconds, cameraOnSeconds: totals.cameraOnSeconds,
       awaySeconds: Math.max(0, totals.cameraOnSeconds - totals.presentSeconds), returnCount: 0, messageCount, tapCount: taps,
-      relation: localIntimacy(), closingLine: mate.closingLine, referralReward: reward ? { amount: 1000 } : null, betaFeedbackAvailable: true }
+      relation: localIntimacy(), closingLine: mate.closingLine, closingLineAudioUrl: mate.closingLineAudioUrl, referralReward: reward ? { amount: 1000 } : null, betaFeedbackAvailable: true }
     const record = toRecord(report)
     // New camera measurements belong to MediaProvider, never to a generated percentage.
     delete record.cameraFocus

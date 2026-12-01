@@ -28,6 +28,7 @@ import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { Button } from '@/shared/ui/Button'
 import { QuarterRingSpinner } from '@/shared/ui/QuarterRingSpinner'
 import type { VoiceSampleStatus } from './VoiceSampleButton'
+import { VOICE_TALK_RENEW_MS } from '@/features/mate-render/mate-talking'
 import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
 import { recordExpressionFile } from '@/features/mates/record-stills'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
@@ -58,6 +59,8 @@ export function MatePreview({
   pixelScale,
   stillImage,
   sceneBackground,
+  talking = false,
+  onSettled,
 }: {
   mateId: string
   model?: MateModelInfo
@@ -88,6 +91,16 @@ export function MatePreview({
    * softly blurred for the text over it. On failure (or undefined) the usual room.
    */
   sceneBackground?: string
+  /**
+   * Her mouth moves (the model's talk motion) while true: the connection record's closing voice is playing (one value,
+   * decided by the caller, as the call screen's mouth is: mate-talking.ts). Off ends it within a chunk.
+   */
+  talking?: boolean
+  /**
+   * Record mode: called once the stage is as it will stay — the model drawn and its face settled, or the picture shown
+   * for good (no model, failed, reduced motion) — so the closing voice starts when she is seen, not while she loads.
+   */
+  onSettled?: () => void
 }) {
   const { previewModelFactory } = useBackend()
   const reduced = useReducedMotion()
@@ -119,6 +132,7 @@ export function MatePreview({
   const status = source.kind === 'aliving' ? aliving.status : legacy.status
   const retry = source.kind === 'aliving' ? aliving.retry : legacy.retry
   const setAlivingExpression = aliving.setExpression
+  const setAlivingTalking = aliving.setTalking
   // Background: the scene (if any), else the usual room; a picture that fails is skipped, the violet gradient last.
   const [failedBackgrounds, setFailedBackgrounds] = useState<readonly string[]>([])
   const roomBackground = mateCallBackground(mateId).portrait
@@ -295,6 +309,30 @@ export function MatePreview({
 
   const isAliving = source.kind === 'aliving'
   const showLive2D = (Boolean(stage) || isAliving) && status === 'ready' && (!isRecord || recordFaceSettled)
+
+  // The mouth: the v2 renderer's (or a legacy stage's) talk motion while `talking`; closed when it ends or the screen goes.
+  useEffect(() => {
+    if (!talking || status !== 'ready') return
+    if (stage) stage.setTalking?.(true)
+    else setAlivingTalking(true)
+    // The v2 stage caps one run of talking (AlivingRenderer TALK_CAP_MS) for a line typing in a hidden tab: renewed while a voice plays.
+    const renew = setInterval(() => (stage ? stage.setTalking?.(true) : setAlivingTalking(true)), VOICE_TALK_RENEW_MS)
+    return () => {
+      clearInterval(renew)
+      if (stage) stage.setTalking?.(false)
+      else setAlivingTalking(false)
+    }
+  }, [talking, status, stage, setAlivingTalking])
+
+  // The stage is final: drawn and settled, or the still for good (failed, reduced motion). No model yet is not final: the
+  // detail may still be on its way (the caller's own wait covers a mate that never gets one). Once per mount.
+  const settledRef = useRef(false)
+  const stageFinal = isRecord && (showLive2D || status === 'error' || reduced)
+  useEffect(() => {
+    if (!stageFinal || settledRef.current) return
+    settledRef.current = true
+    onSettled?.()
+  }, [stageFinal, onSettled])
   const fallbackSrc = stillImage ?? mateHeroPortrait(mateId, image)
 
   return (

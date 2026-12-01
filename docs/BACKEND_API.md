@@ -1293,6 +1293,7 @@ POST /api/connections { mateId }
 | `mate` | [MateRef](#materef) | — | [MateRef](#materef) |
 | `relation` | [IntimacyView](#intimacyview) | — | [IntimacyView](#intimacyview) |
 | `closingLine` | string | — | 완료 대사(새로고침해도 같음) |
+| `closingLineAudioUrl` | string | — | `closingLine`을 미리 녹음한 mp3의 CDN URL(`voice/closing/<메이트 코드>/<번호>.mp3`). 문장이 매핑과 글자 그대로 같을 때만 URL, 아니면 null(옛 서버는 필드 없음). 재생 시점은 프론트가 정함(2026-12-01 결정): **통화를 끊은 직후 처음 보는 연결 기록 화면에서만 한 번**(최근 캡슐·내 기록에서 다시 연 기록, 새로고침 후에는 재생 안 함), 메이트 음성 켬 + 볼륨 0 초과일 때만, 크레딧 차감 없음. 재생하는 동안 메이트 입(talk)과 대사창 「말하는 중」. 자동 재생이 브라우저에 막히면 조용히 넘어가고 대사창 옆 작은 재생 버튼(문구 없이 아이콘) 제공. URL 검증: https(같은 출처는 http도)·mp3·계정 정보 없음, 호스트는 페이지 출처·API 출처·에셋 저장소 출처(`ENGINE_SOURCES`·`VITE_ENGINE_ALLOWLIST`의 origin)만 (`adapters.reportClosingLineAudioUrl` · `closing-audio.ts` · `use-closing-line-audio.ts`) |
 | `referralReward` | [ReferralRewardView](#referralrewardview) | — | [ReferralRewardView](#referralrewardview). 없으면 null |
 | `betaFeedbackAvailable` | boolean | — | 오늘 베타 평가(42 RATING)를 아직 안 했으면 true |
 

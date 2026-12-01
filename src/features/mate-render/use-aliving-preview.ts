@@ -204,5 +204,9 @@ export function useAlivingPreview({
     rendererRef.current?.setExpression(name)
   }, [])
 
-  return { status, retry, setExpression }
+  const setTalking = useCallback((active: boolean) => {
+    rendererRef.current?.setTalking?.(active)
+  }, [])
+
+  return { status, retry, setExpression, setTalking }
 }

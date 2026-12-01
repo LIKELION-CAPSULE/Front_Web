@@ -7,6 +7,8 @@ export class SampleAudioPlayer {
   private audio: SampleAudio | null = null
   private cleanup: (() => void) | null = null
   private status: SampleAudioStatus = 'idle'
+  /** True once the browser refused to start a sound without a gesture (autoplay policy, `NotAllowedError`); a later click may play it. */
+  autoplayBlocked = false
   private listeners = new Set<() => void>()
   private create: (url: string) => SampleAudio
   /** Volume (0–1) and speed for every sample (the 「설정」 tab, connection-preferences.ts `mateVoicePlayback`). */
@@ -45,7 +47,8 @@ export class SampleAudioPlayer {
       await audio.play()
       if (this.audio === audio) this.update('playing')
       else audio.pause()
-    } catch {
+    } catch (error) {
+      if ((error as { name?: string } | null)?.name === 'NotAllowedError') this.autoplayBlocked = true
       if (!audio || this.audio === audio) { this.release(); this.update('error') }
     }
   }

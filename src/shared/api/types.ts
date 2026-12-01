@@ -504,6 +504,8 @@ export type ReportResponse = {
   mate?: MateRef
   relation?: IntimacyView | null
   closingLine?: string | null
+  /** The closing line's pre-made voice (CDN mp3 `voice/closing/<mate code>/<n>.mp3`; backend 2026-12-01). Null when the sentence is not a recorded one. */
+  closingLineAudioUrl?: string | null
   referralReward?: ReferralRewardView | null
   betaFeedbackAvailable?: boolean
 }

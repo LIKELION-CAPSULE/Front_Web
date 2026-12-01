@@ -18,7 +18,9 @@ import { SiteHeader } from '@/app/components/SiteHeader'
 import { CapsuleRecordCard, CapsuleRecordLayout } from '@/features/reports/components/CapsuleRecordCard'
 import { ConnectionRecordCardSkeleton, ConnectionRecordLoadingActions } from '@/features/reports/components/ConnectionRecordSkeleton'
 import { recordModeLabel } from '@/features/reports/capsule-record'
-import { reportSettlement, reportTapCount } from '@/features/backend/adapters'
+import { reportClosingLineAudioUrl, reportSettlement, reportTapCount } from '@/features/backend/adapters'
+import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
+import { useClosingLineAudio } from '@/features/mates/use-closing-line-audio'
 import { formatNextStageCaption, resolveStageProgress } from '@/features/mates/affinity-progress'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { previewStagePair, recordAffinity, recordAffinityMotion } from '@/features/reports/record-affinity'
@@ -67,6 +69,14 @@ export default function ConnectionRecordPage() {
   const worldsOn = resolveMateFeatures(import.meta.env.DEV, null).world
   const worldSamples = useMateWorldContent({ enabled: worldsOn, mateId, mateName: profile?.name, mateImage: matchedMate?.image })
   const loadMateDetail = backend.loadMateDetail
+
+  // The closing line's pre-made voice (22 · 23 `closingLineAudioUrl`): once, straight after the hang-up, with 메이트 음성 on.
+  // A record opened from 내 기록 · 캡슐 or after a reload is silent (use-closing-line-audio.ts).
+  const closingVoice = useClosingLineAudio({
+    connectionId: record ? String(record.id) : undefined,
+    url: reportClosingLineAudioUrl(record?.serverReport, engineAllowlist()),
+    fresh: entrance === 'hangup',
+  })
 
   useEffect(() => {
     if (!mateId || !loadMateDetail || detail) return
@@ -207,10 +217,16 @@ export default function ConnectionRecordPage() {
               stillImage={recordStillImage(profile.id, recordFace)}
               sceneBackground={sceneBackground}
               onRetry={() => setModelAttempt((value) => value + 1)}
+              talking={closingVoice.speaking}
+              onSettled={closingVoice.onStageSettled}
             />
           }
           quote={report?.closingLine?.trim() || undefined}
           quoteHandwriting={mateHandwriting(profile.id)}
+          quoteVoice={{
+            speaking: closingVoice.speaking,
+            button: closingVoice.offer ? { playing: closingVoice.playing, onToggle: closingVoice.toggle } : undefined,
+          }}
           modeLabel={recordModeLabel(undefined /* 22 · 23 have no `mode` yet (backend request) */)}
           endedAt={record.endedAt}
           floaterSeed={String(record.id)}
