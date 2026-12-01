@@ -4,6 +4,7 @@ import { Icon, type IconName } from '@/shared/ui/Icon'
 import { cn } from '@/shared/lib/cn'
 import { appZoom } from '@/shared/lib/app-zoom'
 import { moreButtonAction, moreButtonControls } from './dock-more'
+import { dockPanelFocusLeft, dockPanelPressKeepsFocus } from './dock-panel'
 import './glass-dock.css'
 
 export interface GlassDockItem {
@@ -296,7 +297,8 @@ export function GlassDock({
             onBlur={
               item.key === 'more' || item.key === panelKey
                 ? (event) => {
-                    if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
+                    // A press inside that handed the focus to an ancestor (dock-panel.ts) is not leaving.
+                    if (dockPanelFocusLeft(event.currentTarget, event.relatedTarget instanceof Node ? event.relatedTarget : null)) {
                       if (item.key === 'more') setMoreOpen(false)
                       if (item.key === panelKey) panelItem?.onDismiss?.()
                     }
@@ -371,6 +373,8 @@ export function GlassDock({
                 aria-label={panelItem.popoverLabel ?? panelItem.label}
                 className="glass-dock-popover glass-dock-panel"
                 onPointerMove={(event) => event.stopPropagation()}
+                // A press on a picture or a name keeps the focus in the panel (the label's click still picks its option).
+                onMouseDown={(event) => { if (dockPanelPressKeepsFocus(event.target as Element, event.currentTarget)) event.preventDefault() }}
               >
                 {panelItem.popover}
               </div>
