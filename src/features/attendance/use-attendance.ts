@@ -6,6 +6,7 @@ import { api } from '@/shared/api/client'
 import { businessDay } from '@/shared/lib/format'
 import { CYCLE_DAYS } from './attendance-config'
 import { defaultRewards, type AttendanceState } from './attendance-model'
+import { currentAttendance, msUntilNextBusinessDay, type DatedAttendance } from './attendance-day'
 import { fetchAttendance, postCheckIn, setMockAttendance } from './attendance-service'
 
 const EMPTY: AttendanceState = { cycleDay: 0, checkedToday: false, cycleLength: CYCLE_DAYS, completed: false, totalDays: 0, rewards: defaultRewards(), pendingCredit: 0 }
@@ -36,6 +37,10 @@ function cachedChecked(userId: number | undefined): AttendanceState | null {
  *
  * `isLoading` is true until the first read for this account lands (or a same-day 「checked in」 state is remembered):
  * `state` is only the empty placeholder then, and nothing may present it as the account's attendance.
+ *
+ * Each read is kept with the business day it was made on and shows only that day: at the next 00:00 (Seoul), and when
+ * the tab shows again on another day, the attendance is read again, and until it lands the previous day's state (its
+ * `checkedToday`) is not shown (`isLoading` again).
  */
 export function useAttendance() {
   const { status, me } = useBackend()
@@ -45,9 +50,28 @@ export function useAttendance() {
   const ready = status === 'ready' && userId !== undefined && !touring
   const grant = useAttendanceGrant(userId)
   const [attempt, setAttempt] = useState(0)
-  const [result, setResult] = useState<{ key: string; state: AttendanceState } | null>(null)
+  const [result, setResult] = useState<DatedAttendance<AttendanceState> | null>(null)
   const pending = useRef(false)
-  const key = `${userId}:${attempt}:${grant?.id ?? 0}`
+  // The business day the page is on: moves at the next 00:00, or when the tab shows again on another day.
+  const [today, setToday] = useState(() => businessDay())
+  const key = `${userId}:${attempt}:${grant?.id ?? 0}:${today}`
+
+  useEffect(() => {
+    if (!ready) return
+    const check = () => setToday(businessDay())
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // A second late, so the timer never lands just before the day turns.
+    const arm = () => { timer = setTimeout(() => { check(); arm() }, msUntilNextBusinessDay() + 1000) }
+    arm()
+    const onShow = () => { if (document.visibilityState === 'visible') check() }
+    document.addEventListener('visibilitychange', onShow)
+    window.addEventListener('focus', onShow)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onShow)
+      window.removeEventListener('focus', onShow)
+    }
+  }, [ready])
 
   useEffect(() => {
     if (!ready || userId === undefined) return
@@ -56,14 +80,14 @@ export function useAttendance() {
       .then(state => {
         if (!alive) return
         rememberChecked(userId, state)
-        setResult({ key, state })
+        setResult({ key, day: today, state })
       })
       // Unreadable: the empty line, so the button still offers today's check-in (it reads again).
-      .catch(() => { if (alive) setResult({ key, state: EMPTY }) })
+      .catch(() => { if (alive) setResult({ key, day: today, state: EMPTY }) })
     return () => { alive = false }
-  }, [ready, userId, key])
+  }, [ready, userId, key, today])
 
-  const current = result && result.key.startsWith(`${userId}:`) ? result : null
+  const current = currentAttendance(result, userId, today)
   const remembered = ready && !current ? cachedChecked(userId) : null
   const state = current?.state ?? remembered ?? EMPTY
   // The first read only: later reads keep showing the last state.
@@ -76,7 +100,7 @@ export function useAttendance() {
     try {
       const next = await postCheckIn(api, userId, state)
       rememberChecked(userId, next.state)
-      setResult(previous => ({ key: previous?.key ?? key, state: next.state }))
+      setResult(previous => ({ key: previous?.key ?? key, day: today, state: next.state }))
       return { credit: next.credit }
     } catch (error) {
       setAttempt(value => value + 1)
@@ -84,7 +108,7 @@ export function useAttendance() {
     } finally {
       pending.current = false
     }
-  }, [userId, state, key])
+  }, [userId, state, key, today])
 
   /** Development only. */
   const devSet = useCallback(async (cycleDay: number, checkedToday: boolean) => {
