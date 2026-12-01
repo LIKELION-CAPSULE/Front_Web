@@ -16,18 +16,21 @@
 
 - 로딩: `font-display: swap`. 받지 못하면 Pretendard 굵게. 14px(이름표)·11–12px(라벨)에서만 쓴다.
 
-## 나눔손글씨 펜 = Nanum Pen Script (`nanum-pen/`) — 채린의 손글씨
+## 나눔손글씨 펜 = Nanum Pen Script (`nanum-pen/`) · 나눔손글씨 붓 = Nanum Brush Script (`nanum-brush/`) — 채린·서도현의 손글씨
 
-- 용도: 채린이 남기는 말(연결 기록의 마무리 한마디, 내 기록 상단 한마디, 기록 카드의 한마디).
-- 원본: [Google Fonts `ofl/nanumpenscript`](https://github.com/google/fonts/tree/main/ofl/nanumpenscript)(원본 TTF SHA-256 `6f0d1ab29c7894010dc88831fb7a0a51edb79136e450344183de5b1a8b52bd43`). Copyright (c) 2010 NHN Corporation; Sandoll Communications 디자인. SIL OFL 1.1, **Reserved Font Name(Nanum, NanumPen 등)이 있어** 수정본에는 그 이름을 쓸 수 없다. 그래서 직접 서브셋하지 않고 **Google Fonts가 배포하는 woff2 조각을 그대로(바이트 변경 없이) 받아** 자체 호스팅한다(93조각, 합계 1.28 MB, 각 조각의 출처 URL·SHA-256은 `slices.json`). CSS의 `unicode-range`는 Google이 선언한 값 그대로다. `@font-face`의 이름 `Capsule Hand Nanum Pen`은 CSS 안 별칭일 뿐 파일을 바꾸지 않는다. [OFL 원문](../../../public/licenses/NanumPenScript-OFL.txt).
-- 글리프: 한글 11,172자 전부. **없는 글자: 「」 … · — ♥** (→ HandText가 화면에서만 `...` `“ ”` `-`로 대신 그림, 원문은 그대로).
+- 용도: 메이트가 남기는 말(연결 기록의 마무리 한마디, 내 기록 상단 한마디, 기록 카드의 한마디). 채린 = 펜, 서도현 = 붓(사용자 결정 2026-12-01, 후보 비교 후. 처음에 고른 Poor Story는 Pretendard와 비슷해 손글씨 느낌이 약하다는 의견으로 붓으로 교체했다).
+- 원본: Google Fonts [`ofl/nanumpenscript`](https://github.com/google/fonts/tree/main/ofl/nanumpenscript)(원본 TTF SHA-256 `6f0d1ab29c7894010dc88831fb7a0a51edb79136e450344183de5b1a8b52bd43`), [`ofl/nanumbrushscript`](https://github.com/google/fonts/tree/main/ofl/nanumbrushscript)(원본 TTF SHA-256 `27ceaf578c96f594cdf07fe0181b251790acbb746a164e45c1f6473f89911a31`). Copyright (c) 2010 NHN Corporation; Sandoll Communications 디자인. SIL OFL 1.1, **Reserved Font Name(Nanum, NanumPen, NanumBrush 등)이 있어** 수정본에는 그 이름을 쓸 수 없다. 그래서 직접 서브셋·재인코딩하지 않고 **Google Fonts가 배포하는 woff2 조각을 그대로(바이트 변경 없이) 받아** 자체 호스팅한다(각 93조각, 합계 펜 1.28 MB / 붓 1.50 MB; 각 조각의 출처 URL·SHA-256은 `slices.json`). CSS의 `unicode-range`는 Google이 선언한 값 그대로이고, 파일은 바꾸지 않은 채 CSS 디스크립터(`size-adjust` 등, 아래)만 더한다. `@font-face`의 이름 `Capsule Hand Nanum Pen/Brush`는 CSS 안 별칭일 뿐이다. OFL 원문: [펜](../../../public/licenses/NanumPenScript-OFL.txt) · [붓](../../../public/licenses/NanumBrushScript-OFL.txt).
+- 글리프: 둘 다 한글 11,172자 전부. **없는 글자: 「」 … · — ♥** (→ HandText가 화면에서만 `...` `“ ”` `-`로 대신 그림, 원문은 그대로).
+- **크기 보정 (`size-adjust`)**: 손글씨는 같은 font-size에서 글자가 작게 그려져(같은 18px에서 잉크 높이가 Pretendard의 펜 75%·붓 81%), 처음 후보 시트에서 붓을 28px로 키웠더니 오히려 125%로 커 보였다. 화면마다 font-size를 정하지 않고 **서체 단위로 @font-face에서 보정**한다: 한글 일상 음절 96자의 잉크 높이 중앙값이 Pretendard 500과 같아지게 `size-adjust`(펜 132.3% · 붓 125%), 잉크 세로 중심이 같은 줄 상자 안에서 Pretendard와 같은 높이에 오도록 `ascent-override`/`descent-override`(펜 84/16% · 붓 67/33%), `line-gap-override: 0%`. 줄 높이는 각 화면의 고정값 그대로라 상자 높이가 변하지 않는다. 시작값은 `python3 scripts/build-font-slices.py ink …`(fontTools 글리프 경계)로, 최종값은 브라우저 렌더 잉크 실측으로 정했다.
 
-## Poor Story (`poor-story/`) — 서도현의 손글씨
+  | 18px / 줄 30px, 96음절 중앙값 | 잉크 높이 | 폭 | 중심(대 Pretendard) |
+  | --- | --- | --- | --- |
+  | Pretendard 500 | 15.50px (100%) | 14.50px | 기준 |
+  | 나눔펜 보정 전 → 후 | 11.62px (75.0%) → 15.50px (**100.0%**) | 10.38 → 13.75px (94.8%) | −0.88 → +0.12px |
+  | 붓 보정 전 → 후 | 12.50px (80.6%) → 15.62px (**100.8%**) | 10.62 → 13.50px (93.1%) | −1.00 → +0.06px |
+  | 붓 28px(후보 시트, 보정 없음) | 19.38px (125.0%) | 16.75px | −0.94px |
 
-- 용도: 서도현이 남기는 말(같은 세 자리).
-- 후보 4종 비교(Nanum Brush Script · Poor Story · Gamja Flower · Single Day)에서 가장 덤덤하고 곧은 글씨라 고름: 무뚝뚝한 남자 소꿉친구. 근거·시트는 PR 본문.
-- 원본: [Google Fonts `ofl/poorstory`](https://github.com/google/fonts/tree/main/ofl/poorstory)(원본 TTF SHA-256 `831ab87f7b5463f9cd83ac249bf386816f3a478f1d226427c88cac907adb7ee2`). Copyright (c) YoonDesign Inc. SIL OFL 1.1, Reserved Font Name 없음. 위와 같은 방식으로 Google의 woff2 조각 92개(합계 464 KB)를 그대로 자체 호스팅. [OFL 원문](../../../public/licenses/PoorStory-OFL.txt).
-- 글리프: 한글 11,172자 전부. **없는 글자: 「 」 —** (`…` `·`는 있음) → HandText가 `“ ”` `-`로 대신 그림.
+  17px·16px·14px 줄에서도 잉크 높이는 Pretendard의 98–101%다. 캡슐 기록 카드의 한마디는 본문이 Hahmlet(Pretendard보다 3–4% 큼)이라 그 줄에서는 96–97% 정도로 읽힌다.
 
 ## 로딩 구조
 

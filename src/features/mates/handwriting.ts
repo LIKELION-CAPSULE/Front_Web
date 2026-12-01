@@ -3,12 +3,12 @@
  * the line over 내 기록 and the card's line — are drawn in that mate's handwriting font; everything else stays
  * Pretendard. Dependency-free for unit tests (the fonts themselves load in handwriting-fonts.ts).
  */
-export type HandwritingId = 'nanum-pen' | 'poor-story'
+export type HandwritingId = 'nanum-pen' | 'nanum-brush'
 
 /** The `@font-face` family each handwriting id is declared as (src/styles/fonts/hand-*.css). */
 export const HANDWRITING_FAMILY: Readonly<Record<HandwritingId, string>> = {
   'nanum-pen': 'Capsule Hand Nanum Pen',
-  'poor-story': 'Capsule Hand Poor Story',
+  'nanum-brush': 'Capsule Hand Nanum Brush',
 }
 
 /**
@@ -17,10 +17,9 @@ export const HANDWRITING_FAMILY: Readonly<Record<HandwritingId, string>> = {
  * stand-in from CSS. Anything not listed here is left to the fallback font.
  */
 const STAND_INS: Readonly<Record<HandwritingId, Readonly<Record<string, string>>>> = {
-  // Nanum Pen Script has no 「 」 … —.
+  // Nanum Pen Script and Nanum Brush Script have no 「 」 … · —.
   'nanum-pen': { '…': '...', '「': '“', '」': '”', '—': '-' },
-  // Poor Story has … but no 「 」 —.
-  'poor-story': { '「': '“', '」': '”', '—': '-' },
+  'nanum-brush': { '…': '...', '「': '“', '」': '”', '—': '-' },
 }
 
 export type HandwritingSegment = string | { original: string; shown: string }

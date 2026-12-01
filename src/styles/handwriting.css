@@ -2,23 +2,18 @@
  * A mate's own words in her handwriting font (src/features/mates/handwriting.ts; user decision 2026-12-01): the
  * closing line on the connection record, the line over 내 기록 and the capsule card's line. The element around the line
  * gets `data-hand="<id>"` once the font is ready (use-handwriting.ts), and `data-hand-pending` until then, so the line
- * never shows in Pretendard first. Handwriting fonts are small for their size, so each is scaled up; their only weight
- * is 400, set here so a bold request is not faked.
+ * never shows in Pretendard first. The size stays the line's own: each handwriting font is scaled to the body text's
+ * ink height by `size-adjust` in its own @font-face (src/styles/fonts/hand-*.css), not per screen or per mate. Their only
+ * weight is 400, set here so a bold request is not faked.
  */
-[data-hand='nanum-pen'] { --hand-family: 'Capsule Hand Nanum Pen'; --hand-scale: 1.44; }
-[data-hand='poor-story'] { --hand-family: 'Capsule Hand Poor Story'; --hand-scale: 1.28; }
+[data-hand='nanum-pen'] { --hand-family: 'Capsule Hand Nanum Pen'; }
+[data-hand='nanum-brush'] { --hand-family: 'Capsule Hand Nanum Brush'; }
 
 .call-dialogue[data-hand] .call-dialogue-text,
 .records-mate-comment[data-hand] .records-mate-comment-text,
 .record-holo-line[data-hand] p {
   font-family: var(--hand-family), var(--font-sans);
   font-weight: 400;
-}
-.call-dialogue[data-hand] .call-dialogue-text { font-size: calc(18px * var(--hand-scale)); }
-.records-mate-comment[data-hand] .records-mate-comment-text { font-size: calc(var(--text-home-greeting) * var(--hand-scale)); }
-.record-holo-line[data-hand] p { font-size: calc(17px * var(--hand-scale)); }
-@container call-dialogue (max-width: 559px) {
-  .call-dialogue[data-hand] .call-dialogue-text { font-size: calc(17px * var(--hand-scale)); }
 }
 
 .call-dialogue[data-hand-pending] .call-dialogue-text,

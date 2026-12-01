@@ -79,8 +79,8 @@ export const launchMates: readonly MateProfile[] = [{
   ageRating: 'all',
   relationTag: '소꿉친구형',
   callTag: '오랜 소꿉친구',
-  // Poor Story: plain, upright and unadorned — the blunt boy next door (candidates compared 2026-12-01).
-  handwriting: 'poor-story',
+  // 나눔손글씨 붓: a boy's heavy, blunt strokes (user decision 2026-12-01, after comparing four candidates).
+  handwriting: 'nanum-brush',
 }]
 
 /** The handwriting font of a catalogue mate (unknown ids and mates without one: undefined → the normal font). */

@@ -13,20 +13,18 @@ test('a font keeps every character of the line: the stand-ins only change what i
   }
 })
 
-test('Nanum Pen Script draws … 「 」 — as stand-ins; Poor Story, which has …, only 「 」 —', () => {
+test('Nanum Pen Script and Nanum Brush Script have no … 「 」 —, so both draw them as stand-ins', () => {
   assert.deepEqual(handwritingSegments('…응. 「그래」', 'nanum-pen'), [
     { original: '…', shown: '...' }, '응. ', { original: '「', shown: '“' }, '그래', { original: '」', shown: '”' },
   ])
-  assert.deepEqual(handwritingSegments('…응. 「그래」', 'poor-story'), [
-    '…응. ', { original: '「', shown: '“' }, '그래', { original: '」', shown: '”' },
-  ])
+  assert.deepEqual(handwritingSegments('…응. 「그래」', 'nanum-brush'), handwritingSegments('…응. 「그래」', 'nanum-pen'))
   assert.deepEqual(handwritingSegments('수고했어', 'nanum-pen'), ['수고했어'])
   assert.deepEqual(handwritingSegments('', 'nanum-pen'), [])
 })
 
 test('the launch mates each have a handwriting font; an unknown mate has none', () => {
   assert.equal(mateHandwriting('chaerin'), 'nanum-pen')
-  assert.equal(mateHandwriting('dohyun'), 'poor-story')
+  assert.equal(mateHandwriting('dohyun'), 'nanum-brush')
   assert.equal(mateHandwriting('someone-else'), undefined)
   assert.equal(mateHandwriting(undefined), undefined)
   for (const mate of launchMates) assert.ok(mate.handwriting === undefined || isHandwritingId(mate.handwriting))
@@ -34,7 +32,7 @@ test('the launch mates each have a handwriting font; an unknown mate has none', 
 })
 
 test('every handwriting font has its stylesheet, a licence notice and a family declared in it', () => {
-  const licences: Record<string, string> = { 'nanum-pen': 'NanumPenScript-OFL.txt', 'poor-story': 'PoorStory-OFL.txt' }
+  const licences: Record<string, string> = { 'nanum-pen': 'NanumPenScript-OFL.txt', 'nanum-brush': 'NanumBrushScript-OFL.txt' }
   for (const [id, family] of Object.entries(HANDWRITING_FAMILY)) {
     const css = readFileSync(new URL(`../src/styles/fonts/hand-${id}.css`, import.meta.url), 'utf8')
     assert.ok(css.includes(`font-family: '${family}'`), `${id} declares ${family}`)
@@ -63,4 +61,20 @@ test('the pixel font\'s small first slice covers every fixed label, so those scr
   }
   const labels = ['말하는 중', '친밀도 상승', 'N일차 EP.0123456789 ·', ...launchMates.map((mate) => mate.name), ...AFFINITY_STAGES.map((stage) => stage.name)]
   for (const label of labels) for (const character of label.replace('N', 'n')) assert.ok(covers(character), `${character} of 「${label}」 is in the core slice`)
+})
+
+test('each handwriting font is scaled to the body text in its own @font-face (size-adjust), not per screen', () => {
+  for (const id of Object.keys(HANDWRITING_FAMILY)) {
+    const css = readFileSync(new URL(`../src/styles/fonts/hand-${id}.css`, import.meta.url), 'utf8')
+    const faces = css.split('@font-face').slice(1)
+    assert.ok(faces.length > 80, `${id} keeps Google's slices`)
+    for (const face of faces) {
+      const adjust = /size-adjust:\s*([\d.]+)%/.exec(face)?.[1]
+      assert.ok(adjust && Number(adjust) > 110 && Number(adjust) < 150, `${id}: every slice carries a size-adjust`)
+      assert.match(face, /ascent-override:/); assert.match(face, /descent-override:/); assert.match(face, /line-gap-override: 0%/)
+    }
+  }
+  const rules = readFileSync(new URL('../src/styles/handwriting.css', import.meta.url), 'utf8')
+  const screenRules = rules.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\.hand-sub-original \{[^}]*\}/, '')
+  assert.ok(!/--hand-scale|font-size/.test(screenRules), 'no per-font font-size in the screen rules')
 })

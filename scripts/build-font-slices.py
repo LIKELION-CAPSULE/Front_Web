@@ -4,12 +4,15 @@ Builds the self-hosted font slices (src/assets/fonts/*) and their @font-face CSS
 Provenance and licences: src/assets/fonts/README.md. Needs fontTools (>= 4.55) with brotli, and network access.
 
   python3 scripts/build-font-slices.py galmuri <galmuri@2.40.3 dist/Galmuri11-Bold.ttf>
-  python3 scripts/build-font-slices.py google <font-id>        # nanum-pen | poor-story
+  python3 scripts/build-font-slices.py google <font-id> [--refresh]   # nanum-pen | nanum-brush
+  python3 scripts/build-font-slices.py ink <font-id>...               # ink-height report (fontTools, from the source TTFs)
 
 galmuri: no Reserved Font Name, so the Bold TTF is cut into three unicode-range slices (core UI strings, the KS X 1001
          syllables, every other glyph). A page downloads only the slices its text touches.
-google:  Nanum Pen Script (Reserved Font Name Nanum…) must not be modified, so Google Fonts' own woff2 slices are saved
-         byte for byte (no re-encode) together with the unicode-range Google declares for each; names are numbered.
+google:  Nanum Pen Script and Nanum Brush Script (Reserved Font Name Nanum…) must not be modified, so Google Fonts' own
+         woff2 slices are saved byte for byte (no re-encode) together with the unicode-range Google declares for each;
+         names are numbered. Only CSS is added: `size-adjust` and the metric overrides (GOOGLE below) that make each
+         handwriting font read as large as the body text (see `ink`), so no screen hard-codes a size per mate.
 """
 import hashlib
 import json
@@ -123,9 +126,18 @@ def build_galmuri(ttf_path: str):
     print(json.dumps(manifest, indent=2))
 
 
+# `adjust`: the @font-face descriptors that make a handwriting font read like the body text. Measured, not guessed:
+#   size-adjust      the glyphs' median ink height matches Pretendard's (`ink` gives the start: pen 132.3%, brush 123.0%;
+#                    brush then +2% to 125% so its narrower strokes are not under-sized by width). Checked in the browser.
+#   ascent/descent   the metrics put the ink's vertical centre where Pretendard's sits in a fixed line box (the brush's
+#                    own metrics sit its ink about 1px high); line-gap 0 so a `normal` line height never grows.
+# Rendered result (18px, 30px line, 96 common syllables): ink height 100.0% pen / 100.8% brush of Pretendard 500; centre
+# within 0.12px. Table: src/assets/fonts/README.md.
 GOOGLE = {
-    'nanum-pen': {'query': 'family=Nanum+Pen+Script', 'alias': 'Capsule Hand Nanum Pen', 'name': 'Nanum Pen Script'},
-    'poor-story': {'query': 'family=Poor+Story', 'alias': 'Capsule Hand Poor Story', 'name': 'Poor Story'},
+    'nanum-pen': {'query': 'family=Nanum+Pen+Script', 'alias': 'Capsule Hand Nanum Pen', 'name': 'Nanum Pen Script',
+                  'adjust': {'size-adjust': '132.3%', 'ascent-override': '84%', 'descent-override': '16%', 'line-gap-override': '0%'}},
+    'nanum-brush': {'query': 'family=Nanum+Brush+Script', 'alias': 'Capsule Hand Nanum Brush', 'name': 'Nanum Brush Script',
+                    'adjust': {'size-adjust': '125%', 'ascent-override': '67%', 'descent-override': '33%', 'line-gap-override': '0%'}},
 }
 
 
@@ -133,7 +145,7 @@ def fetch(url: str) -> bytes:
     return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=60).read()
 
 
-def build_google(font_id: str):
+def build_google(font_id: str, refresh: bool = False):
     spec = GOOGLE[font_id]
     css = fetch(f"https://fonts.googleapis.com/css2?{spec['query']}&display=swap").decode()
     blocks = re.findall(r'@font-face\s*\{(.*?)\}', css, re.S)
@@ -147,26 +159,72 @@ def build_google(font_id: str):
         numbered = re.search(r'\.(\d+)\.woff2', url)
         number = numbered.group(1) if numbered else f'plain{len(manifest)}'  # Google leaves the latin slice unnumbered
         urange = re.search(r'unicode-range:\s*([^;]+);', body).group(1).strip()
-        data = fetch(url)
         file = out_dir / f'{font_id}-{number}.woff2'
-        file.write_bytes(data)
+        if refresh or not file.exists():
+            file.write_bytes(fetch(url))
+        data = file.read_bytes()
         manifest.append({'file': file.name, 'bytes': len(data), 'sha256': sha256(data), 'source': url})
         lines += ['@font-face {', f"  font-family: '{spec['alias']}';", '  font-style: normal;', '  font-weight: 400;',
                   '  font-display: swap;', f"  src: url('../../assets/fonts/{font_id}/{file.name}') format('woff2');",
-                  f'  unicode-range: {urange};', '}']
+                  f'  unicode-range: {urange};',
+                  *[f'  {name}: {value};' for name, value in spec['adjust'].items()], '}']
     STYLES.mkdir(parents=True, exist_ok=True)
     (STYLES / f'hand-{font_id}.css').write_text('\n'.join(lines) + '\n')
     (out_dir / 'slices.json').write_text(json.dumps(manifest, indent=1) + '\n')
     total = sum(item['bytes'] for item in manifest)
     print(f'{font_id}: {len(manifest)} slices, {total / 1024:.0f} KB')
 
+# Everyday Korean the mates say and the records show: the syllables whose ink is measured.
+INK_SAMPLE = (
+    '다 했네? 뭐, 오늘은 좀 봐줄게. 수고했어. 그거 나도 몰라. 같이 찾아보든가. 너 혼자 끙끙대는 거 보기 답답하니까. '
+    '이번 주 나랑은 한 번, 50분 같이 있었어. 다음엔 조금 더 자주 보자! 벌써 가냐. 그래, 내일 보자. 조심히 가고. '
+    '왔냐. 네 자리 맡아놨으니까 앉아. 뭐 해, 공부 안 하고. 늦으면 연락해라, 알았지? 오늘도 함께했어요. '
+    '창밖 좀 봐. 노을 지네. 감독 쌤 지나간다. 됐다, 갔어. 딸기우유 쏘는 거다. 책이나 봐! 단둘이 공부를 하게 됐지.'
+)
+
+
+def ink_report(paths):
+    """Median ink height/width/centre (in em) of the sample's Hangul syllables, per font file. The body font is the
+    reference: a handwriting font's `size-adjust` is body height / its height."""
+    from statistics import median
+    from fontTools.pens.boundsPen import BoundsPen
+    from fontTools.ttLib import TTFont
+
+    syllables = sorted({c for c in INK_SAMPLE if 0xAC00 <= ord(c) <= 0xD7A3})
+    rows = []
+    for path in paths:
+        font = TTFont(path)
+        em = font['head'].unitsPerEm
+        cmap = font.getBestCmap()
+        glyphs = font.getGlyphSet()
+        boxes = []
+        for ch in syllables:
+            pen = BoundsPen(glyphs)
+            glyphs[cmap[ord(ch)]].draw(pen)
+            if pen.bounds:
+                boxes.append(pen.bounds)
+        height = median((b[3] - b[1]) / em for b in boxes)
+        width = median((b[2] - b[0]) / em for b in boxes)
+        center = median(((b[3] + b[1]) / 2) / em for b in boxes)
+        hhea = font['hhea']
+        rows.append((Path(path).name, len(boxes), height, width, center, hhea.ascent / em, -hhea.descent / em, hhea.lineGap / em))
+    print(f"{'font':34s} {'n':>3s} {'ink h':>7s} {'ink w':>7s} {'centre':>7s} {'asc':>6s} {'desc':>6s} {'gap':>6s}  (em)")
+    for name, n, h, w, c, a, d, g in rows:
+        print(f'{name:34s} {n:3d} {h:7.3f} {w:7.3f} {c:7.3f} {a:6.3f} {d:6.3f} {g:6.3f}')
+    base = rows[0]
+    print(f'\nsize-adjust to the first font ({base[0]}) by ink height:')
+    for name, n, h, w, c, a, d, g in rows[1:]:
+        print(f'  {name}: {base[2] / h * 100:.1f}%  (by width {base[3] / w * 100:.1f}%)')
+
 
 if __name__ == '__main__':
     command = sys.argv[1] if len(sys.argv) > 1 else ''
     if command == 'galmuri' and len(sys.argv) == 3:
         build_galmuri(sys.argv[2])
-    elif command == 'google' and len(sys.argv) == 3 and sys.argv[2] in GOOGLE:
-        build_google(sys.argv[2])
+    elif command == 'google' and len(sys.argv) in (3, 4) and sys.argv[2] in GOOGLE:
+        build_google(sys.argv[2], '--refresh' in sys.argv)
+    elif command == 'ink' and len(sys.argv) >= 3:
+        ink_report(sys.argv[2:])
     else:
         print(__doc__)
         sys.exit(2)

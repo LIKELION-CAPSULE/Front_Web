@@ -6,7 +6,7 @@ import { HANDWRITING_FAMILY, type HandwritingId } from './handwriting.ts'
  */
 const stylesheets: Readonly<Record<HandwritingId, () => Promise<unknown>>> = {
   'nanum-pen': () => import('@/styles/fonts/hand-nanum-pen.css'),
-  'poor-story': () => import('@/styles/fonts/hand-poor-story.css'),
+  'nanum-brush': () => import('@/styles/fonts/hand-nanum-brush.css'),
 }
 
 /** Longest the line waits for its font: past it the line stays in the normal font instead of showing late. */
