@@ -1,4 +1,5 @@
 import type { HomeResponse } from '../../shared/api/types.ts'
+import type { HandwritingId } from './handwriting.ts'
 
 /**
  * `all`: 전연령. `adult`: 성인(server `ADULT`). `15`: 15세 이용가 (front-end only, no server value). Both launch mates are
@@ -31,6 +32,11 @@ export type MateProfile = {
    * none of them says in a few words who she is to the user.
    */
   callTag?: string
+  /**
+   * The handwriting font of this mate's own words (the connection record's closing line, 내 기록's line, the capsule
+   * card's line; handwriting.ts). None: the normal font. Front-end only, chosen per mate (user decision 2026-12-01).
+   */
+  handwriting?: HandwritingId
 }
 
 /** 11 · 31 · 48 `ageRating` → the front-end rating; unknown values are left out (the catalogue's stays). */
@@ -57,6 +63,8 @@ export const launchMates: readonly MateProfile[] = [{
   ageRating: 'all',
   relationTag: '짝꿍형',
   callTag: '같은 반 짝꿍',
+  // 나눔손글씨 펜: a girl's quick, round hand.
+  handwriting: 'nanum-pen',
 }, {
   // Model bundle `seojin` (local-assets/seojin, src/assets/characters/seojin); the persona's name is 서도현.
   id: 'dohyun',
@@ -71,7 +79,14 @@ export const launchMates: readonly MateProfile[] = [{
   ageRating: 'all',
   relationTag: '소꿉친구형',
   callTag: '오랜 소꿉친구',
+  // Poor Story: plain, upright and unadorned — the blunt boy next door (candidates compared 2026-12-01).
+  handwriting: 'poor-story',
 }]
+
+/** The handwriting font of a catalogue mate (unknown ids and mates without one: undefined → the normal font). */
+export function mateHandwriting(id: string | undefined): HandwritingId | undefined {
+  return mateProfile(id)?.handwriting
+}
 
 /** The launch profile of a mate id (unknown ids: undefined). */
 export function mateProfile(id: string | undefined): MateProfile | undefined {
