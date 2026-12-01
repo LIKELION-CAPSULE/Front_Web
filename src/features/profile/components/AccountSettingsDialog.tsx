@@ -74,15 +74,12 @@ function AccountLogout({
 export default function AccountSettingsDialog({
   onClose,
   initialView = 'profile',
-  locked = false,
   returnFocus,
 }: {
   onClose: () => void
   /** Where focus goes when it closes (the header's avatar button). */
   returnFocus?: RefObject<HTMLElement | null>
   initialView?: 'profile' | 'settings'
-  /** Held open by the service tour: the backdrop and Esc do not close it (the tour closes it with itself). */
-  locked?: boolean
 }) {
   const { state } = useDemo()
   const prefix = useId()
@@ -145,13 +142,12 @@ export default function AccountSettingsDialog({
       onClose={onClose}
       showHeader={false}
       showCloseButton={false}
-      dismissible={!busy && !locked}
+      dismissible={!busy}
       returnFocus={returnFocus}
       className="account-settings-dialog"
     >
       <div ref={windowRef} className="account-settings-window" tabIndex={-1} data-dialog-initial-focus>
-        {/* Held open by the tour: the X is off too (the tour closes it with itself). */}
-        <CloseButton disabled={busy || locked} className="account-settings-close" label="계정 설정 닫기" onClick={() => { if (!busy && !locked) onClose() }} />
+        <CloseButton disabled={busy} className="account-settings-close" label="계정 설정 닫기" onClick={() => { if (!busy) onClose() }} />
 
         <div className="account-settings-layout">
           <aside className="account-settings-sidebar">

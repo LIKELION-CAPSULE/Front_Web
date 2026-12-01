@@ -157,9 +157,8 @@ export function ConnectionSettingsPanel() {
     )
   }
 
-  // The service tour points at the first section (a target taller than the scroll area would put its line off screen).
   const section = (key: string, title: ReactNode, children: ReactNode) => (
-    <section className="connection-settings-section" aria-labelledby={`${id}-section-${key}`} data-tour={key === 'talk' ? 'account-settings' : undefined}>
+    <section className="connection-settings-section" aria-labelledby={`${id}-section-${key}`}>
       <h3 id={`${id}-section-${key}`} className="connection-settings-group-title">{title}</h3>
       {children}
     </section>

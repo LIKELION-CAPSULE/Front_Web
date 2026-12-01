@@ -15,14 +15,12 @@ import { MateWorldDialog, MateWorldLockedDialog, MateWorldTile, MateWorldTilePla
  * same size (a heading, five pictures and two lines each), so what is below the strip stays where it will be; the real
  * cards then take their place in the same element (no new entrance, only a short fade of the cards).
  */
-export function MateWorldStrip({ worlds, mateName, mateId, className, tour }: {
+export function MateWorldStrip({ worlds, mateName, mateId, className }: {
   worlds: readonly MateWorld[] | null
   mateName: string
   /** The mate's id: her still stands in the opened world's picture (MateWorldDialog). */
   mateId?: string
   className?: string
-  /** `data-tour` anchor (the service tour). */
-  tour?: string
 }) {
   const [detail, setDetail] = useState<MateWorld | null>(null)
   const [locked, setLocked] = useState<MateWorld | null>(null)
@@ -41,8 +39,6 @@ export function MateWorldStrip({ worlds, mateName, mateId, className, tour }: {
       className={cn('mate-world-strip', className)}
       aria-labelledby="mate-world-strip-title"
       aria-busy={loading || undefined}
-      // The tour points at the real cards only (a placeholder is not what a step describes).
-      data-tour={loading ? undefined : tour}
       data-loading={loading || undefined}
       data-after-placeholder={!loading && afterPlaceholder ? '' : undefined}
     >

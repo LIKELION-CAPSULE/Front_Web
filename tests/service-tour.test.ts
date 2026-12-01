@@ -5,8 +5,8 @@ import { DAILY_ATTENDANCE_CREDIT } from '../src/features/attendance/attendance-c
 import { PRACTICE_TAP_EVENT, PRACTICE_TAP_LINE_EVENT, announcePracticeLine, pressPracticeMate } from '../src/features/tour/tour-tap.ts'
 import { SPOT_RADIUS, closedSpot, spotBetween, spotlightTransforms } from '../src/features/tour/tour-spotlight.ts'
 
-const ALL_ON: TourContext = { mateId: 'chaerin', features: { affinity: true, world: true } }
-const PRODUCTION: TourContext = { mateId: 'chaerin', features: { affinity: false, world: false } }
+const ALL_ON: TourContext = { mateId: 'chaerin', features: { affinity: true } }
+const PRODUCTION: TourContext = { mateId: 'chaerin', features: { affinity: false } }
 const byId = (id: string) => TOUR_STEPS.find((step) => step.id === id)!
 
 test('the four pillars and the last card: 메이트 선택 → 대화·반응 → 미니 모드 → 친밀도·세계관 → 마무리 (5 steps)', () => {

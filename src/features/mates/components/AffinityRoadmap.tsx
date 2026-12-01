@@ -115,7 +115,7 @@ function stageMark(item: RoadmapStage) {
  * A stage-up since this browser last showed the mate plays once (the new stages' marks pop, the road fills on to the
  * new stage, the new worlds come out of their blur, a line says so); under reduced motion only the line.
  */
-export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDuration, className, tour, worldTour }: {
+export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDuration, className, tour }: {
   roadmap: Roadmap
   mateName: string
   mateId: string
@@ -124,8 +124,6 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
   formatDuration: (seconds: number) => string
   className?: string
   tour?: string
-  /** `data-tour` of the worlds' row (the service tour's world step). */
-  worldTour?: string
 }) {
   const id = useId()
   const reduced = useReducedMotion()
@@ -196,7 +194,7 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
         <p className="sr-only">친밀도 {current}단계 · {currentName}</p>
       </div>
 
-      <ul ref={list} className="mate-world-strip-list affinity-roadmap-list" aria-label="친밀도 단계와 열리는 세계관" data-tour={worldTour} {...side.props}>
+      <ul ref={list} className="mate-world-strip-list affinity-roadmap-list" aria-label="친밀도 단계와 열리는 세계관" {...side.props}>
         {stages.map((item) => {
           const fresh = playing && up && item.stage > up.from && item.stage <= up.to
           const world = item.world

@@ -22,7 +22,7 @@ export const SCREEN_LABELS: Readonly<Record<TourScreen, string>> = {
   outro: '마무리',
 }
 
-export type TourFeature = 'affinity' | 'world'
+export type TourFeature = 'affinity'
 
 /**
  * The mascot's pose for a step (tour-mascot.ts): `wink` (주먹) and `cheer` (만세) from the invite screen, and `pointing`,
@@ -34,8 +34,6 @@ export type MascotPose = 'wink' | 'cheer' | 'pointing' | 'explaining' | 'waving'
 export type TourMark = {
   /** CSS selectors tried in order; the first present element is the target. */
   targets: readonly string[]
-  /** Light this box around the target instead of the target (`closest`). */
-  lit?: string
   /** Hidden by a mate feature flag in production (mate-features.ts): the mark is left out when the flag is off. */
   feature?: TourFeature
   /** The opposite: lit only while the flag is off (what stands in for the hidden feature's mark). */
@@ -83,7 +81,7 @@ export type TourStep = {
 export type TourContext = {
   /** The first mate (detail and practice call). */
   mateId: string
-  features: { affinity: boolean; world: boolean }
+  features: Record<TourFeature, boolean>
   /** This browser can open a 미니 모드 window (document-pip.ts `pipSupported`); omitted: it can. */
   pip?: boolean
 }

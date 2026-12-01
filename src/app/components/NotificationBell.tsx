@@ -182,7 +182,6 @@ export function NotificationBell() {
         aria-controls={open ? panelId : undefined}
         aria-haspopup="dialog"
         title={NOTIFICATION_COPY.bell}
-        data-tour="notifications"
         onClick={toggle}
       >
         <Icon name="bell" size={20} />

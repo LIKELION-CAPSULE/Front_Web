@@ -107,7 +107,7 @@ export function ProfileEditor({
             }
           }}
         >
-          <div className="profile-editor-stage" data-tour="account-avatar">
+          <div className="profile-editor-stage">
             <AvatarDial
               size="compact"
               layout={lowHeight ? 'row' : 'arc'}
