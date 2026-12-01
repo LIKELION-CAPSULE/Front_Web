@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { useServerReport } from '@/features/backend/use-server-report'
+import { creditsExhausted, useServerCredits } from '@/features/backend/server-credits'
 import { useDemo } from '@/features/demo/demo-context'
 import { availableMates, launchMateId, mateHandwriting, mateProfile } from '@/features/mates/catalog'
 import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton'
@@ -47,6 +48,8 @@ export default function ConnectionRecordPage() {
   const backend = useBackend()
   const { state } = useDemo()
   const { record, error, retry, redirectTo, missing } = useServerReport(connectionId)
+  // The server's balance (8 · 16 · 20 · 28 · 33, as the call screen): `backend.wallet` is a local preview's, null in production.
+  const serverCredits = useServerCredits(backend.me?.userId)
   const [modelAttempt, setModelAttempt] = useState(0)
   // Dev server only: force the level-up card (true) or the regular card (false) instead of what the record says.
   const [devLevelUp, setDevLevelUp] = useState<boolean | null>(null)
@@ -173,9 +176,7 @@ export default function ConnectionRecordPage() {
         previous: affinity?.previousStageName || relation?.previousStageName?.trim() || undefined,
         current: affinity?.stageName || relation?.stageName?.trim() || undefined,
       }
-  const creditExhausted = Boolean(
-    backend.wallet && backend.wallet.attendance + backend.wallet.invitation <= 0,
-  )
+  const creditExhausted = creditsExhausted(serverCredits)
   // A stage-up opens that stage's world (mate-worlds.ts `openedWorldFrom`): the new stage from the record, put on the stage
   // table by its name; its content from 50's episodes, else 22 · 23 `relation.unlocked[]` (the type is not fixed yet) or
   // the examples. The
