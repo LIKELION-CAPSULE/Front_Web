@@ -1473,11 +1473,11 @@ export default function ConnectionPage() {
             dismiss: pushToTalk.dismiss,
           }}
           speech={showPipSpeech ? (latestReply && (latestReply.createdAt ?? 0) >= speech.at ? latestReply.text : speech.text) : undefined}
-          // The call stage's own parts, small: the same background and world, the call time, 말하는 중 / her reply on its way.
+          // The call stage's own parts, small: the same background and 친밀도, the call time, 말하는 중 / her reply on its way.
           speaking={mouthTalking}
           waiting={showPipSpeech && sending && !ending}
           background={callBackground}
-          world={headerWorld}
+          affinity={showAffinity && affinityView ? { view: affinityView, stageName: affinityStage.stageName, nextStageName: affinityStage.nextStageName, leveled: stageLeveled } : null}
           time={clock(sessionStudySeconds(shown, ending?.at ?? now))}
           onReturn={() => { window.focus(); pip.close() }}
         />

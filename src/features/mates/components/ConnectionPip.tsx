@@ -5,7 +5,8 @@ import type { SessionModelStage } from '@/features/live2d/session-model'
 import { Live2DFigure } from '@/features/live2d/components/Live2DFigure'
 import { CALL_STAGE_GRADIENT, mateCallBackground, matePortrait } from '@/features/mates/artwork'
 import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
-import { callWorldLabel, type CallWorld } from '@/features/mates/call-world'
+import type { LiveAffinity } from '@/features/mates/call-affinity-live'
+import { CallAffinityCard } from './CallAffinityCard'
 import { PUSH_TO_TALK_STATUS_LABEL, PUSH_TO_TALK_TEXT, type PushToTalkSnapshot } from '@/features/mates/push-to-talk'
 import { Button } from '@/shared/ui/Button'
 import { GlassDock } from '@/shared/ui/dock/GlassDock'
@@ -70,12 +71,13 @@ function PipPrivacy({ onShown }: { onShown?: () => void }) {
  * language — no new styles of its own beyond the fit.
  *
  * - Head: the call titlebar's mate line (CallMateTitle: the green dot, her name, 「같은 반 짝꿍」), the call time and the
- *   way back (「연결 화면으로 돌아가기」). The world chip (「EP.01 …」) sits on the stage's top edge; a narrow or short
- *   window drops it first, then the relation line (the name, the time and the way back always stay).
+ *   way back (「연결 화면으로 돌아가기」). The 친밀도 (stage, gauge, percent: CallAffinityCard `compact`) sits on the stage's
+ *   top left, in place of the world chip (2026-12-01); a very small stage drops it, a narrow window drops the relation
+ *   line (the name, the time and the way back always stay).
  * - Stage: the call's background (the server's episode picture, else the usual room), a little dimmer and softer
  *   behind her; the same live model (the canvas moves here, nothing reloads), or her still when the model is missing
  *   or broke (the stage swaps its canvas for the still by itself).
- * - Stage and panel apart (2026-11-29 feedback: the face was covered): the stage holds only her and the world chip,
+ * - Stage and panel apart (2026-11-29 feedback: the face was covered): the stage holds only her and the small 친밀도 card,
  *   framed so her eyes sit at about 38% of its height; everything else is in the panel under it (beside it in a wide
  *   window), so no state ever covers her eyes or mouth.
  * - Her line: the call's dialogue box (StageDialogueBox: the stepped corners and roof the design system allows on it),
@@ -87,7 +89,7 @@ function PipPrivacy({ onShown }: { onShown?: () => void }) {
  *
  * `host`: where it is drawn (default the PIP window's body); the UI review draws it into a box of a PIP window's size.
  */
-export function ConnectionPip({ target, host, mate, stage, speech, speaking = false, waiting = false, background, world = null, time, talk, onTapMate, onReturn }: {
+export function ConnectionPip({ target, host, mate, stage, speech, speaking = false, waiting = false, background, affinity = null, time, talk, onTapMate, onReturn }: {
   target: Window
   host?: Element | null
   mate: AvailableMate
@@ -100,7 +102,8 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
   waiting?: boolean
   /** The call stage's background picture (ConnectionPage: the server's episode picture, else the usual room). */
   background?: string
-  world?: CallWorld | null
+  /** The 친밀도 of this call, small on the stage's top left (where the world chip was; the call screen's card, same numbers). */
+  affinity?: { view: LiveAffinity; stageName: string; nextStageName: string | null; leveled?: boolean } | null
   /** The call time as the call screen shows it (「00:12:34」). */
   time?: string
   talk?: PipTalk
@@ -137,11 +140,8 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
         </div>
         {/* The keyboard's way to tap the mate, like the call screen's (shows on focus only). */}
         {onTapMate && <button type="button" className="connection-mate-pet" onClick={onTapMate}>{mate.name} 쓰다듬기</button>}
-        {world && (
-          <span className="connection-titlebar-world connection-pip-world" title={callWorldLabel(world)}>
-            <span className="sr-only">세계관 </span>
-            <span className="connection-titlebar-world-text">{callWorldLabel(world)}</span>
-          </span>
+        {affinity && (
+          <CallAffinityCard compact view={affinity.view} stageName={affinity.stageName} nextStageName={affinity.nextStageName} leveled={affinity.leveled} />
         )}
       </section>
 
