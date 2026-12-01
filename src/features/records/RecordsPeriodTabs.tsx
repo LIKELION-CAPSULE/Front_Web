@@ -35,7 +35,7 @@ export function RecordsPeriodTabs({ period, onSelect }: { period: RecordPeriod; 
   }, [pill, placed])
 
   return (
-    <div ref={group} className="records-period-tabs" role="group" aria-label="기록 기간" data-tour="records-periods" data-pill={pill ? (placed ? 'slide' : 'place') : undefined}>
+    <div ref={group} className="records-period-tabs" role="group" aria-label="기록 기간" data-pill={pill ? (placed ? 'slide' : 'place') : undefined}>
       {pill && <span className="records-period-pill" aria-hidden="true" style={{ '--pill-x': `${pill.x}px`, '--pill-w': `${pill.width}px` } as CSSProperties} />}
       {recordPeriods.map((item) => (
         <button

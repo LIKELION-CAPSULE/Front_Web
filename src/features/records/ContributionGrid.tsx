@@ -245,7 +245,6 @@ export function ContributionGrid({
       className="contribution-grid"
       data-contribution-grid
       data-mode={mode}
-      data-tour="records-board"
       onMouseLeave={() => setTooltip(null)}
     >
       <div className="contribution-scroll" ref={scrollRef}>

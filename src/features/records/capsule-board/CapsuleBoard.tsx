@@ -346,7 +346,6 @@ export function CapsuleBoard({
     <div
       ref={wrapRef}
       className="capsule-board"
-      data-tour="records-board"
       data-mode={model.mode}
       data-view={view}
       data-focus={activeFocus !== null || undefined}

@@ -49,6 +49,11 @@ export type GuideRoom = {
 const COVER_WEIGHT = 8
 /** Each px of distance between the guide and the lit area. */
 const DISTANCE_WEIGHT = 40
+/**
+ * Each px² of the guide that is off screen: worse than covering something (a cut-off bubble hides its buttons), so on a
+ * narrow window where the row does not fit at all, the stack — or a corner — is used instead.
+ */
+const OFFSCREEN_WEIGHT = 40
 /** The narrower stack is used only where the row does not fit as well. */
 const STACK_COST = 4000
 /** Each px the mascot is shorter than its largest size. */
@@ -89,7 +94,7 @@ export function guideCost(place: GuidePlace, input: GuideInput, spot: Box, room:
   for (const part of room.avoid) total += overlap(box, part) * COVER_WEIGHT
   const margin = room.margin ?? 16
   const inside = overlap(box, { left: 0, top: 0, right: room.viewport.width, bottom: room.viewport.height })
-  total += (size.width * size.height - inside) * COVER_WEIGHT
+  total += (size.width * size.height - inside) * OFFSCREEN_WEIGHT
   total += distance(box, spot) * DISTANCE_WEIGHT
   if (place.layout === 'stack') total += STACK_COST
   total += Math.max(0, (input.mascots[0]?.height ?? 0) - place.size.height) * SHRINK_WEIGHT
