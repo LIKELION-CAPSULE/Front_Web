@@ -29,9 +29,10 @@ export const designColors = {
   "control-hover": "#5E5C69",
   "control-active": "#292733",
   "disabled": "#292733",
-  "affection": "#F971B3",
-  "affection-text": "#F4A9C9",
-  "affection-soft": "#341925",
+  "affection": "#E88FB4",
+  "affection-text": "#F3B3CD",
+  "affection-strong": "#FFD0E3",
+  "affection-soft": "#3A2030",
   "overlay": "#0F0E17B8",
   "transparent": "#00000000",
   "success": "#5BE09C",
@@ -76,15 +77,15 @@ export const designPalette = {
   "blush": {
     "50": "#F8F4F5",
     "100": "#F3E5EB",
-    "200": "#F1CEDC",
-    "300": "#F4A9C9",
-    "400": "#F971B3",
+    "200": "#FFD0E3",
+    "300": "#F3B3CD",
+    "400": "#E88FB4",
     "500": "#E24C9A",
     "600": "#C62F82",
     "700": "#A12569",
     "800": "#772650",
     "900": "#53223A",
-    "950": "#341925"
+    "950": "#3A2030"
   },
   "neutral": {
     "50": "#FAFAFD",

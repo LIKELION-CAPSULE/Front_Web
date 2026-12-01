@@ -31,9 +31,10 @@
   --color-control-hover: #5E5C69;
   --color-control-active: #292733;
   --color-disabled: #292733;
-  --color-affection: #F971B3;
-  --color-affection-text: #F4A9C9;
-  --color-affection-soft: #341925;
+  --color-affection: #E88FB4;
+  --color-affection-text: #F3B3CD;
+  --color-affection-strong: #FFD0E3;
+  --color-affection-soft: #3A2030;
   --color-overlay: #0F0E17B8;
   --color-transparent: #00000000;
   --color-success: #5BE09C;

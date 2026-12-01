@@ -47,7 +47,7 @@ export function CallAffinityCard({ view, stageName, nextStageName, formatDuratio
           >
             <span className="connection-affinity-fill" style={{ '--fill': view.ratio ?? 0 } as CSSProperties} />
           </div>
-          <p className="connection-affinity-line">다음 단계까지 {percent}%</p>
+          <p className="connection-affinity-line">다음 단계까지 <span className="connection-affinity-percent">{percent}%</span></p>
           {view.held ? (
             <p className="connection-affinity-line connection-affinity-left">곧 단계가 올라요</p>
           ) : view.leftSeconds !== null && (
