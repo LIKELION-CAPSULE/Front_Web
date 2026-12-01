@@ -116,7 +116,6 @@ export const NOTIFICATION_COPY = {
   title: '알림',
   readAll: '모두 읽음',
   empty: '새 알림이 없어요.',
-  emptySub: '친밀도가 오르거나 크레딧을 받으면 여기에 알려 드려요.',
   failed: '알림을 불러오지 못했어요.',
   retry: '다시 시도',
   loadingMore: '알림을 더 불러오고 있어요.',
