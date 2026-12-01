@@ -30,13 +30,13 @@ function memoryStore() {
 
 test('미니 모드(보기 전용): ?safariPip=debug|force only in development, kept for the tab, ?safariPip=0 forgets', () => {
   const store = memoryStore()
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, false), { debug: false, force: false })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, false), { debug: false, force: false, buttons: null })
   assert.equal(store.map.size, 0)
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=debug', store, true), { debug: true, force: false })
-  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: true, force: false })
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, true), { debug: true, force: true })
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=0', store, true), { debug: false, force: false })
-  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: false, force: false })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=debug', store, true), { debug: true, force: false, buttons: null })
+  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: true, force: false, buttons: null })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, true), { debug: true, force: true, buttons: null })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=0', store, true), { debug: false, force: false, buttons: null })
+  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: false, force: false, buttons: null })
 })
 
 test('미니 모드(보기 전용): ⏯ is 말하기 (press to listen, press again to send); 음성 only without speech recognition', () => {
@@ -195,6 +195,60 @@ test('미니 모드(보기 전용): ⟳10 reaches 쓰다듬기 by any path (Medi
     controller.destroy()
     assert.equal(page.handlers.get('seekforward'), null)
   })
+})
+
+test('미니 모드(보기 전용) diagnostics: button variants v1–v4 (?safariPip=debug,v2 …)', async () => {
+  const store = memoryStore()
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=debug,v2', store, true), { debug: true, force: false, buttons: 'v2' })
+  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: true, force: false, buttons: 'v2' })
+  assert.equal(readVideoPipDevFlags('?safariPip=debug,v3', store, false).buttons, null)
+  const run = async (buttons: 'v1' | 'v2' | 'v3' | 'v4') => {
+    const page = fakePage()
+    let result = { handlers: [] as string[], cleared: [] as string[], metadata: false, remote: false, tapped: 0 }
+    await withSession(page, async () => {
+      let tapped = 0
+      const info = console.info
+      console.info = () => {}
+      try {
+        const controller = createVideoPipController({
+          host: page.host as unknown as HTMLElement,
+          paint: () => {},
+          debug: true,
+          buttons,
+          actions: () => videoPipActions({ setVoice: () => {}, toggleTalk: () => {}, tap: () => { tapped++ } }),
+          metadata: () => ({ title: '채린' }),
+        })
+        controller.open()
+        await tick()
+        page.handlers.get('nexttrack')?.()
+        result = {
+          handlers: [...page.handlers.entries()].filter(([, handler]) => handler).map(([action]) => action).sort(),
+          cleared: [...page.handlers.entries()].filter(([, handler]) => !handler).map(([action]) => action).sort(),
+          metadata: page.session.metadata !== null,
+          remote: Boolean((controller.video as unknown as { disableRemotePlayback?: boolean }).disableRemotePlayback),
+          tapped,
+        }
+        assert.ok(controller.getStats().log.some(line => line.includes(`버튼 변형 ${buttons}`)))
+        controller.destroy()
+      } finally { console.info = info }
+    })
+    return result
+  }
+  const v1 = await run('v1')
+  assert.deepEqual(v1.handlers, ['pause', 'play'])
+  assert.deepEqual(v1.cleared, ['seekbackward', 'seekforward', 'seekto'])
+  assert.equal(v1.metadata, false)
+  const v2 = await run('v2')
+  assert.deepEqual(v2.handlers, ['nexttrack', 'pause', 'play', 'previoustrack'])
+  assert.equal(v2.tapped, 1, '⏭ = 쓰다듬기')
+  assert.equal(v2.metadata, false)
+  const v3 = await run('v3')
+  assert.deepEqual(v3.handlers, ['nexttrack', 'pause', 'play', 'previoustrack'])
+  assert.equal(v3.metadata, true)
+  assert.equal(v3.remote, false)
+  const v4 = await run('v4')
+  assert.equal(v4.metadata, true)
+  assert.equal(v4.remote, true)
 })
 
 test('미니 모드(보기 전용) scene: lines wrap at spaces, long words by character, overflow ends with …', () => {

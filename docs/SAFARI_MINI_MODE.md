@@ -72,6 +72,10 @@ PiP 그림 안: 이름·EP·통화 시간, 친밀도 단계·막대, 최신 대�
   `live · #N`. 준비 중에도 실모델을 24fps로 그림. 로그 전부는 Web Inspector 콘솔 `[미니 모드]`: video 이벤트, Media Session 호출.
   **±10·트랙 버튼(`seekbackward`·`seekforward`·`seekto`·`previoustrack`·`nexttrack`)도 듣기만 하고 기록한다**(「mediaSession:
   seekforward (동작 없음)」) — 언젠가 Safari가 보내면 쓰다듬기를 다시 붙일 수 있는지 볼 수 있게.
+- `?safariPip=debug,v1`~`v4` — PiP 창 버튼 시험(실제 Safari, 2026-12-01: ⟳10이 실시간 스트림에서 무반응 → ±10을 없애고 싶음).
+  v1: ±10·타임라인 핸들러(`seekbackward`·`seekforward`·`seekto`) null, ⏯만, metadata 없음 / v2: v1 + ⏮(무동작)·⏭(쓰다듬기) /
+  v3: v2 + metadata(메이트 이름, 「CAPSULE」)·playbackState / v4: v3 + video `disableRemotePlayback`·`controlsList`·`x-webkit-airplay="deny"`.
+  PiP를 열면 패널에 「버튼 변형 v2: play·pause·previoustrack·nexttrack …」이 남고, ⏭를 누르면 「쓰다듬기 ← mediaSession nexttrack」.
 - `?safariPip=force` — Chrome 등에서도 이 모드(시험용, `force,debug` 가능).
 - `?safariPip=0` — 끄기.
 

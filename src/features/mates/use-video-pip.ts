@@ -96,6 +96,7 @@ export function useVideoPip({ documentPip, stage, enabled }: { documentPip: bool
       host,
       live: flags.debug,
       debug: flags.debug,
+      buttons: flags.debug ? flags.buttons : null,
       paint(ctx, now, open, stats) {
         const current = feedRef.current
         if (!current) return
@@ -142,7 +143,7 @@ export function useVideoPip({ documentPip, stage, enabled }: { documentPip: bool
     controllerRef.current = made
     setController(made)
     return made
-  }, [available, enabled, host, flags.debug, release])
+  }, [available, enabled, host, flags.debug, flags.buttons, release])
 
   /** The pointer or focus is near the dock: make the stream ready (a video needs frames before PiP can open). */
   const warm = useCallback(() => {

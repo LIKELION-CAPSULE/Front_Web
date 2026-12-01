@@ -29,13 +29,26 @@ export const VIDEO_PIP_TEXT = {
   failed: '미니 모드를 열지 못했어요. 한 번 더 눌러 주세요',
 } as const
 
+/**
+ * Diagnostics only (`?safariPip=debug,v1` …): which buttons Safari's PiP window shows (real Safari, 2026-12-01: ⟳10 did
+ * nothing for the live stream; the wish is no ±10 at all).
+ * v1: ±10 and timeline handlers cleared (`seekbackward` · `seekforward` · `seekto` = null), only ⏯, no metadata.
+ * v2: v1 + ⏮ ⏭ (`previoustrack` = nothing, `nexttrack` = 쓰다듬기) — Safari may show those in place of ±10.
+ * v3: v2 + Media Session metadata (title = her name, artist 「CAPSULE」) and `playbackState`.
+ * v4: v3 + the video's `disableRemotePlayback`, `controlsList` (`nodownload noplaybackrate noremoteplayback`),
+ *     `x-webkit-airplay="deny"`.
+ */
+export type VideoPipButtons = 'v1' | 'v2' | 'v3' | 'v4'
+const BUTTON_VARIANTS: readonly VideoPipButtons[] = ['v1', 'v2', 'v3', 'v4']
 export type VideoPipDevFlags = {
   /** Diagnostics panel, the frame line in the picture, every video event and button in the log (`?safariPip=debug`). */
   debug: boolean
   /** Also where Document PiP exists, e.g. Chrome (`?safariPip=force`), to try it without Safari. */
   force: boolean
+  /** A button variant to try (diagnostics), or null: as shipped. */
+  buttons: VideoPipButtons | null
 }
-const NO_FLAGS: VideoPipDevFlags = { debug: false, force: false }
+const NO_FLAGS: VideoPipDevFlags = { debug: false, force: false, buttons: null }
 const STORAGE_KEY = 'capsule:video-pip-dev'
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -53,11 +66,11 @@ export function readVideoPipDevFlags(search: string, store: Store | null, dev: b
   if (value === null) {
     try {
       const saved = JSON.parse(store?.getItem(STORAGE_KEY) ?? 'null') as Partial<VideoPipDevFlags> | null
-      return { debug: saved?.debug === true, force: saved?.force === true }
+      return { debug: saved?.debug === true, force: saved?.force === true, buttons: BUTTON_VARIANTS.find(item => item === saved?.buttons) ?? null }
     } catch { return NO_FLAGS }
   }
   const words = value.split(',')
-  const flags = { debug: words.includes('debug'), force: words.includes('force') }
+  const flags = { debug: words.includes('debug'), force: words.includes('force'), buttons: BUTTON_VARIANTS.find(item => words.includes(item)) ?? null }
   try { store?.setItem(STORAGE_KEY, JSON.stringify(flags)) } catch { /* This page only then. */ }
   return flags
 }
@@ -205,8 +218,13 @@ export function createVideoPipController(options: {
   live?: boolean
   /** Diagnostics (`?safariPip=debug`): every video event and button in the log (and the console). */
   debug?: boolean
+  /** Diagnostics: a button variant to try (`VideoPipButtons`). */
+  buttons?: VideoPipButtons | null
 }) {
   const debug = Boolean(options.debug)
+  const buttons = options.buttons ?? null
+  /** Metadata and ⏯'s state are set as shipped, and in v3 / v4 (v1 / v2 leave them out). */
+  const decorated = buttons !== 'v1' && buttons !== 'v2'
   const fps = VIDEO_PIP_FPS
   const doc = options.host.ownerDocument
   const view = doc.defaultView ?? window
@@ -221,6 +239,11 @@ export function createVideoPipController(options: {
   video.setAttribute('aria-hidden', 'true')
   video.tabIndex = -1
   video.className = 'video-pip-source'
+  if (buttons === 'v4') {
+    ;(video as WebkitVideo & { disableRemotePlayback?: boolean }).disableRemotePlayback = true
+    video.setAttribute('controlsList', 'nodownload noplaybackrate noremoteplayback')
+    video.setAttribute('x-webkit-airplay', 'deny')
+  }
   const manual = typeof CanvasCaptureMediaStreamTrack !== 'undefined' && 'requestFrame' in CanvasCaptureMediaStreamTrack.prototype
   const stream = canvas.captureStream(manual ? 0 : fps)
   const track = stream.getVideoTracks()[0] as (MediaStreamTrack & { requestFrame?: () => void }) | undefined
@@ -375,13 +398,27 @@ export function createVideoPipController(options: {
   function claimMediaSession() {
     if (!session) return
     try {
-      const metadata = options.metadata?.()
+      const metadata = decorated ? options.metadata?.() : null
       session.metadata = metadata
-        ? new MediaMetadata({ title: metadata.title, artist: metadata.artist ?? '', artwork: metadata.artwork ? [{ src: metadata.artwork }] : [] })
+        ? new MediaMetadata({
+          title: metadata.title,
+          artist: buttons ? 'CAPSULE' : metadata.artist ?? '',
+          artwork: metadata.artwork && !buttons ? [{ src: metadata.artwork }] : [],
+        })
         : null
     } catch { /* Metadata is decoration. */ }
     claimed = []
+    // A button variant (diagnostics): only these, and the ±10 / timeline handlers cleared.
+    const allowed: readonly VideoPipAction[] | null = buttons === null ? null
+      : buttons === 'v1' ? ['play', 'pause'] : ['play', 'pause', 'previoustrack', 'nexttrack']
+    if (buttons) {
+      for (const action of ['seekbackward', 'seekforward', 'seekto'] as const) {
+        try { session.setActionHandler(action, null) } catch { /* Not supported. */ }
+      }
+      note(`버튼 변형 ${buttons}: ${allowed!.join('·')}${decorated ? ' + metadata·playbackState' : ''}${buttons === 'v4' ? ' + video 속성' : ''}`)
+    }
     for (const action of Object.keys(options.actions?.() ?? {}) as VideoPipAction[]) {
+      if (allowed && !allowed.includes(action)) continue
       try {
         // One press however it arrives (Media Session, the video paused or moved): not twice within 400 ms.
         session.setActionHandler(action, () => press(action, 'mediaSession'))
@@ -389,7 +426,7 @@ export function createVideoPipController(options: {
       } catch { if (debug) note(`mediaSession ${action} 없음`) }
     }
     // Diagnostics: would Safari send `seekto` (a timeline) for this video? Logged only.
-    if (debug) {
+    if (debug && !buttons) {
       try {
         session.setActionHandler('seekto', details => note(`mediaSession: seekto ${details?.seekTime ?? ''} (동작 없음)`))
         claimed.push('seekto')
@@ -453,7 +490,7 @@ export function createVideoPipController(options: {
     close,
     /** Media Session's ⏯ icon: `paused` while listening (말하기), else `playing`; or her voice where ⏯ is 음성. */
     setPlaybackState(state: 'playing' | 'paused') {
-      if (session && stats.status === 'open') try { session.playbackState = state } catch { /* Decoration. */ }
+      if (session && stats.status === 'open' && decorated) try { session.playbackState = state } catch { /* Decoration. */ }
     },
     /** Everything off and released: clock, stream, video, Media Session. */
     destroy() {
