@@ -1,0 +1,554 @@
+[
+ {
+  "file": "poor-story-0.woff2",
+  "bytes": 5348,
+  "sha256": "007e1b240dae2edf33112cec3085262f55765a1e4b2fc6ab086aad84f8ddaaec",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.0.woff2"
+ },
+ {
+  "file": "poor-story-2.woff2",
+  "bytes": 5416,
+  "sha256": "06d78291da2db1a5cdd6cb90c05061dcd013a0a51527f3b6831b562ea32626f4",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.2.woff2"
+ },
+ {
+  "file": "poor-story-3.woff2",
+  "bytes": 6704,
+  "sha256": "fd98c71f0bc383a48d7e1273b36908461edcd3345be7a222eae191e08c78eab3",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.3.woff2"
+ },
+ {
+  "file": "poor-story-4.woff2",
+  "bytes": 5844,
+  "sha256": "ab2c0fd269da81199bf304b33e6fdd58cfa9e2fec06f8bce27e0a6cc577f3c63",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.4.woff2"
+ },
+ {
+  "file": "poor-story-5.woff2",
+  "bytes": 5328,
+  "sha256": "d73b30dfca1ef5883649ab13b7790dc51268125516532e0ec6462c6322ebd4d0",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.5.woff2"
+ },
+ {
+  "file": "poor-story-6.woff2",
+  "bytes": 6396,
+  "sha256": "4d48d0a7c8d471d83d1cf4f6cffce4ee717c59dd3ac87d0d87f246b2811db2fc",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.6.woff2"
+ },
+ {
+  "file": "poor-story-7.woff2",
+  "bytes": 5672,
+  "sha256": "5cf89395931668b5b5d54dea70852c355dda58177e89978f7f754d2b3b198db1",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.7.woff2"
+ },
+ {
+  "file": "poor-story-8.woff2",
+  "bytes": 4300,
+  "sha256": "8fd355258f022b43a19ca98ccec1a9fbabd27996d64ae2d25a38f61fe03569ef",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.8.woff2"
+ },
+ {
+  "file": "poor-story-9.woff2",
+  "bytes": 5920,
+  "sha256": "d32e8cfaab8ec23d217ba5b624c7547653437780d447465d7de7494996e3b1f6",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.9.woff2"
+ },
+ {
+  "file": "poor-story-10.woff2",
+  "bytes": 5516,
+  "sha256": "83e51c47e8224b97dba4ea7ab1d3f5ba8a609f9e051902b2eebe6e619d84bae8",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.10.woff2"
+ },
+ {
+  "file": "poor-story-11.woff2",
+  "bytes": 4568,
+  "sha256": "ff8507b8afb8e8cfe773784345806f39dc3bc456c66a01dba6dbc86ec2a7190d",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.11.woff2"
+ },
+ {
+  "file": "poor-story-12.woff2",
+  "bytes": 5508,
+  "sha256": "845c8e666a4b07cdc0b523fc8ce0836f9653ff17c199c2cb926164afde34fdbc",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.12.woff2"
+ },
+ {
+  "file": "poor-story-13.woff2",
+  "bytes": 5428,
+  "sha256": "a881b671dc697f57f4779beb1f2efaadd465343b1da07fb5e1139a17daa52d87",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.13.woff2"
+ },
+ {
+  "file": "poor-story-14.woff2",
+  "bytes": 5012,
+  "sha256": "ceb822a453bfe8ff04718a212beef06baad1f9a0b9501454531d15c046cb3153",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.14.woff2"
+ },
+ {
+  "file": "poor-story-15.woff2",
+  "bytes": 4416,
+  "sha256": "46d5fef0b6ee28656f129ba970ae501be3008a277fa347b5a8b9cc31ec424347",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.15.woff2"
+ },
+ {
+  "file": "poor-story-16.woff2",
+  "bytes": 6492,
+  "sha256": "207aae2b054f4b53e8ca06aec60d1df4eccec370d07177cd9849ec987a91b9ee",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.16.woff2"
+ },
+ {
+  "file": "poor-story-17.woff2",
+  "bytes": 5388,
+  "sha256": "47ec38bcb1c393e92140729f8969fd875244b0f671b0129c2518c9125d0198a7",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.17.woff2"
+ },
+ {
+  "file": "poor-story-18.woff2",
+  "bytes": 4292,
+  "sha256": "feecd6f4a14c39bdca90554d54da641ff632fdc6229e3a7789ae94c72b548444",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.18.woff2"
+ },
+ {
+  "file": "poor-story-19.woff2",
+  "bytes": 6204,
+  "sha256": "99ddb2c265a605edfc6c93d65f2f472174adcbab371e3c84fa6a27c3b5932795",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.19.woff2"
+ },
+ {
+  "file": "poor-story-20.woff2",
+  "bytes": 6192,
+  "sha256": "98df34020c83f62b35e8b190771a0e2666f5b156a3b916bfccafd1007453b71f",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.20.woff2"
+ },
+ {
+  "file": "poor-story-21.woff2",
+  "bytes": 5216,
+  "sha256": "922e170b64de400cc539f69691b20f1ebfa943b66508cb994e966c1358064a72",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.21.woff2"
+ },
+ {
+  "file": "poor-story-22.woff2",
+  "bytes": 4852,
+  "sha256": "b0f196407072f277cd9b2fdbefaa6379f49263f1d4514fbbeca63bc3e5fb2a1f",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.22.woff2"
+ },
+ {
+  "file": "poor-story-23.woff2",
+  "bytes": 5808,
+  "sha256": "40811bc4bb571ddbb38a6c6dff1cbef6c1858a74bd9bca1973f23c8e207e9f1b",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.23.woff2"
+ },
+ {
+  "file": "poor-story-24.woff2",
+  "bytes": 5340,
+  "sha256": "960fc3f21db989f72bb9a780430fe8c0162e6c1fc3de432e146b0b8f180a452f",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.24.woff2"
+ },
+ {
+  "file": "poor-story-25.woff2",
+  "bytes": 4496,
+  "sha256": "47dcfa45a84c67280de0078f88d459dda57b0081c5f0e9ce0f364a7087dae306",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.25.woff2"
+ },
+ {
+  "file": "poor-story-26.woff2",
+  "bytes": 6188,
+  "sha256": "0afeb37e22ad13c152e08e2de66e78dcac9dca95a823217f0284d6961f153826",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.26.woff2"
+ },
+ {
+  "file": "poor-story-27.woff2",
+  "bytes": 5888,
+  "sha256": "4d54b0b0d139765515ce1aabefe019b2fe789b29d6cf2afa2dab71c1a834ccbb",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.27.woff2"
+ },
+ {
+  "file": "poor-story-28.woff2",
+  "bytes": 5208,
+  "sha256": "20e80069afc7239fe3bb4bcb187c6194f600f1c526bd4f479bcfda99fb485a47",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.28.woff2"
+ },
+ {
+  "file": "poor-story-29.woff2",
+  "bytes": 6160,
+  "sha256": "3e30f12feb33ec16348639d509e6bced9236367d9f2040b2d2b24a17bbf1b689",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.29.woff2"
+ },
+ {
+  "file": "poor-story-30.woff2",
+  "bytes": 5652,
+  "sha256": "210c75cb6e1fa2e238a3573e998aa6673fd3f890a88924e0a2fb71dcde33632e",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.30.woff2"
+ },
+ {
+  "file": "poor-story-31.woff2",
+  "bytes": 4228,
+  "sha256": "4016d97106df8ce54ccec3ab13b523d6a4a01d0d349cb7b4b415fcd63d360805",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.31.woff2"
+ },
+ {
+  "file": "poor-story-32.woff2",
+  "bytes": 5804,
+  "sha256": "e23b1ba68fb38dcdbf683fc1706f3d87654d646ccca813a4ce8e4b1585b61381",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.32.woff2"
+ },
+ {
+  "file": "poor-story-33.woff2",
+  "bytes": 5460,
+  "sha256": "3adc33f32e4510651c7efb7c7929b2d43b9a11ea32d384262ad103d0239fae74",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.33.woff2"
+ },
+ {
+  "file": "poor-story-34.woff2",
+  "bytes": 4840,
+  "sha256": "19451e5f642eb451700b6875d37dca973acac0c171993a0b9daf34f0997878ed",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.34.woff2"
+ },
+ {
+  "file": "poor-story-35.woff2",
+  "bytes": 5640,
+  "sha256": "d019e28648b98b61c0c59dcdd66642a64027699301afae9962afaf5ec3b567b2",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.35.woff2"
+ },
+ {
+  "file": "poor-story-36.woff2",
+  "bytes": 6136,
+  "sha256": "9e2b618f1670b0f2864e62f407d4c03e07c5cdcb5f66e144cc82701745a2b237",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.36.woff2"
+ },
+ {
+  "file": "poor-story-37.woff2",
+  "bytes": 5880,
+  "sha256": "a478009548faee4be08027d91f12a6f4d95517afef7afeea7c67f7211446a8f0",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.37.woff2"
+ },
+ {
+  "file": "poor-story-38.woff2",
+  "bytes": 4388,
+  "sha256": "4e961b44da3d58143d6723dbe5e38728cba0db6cd249532ffafb404f7f470100",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.38.woff2"
+ },
+ {
+  "file": "poor-story-39.woff2",
+  "bytes": 6300,
+  "sha256": "8db2eacd2b3f64bf2e14008c0f55610ae549438febf0317ae3267c73e8e53001",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.39.woff2"
+ },
+ {
+  "file": "poor-story-40.woff2",
+  "bytes": 5944,
+  "sha256": "3560fa196f3ef1a82dfe3e6e3108a9f028d2b07394142d222a4b6194ce6f36b3",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.40.woff2"
+ },
+ {
+  "file": "poor-story-41.woff2",
+  "bytes": 4624,
+  "sha256": "58614a39a16e80dec53657e1bebcbba9412588263be789648d99d1444fe05e13",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.41.woff2"
+ },
+ {
+  "file": "poor-story-42.woff2",
+  "bytes": 5664,
+  "sha256": "3120de8b4de51e28e7a35a82e5798292d812fb712a1bd0ed67c9680e84421353",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.42.woff2"
+ },
+ {
+  "file": "poor-story-43.woff2",
+  "bytes": 5504,
+  "sha256": "8e1578a3afaed07138deebd13a78240b61c5ddbd52973c7a3579f0bb55ae95ac",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.43.woff2"
+ },
+ {
+  "file": "poor-story-44.woff2",
+  "bytes": 4904,
+  "sha256": "de50166dc7a2e94f693d2256acddc9f8c53c12eb9d2c932a5e69e9124ef9e675",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.44.woff2"
+ },
+ {
+  "file": "poor-story-45.woff2",
+  "bytes": 5200,
+  "sha256": "e12315ac8bb8f8407b418db529992c3735953711353f383c2d114c33a546921c",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.45.woff2"
+ },
+ {
+  "file": "poor-story-46.woff2",
+  "bytes": 6124,
+  "sha256": "435632d5823db63935708a8d536eadd8a32d3985f69233dcacfcdc6eebf2d508",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.46.woff2"
+ },
+ {
+  "file": "poor-story-47.woff2",
+  "bytes": 5392,
+  "sha256": "9546be3df42d062c1683f21d7588e274af41423078ce259a55d827fa95c77f30",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.47.woff2"
+ },
+ {
+  "file": "poor-story-48.woff2",
+  "bytes": 4436,
+  "sha256": "e5acce13afe5d2683c0dafe3154f4aaff5892cab124b47ec6c208df7f22d39ea",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.48.woff2"
+ },
+ {
+  "file": "poor-story-49.woff2",
+  "bytes": 6076,
+  "sha256": "394490bc31a83438c7ee6cd54d5cc5a21d1b61c21d0f65a240ff73057a5f4c80",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.49.woff2"
+ },
+ {
+  "file": "poor-story-50.woff2",
+  "bytes": 5404,
+  "sha256": "5db5ee615cf3a2c6112004368ea499f1cfa6a57c9b0ed782353a1c81e5ace5ab",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.50.woff2"
+ },
+ {
+  "file": "poor-story-51.woff2",
+  "bytes": 4068,
+  "sha256": "107b81c340005b5195b02bec7e2b753058bbcd2b271b86102454893e357c52fb",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.51.woff2"
+ },
+ {
+  "file": "poor-story-52.woff2",
+  "bytes": 5528,
+  "sha256": "f68d2d7d309eb92ad2fe0934f966078b4038e8e043deb29fac43c3ba05bd4092",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.52.woff2"
+ },
+ {
+  "file": "poor-story-53.woff2",
+  "bytes": 5324,
+  "sha256": "64b00572a166bdc7cd2225748c2752d9d6afaa2810f9f25918b67e6f6e4eb99c",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.53.woff2"
+ },
+ {
+  "file": "poor-story-54.woff2",
+  "bytes": 4816,
+  "sha256": "2fdd8d93bf612d5d457cfb12464f61ca85946dd61164b512477cad06236aae06",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.54.woff2"
+ },
+ {
+  "file": "poor-story-55.woff2",
+  "bytes": 5408,
+  "sha256": "f57b94f845a517d5b145f854c6ae825bfc116088948c54412676ffcf6509fdc3",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.55.woff2"
+ },
+ {
+  "file": "poor-story-56.woff2",
+  "bytes": 5312,
+  "sha256": "e8d7c7ba887105a2f402963d0122372d1b9960ed4362d1ac692e171c566855a8",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.56.woff2"
+ },
+ {
+  "file": "poor-story-57.woff2",
+  "bytes": 5040,
+  "sha256": "72311da668cfbd82b4ef4a6504586453af463c28e91bea44c2e7123ca5b93cc5",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.57.woff2"
+ },
+ {
+  "file": "poor-story-58.woff2",
+  "bytes": 4560,
+  "sha256": "5eff3fd182c87cf0c024e29296e8f9610e34f471c7b0045fc495e60ba661e6fc",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.58.woff2"
+ },
+ {
+  "file": "poor-story-59.woff2",
+  "bytes": 6004,
+  "sha256": "4e1cd2576ef98283cba7aab5fa252d2ffda591676988e933f0f54293c6d905da",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.59.woff2"
+ },
+ {
+  "file": "poor-story-60.woff2",
+  "bytes": 5364,
+  "sha256": "9bf91b619f551c8c4eead3ef2186e275ce0abe833da3b18e33b1e164bad014b1",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.60.woff2"
+ },
+ {
+  "file": "poor-story-61.woff2",
+  "bytes": 4264,
+  "sha256": "afb1396001a44e00439a06dfcfb3b8dce492fa32f4f0c1a42be6b3471e022c38",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.61.woff2"
+ },
+ {
+  "file": "poor-story-62.woff2",
+  "bytes": 5776,
+  "sha256": "2942670535962077f3f4e875078caa0db6649793fd1f79143436cea02bda3752",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.62.woff2"
+ },
+ {
+  "file": "poor-story-63.woff2",
+  "bytes": 5216,
+  "sha256": "c6449b63b8bea2c6ef5c708aec367e7ca4d8435e5f6c0c284ef42a74d9aa6634",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.63.woff2"
+ },
+ {
+  "file": "poor-story-64.woff2",
+  "bytes": 4284,
+  "sha256": "43e2ee87d4b432dd060b96febcc73cc0e39446b815c6d5ee957169c10e238d80",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.64.woff2"
+ },
+ {
+  "file": "poor-story-65.woff2",
+  "bytes": 1564,
+  "sha256": "ff0a14e3ee273330ea98b091e580b889428734d308ac724a88f12f8d805a32c1",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.65.woff2"
+ },
+ {
+  "file": "poor-story-94.woff2",
+  "bytes": 5028,
+  "sha256": "579f1a26e8ec782deb1437edb480857535017cc3f022627b68ebfb793b70ba4b",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.94.woff2"
+ },
+ {
+  "file": "poor-story-95.woff2",
+  "bytes": 744,
+  "sha256": "c2506f239e8e67e6bfbd77861f9d9de48acbddd910ba6a04ed867347c43954a1",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.95.woff2"
+ },
+ {
+  "file": "poor-story-96.woff2",
+  "bytes": 844,
+  "sha256": "5ad86c00231ba196ac2f8753ca9f30d1f9ee235bac5017c6907b942a70c5b38d",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.96.woff2"
+ },
+ {
+  "file": "poor-story-97.woff2",
+  "bytes": 4332,
+  "sha256": "03074a5e9a1c36e5c00b05a476be55d7c257eeb77a5eec5f9cab01ad7f18ec66",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.97.woff2"
+ },
+ {
+  "file": "poor-story-98.woff2",
+  "bytes": 2860,
+  "sha256": "61aad0b5c91767d40f7023efd8d25d481bad0c7cb2f9c6b58414e34dd8385c9a",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.98.woff2"
+ },
+ {
+  "file": "poor-story-99.woff2",
+  "bytes": 2252,
+  "sha256": "815fb0a45ab302c9224759a40d87a912efa1e36d0e63988248c853b0c267ca5a",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.99.woff2"
+ },
+ {
+  "file": "poor-story-100.woff2",
+  "bytes": 3460,
+  "sha256": "e49eaa9260d8cb775e270acdf8a66bfd848b06fd704a71baa134d5019c0abf72",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.100.woff2"
+ },
+ {
+  "file": "poor-story-101.woff2",
+  "bytes": 3612,
+  "sha256": "aa166641f24b2a022f6e6a60b3b00599f16d5f06078652fd1b4a5c47b8140bc2",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.101.woff2"
+ },
+ {
+  "file": "poor-story-102.woff2",
+  "bytes": 4392,
+  "sha256": "fcef4262d630ec199a8602d171077ea2cebe130833b54e8968ce38acc3e171db",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.102.woff2"
+ },
+ {
+  "file": "poor-story-103.woff2",
+  "bytes": 4040,
+  "sha256": "bb11ee5099ca53595ad6f5bb84c5fbd1031a1233350af368aadc63b9efc43c8b",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.103.woff2"
+ },
+ {
+  "file": "poor-story-104.woff2",
+  "bytes": 4104,
+  "sha256": "51573bf3096a2be3475cdcb9227c6a640508f6d8ce95171caf905fad71c2cbd0",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.104.woff2"
+ },
+ {
+  "file": "poor-story-105.woff2",
+  "bytes": 4532,
+  "sha256": "a0c420b891b19c24ef8ff212bfb446173741f7d23a8702f2077898c31f6840b8",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.105.woff2"
+ },
+ {
+  "file": "poor-story-106.woff2",
+  "bytes": 4604,
+  "sha256": "57b707ab5a9957dd6ee79eef4ccae558de7990a4644675f658d0cb789d8403d7",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.106.woff2"
+ },
+ {
+  "file": "poor-story-107.woff2",
+  "bytes": 5824,
+  "sha256": "2667fc232ab241d296f35bcde76d58a95b4ba9c568fdee853ce09bee01638633",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.107.woff2"
+ },
+ {
+  "file": "poor-story-108.woff2",
+  "bytes": 5924,
+  "sha256": "3243805aec696c548adad182cbc11e62b1e6aae9e640692768341df5267f74cc",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.108.woff2"
+ },
+ {
+  "file": "poor-story-109.woff2",
+  "bytes": 6212,
+  "sha256": "bde40a9bf3e74cfecd27ff3f097bcdef00a9310bfefae193fcd7c9b2ce348e7e",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.109.woff2"
+ },
+ {
+  "file": "poor-story-110.woff2",
+  "bytes": 6132,
+  "sha256": "d547ed9d86034a5cd06e0493857c669a13bbf6d2042264a4a2f5611be018e92f",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.110.woff2"
+ },
+ {
+  "file": "poor-story-111.woff2",
+  "bytes": 5740,
+  "sha256": "98479add93833dc8f3df279ada709a707271161caa430e4e8d67b8cfe60a5bd8",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.111.woff2"
+ },
+ {
+  "file": "poor-story-112.woff2",
+  "bytes": 5588,
+  "sha256": "c3f1e933a381fea9dbc6a9aaf2c9400bdb313de46baaa481ecfce7fb1591df8e",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.112.woff2"
+ },
+ {
+  "file": "poor-story-113.woff2",
+  "bytes": 6240,
+  "sha256": "edae561850bd38802dff1ae3fa3d7d2a8ded534bb71669e9c18d979ee2a63d3c",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.113.woff2"
+ },
+ {
+  "file": "poor-story-114.woff2",
+  "bytes": 6104,
+  "sha256": "9315e650cb8459b25b2b261e0dfce3970be3c08c4a38a4c95eae7302628a2496",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.114.woff2"
+ },
+ {
+  "file": "poor-story-115.woff2",
+  "bytes": 6196,
+  "sha256": "26c7f18da96da270499faaea3b62598db37384d3c221f05d5bb598527e956be1",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.115.woff2"
+ },
+ {
+  "file": "poor-story-116.woff2",
+  "bytes": 6300,
+  "sha256": "065e1b7a7e4e388371969f53526d79696dcea25ff6f6a3fe6568d3ba88a5c723",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.116.woff2"
+ },
+ {
+  "file": "poor-story-117.woff2",
+  "bytes": 5660,
+  "sha256": "3842d5a725769bd1993ce9fb7a334782b2382cdc56b4d1d3be8c5b204349fed1",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.117.woff2"
+ },
+ {
+  "file": "poor-story-118.woff2",
+  "bytes": 5648,
+  "sha256": "e4df389fc231a6950d52d4160ab66aa876dbd35607de3180847ad3488cbb8c30",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.118.woff2"
+ },
+ {
+  "file": "poor-story-119.woff2",
+  "bytes": 5776,
+  "sha256": "5100a1103786a8f59ffc2efa80c55e95ec6947e2a3f3503cef4c11caa62e7f44",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd4OynKj0YuSA5hTWm-r7AiNnQYpatEo8rx9k.119.woff2"
+ },
+ {
+  "file": "poor-story-plain91.woff2",
+  "bytes": 7336,
+  "sha256": "b66503ad7321aa449e5fd883cdd478eb5d91b6b1f7eaaba1c679db3e987d6c0b",
+  "source": "https://fonts.gstatic.com/s/poorstory/v24/jizfREFUsnUct9P6cDfd0O6tLR8a8zI.woff2"
+ }
+]
