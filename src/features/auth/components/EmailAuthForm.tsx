@@ -7,7 +7,7 @@ import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { useBackend } from '@/features/backend/backend-context'
 import { validateEmailAuth, type AuthErrors, type AuthField } from '../email-validation'
 import { birthDateErrorField } from '../birth-date'
-import { readSignupFields, sameFields, showReadyHint, withBirthDate, type SignupFields } from '../signup-fields'
+import { readSignupFields, sameFields, withBirthDate, type SignupFields } from '../signup-fields'
 import { BirthDateField } from './BirthDateField'
 import { ReferralCodeField, type ReferralFieldValidationState } from './ReferralCodeField'
 import {
@@ -52,7 +52,6 @@ export function EmailAuthForm({
   const [checks, setChecks] = useState<ConsentChecks>(NO_CONSENT)
   const [fields, setFields] = useState<SignupFields | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
-  const readyHintId = `${id}-ready-hint`
   // 회원가입 button: ready only when every required field passes the same rules as the submit check and every required term is checked.
   const ready = !signup || (fields !== null && Object.keys(validateEmailAuth(
     { ...fields.values, consents: consentValues(checks, consentList) },
@@ -367,14 +366,10 @@ export function EmailAuthForm({
         loading={busy}
         disabled={signup && !termsReady}
         aria-disabled={!ready || undefined}
-        aria-describedby={showReadyHint(signup, termsReady, ready) ? readyHintId : undefined}
         className="w-full aria-disabled:cursor-not-allowed"
       >
         {signup ? '회원가입' : '로그인'}
       </Button>
-      {showReadyHint(signup, termsReady, ready) && (
-        <p id={readyHintId} className="-mt-2 text-center type-caption text-subtle">필수 항목을 모두 입력하면 가입할 수 있어요</p>
-      )}
     </form>
   )
 }

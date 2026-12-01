@@ -31,8 +31,3 @@ export function sameFields(a: SignupFields, b: SignupFields) {
 export function withBirthDate(fields: SignupFields, birthDate: string): SignupFields {
   return fields.values.birthDate === birthDate ? fields : { ...fields, values: { ...fields.values, birthDate } }
 }
-
-/** The "fill in the required items" hint under 회원가입: only while the form can be filled in (not when the terms failed to load, which has its own message). */
-export function showReadyHint(signup: boolean, termsReady: boolean, ready: boolean) {
-  return signup && termsReady && !ready
-}
