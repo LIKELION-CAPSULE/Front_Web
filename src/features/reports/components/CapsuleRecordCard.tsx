@@ -1,7 +1,8 @@
-import { Fragment, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { capsuleLogo } from '@/shared/design/brand-logo'
 import { Icon } from '@/shared/ui/Icon'
+import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { affinityPercent } from '@/features/mates/affinity-progress'
 import { RecordClosingLine } from './RecordClosingLine'
 import {
@@ -14,6 +15,7 @@ import {
   type CapsuleRecordStats,
   type CapsuleRecordUnlock,
 } from '../capsule-record'
+import type { RecordAffinityMotion } from '../record-affinity'
 import { RecordFloaters } from './RecordFloaters'
 import '../capsule-record-card.css'
 import '@/styles/pixel-font.css'
@@ -147,7 +149,7 @@ function RecordTime({ stats }: { stats: CapsuleRecordStats }) {
 }
 
 /** Regular record, one line: 친밀도 · the stage · its progress · time to the next stage (내 메이트 로드맵's wording). */
-function RecordAffinity({ mateName, stage, nextStageCaption, stageProgress }: CapsuleRecordCardProps) {
+function RecordAffinity({ mateName, stage, nextStageCaption, stageProgress, progressMotion, revealBaseMs }: CapsuleRecordCardProps) {
   const stageLine = recordStageLine(stage)
   if (!stageLine && !nextStageCaption && stageProgress === undefined) return null
   return (
@@ -159,9 +161,10 @@ function RecordAffinity({ mateName, stage, nextStageCaption, stageProgress }: Ca
             <>{stageLine.previous} <span aria-hidden="true">→</span><span className="sr-only">에서</span> </>
           )}
           {stageLine.current}
+          <ProgressGain motion={progressMotion} baseMs={revealBaseMs} />
         </p>
       )}
-      <StageProgress value={stageProgress} />
+      <StageProgress value={stageProgress} motion={progressMotion} baseMs={revealBaseMs} />
       {nextStageCaption && <p className="capsule-record-next">{nextStageCaption}</p>}
     </section>
   )
@@ -171,7 +174,7 @@ function RecordAffinity({ mateName, stage, nextStageCaption, stageProgress }: Ca
  * Stage-up: the affinity line becomes 「친밀도 상승」 with the stage change large (아는 사이 → ♥ 친구, the card's one
  * accent), the progress to the next stage small under it, and the world that opened as one row that opens it.
  */
-function LevelUpAffinity({ mateName, stage, nextStageCaption, stageProgress, unlock }: CapsuleRecordCardProps) {
+function LevelUpAffinity({ mateName, stage, nextStageCaption, stageProgress, unlock, progressMotion, revealBaseMs }: CapsuleRecordCardProps) {
   return (
     <section className="capsule-record-affinity capsule-record-affinity--levelup" aria-label={COPY.affinity(mateName)} {...reveal(3)}>
       <h2 className="capsule-record-affinity-label">
@@ -192,10 +195,11 @@ function LevelUpAffinity({ mateName, stage, nextStageCaption, stageProgress, unl
           <Icon name="heart" size={18} fill="currentColor" />
           {stage.current}
         </span>
+        <ProgressGain motion={progressMotion} baseMs={revealBaseMs} levelUp />
       </div>
       {(nextStageCaption || stageProgress !== undefined) && (
         <div className="capsule-record-levelup-next">
-          <StageProgress value={stageProgress} />
+          <StageProgress value={stageProgress} motion={progressMotion} baseMs={revealBaseMs} levelUp />
           {nextStageCaption && <p className="capsule-record-next">{nextStageCaption}</p>}
         </div>
       )}
@@ -223,10 +227,55 @@ function UnlockRow({ unlock }: { unlock: CapsuleRecordUnlock }) {
   )
 }
 
-/** The bar to the next stage: a progressbar with the same percent every screen shows (affinityPercent), the caption beside it says the time left. */
-function StageProgress({ value }: { value?: number }) {
+/** The 「+3%」 (or 「+12분」) this connection added, after the bar starts to move; nothing for a record opened later. */
+function ProgressGain({ motion, baseMs = 120, levelUp = false }: { motion?: RecordAffinityMotion | null; baseMs?: number; levelUp?: boolean }) {
+  if (!motion?.gain) return null
+  const start = baseMs + (levelUp ? PROGRESS_TIMING.levelUpStart : PROGRESS_TIMING.start)
+  return (
+    <span className="capsule-record-gain" style={{ '--gain-delay': `${start}ms` } as CSSProperties}>
+      {motion.gain}
+      <span className="sr-only"> 올랐어요</span>
+    </span>
+  )
+}
+
+/** After the card's own reveal (ms past `revealBaseMs`): when the fill starts, how long a fill takes, the pause at a full bar. */
+const PROGRESS_TIMING = { start: 700, levelUpStart: 520, fill: 650, hold: 140 } as const
+
+/**
+ * The bar to the next stage: a progressbar with the same percent every screen shows (affinityPercent), the caption beside
+ * it says the time left. With `motion` (straight after a hang-up) it fills from where this connection started; on a
+ * stage-up it fills the old stage to 100%, holds a beat while the new stage pops, and starts the new stage from 0.
+ * Reduced motion and a record opened later: the final value at once. The progressbar always reports the final percent.
+ */
+function StageProgress({ value, motion, baseMs = 120, levelUp = false }: { value?: number; motion?: RecordAffinityMotion | null; baseMs?: number; levelUp?: boolean }) {
+  const reduced = useReducedMotion()
+  const play = Boolean(motion) && !reduced && value !== undefined
+  const from = motion?.from
+  const passThrough = motion?.passThrough
+  const [shown, setShown] = useState<number | null>(null)
+  const [instant, setInstant] = useState(false)
+  useEffect(() => {
+    if (!play || from === undefined || value === undefined) return
+    const timers: number[] = []
+    const later = (ms: number, run: () => void) => { timers.push(window.setTimeout(run, ms)) }
+    const first = baseMs + (levelUp ? PROGRESS_TIMING.levelUpStart : PROGRESS_TIMING.start)
+    later(0, () => setShown(from))
+    if (passThrough) {
+      later(first, () => setShown(1))
+      const full = first + PROGRESS_TIMING.fill + PROGRESS_TIMING.hold
+      later(full, () => { setInstant(true); setShown(0) })
+      later(full + 60, () => { setInstant(false); setShown(value) })
+    } else {
+      later(first, () => setShown(value))
+    }
+    return () => { timers.forEach(clearTimeout); setShown(null); setInstant(false) }
+  }, [play, from, passThrough, value, baseMs, levelUp])
   if (value === undefined) return null
   const percent = affinityPercent(value, value >= 1)
+  // Playing: the start (before its first timer) is the connection's own starting point, never the final value early.
+  const ratio = play ? shown ?? from ?? value : value
+  const shownPercent = affinityPercent(ratio, ratio >= 1)
   return (
     <div
       className="capsule-record-progress"
@@ -236,7 +285,9 @@ function StageProgress({ value }: { value?: number }) {
       aria-valuemax={100}
       aria-valuenow={percent}
       aria-valuetext={`${percent}%`}
-      style={{ '--progress': `${percent}%` } as CSSProperties}
+      data-instant={instant || undefined}
+      data-moving={play || undefined}
+      style={{ '--progress': `${shownPercent}%`, '--progress-fill': `${PROGRESS_TIMING.fill}ms` } as CSSProperties}
     >
       <span />
     </div>

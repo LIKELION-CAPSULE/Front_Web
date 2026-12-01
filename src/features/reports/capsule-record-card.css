@@ -511,11 +511,62 @@
 }
 
 /* The bar with a knob where the stage stands. */
+/* The track stays visible at 0% too: a line in its own right (no stage name, nothing earned yet), not only the knob. */
 .capsule-record-progress {
   position: relative;
   height: 6px;
   border-radius: 999px;
-  background: var(--capsule-record-glass);
+  background: color-mix(in srgb, var(--color-ink) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 8%, transparent);
+}
+
+/* In the one-line grid (label · stage · bar · time left) the bar always takes the bar's column, a stage name or not. */
+.capsule-record-affinity > .capsule-record-progress {
+  grid-column: 3;
+}
+
+/* After a hang-up the bar fills (the knob and the fill share `--progress`); `data-instant` is the jump back to 0 on a stage-up. */
+@property --progress {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .capsule-record-progress[data-moving] {
+    transition: --progress var(--progress-fill, 650ms) cubic-bezier(.33, 1, .68, 1);
+  }
+
+  .capsule-record-progress[data-moving][data-instant] {
+    transition: none;
+  }
+}
+
+/* 「+3%」: what this connection added, beside the stage name (only straight after a hang-up). */
+.capsule-record-gain {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-affection) 22%, transparent);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 18px;
+  vertical-align: 1px;
+  white-space: nowrap;
+  color: var(--color-affection-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .capsule-record-gain {
+    animation: capsule-record-gain-in 420ms cubic-bezier(.34, 1.56, .64, 1) both;
+    animation-delay: var(--gain-delay, 0ms);
+  }
+}
+
+@keyframes capsule-record-gain-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.8); }
 }
 
 .capsule-record-progress span {
