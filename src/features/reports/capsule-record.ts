@@ -61,6 +61,11 @@ export type CapsuleRecordCardProps = {
   quote?: string
   /** The mate's handwriting font (handwriting.ts): the closing line is drawn in it. */
   quoteHandwriting?: HandwritingId
+  /**
+   * The closing line's pre-made voice (use-closing-line-audio.ts): `speaking` puts 「말하는 중」 on the box's name tag while it
+   * sounds (the call screen's mark); `button` is a small play / stop button when the browser refused the automatic play.
+   */
+  quoteVoice?: { speaking: boolean; button?: { playing: boolean; onToggle: () => void } }
   /** "기본 모드" / "고급 모드". */
   modeLabel?: string
   endedAt: number

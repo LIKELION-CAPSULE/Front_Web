@@ -38,7 +38,7 @@ export function CapsuleRecordCard(props: CapsuleRecordCardProps) {
           <MateDecor levelUp={levelUp} />
           {quote && (
             <figure className="capsule-record-quote" aria-label={`${mateName}의 마무리 한마디`} {...reveal(5)}>
-              <RecordClosingLine name={mateName} line={quote} handwriting={props.quoteHandwriting} />
+              <RecordClosingLine name={mateName} line={quote} handwriting={props.quoteHandwriting} voice={props.quoteVoice} />
             </figure>
           )}
         </>

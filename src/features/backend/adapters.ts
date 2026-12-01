@@ -4,6 +4,8 @@ import type { IntimacyView, MateCard, MateRelation, MeResponse, ReportResponse, 
 import { ApiError } from '../../shared/api/client.ts'
 import { mateProfileByName } from '../mates/catalog.ts'
 import { episodeFromCode } from '../mates/mate-worlds.ts'
+import { closingAudioUrl } from '../mates/closing-audio.ts'
+import type { AllowlistOptions } from '../mate-render/mate-source.ts'
 
 export function id(value: unknown): string {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) throw new ApiError('서버 식별자를 확인하지 못했어요.', 502)
@@ -112,6 +114,15 @@ export function session(dto: StartResponse | ResumeResponse, now = Date.now()): 
 export function reportTapCount(dto: Pick<ReportResponse, 'tapCount'> | undefined): number | undefined {
   const value = dto?.tapCount
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined
+}
+
+/**
+ * 22 · 23 `closingLineAudioUrl`: the closing line's pre-made voice when it is a URL the page may play (an mp3 on this origin,
+ * the API origin or the configured asset storage over https, closing-audio.ts), else undefined: null, missing (an older
+ * server) or not allowed is a record without a voice, never an error.
+ */
+export function reportClosingLineAudioUrl(dto: Pick<ReportResponse, 'closingLineAudioUrl'> | undefined, options: AllowlistOptions = {}): string | undefined {
+  return closingAudioUrl(dto?.closingLineAudioUrl, options)
 }
 
 /** 22 · 23 → a connection record. */

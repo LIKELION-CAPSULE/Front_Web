@@ -169,6 +169,23 @@
   width: 100%;
 }
 
+/* A small play / stop button on the line's top-right corner, only when the browser refused the automatic closing voice. */
+.capsule-record-quote-voice {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  z-index: 1;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.capsule-record-quote-voice:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
 /* Side by side (1024px and up): a window taller than the frame centres the frame, so the mate and the card sit in the
    middle of the screen instead of at its top with the rest empty. */
 @media (min-width: 1024px) {
