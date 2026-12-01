@@ -750,7 +750,7 @@
   word-break: keep-all;
 }
 
-/* Loading (RecordsSkeleton.tsx): the overview and the board at their own sizes. */
+/* Loading (RecordsSkeleton.tsx): the real rows with bars; only what has no text of its own is set here. */
 .records-skeleton-comment {
   display: flex;
   align-items: flex-end;
@@ -765,14 +765,16 @@
   border-radius: 18px;
 }
 
-.records-skeleton-summary {
-  height: 92px;
-  border-radius: 18px;
+/* The view toggle's box (its two buttons and the padding round them). */
+.records-skeleton-toggle {
+  width: 104px;
+  height: 34px;
+  border-radius: 999px;
 }
 
-.records-skeleton-board {
-  height: 306px;
-  border-radius: 18px;
+/* The selected day's head plays no entrance here: the real one does, when the data replaces this. */
+.records-day-head.records-day-head--skeleton {
+  animation: none;
 }
 
 @media (max-width: 1099px) {

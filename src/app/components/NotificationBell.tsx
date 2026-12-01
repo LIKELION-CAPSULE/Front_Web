@@ -10,9 +10,12 @@ import {
 import { api } from '@/shared/api/client'
 import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
+import { SkeletonText } from '@/shared/ui/SkeletonLine'
 import '@/features/notifications/notification-bell.css'
 
 const PAGE_SIZE = 20
+/** Body lines (0 or 1) of each placeholder row while the list loads, like the first real rows (a row may have no body). */
+const NOTIFICATION_SKELETON_LINES = [1, 0, 1, 1, 0, 1] as const
 
 type Unread = { userId: number | undefined; count: number }
 /**
@@ -206,10 +209,23 @@ export function NotificationBell() {
             }}
           >
             {list.status === 'loading' && (
-              <div className="notification-skeleton" aria-busy="true">
+              <>
                 <span className="sr-only" role="status">알림을 불러오고 있어요.</span>
-                <span className="skeleton-line" /><span className="skeleton-line" /><span className="skeleton-line" />
-              </div>
+                {/* The real rows' own classes (title · one or two lines of text · time), so each is as tall as a real one. */}
+                <ul className="notification-items" aria-hidden="true" aria-busy="true">
+                  {NOTIFICATION_SKELETON_LINES.map((lines, index) => (
+                    <li key={index}>
+                      <div className="notification-item">
+                        <span className="notification-item-text">
+                          <span className="notification-item-title"><SkeletonText className="w-3/5" /></span>
+                          {lines > 0 && <span className="notification-item-body"><SkeletonText className="w-full" /></span>}
+                          <time className="notification-item-time"><SkeletonText className="w-12" /></time>
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
             {list.status === 'error' && (
               <div className="notification-empty" role="alert">

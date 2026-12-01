@@ -18,6 +18,7 @@ import { durationInMinutes } from '@/shared/lib/format'
 import { capsulesForConnection } from '@/features/mates/capsule-jar/capsule-floor-layout'
 import type { CapsuleJarHandle } from '@/features/mates/capsule-jar/CapsuleJar'
 import { MateTimeColumn } from '@/features/mates/components/MateTimeColumn'
+import { SkeletonLine } from '@/shared/ui/SkeletonLine'
 import { MyMatesSkeletonBody } from '@/features/mates/components/MyMatesSkeleton'
 import { PixelSnow } from '@/features/mates/pixel-snow/PixelSnow'
 import { waistFraming } from '@/features/mates/my-mates-framing'
@@ -383,7 +384,7 @@ export default function MyMatesPage() {
         </div>
 
         <div className="my-mates-scene" data-tour="my-mates-scene">
-          <Suspense fallback={<div className="my-mates-scene-loading" aria-busy="true" />}>
+          <Suspense fallback={<SkeletonLine className="my-mates-scene-loading" />}>
             <CapsuleJar
               // One scene per mate: nothing of the previous mate's opening or record card can linger.
               key={selectedId}

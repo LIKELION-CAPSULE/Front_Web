@@ -7,9 +7,9 @@ import { consentView } from '@/features/auth/account-consents'
 import { Button } from '@/shared/ui/Button'
 import { Dialog } from '@/shared/ui/Dialog'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
-import { QuarterRingSpinner } from '@/shared/ui/QuarterRingSpinner'
 import { useAccountConsents } from '../use-account-consents'
 import { Switch } from './ConnectionSettingsPanel'
+import { AccountTermsSkeleton } from './AccountSettingsSkeleton'
 
 /**
  * Account settings 「약관」 tab (user decisions 2026-12-01): the terms offered at sign-up (이용약관, 개인정보 처리방침,
@@ -42,10 +42,10 @@ export function AccountTermsSection() {
         </div>
       )}
       {loading ? (
-        <div className="flex items-center gap-3 px-1 text-muted" role="status">
-          <QuarterRingSpinner />
-          <span>약관을 불러오고 있어요.</span>
-        </div>
+        <>
+          <span className="sr-only" role="status">약관을 불러오고 있어요.</span>
+          <AccountTermsSkeleton />
+        </>
       ) : terms.length === 0 ? (
         <div className="grid justify-items-start gap-3 px-1">
           <FeedbackMessage tone="error">약관 목록을 불러오지 못했어요.</FeedbackMessage>

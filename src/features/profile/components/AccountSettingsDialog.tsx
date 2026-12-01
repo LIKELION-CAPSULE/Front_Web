@@ -6,22 +6,17 @@ import { Button } from '@/shared/ui/Button'
 import { CloseButton } from '@/shared/ui/CloseButton'
 import { Dialog } from '@/shared/ui/Dialog'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
-import { Icon, type IconName } from '@/shared/ui/Icon'
+import { Icon } from '@/shared/ui/Icon'
 import { ScrollMoreHint } from '@/shared/ui/ScrollMoreHint'
 import { ProfileEditor } from './ProfileEditor'
 import { AccountSecurityPanel } from './AccountSecurityPanel'
 import { ConnectionSettingsPanel } from './ConnectionSettingsPanel'
 import { AccountTermsSection } from './AccountTermsSection'
+import { ACCOUNT_SETTINGS_MENUS, type AccountView } from './account-settings-menus'
 import '@/features/mates/mates.css'
 import './account-settings.css'
 
-const menus = [
-  { id: 'profile', label: '프로필', icon: 'user' },
-  { id: 'settings', label: '설정', icon: 'sliders' },
-  { id: 'security', label: '보안', icon: 'lock' },
-  { id: 'terms', label: '약관', icon: 'info' },
-] as const satisfies readonly { id: string; label: string; icon: IconName }[]
-type AccountView = (typeof menus)[number]['id']
+const menus = ACCOUNT_SETTINGS_MENUS
 
 function AccountLogout({
   disabled,
