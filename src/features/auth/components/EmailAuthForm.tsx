@@ -5,8 +5,8 @@ import { FormField } from '@/shared/ui/FormField'
 import { useEffect, useId, useRef, useState } from 'react'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { useBackend } from '@/features/backend/backend-context'
-import { validateEmailAuth, type AuthErrors, type AuthField } from '../email-validation'
-import { birthDateErrorField } from '../birth-date'
+import { validateEmailAuth, type AuthErrors, type AuthField, type EmailAuthValues } from '../email-validation'
+import { birthDateErrorField, expandBirthYear, formatBirthDateValue } from '../birth-date'
 import { BirthDateField } from './BirthDateField'
 import { ReferralCodeField, type ReferralFieldValidationState } from './ReferralCodeField'
 import {
@@ -16,10 +16,32 @@ import {
   subscribeStoredReferralCode,
 } from '../referral-code'
 import { legalTermsReady } from '../legal-terms-ready'
-import { agreedTermVersionIds, consentFieldName, consentTerms } from '../consent-terms'
+import { agreedTermVersionIds, consentFieldName, consentTerms, consentValues, NO_CONSENT, type ConsentChecks } from '../consent-terms'
 import { NICKNAME_MAX_INPUT_UNITS } from '@/shared/api/constraints'
 
 export type EmailAuthMode = 'login' | 'signup'
+
+type SignupFields = { values: Omit<EmailAuthValues, 'consents'>; emailValid: boolean }
+
+/** The sign-up form's text fields as typed or autofilled now (the birth date as BirthDateField combines it). */
+function readSignupFields(form: HTMLFormElement): SignupFields {
+  const value = (name: string) => (form.elements.namedItem(name) as HTMLInputElement | null)?.value ?? ''
+  const email = form.elements.namedItem('email') as HTMLInputElement | null
+  return {
+    values: {
+      email: value('email'),
+      password: value('password'),
+      confirmPassword: value('confirmPassword'),
+      nickname: value('nickname'),
+      birthDate: formatBirthDateValue(expandBirthYear(value('birthYear')), value('birthMonth'), value('birthDay')),
+    },
+    emailValid: email?.validity.valid ?? false,
+  }
+}
+
+function sameFields(a: SignupFields, b: SignupFields) {
+  return a.emailValid === b.emailValid && (Object.keys(a.values) as (keyof SignupFields['values'])[]).every(key => a.values[key] === b.values[key])
+}
 
 export function EmailAuthForm({
   mode,
@@ -48,6 +70,16 @@ export function EmailAuthForm({
   const [error, setError] = useState('')
   const id = useId()
   const [errors, setErrors] = useState<AuthErrors>({})
+  const [checks, setChecks] = useState<ConsentChecks>(NO_CONSENT)
+  const [fields, setFields] = useState<SignupFields | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const readyHintId = `${id}-ready-hint`
+  // 회원가입 button: ready only when every required field passes the same rules as the submit check and every required term is checked.
+  const ready = !signup || (fields !== null && Object.keys(validateEmailAuth(
+    { ...fields.values, consents: consentValues(checks, consentList) },
+    true,
+    fields.emailValid,
+  )).length === 0)
   const errorId = (field: AuthField) => `${id}-${field}-error`
 
   // Auto-fill referral code from 7-day ?ref= link storage (never writes user-typed codes to storage)
@@ -76,6 +108,23 @@ export function EmailAuthForm({
         lastValidatedRef.current = ''
       }
     })
+  }, [signup])
+
+  /** Reads the text fields as they are now (typing, paste and browser autofill all end here). */
+  function syncFields() {
+    const form = formRef.current
+    if (!signup || !form) return
+    const next = readSignupFields(form)
+    setFields(previous => (previous && sameFields(previous, next) ? previous : next))
+  }
+
+  // Browser autofill can fill the fields without an input event: look again shortly after the screen opens and when the tab is focused.
+  useEffect(() => {
+    if (!signup) return
+    const timers = [0, 300, 1000].map(delay => window.setTimeout(syncFields, delay))
+    window.addEventListener('focus', syncFields)
+    return () => { timers.forEach(window.clearTimeout); window.removeEventListener('focus', syncFields) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signup])
 
   function clearError(field: AuthField) {
@@ -157,7 +206,10 @@ export function EmailAuthForm({
 
   return (
     <form
+      ref={formRef}
       noValidate
+      onInput={syncFields}
+      onChange={syncFields}
       className="mt-6 space-y-5 [--form-input-border:var(--color-input-border)]"
       onSubmit={async (event) => {
         event.preventDefault()
@@ -315,16 +367,27 @@ export function EmailAuthForm({
           }}
         />
       )}
-      {signup && <TermsConsent terms={consentList} onOpenDocument={onOpenDocument} errors={errors} onChange={clearError} />}
+      {signup && <TermsConsent terms={consentList} checks={checks} onChecksChange={setChecks} onOpenDocument={onOpenDocument} errors={errors} onChange={clearError} />}
       {signup && !termsReady && (
         <FeedbackMessage tone="error">
           약관을 불러오지 못했어요. 페이지를 새로고침해 다시 시도해 주세요.
         </FeedbackMessage>
       )}
       {error && <FeedbackMessage tone="error">{error}</FeedbackMessage>}
-      <Button type="submit" loading={busy} disabled={signup && !termsReady} className="w-full">
+      {/* aria-disabled, not disabled: it stays focusable and a press still runs the form check, which shows what is missing and focuses it. */}
+      <Button
+        type="submit"
+        loading={busy}
+        disabled={signup && !termsReady}
+        aria-disabled={!ready || undefined}
+        aria-describedby={!ready ? readyHintId : undefined}
+        className="w-full aria-disabled:cursor-not-allowed"
+      >
         {signup ? '회원가입' : '로그인'}
       </Button>
+      {!ready && (
+        <p id={readyHintId} className="-mt-2 text-center type-caption text-subtle">필수 항목을 모두 입력하면 가입할 수 있어요</p>
+      )}
     </form>
   )
 }
