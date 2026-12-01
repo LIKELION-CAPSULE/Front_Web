@@ -358,6 +358,16 @@ export class AlivingSessionStage implements SessionModelStage {
     return this.renderer.react(trigger, intensity)
   }
 
+  /** Video PiP spike: the caller steps her frames (see AlivingRenderer `setExternalFrames`). */
+  setExternalFrames(on: boolean) {
+    this.renderer.setExternalFrames(on)
+  }
+
+  /** One frame now, to copy in this same task; null while she shows as a still (degraded) or is not ready. */
+  stepFrame(now: number): HTMLCanvasElement | null {
+    return this.degraded || this.destroyed ? null : this.renderer.stepFrame(now)
+  }
+
   /** The server's outfit code for this connection (null: the default); see AlivingRenderer `setOutfit`. */
   setOutfit(code: string | null) {
     this.renderer.setOutfit(code)
