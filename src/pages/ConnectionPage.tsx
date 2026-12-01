@@ -54,7 +54,7 @@ import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { DevicePrivacyInfo } from '@/features/media/components/DevicePrivacyInfo'
 import { SelfTileBody } from '@/features/mates/components/SelfTileBody'
 import { useDraggableSelfTile } from '@/features/mates/use-draggable-self-tile'
-import { CAMERA_BACKGROUND_FALLBACK_NOTICE, virtualBackgroundSupported } from '@/features/media/camera-backgrounds'
+import { CAMERA_BACKGROUND_FALLBACK_NOTICE } from '@/features/media/camera-backgrounds'
 import { CAMERA_BACKGROUND_TOOLTIP, cameraBackgroundMenu } from '@/features/media/camera-background-menu'
 import { CameraBackgroundMenu } from '@/features/media/components/CameraBackgroundMenu'
 import { Brand } from '@/shared/ui/Brand'
@@ -288,9 +288,9 @@ export default function ConnectionPage() {
     const timer = setTimeout(() => setSelfViewNote(false), 5000)
     return () => clearTimeout(timer)
   }, [selfViewNote])
-  // The dock's 「배경」 panel (the same value as the settings' 「내 화면 배경」). No button where a virtual background cannot run.
+  // The dock's 「배경」 panel (the same value as the settings' 「내 화면 배경」). Without virtual background support the
+  // choice shows behind the avatar only (SelfTileBody).
   const [backgroundOpen, setBackgroundOpen] = useState(false)
-  const [backgroundReady] = useState(() => virtualBackgroundSupported())
   const closeBackground = useCallback(() => setBackgroundOpen(false), [])
   // The 「나」 tile can be taken and put anywhere on the stage (pointer drag, or arrow keys on the focused tile); it rests
   // clear of the dock and the 친밀도 card, and its place is remembered in this browser (self-tile-position.ts). Its size can be
@@ -892,7 +892,7 @@ export default function ConnectionPage() {
   )
   const leaveQuote = selectLeaveQuote(backend.mateDetails[mate.id], mate)
   const cameraBusy = devices.camera.status === 'requesting'
-  const backgroundMenu = cameraBackgroundMenu({ supported: backgroundReady })
+  const backgroundMenu = cameraBackgroundMenu({ value: settings.cameraBackground })
   // Grouped (GlassDock `group`): 대화 (누르고 말하기 · 채팅 · 메이트 음성) | 기기 (카메라 · 배경) | 화면 (PIP · 전체화면 · 설정) | 끊기.
   // The dock's 누르고 말하기 stays next to the composer's: with the chat closed it is the only one on screen.
   const dockItems: GlassDockItem[] = [
@@ -944,13 +944,14 @@ export default function ConnectionPage() {
       onAction: toggleCamera,
     },
     // 「배경」 next to the camera (folds into 「…」 first when the dock narrows; the camera, the microphone and 끊기 never do).
-    // Also open with the camera off: the choice is kept and shows once the camera is on.
-    ...(backgroundMenu.visible ? [{
+    // Always usable: with the camera off the choice is the backdrop behind my avatar. On while it is not 「없음」.
+    {
       group: '기기',
       key: 'background',
       label: '배경',
       tooltip: CAMERA_BACKGROUND_TOOLTIP,
       icon: 'image',
+      active: backgroundMenu.active,
       expanded: backgroundOpen,
       hasPopup: 'dialog',
       secondary: true,
@@ -958,7 +959,7 @@ export default function ConnectionPage() {
       popover: <CameraBackgroundMenu value={settings.cameraBackground} onChange={updateSettings} />,
       onDismiss: closeBackground,
       onAction: () => setBackgroundOpen((open) => !open),
-    } satisfies GlassDockItem] : []),
+    },
     {
       // Picture-in-picture artwork (a small window over a large one), not 「minimize」, which reads as 「exit full screen」.
       // While the window is open the button brings it forward (DocumentPip.open focuses it).

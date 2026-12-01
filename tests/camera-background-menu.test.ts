@@ -26,9 +26,10 @@ test('an unknown choice from the menu means 「없음」, never an invalid saved
   for (const value of [undefined, null, '', 'removed-picture', 7, {}]) assert.deepEqual(cameraBackgroundPatch(value), { cameraBackground: 'none' })
 })
 
-test('the button needs virtual background support, with the camera on or off', () => {
-  assert.equal(cameraBackgroundMenu({ supported: false }).visible, false)
-  assert.equal(cameraBackgroundMenu({ supported: true }).visible, true)
+test('the button shows as on while anything but 「없음」 is chosen (decision 2026-12-01: always usable, camera on or off)', () => {
+  for (const choice of CAMERA_BACKGROUND_CHOICES) {
+    assert.equal(cameraBackgroundMenu({ value: choice.id }).active, choice.id !== 'none', choice.id)
+  }
 })
 
 test('the tooltip is one fixed name (the camera and the choice do not change it) and no 「when it shows」 line is left', async () => {

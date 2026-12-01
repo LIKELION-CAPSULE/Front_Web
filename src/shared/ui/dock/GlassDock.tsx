@@ -13,6 +13,11 @@ export interface GlassDockItem {
   tooltip?: string
   icon: IconName
   pressed?: boolean
+  /**
+   * Shown as on (`data-active`: violet with a dot, like `pressed`) for a button that is not a toggle — e.g. 「배경」 while a
+   * background is chosen; its panel button keeps `aria-expanded`, and its tooltip names the state.
+   */
+  active?: boolean
   expanded?: boolean
   shortcut?: string
   disabled?: boolean
@@ -314,6 +319,7 @@ export function GlassDock({
               aria-label={item.label}
               aria-describedby={`${id}-${item.key}`}
               aria-pressed={item.pressed}
+              data-active={item.active || undefined}
               aria-expanded={item.expanded}
               aria-haspopup={item.hasPopup}
               aria-controls={item.controls ?? (item.key === panelKey && item.expanded ? panelId : undefined)}
@@ -398,6 +404,7 @@ export function GlassDock({
                     title={tool.unavailable ? tool.tooltip : undefined}
                     data-unavailable={tool.unavailable || undefined}
                     aria-pressed={tool.pressed}
+                    data-active={tool.active || undefined}
                     aria-expanded={tool.expanded}
                     aria-haspopup={tool.hasPopup}
                     onMouseDown={(event) => event.preventDefault()}
