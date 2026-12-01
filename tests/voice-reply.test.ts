@@ -6,8 +6,9 @@ import { LocalBetaStore, LOCAL_CHARACTER_ID } from '../src/features/local-demo/s
 import { ApiClient } from '../src/shared/api/client.ts'
 import { streamMessage } from '../src/features/backend/message-stream.ts'
 import type { MessageRequest, MessageStreamAudio } from '../src/shared/api/types.ts'
-import { decodeVoiceData, startsMp3File, voiceRequested, voiceStopsForListening, voiceStopsWhenHidden, VoiceChunkQueue } from '../src/features/mates/voice-reply.ts'
+import { decodeVoiceData, startsMp3File, stopMateVoices, voiceRequested, voiceStopsForListening, voiceStopsWhenHidden, VoiceChunkQueue } from '../src/features/mates/voice-reply.ts'
 import { VoicePlayer, type VoiceBuffer, type VoiceContext, type VoiceSource } from '../src/features/mates/voice-player.ts'
+import { SampleAudioPlayer } from '../src/features/mates/sample-audio.ts'
 import { LOCAL_VOICE_TONE_MP3, localVoicePieces } from '../src/features/local-demo/voice-tone.ts'
 import { ConnectionSettingsStore, DEFAULT_CONNECTION_SETTINGS, mateVoiceOn, mateVoicePatch, parseConnectionSettings } from '../src/features/mates/connection-preferences.ts'
 import { fromServerSettings, toServerSettings } from '../src/features/mates/connection-settings-sync.ts'
@@ -342,4 +343,23 @@ test('local mock: tts with 「메이트 음성」 on streams the test tone in pi
     assert.equal(plain.data.characters[0].audioBase64, null)
     assert.equal(plain.data.credits, null)
   } finally { await server.close() }
+})
+
+test('stopMateVoices: a tap line\'s pre-made voice stops with the reply voice (listening, hang-up, hidden tab, voice off)', async () => {
+  const audio = { play: async () => {}, pause() {}, load() {}, removeAttribute() {}, addEventListener() {}, removeEventListener() {} }
+  const tap = new SampleAudioPlayer(() => audio)
+  let cuts = 0
+  await tap.play('/voice/tap/chaerin/EP01-1.mp3')
+  assert.equal(tap.getSnapshot(), 'playing')
+  stopMateVoices({ reply: { cut: () => { cuts++ } }, tap })
+  assert.equal(cuts, 1)
+  assert.equal(tap.getSnapshot(), 'idle')
+  // A tap voice still loading is dropped as well (it must not start under the recording a moment later).
+  let release!: () => void
+  const slow = new SampleAudioPlayer(() => ({ ...audio, play: () => new Promise<void>(resolve => { release = resolve }) }))
+  const loading = slow.play('/voice/tap/chaerin/EP01-2.mp3')
+  assert.equal(slow.getSnapshot(), 'loading')
+  stopMateVoices({ reply: { cut() {} }, tap: slow })
+  release(); await loading
+  assert.equal(slow.getSnapshot(), 'idle')
 })

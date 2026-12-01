@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  avoidBoxes, clampPoint, loadSelfTileRatio, nudgePoint, parseSelfTileRatio, pointFromRatio, ratioFromPoint, saveSelfTileRatio,
+  avoidBoxes, clampPoint, loadSelfTileRatio, nudgePoint, parseSelfTileRatio, pointFromRatio, pressEnded, ratioFromPoint, saveSelfTileRatio, selfTileAnnouncement, selfTilePlaceLabel, stepTile,
   SELF_TILE_DEFAULT, SELF_TILE_GAP, SELF_TILE_KEY, SELF_TILE_MARGIN, SELF_TILE_MIN_GAP, snapPoint, tileBounds,
   type Box, type Size,
 } from '../src/features/mates/self-tile-position.ts'
@@ -143,4 +143,66 @@ test('remembered in this browser: saved as ratios, read back; blocked, full or j
   assert.doesNotThrow(() => saveSelfTileRatio({ fx: 1, fy: 0 }, blocked))
   assert.doesNotThrow(() => saveSelfTileRatio(null, blocked))
   assert.equal(loadSelfTileRatio(null), null)
+})
+
+test('press ended: a mouse / pen move with no button down is a stale drag; touch is never judged this way', () => {
+  assert.equal(pressEnded({ pointerType: 'mouse', buttons: 0 }), true)
+  assert.equal(pressEnded({ pointerType: 'pen', buttons: 0 }), true)
+  assert.equal(pressEnded({ pointerType: 'mouse', buttons: 1 }), false)
+  assert.equal(pressEnded({ pointerType: 'touch', buttons: 0 }), false)
+})
+
+test('keyboard step over a box: a card in the way is stepped over to its far side, not bounced back', () => {
+  const b = tileBounds(stage, tile)
+  const card: Box = { x: 300, y: 12, w: 300, h: 80 }
+  // Moving right into the card from its left: ends right of the card with the full gap.
+  const right = stepTile({ x: 100, y: 12 }, 16, 0, tile, [card], b)
+  assert.equal(right.outcome, 'jumped')
+  assert.equal(right.point.x, card.x + card.w + SELF_TILE_GAP)
+  // The old resting rule alone sent it back to where it came from.
+  const bounced = avoidBoxes(nudgePoint({ x: 100, y: 12 }, 16, 0, b), tile, [card], b)
+  assert.ok(bounced.x + tile.w <= card.x || bounced.y >= card.y + card.h, 'the resting rule pushed it back / below, not over the card to the right')
+  // Moving down from above the card? the tile jumps below it (full gap), staying inside the bounds.
+  const down = stepTile({ x: 100, y: 50 }, 0, 16, tile, [{ x: 60, y: 200, w: 300, h: 80 }], b)
+  assert.equal(down.outcome, 'jumped')
+  assert.equal(down.point.y, 200 + 80 + SELF_TILE_GAP)
+  // The other way (left / up) lands before the box.
+  const left = stepTile({ x: 570, y: 300 }, -16, 0, tile, [{ x: 400, y: 280, w: 160, h: 200 }], b)
+  assert.equal(left.outcome, 'jumped')
+  assert.equal(left.point.x, 400 - SELF_TILE_GAP - tile.w)
+})
+
+test('keyboard step: blocked when there is no room beyond the box, edge at the stage edge, plain otherwise', () => {
+  const b = tileBounds(stage, tile)
+  // A box reaching the right stage edge: nowhere to land on its far side.
+  const wall: Box = { x: 400, y: 0, w: stage.w - 400, h: stage.h }
+  const stuck = stepTile({ x: 200, y: 300 }, 16, 0, tile, [wall], b)
+  assert.deepEqual(stuck, { point: { x: 200, y: 300 }, outcome: 'blocked' })
+  assert.equal(stepTile({ x: b.maxX, y: 300 }, 16, 0, tile, [], b).outcome, 'edge')
+  assert.deepEqual(stepTile({ x: 300, y: 300 }, 16, 0, tile, [], b), { point: { x: 316, y: 300 }, outcome: 'moved' })
+  // Resting beside a box (thin gap): sliding along it is a normal step, not a jump over it.
+  const dock: Box = { x: 400, y: 300, w: 100, h: 200 }
+  const slide = stepTile({ x: 400 - tile.w - SELF_TILE_MIN_GAP, y: 100 }, 0, 16, tile, [dock], b)
+  assert.equal(slide.outcome, 'moved')
+})
+
+test('keyboard step: two boxes in a row are both stepped over', () => {
+  const b = tileBounds(stage, tile)
+  const one: Box = { x: 220, y: 100, w: 100, h: 200 }
+  const two: Box = { x: 330, y: 100, w: 100, h: 200 }
+  const r = stepTile({ x: 12, y: 150 }, 64, 0, tile, [one, two], b)
+  assert.equal(r.outcome, 'jumped')
+  assert.ok(r.point.x >= two.x + two.w + SELF_TILE_GAP)
+})
+
+test('announcements: where the tile is, and why it did not move', () => {
+  const b = tileBounds(stage, tile)
+  assert.equal(selfTilePlaceLabel({ x: b.maxX, y: b.minY }, b), '오른쪽 위, 오른쪽·위 가장자리')
+  assert.equal(selfTilePlaceLabel({ x: b.minX, y: b.maxY }, b), '왼쪽 아래, 왼쪽·아래 가장자리')
+  assert.equal(selfTilePlaceLabel({ x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }, b), '가운데')
+  assert.equal(selfTilePlaceLabel({ x: (b.minX + b.maxX) / 2, y: b.minY }, b), '위, 위 가장자리')
+  assert.match(selfTileAnnouncement('jumped', '오른쪽 위'), /건너/)
+  assert.match(selfTileAnnouncement('edge', '오른쪽 위'), /더 갈 수 없어요/)
+  assert.match(selfTileAnnouncement('blocked', '가운데'), /막혀/)
+  assert.match(selfTileAnnouncement('home', '오른쪽 위'), /기본 위치/)
 })

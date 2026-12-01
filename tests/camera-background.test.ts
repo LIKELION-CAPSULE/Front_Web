@@ -180,3 +180,12 @@ test('segmentation client: without module workers the background turns off right
     assert.equal(client.getStatus(), 'closed')
   })
 })
+
+test('virtual background: each activation starts at 「preparing」 (the ready state is cleared when the effect ends)', async () => {
+  const { readFileSync } = await import('node:fs')
+  const source = readFileSync(new URL('../src/features/media/use-virtual-background.ts', import.meta.url), 'utf8')
+  // Browser-checked 2026-12-01 (mock call, same stream): 배경 켬 → 없음 → 같은 배경 again read 「on」 at once with a blank
+  // canvas before this; now 「preparing」 until its first frame. Without a DOM here, the lifecycle rule is pinned in source.
+  const cleanup = source.slice(source.lastIndexOf('return () => {'))
+  assert.match(cleanup, /client\.close\(\)[\s\S]*setState\(null\)/)
+})

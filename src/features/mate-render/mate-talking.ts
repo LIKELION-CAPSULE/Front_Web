@@ -31,8 +31,11 @@ export type MateTalkInput = {
 /**
  * The voice the mouth follows: the reply voice when there is one, else the tap reaction's pre-made voice
  * (`SampleAudioPlayer`: loading → `waiting`, playing → `speaking`; idle / error → none, so the typing line decides).
+ * `silent` (volume 0): neither voice is heard, so none.
  */
-export function mateVoiceSpeech(reply: VoiceSpeech, tap: SampleAudioStatus): VoiceSpeech {
+export function mateVoiceSpeech(reply: VoiceSpeech, tap: SampleAudioStatus, silent = false): VoiceSpeech {
+  // Volume 0 is silence for both voices: nothing is heard, so the typing line decides the mouth (and the frame / tag).
+  if (silent) return 'none'
   if (reply !== 'none') return reply
   if (tap === 'playing') return 'speaking'
   if (tap === 'loading') return 'waiting'

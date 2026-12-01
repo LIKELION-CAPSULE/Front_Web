@@ -3,6 +3,7 @@ import { Icon } from '@/shared/ui/Icon'
 import { affinityStageLabel } from '../affinity-stages'
 import { affinityPercent, nextStageLeftCaption } from '../affinity-progress'
 import type { LiveAffinity } from '../call-affinity-live'
+import { affinityValueText } from '../call-affinity-text'
 
 /**
  * The 친밀도 card on the call stage, top left (user decision 2026-12-01; it replaced the titlebar's small chip):
@@ -16,8 +17,6 @@ export function CallAffinityCard({ view, stageName, nextStageName, leveled = fal
   view: LiveAffinity
   stageName: string
   nextStageName: string | null
-  /** Unused since the time left has one wording (nextStageLeftCaption); kept so the call screens need no edit — drop it with them. */
-  formatDuration?: (seconds: number) => string
   leveled?: boolean
   tour?: string
 }) {
@@ -39,6 +38,7 @@ export function CallAffinityCard({ view, stageName, nextStageName, leveled = fal
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
+            aria-valuetext={affinityValueText(percent, view, nextStageName)}
             data-held={view.held || undefined}
           >
             <span className="connection-affinity-fill" style={{ '--fill': view.ratio ?? 0 } as CSSProperties} />
