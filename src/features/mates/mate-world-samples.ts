@@ -1,4 +1,5 @@
 import type { MateWorldContent } from './mate-worlds.ts'
+import { isMateId, type MateId } from './mate-registry.ts'
 
 /**
  * The planning specs' worlds (2026-11-28: 강채린 PM draft, 서도현 EP.01–05) for development and the local mock only:
@@ -16,9 +17,12 @@ type SampleWorld = Required<Pick<MateWorldContent, 'title' | 'place' | 'outfit' 
   appArt?: true
 }
 
-/** The world backgrounds by mate and episode (landscape 1600 × 1200, portrait 1200 × 1600). */
+/**
+ * The world backgrounds by mate and episode (landscape 1600 × 1200, portrait 1200 × 1600): every mate with sample
+ * worlds has them, in src/assets/worlds/<mate id>/.
+ */
 function worldBackground(mateId: string, episode: number) {
-  if (mateId !== 'chaerin' && mateId !== 'dohyun') return {}
+  if (!hasSamples(mateId)) return {}
   const name = `ep${String(episode).padStart(2, '0')}`
   return {
     backgroundUrl: new URL(`../../assets/worlds/${mateId}/${name}-landscape.webp`, import.meta.url).href,
@@ -26,7 +30,8 @@ function worldBackground(mateId: string, episode: number) {
   }
 }
 
-const WORLDS: Readonly<Record<string, readonly SampleWorld[]>> = {
+/** Sample worlds of registry mates (mate-registry.ts), optional: a mate without them gets none. */
+const WORLDS: Readonly<Partial<Record<MateId, readonly SampleWorld[]>>> = {
   chaerin: [
     {
       title: '노을 진 방과 후 교실',
@@ -104,12 +109,16 @@ const WORLDS: Readonly<Record<string, readonly SampleWorld[]>> = {
   ],
 }
 
+function hasSamples(mateId: string): mateId is MateId {
+  return isMateId(mateId) && Object.hasOwn(WORLDS, mateId)
+}
+
 /** EP.N opens at affinity Lv.N (the order of the list). */
 export function sampleMateWorlds(
   mateId: string,
   art: { outfit?: string } = {},
 ): MateWorldContent[] {
-  return (WORLDS[mateId] ?? []).map(({ appArt, ...world }, index) => ({
+  return ((hasSamples(mateId) && WORLDS[mateId]) || []).map(({ appArt, ...world }, index) => ({
     episode: index + 1,
     ...world,
     ...worldBackground(mateId, index + 1),
