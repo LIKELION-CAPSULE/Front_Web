@@ -55,3 +55,9 @@ test('record page: the still wears the model face, and the model shows only once
   assert.ok(settle >= 800, `settle ${settle} ms`)
   assert.match(preview, /status === 'ready' && \(!isRecord \|\| recordFaceSettled\)/)
 })
+
+test('record stage fills its column on narrow windows (not the detail page 48dvh cap)', () => {
+  const rule = /\.capsule-record-mate \.mate-detail-portrait \{([^}]*)\}/.exec(read('../src/features/reports/capsule-record-card.css'))?.[1] ?? ''
+  assert.match(rule, /height: 100%/)
+  assert.match(rule, /max-height: none/)
+})
