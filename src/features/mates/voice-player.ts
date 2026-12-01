@@ -352,8 +352,8 @@ export class VoicePlayer {
     const bytes = concat(segment.parts.slice(0, count))
     const buffer = await new Promise<VoiceBuffer>((resolve, reject) => {
       try {
-        // Callbacks for older Safari; the promise for the rest. A copy, since decoding detaches the buffer.
-        const result = context.decodeAudioData(bytes.buffer.slice(0) as ArrayBuffer, resolve, reject)
+        // Callbacks for older Safari; the promise for the rest. `concat` returns a fresh unshared ArrayBuffer.
+        const result = context.decodeAudioData(bytes.buffer as ArrayBuffer, resolve, reject)
         if (result && typeof result.then === 'function') result.then(resolve, reject)
       } catch (error) { reject(error) }
     })

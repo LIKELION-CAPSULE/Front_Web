@@ -282,6 +282,7 @@ export class Live2DStage {
     if (this.held) app.ticker.stop()
     app.canvas.className = 'live2d-canvas'
     app.canvas.setAttribute('aria-hidden', 'true')
+    app.canvas.addEventListener?.('webglcontextlost', this.onContextLost)
     await unloading.get(this.modelJsonUrl)
     if (this.destroyed) return
     const model = await engine.Live2DModel.from({ ...settings, url: this.modelJsonUrl }, {
@@ -587,6 +588,13 @@ export class Live2DStage {
     }
   }
 
+  private onContextLost = (event: Event) => {
+    event.preventDefault()
+    if (this.destroyed) return
+    this.teardown()
+    this.setStatus('error')
+  }
+
   private teardown() {
     this.stopExternalFrames()
     window.removeEventListener('pointermove', this.onPointerMove)
@@ -598,6 +606,7 @@ export class Live2DStage {
     const model = this.model
     this.app = null
     this.model = null
+    app?.canvas.removeEventListener?.('webglcontextlost', this.onContextLost)
     try {
       // The model unhooks from the ticker on destroy, and Application.destroy tears the ticker down first.
       if (model) {

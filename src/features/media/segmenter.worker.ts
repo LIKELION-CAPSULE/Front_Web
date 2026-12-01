@@ -37,22 +37,28 @@ async function initialize(baseUrl: string) {
 
 async function segment(id: number, frame: ImageBitmap) {
   let mask: ImageBitmap | null = null
-  if (segmenter) {
-    // VIDEO mode rejects timestamps that do not increase.
-    lastAt = Math.max(lastAt + 1, performance.now())
-    const result = segmenter.segmentForVideo(frame, lastAt)
-    try {
-      // selfie_segmenter has a single output: the probability that each pixel is the person, as alpha.
-      const confidence = result.confidenceMasks?.[0]
-      if (confidence) {
-        const values = confidence.getAsFloat32Array()
-        if (pixels.length !== values.length * 4) pixels = new Uint8ClampedArray(values.length * 4)
-        for (let index = 0; index < values.length; index++) pixels[index * 4 + 3] = values[index]! * 255
-        mask = await createImageBitmap(new ImageData(pixels, confidence.width, confidence.height))
-      }
-    } finally { result.close() }
+  try {
+    if (segmenter) {
+      // VIDEO mode rejects timestamps that do not increase.
+      lastAt = Math.max(lastAt + 1, performance.now())
+      const result = segmenter.segmentForVideo(frame, lastAt)
+      try {
+        // selfie_segmenter has a single output: the probability that each pixel is the person, as alpha.
+        const confidence = result.confidenceMasks?.[0]
+        if (confidence) {
+          const values = confidence.getAsFloat32Array()
+          if (pixels.length !== values.length * 4) pixels = new Uint8ClampedArray(values.length * 4)
+          for (let index = 0; index < values.length; index++) pixels[index * 4 + 3] = values[index]! * 255
+          mask = await createImageBitmap(new ImageData(pixels, confidence.width, confidence.height))
+        }
+      } finally { result.close() }
+    }
+    send({ type: 'result', id, frame, mask }, mask ? [frame, mask] : [frame])
+  } catch (error) {
+    frame.close()
+    mask?.close()
+    throw error
   }
-  send({ type: 'result', id, frame, mask }, mask ? [frame, mask] : [frame])
 }
 
 scope.onmessage = (event: MessageEvent<SegmenterRequest>) => {

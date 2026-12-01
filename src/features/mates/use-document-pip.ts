@@ -17,7 +17,17 @@ function mirrorStyles(source: Document, target: Document) {
     target.head.append(...copies)
   }
   copy()
-  const observer = new MutationObserver(copy)
+  const isStyleNode = (node: Node) =>
+    node instanceof Element && (node.tagName === 'STYLE' || (node.tagName === 'LINK' && node.getAttribute('rel') === 'stylesheet'))
+  const observer = new MutationObserver((records) => {
+    const relevant = records.some(record => {
+      if (record.type === 'childList') {
+        return [...record.addedNodes, ...record.removedNodes].some(isStyleNode)
+      }
+      return isStyleNode(record.target) || (record.target.parentNode ? isStyleNode(record.target.parentNode) : false)
+    })
+    if (relevant) copy()
+  })
   observer.observe(source.head, { subtree: true, childList: true, characterData: true, attributes: true })
   return () => { observer.disconnect(); copies.forEach(node => node.parentNode?.removeChild(node)); base.remove() }
 }

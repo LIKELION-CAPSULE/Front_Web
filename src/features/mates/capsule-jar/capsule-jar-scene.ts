@@ -44,6 +44,8 @@ export type JarSceneOptions = {
   onFrame?: () => void
   /** An intro is over (played out, skipped, or shown at once under reduced motion / without physics). */
   onIntroEnd?: (kind: IntroKind) => void
+  /** The WebGL context was lost (e.g., Safari GPU eviction): fall back to the still 2D pile. */
+  onContextLost?: () => void
 }
 
 export type JarBenchmark = { fps: number; frameMsP50: number; frameMsP95: number; frames: number; instances: number }
@@ -200,6 +202,12 @@ export function createCapsuleJarScene(options: JarSceneOptions): JarSceneControl
   const canvas = document.createElement('canvas')
   canvas.setAttribute('aria-hidden', 'true')
   canvas.className = 'capsule-jar-canvas'
+  const onContextLost = (event: Event) => {
+    event.preventDefault()
+    setRunning(false)
+    options.onContextLost?.()
+  }
+  canvas.addEventListener('webglcontextlost', onContextLost)
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
   host.appendChild(canvas)
   renderer.setClearColor(PANEL_COLOR, 1)
@@ -1469,6 +1477,7 @@ export function createCapsuleJarScene(options: JarSceneOptions): JarSceneControl
     for (const texture of textures) texture.dispose()
     environmentTarget.dispose()
     pmrem.dispose()
+    canvas.removeEventListener('webglcontextlost', onContextLost)
     renderer.dispose()
     renderer.forceContextLoss()
     canvas.remove()

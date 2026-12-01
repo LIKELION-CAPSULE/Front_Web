@@ -1,15 +1,10 @@
 // Adapted from Tween UI Number Counter. Copyright (c) 2026 StaticMania, MIT.
 // Official source and license: ./upstream.json and ./LICENSE.txt.
-import { useRef, useState, type ComponentPropsWithoutRef } from 'react'
-import { useGSAP } from '@gsap/react'
+import { useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react'
 import NumberFlow, { continuous, type Format } from '@number-flow/react'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { cn } from '@/shared/lib/cn'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import './number-counter.css'
-
-gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 type NumberCounterProps = ComponentPropsWithoutRef<'span'> & {
   value: number
@@ -36,29 +31,34 @@ export function NumberCounter({ value, delay = 0, duration = 1.8, instant = fals
   const fractionDigits = parts.find(part => part.type === 'fraction')?.value.length ?? 0
   const reelFormat = { ...numberFormat, minimumIntegerDigits: Math.min(21, Math.max(1, integerDigits)), minimumFractionDigits: fractionDigits }
 
-  useGSAP(() => {
+  useEffect(() => {
     const root = rootRef.current
     if (!root || reduced) return
-    let startTween: gsap.core.Tween | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
     const play = () => {
       played.current = true
-      startTween = gsap.delayedCall(Math.max(0, delay), () => setDisplayValue(target))
+      timer = window.setTimeout(() => setDisplayValue(target), Math.max(0, delay) * 1000)
     }
-    if (instant || played.current) {
+    if (instant || played.current || typeof IntersectionObserver === 'undefined') {
       play()
-      return () => { startTween?.kill() }
+      return () => clearTimeout(timer)
     }
-    const trigger = ScrollTrigger.create({
-      trigger: root,
-      scroller: root.closest('[data-counter-scroller]') ?? undefined,
-      start: 'top 99%',
-      once: true,
-      onEnter: play,
-      onEnterBack: play,
-    })
-    if (!played.current && trigger.progress > 0) play()
-    return () => { startTween?.kill(); trigger.kill() }
-  }, { scope: rootRef, dependencies: [target, delay, instant, reduced], revertOnUpdate: true })
+    const scroller = root.closest<HTMLElement>('[data-counter-scroller]') ?? null
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          observer.disconnect()
+          if (!played.current) play()
+        }
+      },
+      { root: scroller, threshold: 0.01 },
+    )
+    observer.observe(root)
+    return () => {
+      clearTimeout(timer)
+      observer.disconnect()
+    }
+  }, [target, delay, instant, reduced])
 
   const durationMs = reduced ? 0 : Math.max(0, duration) * 1000
   return (
