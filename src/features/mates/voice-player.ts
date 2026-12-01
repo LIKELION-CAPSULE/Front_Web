@@ -76,8 +76,10 @@ const BLOCKED_STALE_MS = 10_000
 export const VOICE_GAP_HOLD_MS = 600
 
 type Segment = { parts: Uint8Array[]; final: boolean; start: number | null; scheduled: number; decodedParts: number; decodedFinal: boolean }
+/** A piece whose start is told (`begin(onStart)`): `part` of `segment`; `at` (context time) once it is scheduled. */
+type Mark = { segment: Segment; part: number; audio: MessageStreamAudio; at: number | null }
 type Turn = {
-  queue: VoiceChunkQueue
+  queue: VoiceChunkQueue<{ bytes: Uint8Array; audio: MessageStreamAudio }>
   segments: Segment[]
   sources: Set<VoiceSource>
   /** When each scheduled source starts sounding (context time). */
@@ -92,6 +94,11 @@ type Turn = {
   /** Where the next segment may start (context time). */
   cursor: number
   startedAt: number
+  /** Told when each piece starts sounding (`begin(onStart)`). */
+  onStart: ((audio: MessageStreamAudio) => void) | null
+  marks: Mark[]
+  /** Marks already told (or passed over). */
+  told: number
 }
 
 function concat(parts: Uint8Array[]) {
@@ -130,6 +137,8 @@ export class VoicePlayer {
   private speechTimer: ReturnType<typeof setTimeout> | undefined
   /** True during a wake-up whose audio clock did not move since it was set: a piece's start is not polled again then. */
   private clockStalled = false
+  /** Wakes `tellStarts` when the next piece with a start to tell begins. */
+  private markTimer: ReturnType<typeof setTimeout> | undefined
   private readonly gapHoldMs: number
   readonly supported: boolean
 
@@ -231,17 +240,22 @@ export class VoicePlayer {
     void context.resume().catch(() => {}).finally(this.refresh)
   }
 
-  /** Starts a new voice (a reply or a reaction line); the one before stops. */
-  begin(): VoiceTurn {
+  /**
+   * Starts a new voice (a reply or a reaction line); the one before stops. `onStart` is told, in order, when each piece
+   * starts sounding (a reply's sentence faces ride on its pieces, 28 `audio.expression`) — on the audio clock, so a
+   * piece held by the browser or still decoding is told when it is really heard. A piece that never sounds is not told.
+   */
+  begin(onStart?: (audio: MessageStreamAudio) => void): VoiceTurn {
     this.stop()
-    const turn: Turn = { queue: new VoiceChunkQueue(), segments: [], sources: new Set(), startsAt: new Map(), heard: false, silentSince: null, work: Promise.resolve(), pending: 0, cursor: 0, startedAt: this.now() }
+    const turn: Turn = { queue: new VoiceChunkQueue(), segments: [], sources: new Set(), startsAt: new Map(), heard: false, silentSince: null, work: Promise.resolve(), pending: 0, cursor: 0, startedAt: this.now(), onStart: onStart ?? null, marks: [], told: 0 }
     this.turn = turn
     // Asked for: the mouth waits for it (until it sounds, or ends without a piece).
     this.refresh()
     return {
       push: audio => {
         if (this.turn !== turn) return
-        for (const piece of turn.queue.push(audio?.seq, decodeVoiceData(audio?.data))) this.addPiece(turn, piece)
+        const bytes = decodeVoiceData(audio?.data)
+        for (const piece of turn.queue.push(audio?.seq, bytes && { bytes, audio })) this.addPiece(turn, piece.bytes, piece.audio)
       },
       end: info => {
         if (this.turn !== turn || turn.queue.closed) return
@@ -301,7 +315,7 @@ export class VoicePlayer {
     void context?.close().catch(() => {})
   }
 
-  private addPiece(turn: Turn, bytes: Uint8Array) {
+  private addPiece(turn: Turn, bytes: Uint8Array, audio: MessageStreamAudio) {
     if (!this.ensureContext()) return
     let segment = turn.segments.at(-1)
     if (segment && !segment.final && segment.parts.length && startsMp3File(bytes)) {
@@ -313,6 +327,7 @@ export class VoicePlayer {
       turn.segments.push(segment)
     }
     segment.parts.push(bytes)
+    if (turn.onStart) turn.marks.push({ segment, part: segment.parts.length - 1, audio, at: null })
     if (this.context?.state === 'suspended') void this.context.resume().catch(() => {}).finally(this.refresh)
     this.decode(turn, segment)
   }
@@ -366,9 +381,59 @@ export class VoicePlayer {
       segment.scheduled = usable
     }
     if (final && segment.start !== null) turn.cursor = segment.start + usable / rate
+    this.placeMarks(turn, segment, count, buffer.length, rate)
+  }
+
+  /**
+   * When the pieces of a segment start (context time), once their sound is scheduled. A piece that starts a file starts
+   * its segment; a cut of one mp3 stream starts where its bytes do, in proportion (the voice is constant bit rate).
+   * Placed again on each decode: the segment may have moved later, and the share settles as the segment grows.
+   */
+  private placeMarks(turn: Turn, segment: Segment, count: number, length: number, rate: number) {
+    if (segment.start === null) return
+    const sizes = segment.parts.slice(0, count).map(part => part.length)
+    const total = sizes.reduce((sum, size) => sum + size, 0)
+    for (const mark of turn.marks.slice(turn.told)) {
+      if (mark.segment !== segment || mark.part >= count) continue
+      const before = sizes.slice(0, mark.part).reduce((sum, size) => sum + size, 0)
+      const offset = mark.part === 0 || !total ? 0 : Math.round(length * before / total)
+      if (offset <= segment.scheduled) mark.at = segment.start + offset / rate
+    }
+  }
+
+  /**
+   * Tells `onStart` of every piece that has started sounding, in order, and wakes again for the next one. A piece whose
+   * start is still unknown when a later one sounds never sounded (its part could not be decoded): it is passed over.
+   * Nothing is told while the browser holds the sound; `statechange` (refresh) tells it once sound runs.
+   */
+  private tellStarts = (stalled = false) => {
+    clearTimeout(this.markTimer)
+    this.markTimer = undefined
+    const turn = this.turn
+    const context = this.context
+    if (!turn?.onStart || !context || context.state !== 'running') return
+    const now = context.currentTime
+    let due = -1
+    for (let index = turn.told; index < turn.marks.length; index++) {
+      const at = turn.marks[index]!.at
+      if (at !== null && at <= now + 0.005) due = index
+    }
+    while (turn.told <= due) {
+      const mark = turn.marks[turn.told++]!
+      if (mark.at === null) continue
+      try { turn.onStart(mark.audio) } catch { /* The listener's trouble never stops the voice. */ }
+      // The listener may have stopped this voice.
+      if (this.turn !== turn) return
+    }
+    const next = turn.marks.slice(turn.told).find(mark => mark.at !== null)
+    // A clock that did not move since the last wake is not polled (a piece ending, a decode or `statechange` wakes it).
+    if (!next || stalled) return
+    const clock = context.currentTime
+    this.markTimer = setTimeout(() => this.tellStarts(this.context?.currentTime === clock), Math.max(0, Math.ceil((next.at! - now) * 1000)) + 1)
   }
 
   private refresh = () => {
+    this.tellStarts()
     const turn = this.turn
     const busy = Boolean(turn && (turn.sources.size > 0 || turn.pending > 0))
     const next: VoicePlaybackStatus = !busy ? 'idle' : this.context?.state === 'running' ? 'playing' : 'blocked'

@@ -25,6 +25,7 @@ import { talkNoteCenter } from '@/features/mates/talk-note-position'
 import { CALL_STAGE_GRADIENT, mateAvatar, mateCallBackground, mateHeroPortrait, matePortrait } from '@/features/mates/artwork'
 import { Live2DFigure } from '@/features/live2d/components/Live2DFigure'
 import { useExpressionDirector } from '@/features/live2d/use-live2d'
+import { ReplyFaces } from '@/features/live2d/line-faces'
 import { useNow } from '@/features/session/use-now'
 import { ChatComposer } from '@/features/session/components/ChatComposer'
 import { TypingMessage } from '@/features/session/components/TypingMessage'
@@ -451,6 +452,9 @@ export default function ConnectionPage() {
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [pipWindow, stopVoices])
   const cue = useCallback((input: Parameters<typeof expressions.cue>[0]) => expressions.cue(input), [expressions])
+  // A reply's faces sentence by sentence (line-faces.ts): with her voice, each piece's face as it starts playing; else
+  // the face of the sentence the dialogue box is typing (its `onProgress`). An old server's reply keeps one face.
+  const [replyFaces] = useState(() => new ReplyFaces())
   const navigateToRecord = useCallback((recordId: string, afterHangup = false) => {
     const target = `/connections/${recordId}`
     const reduced = prefersReducedMotion()
@@ -793,7 +797,9 @@ export default function ConnectionPage() {
     // A new reply is on its way: the voice before it stops, and this reply's voice (if asked) starts as it arrives.
     const tts = ttsWanted
     let turn: VoiceTurn | null = null
-    if (tts) turn = voice.player.begin()
+    const characterId = Number(mate.characterId)
+    const faces = replyFaces.begin((expression, line) => cue({ characterId, expression, event: 'MESSAGE', stage: 'speech', text: line }))
+    if (tts) turn = voice.player.begin(faces.piece)
     else voice.player.stop()
     // Whether this turn's voice came at all: judged once the reply is in (`done.voice`) and the voice is over.
     let pieces = 0
@@ -807,8 +813,8 @@ export default function ConnectionPage() {
       const result = await backend.sendMessage(mate.characterId, text, inputType, {
         tts,
         onAudio: audio => { if (audio?.data) pieces++; turn?.push(audio) },
-        onAudioEnd: end => { voiceEnd = end; turn?.end(end); noteMissingVoice() },
-        onClose: () => { if (voiceEnd === undefined) voiceEnd = null; turn?.end(null); noteMissingVoice() },
+        onAudioEnd: end => { voiceEnd = end; turn?.end(end); noteMissingVoice(); faces.voiceEnded(pieces) },
+        onClose: () => { if (voiceEnd === undefined) voiceEnd = null; turn?.end(null); noteMissingVoice(); faces.voiceEnded(pieces) },
       })
       if (!mounted.current) return false
       setCreditShort(null)
@@ -816,7 +822,7 @@ export default function ConnectionPage() {
       noteMissingVoice()
       // Asked for voice but it came as text (credits short): said once.
       if (shouldNoteVoiceFallback({ requestedVoice: tts, voice: result.voice, noted: voiceNote !== 'none' })) setVoiceNote('shown')
-      if (result.characterId) cue({ characterId: result.characterId, expression: result.expression, event: 'MESSAGE', stage: 'speech', text: result.content })
+      if (result.characterId) faces.done(result)
       // The box empties when a typed line goes (sendTyped); a line sent another way (누르고 말하기, a quick reply, the
       // credit notice's retry) clears it only if the box still holds that very line.
       setDraft(current => (current === text ? '' : current))
@@ -1294,6 +1300,7 @@ export default function ConnectionPage() {
               linger={voicePlaying}
               announce={stageLineRead}
               onTypingChange={setLineTyping}
+              onProgress={replyFaces.typed}
               onDone={setLineDone}
               above={(pushToTalk.snapshot.status !== 'idle' || pushToTalk.snapshot.notice || (pushToTalk.privacy && !pip.window)) && (
                 <div className="connection-stt" data-status={pushToTalk.snapshot.status} role="status" aria-live="polite">

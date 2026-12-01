@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, 
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { StageDialogueBox } from './StageDialogueBox'
 import { dialogueCapacity, dialogueHold, dialoguePages, letterPace, type StageLine } from '../call-dialogue'
+import { letterCount } from '@/features/live2d/line-faces'
 import '../call-dialogue.css'
 
 /**
@@ -22,7 +23,7 @@ import '../call-dialogue.css'
  * The slot stays mounted (its width sets the page size; it takes the focus back when the box leaves under it). `above`
  * is stacked over the box in the same column (누르고 말하기's heard text), so the two never overlap.
  */
-export function CallDialogueBox({ name, line, waiting = false, speaking, linger = false, persist = false, announce = '', above, onTypingChange, onDone, tour }: {
+export function CallDialogueBox({ name, line, waiting = false, speaking, linger = false, persist = false, announce = '', above, onTypingChange, onProgress, onDone, tour }: {
   name: string
   line: StageLine | null
   waiting?: boolean
@@ -34,6 +35,11 @@ export function CallDialogueBox({ name, line, waiting = false, speaking, linger 
   announce?: string
   above?: ReactNode
   onTypingChange?: (typing: boolean) => void
+  /**
+   * How far the line has come on screen: `letters` of line `key`, not counting spaces, over all pages so far (as each
+   * letter types, and when a page shows at once). A reply's sentence faces follow it (line-faces.ts).
+   */
+  onProgress?: (key: string, letters: number) => void
   onDone?: (key: string) => void
   /** `data-tour` of the box (practice call: a subject the tour's line keeps clear of). */
   tour?: string
@@ -76,6 +82,7 @@ export function CallDialogueBox({ name, line, waiting = false, speaking, linger 
           slot={slot}
           calm={calm}
           onTypingChange={onTypingChange}
+          onProgress={onProgress}
           onDone={onDone}
           tour={tour}
         />
@@ -96,7 +103,7 @@ export function SpeakingMark() {
 
 type Phase = 'typing' | 'shown' | 'leaving'
 
-function DialogueBox({ lineKey, name, text, capacity, speaking, linger, persist, slot, calm, onTypingChange, onDone, tour }: {
+function DialogueBox({ lineKey, name, text, capacity, speaking, linger, persist, slot, calm, onTypingChange, onProgress, onDone, tour }: {
   lineKey: string
   name: string
   text: string
@@ -107,6 +114,7 @@ function DialogueBox({ lineKey, name, text, capacity, speaking, linger, persist,
   slot: RefObject<HTMLDivElement | null>
   calm: boolean
   onTypingChange?: (typing: boolean) => void
+  onProgress?: (key: string, letters: number) => void
   onDone?: (key: string) => void
   tour?: string
 }) {
@@ -128,10 +136,14 @@ function DialogueBox({ lineKey, name, text, capacity, speaking, linger, persist,
   const action = useRef<() => void>(() => {})
   const lingerRef = useRef(linger)
   const report = useRef(onTypingChange)
+  const progress = useRef(onProgress)
+  const pagesRef = useRef(pages)
   const leave = useRef(() => {})
   useLayoutEffect(() => {
     lingerRef.current = linger
     report.current = onTypingChange
+    progress.current = onProgress
+    pagesRef.current = pages
     leave.current = () => {
       setPhase('leaving')
       window.setTimeout(() => {
@@ -160,6 +172,9 @@ function DialogueBox({ lineKey, name, text, capacity, speaking, linger, persist,
     const node = typed.current
     if (!node) return
     const letters = Array.from(pageText)
+    // `onProgress`: the letters of the pages before this one, plus what shows of this one (read when told, so a reply
+    // still streaming in counts its pages as they are then).
+    const told = (visible: string) => progress.current?.(lineKey, pagesRef.current.slice(0, page).reduce((sum, value) => sum + letterCount(value), 0) + letterCount(visible))
     const before = shown.current
     // Grown (streaming): type on from what is shown. Shrunk or replaced: what is shown stays a prefix, or starts over.
     const from = pageText.startsWith(before) ? Array.from(before).length : before.startsWith(pageText) ? letters.length : 0
@@ -178,6 +193,7 @@ function DialogueBox({ lineKey, name, text, capacity, speaking, linger, persist,
       cancelAnimationFrame(frame)
       node.textContent = pageText
       shown.current = pageText
+      told(pageText)
       state = 'shown'
       setPhase('shown')
       wait(dialogueHold(letters.length, last), () => next())
@@ -198,6 +214,7 @@ function DialogueBox({ lineKey, name, text, capacity, speaking, linger, persist,
         if (visible !== count) {
           node.textContent = letters.slice(0, visible).join('')
           shown.current = node.textContent
+          told(node.textContent)
           count = visible
         }
         if (visible < letters.length) frame = requestAnimationFrame(tick)
@@ -206,7 +223,7 @@ function DialogueBox({ lineKey, name, text, capacity, speaking, linger, persist,
       frame = requestAnimationFrame(tick)
     }
     return () => { cancelAnimationFrame(frame); for (const id of waits) clearTimeout(id) }
-  }, [page, pageText, last, pace, reduced, persist])
+  }, [page, pageText, last, pace, reduced, persist, lineKey]) // lineKey never changes (the box is keyed by it)
 
   const more = !last && phase === 'shown'
   return (
