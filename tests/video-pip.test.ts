@@ -44,10 +44,13 @@ test('미니 모드(보기 전용): ⏯ is 말하기 (press to listen, press aga
   const talk = videoPipActions({ setVoice: on => calls.push(`voice:${on}`), toggleTalk: () => calls.push('talk') })
   talk.play(); talk.pause()
   assert.deepEqual(calls, ['talk', 'talk'], 'play and pause are the same press')
-  assert.deepEqual(Object.keys(talk).sort(), ['pause', 'play'], 'no ±10: Safari sends nothing for them on a live stream')
   const voice = videoPipActions({ setVoice: on => calls.push(`voice:${on}`) })
   voice.play(); voice.pause()
   assert.deepEqual(calls.slice(2), ['voice:true', 'voice:false'])
+  // ⟳10 / ⏭ = 쓰다듬기; ⟲10 / ⏮ = nothing.
+  const all = videoPipActions({ setVoice: () => {}, toggleTalk: () => {}, tap: () => calls.push('tap') })
+  all.seekforward(); all.nexttrack(); all.seekbackward(); all.previoustrack()
+  assert.deepEqual(calls.slice(4), ['tap', 'tap'])
   assert.equal(videoPipPlayLabel(true), '말하기')
   assert.equal(videoPipPlayLabel(false), '음성')
 })
@@ -128,8 +131,11 @@ test('미니 모드(보기 전용): the live stream; opening claims ⏯ (말하�
     assert.deepEqual(statuses, ['open'])
     const [clock] = [...page.intervals.values()]
     assert.equal(clock?.every, Math.round(1000 / VIDEO_PIP_FPS))
-    assert.deepEqual([...page.handlers.keys()].sort(), ['pause', 'play'], 'only ⏯ (no ±10 outside diagnostics)')
+    assert.deepEqual([...page.handlers.keys()].sort(), ['nexttrack', 'pause', 'play', 'previoustrack', 'seekbackward', 'seekforward'])
     page.handlers.get('pause')!()
+    page.handlers.get('play')!()
+    assert.deepEqual(calls, ['talk'], 'two calls at once are one press')
+    await new Promise(resolve => setTimeout(resolve, 450))
     page.handlers.get('play')!()
     assert.deepEqual(calls, ['talk', 'talk'])
     controller.close()
@@ -148,30 +154,46 @@ test('미니 모드(보기 전용): the live stream; opening claims ⏯ (말하�
   })
 })
 
-test('미니 모드(보기 전용) diagnostics: ±10 and track buttons are listened to (logged only, nothing done)', async () => {
+test('미니 모드(보기 전용): ⟳10 reaches 쓰다듬기 by any path (Media Session, the video seeking or jumping), once per press, logged with its path', async () => {
   const page = fakePage()
   await withSession(page, async () => {
     const calls: string[] = []
     const controller = createVideoPipController({
       host: page.host as unknown as HTMLElement,
       paint: () => {},
-      debug: true,
-      actions: () => videoPipActions({ setVoice: () => calls.push('voice'), toggleTalk: () => calls.push('talk') }),
+      actions: () => videoPipActions({ setVoice: () => calls.push('voice'), toggleTalk: () => calls.push('talk'), tap: () => calls.push('tap') }),
     })
-    const info = console.info
-    console.info = () => {}
-    try {
-      controller.open()
-      await tick()
-      for (const action of ['seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack']) assert.equal(typeof page.handlers.get(action), 'function', action)
-      ;(page.handlers.get('seekforward') as unknown as (details: object) => void)({ seekOffset: 10 })
-      assert.deepEqual(calls, [])
-      assert.ok(controller.getStats().log.some(line => line.includes('seekforward (동작 없음) offset=10')))
-      controller.destroy()
-      assert.equal(page.handlers.get('seekforward'), null)
-    } finally {
-      console.info = info
-    }
+    const video = controller.video as unknown as EventTarget & { currentTime: number }
+    controller.open()
+    await tick()
+    const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+    page.handlers.get('seekforward')!()
+    // The same press arriving a second way at once (the video moved too): counted once.
+    video.currentTime = 10
+    video.dispatchEvent(new Event('seeking'))
+    assert.deepEqual(calls, ['tap'])
+    await sleep(450)
+    video.currentTime = 20
+    video.dispatchEvent(new Event('seeking'))
+    assert.deepEqual(calls, ['tap', 'tap'])
+    await sleep(450)
+    // A jump forward that playback does not explain.
+    video.currentTime = 40
+    video.dispatchEvent(new Event('timeupdate'))
+    assert.deepEqual(calls, ['tap', 'tap', 'tap'])
+    await sleep(450)
+    // ⟲10 / ⏮: nothing.
+    page.handlers.get('seekbackward')!()
+    await sleep(450)
+    page.handlers.get('previoustrack')!()
+    assert.deepEqual(calls, ['tap', 'tap', 'tap'])
+    const log = controller.getStats().log.join('\n')
+    assert.match(log, /쓰다듬기 ← mediaSession seekforward/)
+    assert.match(log, /쓰다듬기 ← video seeking seekforward/)
+    assert.match(log, /쓰다듬기 ← currentTime 점프 seekforward/)
+    assert.match(log, /무동작 ← mediaSession seekbackward/)
+    controller.destroy()
+    assert.equal(page.handlers.get('seekforward'), null)
   })
 })
 

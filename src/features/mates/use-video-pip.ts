@@ -26,6 +26,8 @@ type Pictures = { room: HTMLImageElement | null; still: HTMLImageElement | null 
 
 const IDLE_STATS: VideoPipStats = { status: 'idle', frames: 0, hiddenFrames: 0, videoFrames: 0, drawMs: 0, lastHidden: null, perf: null, log: [], error: '' }
 const noStats = () => () => {}
+/** ⟳10 has really reached the page in this tab (then the picture's bottom line adds ⏩ 쓰다듬기). */
+let tapWorked = false
 const idleStats = () => IDLE_STATS
 /** A warmed-up stream nobody opened is released this long after the pointer and focus left the dock. */
 const COOL_MS = 15_000
@@ -106,6 +108,7 @@ export function useVideoPip({ documentPip, stage, enabled }: { documentPip: bool
         paintVideoPipScene(ctx, { ...VIDEO_PIP_SIZE, scale: VIDEO_PIP_SCALE }, {
           ...current.scene,
           time: current.time?.(Date.now()) ?? current.scene.time,
+          hints: current.scene.hints && { ...current.scene.hints, forward: tapWorked && current.handlers.tap ? '쓰다듬기' : undefined },
           debug: flags.debug ? `${canvas ? 'live' : 'still'} · #${stats.frames}${document.hidden ? ' · hidden' : ''}` : undefined,
         }, { room: picturesRef.current.room, mate, font }, now)
       },
@@ -128,7 +131,11 @@ export function useVideoPip({ documentPip, stage, enabled }: { documentPip: bool
           setTimeout(() => { if (controllerRef.current === made) release() }, 0)
         }
       },
-      actions: () => videoPipActions(feedRef.current?.handlers ?? { setVoice: () => {} }),
+      actions: () => {
+        const handlers = feedRef.current?.handlers ?? { setVoice: () => {} }
+        const tap = handlers.tap
+        return videoPipActions({ ...handlers, tap: tap && (() => { tapWorked = true; tap() }) })
+      },
       metadata: () => ({ title: feedRef.current?.title ?? 'CAPSULE', artist: feedRef.current?.artist, artwork: feedRef.current?.still }),
     })
     if (flags.debug) stageRef.current?.setExternalFrames?.(true)
