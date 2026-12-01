@@ -22,7 +22,7 @@ export const SCREEN_LABELS: Readonly<Record<TourScreen, string>> = {
   outro: '마무리',
 }
 
-export type TourFeature = 'affinity' | 'world'
+export type TourFeature = 'affinity'
 
 /**
  * The mascot's pose for a step (tour-mascot.ts): `wink` (주먹) and `cheer` (만세) from the invite screen, and `pointing`,
@@ -34,8 +34,6 @@ export type MascotPose = 'wink' | 'cheer' | 'pointing' | 'explaining' | 'waving'
 export type TourMark = {
   /** CSS selectors tried in order; the first present element is the target. */
   targets: readonly string[]
-  /** Light this box around the target instead of the target (`closest`). */
-  lit?: string
   /** Hidden by a mate feature flag in production (mate-features.ts): the mark is left out when the flag is off. */
   feature?: TourFeature
   /** The opposite: lit only while the flag is off (what stands in for the hidden feature's mark). */
@@ -46,6 +44,8 @@ export type TourMark = {
 export type TourAvoid = {
   selector: string
   area?: { left: number; top: number; right: number; bottom: number }
+  /** Covering it costs this many times more than another kept-clear part (the mate's face, on a screen too small for all). */
+  weight?: number
 }
 
 export type TourStep = {
@@ -83,7 +83,7 @@ export type TourStep = {
 export type TourContext = {
   /** The first mate (detail and practice call). */
   mateId: string
-  features: { affinity: boolean; world: boolean }
+  features: Record<TourFeature, boolean>
   /** This browser can open a 미니 모드 window (document-pip.ts `pipSupported`); omitted: it can. */
   pip?: boolean
 }
@@ -95,10 +95,12 @@ export const MATE_FACE_AREA = { left: 0.29, top: 0.2, right: 0.73, bottom: 0.72 
  * The practice call: the mascot never covers the dock, the chat or the mate's face (the portrait fills the stage; her
  * face is the middle of it), nor the 「나」 tile, the 친밀도 card (top left) and her line.
  */
+/** On a phone-width window nothing fits clear of everything: the guide then rather covers the dock's edge or the line than the face. */
+const FACE_AVOID_WEIGHT = 6
 const CALL_AVOID: readonly TourAvoid[] = [
   { selector: '[data-tour="call-dock"] .connection-controls' },
   { selector: '#tour-call-chat' },
-  { selector: '[data-tour="call-mate"] .connection-mate-figure', area: MATE_FACE_AREA },
+  { selector: '[data-tour="call-mate"] .connection-mate-figure', area: MATE_FACE_AREA, weight: FACE_AVOID_WEIGHT },
   { selector: '[data-tour="call-self"]' },
   { selector: '[data-tour="call-affinity"]' },
   { selector: '[data-tour="call-line"]' },

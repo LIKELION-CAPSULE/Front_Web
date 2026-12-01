@@ -154,32 +154,31 @@ export default function MateDetailPage() {
             {/* Her name with a small chip beside it (her voice); a long name or a narrow window puts
                 it on the line under it. */}
             <div className="mate-hero-title">
-              <h1 id="mate-name" className="mate-hero-name" data-tour="mate-detail-name">
+              <h1 id="mate-name" className="mate-hero-name">
                 {mate.name}
               </h1>
               <div className="mate-hero-chips">
-                <div className="mate-hero-chip-slot" data-tour="mate-detail-voice">
+                <div className="mate-hero-chip-slot">
                   <VoiceSampleButton
                     className="mate-hero-voice"
                     url={detail?.voiceSampleUrl}
                     disabled={false}
-                    idleLabel="목소리 듣기"
                     iconSize={16}
                   />
                 </div>
               </div>
             </div>
-            {introduction && <p className="mate-hero-tagline" data-tour="mate-detail-tagline">{introduction}</p>}
-            {intro && <p className="mate-hero-situation" data-tour="mate-detail-intro">{intro}</p>}
+            {introduction && <p className="mate-hero-tagline">{introduction}</p>}
+            {intro && <p className="mate-hero-situation">{intro}</p>}
             {mate.firstLine && <p className="mate-hero-description mate-hero-first-line">“{mate.firstLine}”</p>}
             {description && <p className="mate-hero-description">{description}</p>}
 
             {/* 세계관 in the place the info tiles had (2026-11-29 user request): EP.01–05 in one sideways row, each card the
                 place's picture, its name and a line of hers. While 37 loads: placeholder cards of the same size (2026-12-01,
                 nothing shifts when it arrives); nothing (no gap) while the feature is off or for a mate met with no stage. */}
-            {(worlds || worldsLoading) && <MateWorldStrip worlds={worlds} mateName={mate.name} mateId={mate.id} className="mate-hero-world" tour="mate-detail-world" />}
+            {(worlds || worldsLoading) && <MateWorldStrip worlds={worlds} mateName={mate.name} mateId={mate.id} className="mate-hero-world" />}
 
-            <div className="mate-hero-actions" data-tour="mate-detail-connect">
+            <div className="mate-hero-actions">
               {comingSoon ? <MateAlertButton mate={mate} /> : <ConnectMateButton mate={withComingSoon(mate, comingSoon)} pickup />}
               {/* Under the button but out of the flow (mate-detail.css): it goes when 31 arrives and must not pull the page up. */}
               {loadMateDetail && !detail && !error && (

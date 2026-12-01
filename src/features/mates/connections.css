@@ -698,9 +698,12 @@
   font-weight: 600;
 }
 .call-self-view-option:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
-.call-self-view-option:has(input:disabled) { cursor: not-allowed; opacity: 0.55; }
-.call-self-view-option:has(input:disabled):hover { color: var(--color-muted); }
-.call-self-view-option:has(input:disabled:checked):hover { color: var(--color-on-solid); }
+.call-self-view-option:has(input:disabled) { cursor: not-allowed; color: var(--color-text-disabled); }
+.call-self-view-option:has(input:disabled):hover { color: var(--color-text-disabled); }
+/* The choice kept while the camera is off (「아바타」): the disabled face, still readable as the one shown. */
+.call-self-view-option:has(input:disabled:checked) { background: var(--color-disabled); color: var(--color-muted); }
+.call-self-view-option:has(input:disabled:checked):hover { color: var(--color-muted); }
+
 .call-background-panel .self-view-picker { justify-content: center; gap: 6px; flex-wrap: nowrap; }
 .call-background-panel .self-view-option { width: 64px; }
 .call-background-panel .self-view-label { color: var(--color-muted); }

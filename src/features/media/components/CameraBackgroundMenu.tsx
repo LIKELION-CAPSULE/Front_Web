@@ -17,12 +17,14 @@ export function CameraBackgroundMenu({ value, selfView, cameraOn, onChange }: {
 }) {
   const id = useId()
   const shown = selfViewShown({ cameraOn, choice: selfView })
+  // Camera off, the choice is fixed: the hover text says why (no visible line, 2026-12-01; a screen reader hears the sr-only one).
+  const offHint = cameraOn ? undefined : '카메라가 꺼져 있으면 아바타로 보여요'
   return (
     <div className="call-background-panel">
       <p id={`${id}-view`} className="call-background-title">보이는 모습</p>
-      <div className="call-self-view-segment" role="radiogroup" aria-labelledby={`${id}-view`} aria-describedby={cameraOn ? undefined : `${id}-view-off`}>
+      <div className="call-self-view-segment" role="radiogroup" aria-labelledby={`${id}-view`} aria-describedby={cameraOn ? undefined : `${id}-view-off`} title={offHint}>
         {SELF_VIEW_CHOICES.map((choice) => (
-          <label key={choice.value} className="call-self-view-option">
+          <label key={choice.value} className="call-self-view-option" title={offHint}>
             <input
               type="radio"
               name={`${id}-view`}

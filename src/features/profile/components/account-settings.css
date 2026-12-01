@@ -684,14 +684,16 @@
 
   .account-settings-menu {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
+    /* Equal columns where there is room; never narrower than the label (「프로필」 wrapped to two lines at 390px). */
+    grid-template-columns: repeat(4, minmax(max-content, 1fr));
+    gap: 4px;
   }
 
   .account-settings-tab {
     justify-content: center;
-    padding-inline: 8px;
-    gap: 6px;
+    padding-inline: 6px;
+    gap: 4px;
+    white-space: nowrap;
   }
 
   .account-settings-mobile-logout {

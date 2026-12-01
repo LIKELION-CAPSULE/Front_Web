@@ -142,6 +142,15 @@
   }
 }
 
+/* Phone width, week: the seven cells are ~40px, too small for the desktop's top-left 「월 30」 + a bottom time + a corner dot
+   (they wrapped and overlapped). Tighter gaps, smaller centred text, the dot in the cell's corner. */
+@media (max-width: 479px) {
+  .contribution-grid[data-mode='week'] { --grid-gap: 6px; }
+  .contribution-grid[data-mode='week'] .contribution-date { top: 5px; right: 0; left: 0; font-size: 11px; line-height: 14px; text-align: center; white-space: nowrap; }
+  .contribution-grid[data-mode='week'] .contribution-time { right: 0; bottom: 5px; left: 0; font-size: 11px; line-height: 14px; text-align: center; }
+  .contribution-grid[data-mode='week'] .contribution-today { top: 3px; right: 3px; width: 4px; height: 4px; }
+}
+
 /* Today: a dot in the corner, in the cell's text colour (no border). */
 .contribution-today {
   position: absolute;

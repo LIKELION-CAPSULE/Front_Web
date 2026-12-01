@@ -17,11 +17,11 @@ import '@/features/profile/components/account-settings.css'
 
 const AccountSettingsDialog = lazy(() => import('@/features/profile/components/AccountSettingsDialog'))
 
-function AccountSettingsLoading({ view, onClose, locked, returnFocus }: { view: 'profile' | 'settings'; onClose: () => void; locked: boolean; returnFocus: RefObject<HTMLElement | null> }) {
-  return <Dialog open title="계정 설정" onClose={onClose} showHeader={false} showCloseButton={false} dismissible={!locked} returnFocus={returnFocus} className="account-settings-dialog">
+function AccountSettingsLoading({ view, onClose, returnFocus }: { view: 'profile' | 'settings'; onClose: () => void; returnFocus: RefObject<HTMLElement | null> }) {
+  return <Dialog open title="계정 설정" onClose={onClose} showHeader={false} showCloseButton={false} returnFocus={returnFocus} className="account-settings-dialog">
     <div className="account-settings-window">
       <AccountSettingsSkeleton view={view} />
-      <CloseButton disabled={locked} className="account-settings-close" label="계정 설정 닫기" onClick={() => { if (!locked) onClose() }} />
+      <CloseButton className="account-settings-close" label="계정 설정 닫기" onClick={onClose} />
     </div>
     <span role="status" data-account-loading className="sr-only">계정 설정을 불러오고 있어요.</span>
   </Dialog>
@@ -45,7 +45,7 @@ function CreditChip({ value, landing, pending, preview = false }: ReturnType<typ
   }, [landing, reduced])
   // While the home page still reads whether today's grant is held back, a placeholder the width of the number (no
   // full balance that then drops by 1,500).
-  return <Link to="/credits" className="credit-chip" aria-label={pending ? '남은 크레딧 불러오는 중' : `남은 크레딧 ${number(value ?? 0)}`} aria-busy={pending || undefined} title="남은 크레딧" data-tour={preview ? undefined : 'credits'}>
+  return <Link to="/credits" className="credit-chip" aria-label={pending ? '남은 크레딧 불러오는 중' : `남은 크레딧 ${number(value ?? 0)}`} aria-busy={pending || undefined} title="남은 크레딧">
     <span ref={icon} data-credit-target={preview ? undefined : ''} className="credit-coin inline-flex"><Icon name="coin" size={17} /></span>
     {pending
       ? <span className="skeleton-line inline-block h-5 w-10 rounded-control" data-credit-pending aria-hidden="true" />
@@ -102,22 +102,20 @@ export function HeaderAccount() {
   const location = useLocation()
   const navigate = useNavigate()
   const requested = accountRequest(location.search)
-  // The service tour opens this modal itself (`?tour=…&account=…`) and alone closes it (skip, Esc, its end).
-  const tourOwned = requested !== null && new URLSearchParams(location.search).has('tour')
   const open = localOpen || requested !== null
   const trigger = useRef<HTMLButtonElement>(null)
   const warm = useAvatarWarmUp()
   function close() {
     setOpen(false)
     if (requested) navigate({ pathname: location.pathname, search: closeAccountRequest(location.search), hash: location.hash }, { replace: true, preventScrollReset: true })
-    // Focus goes back to the avatar button through Dialog `returnFocus` (also when the tour opened the modal).
+    // Focus goes back to the avatar button through Dialog `returnFocus`.
   }
   return <>
     <div className="header-account ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
       {credits.value !== null && <CreditChip {...credits} />}
       <NotificationBell />
-      <button ref={trigger} type="button" data-tour="profile" aria-label="계정 설정 열기" title="계정 설정" aria-haspopup="dialog" aria-expanded={open} className="header-avatar-btn flex items-center justify-center rounded-full" onClick={() => setOpen(true)} onPointerEnter={warm} onPointerDown={warm} onFocus={warm}><Avatar size="sm" /></button>
+      <button ref={trigger} type="button" aria-label="계정 설정 열기" title="계정 설정" aria-haspopup="dialog" aria-expanded={open} className="header-avatar-btn flex items-center justify-center rounded-full" onClick={() => setOpen(true)} onPointerEnter={warm} onPointerDown={warm} onFocus={warm}><Avatar size="sm" /></button>
     </div>
-    {open && <Suspense fallback={<AccountSettingsLoading view={requested?.view ?? 'profile'} onClose={close} locked={tourOwned} returnFocus={trigger} />}><AccountSettingsDialog key={requested?.view ?? 'local'} initialView={requested?.view} locked={tourOwned} returnFocus={trigger} onClose={close} /></Suspense>}
+    {open && <Suspense fallback={<AccountSettingsLoading view={requested?.view ?? 'profile'} onClose={close} returnFocus={trigger} />}><AccountSettingsDialog key={requested?.view ?? 'local'} initialView={requested?.view} returnFocus={trigger} onClose={close} /></Suspense>}
   </>
 }

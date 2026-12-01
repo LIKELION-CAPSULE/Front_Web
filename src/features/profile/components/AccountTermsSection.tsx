@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { LegalDocumentBody } from '@/features/auth/components/LegalDocumentBody'
 import { consentTerms } from '@/features/auth/consent-terms'
 import { legalDocumentTitle, type LegalDocumentId } from '@/features/auth/data/legal-documents'
@@ -38,7 +39,7 @@ export function AccountTermsSection() {
       {consents.status === 'error' && (
         <div className="grid justify-items-start gap-3 px-1">
           <FeedbackMessage tone="error">동의 내역을 불러오지 못했어요.</FeedbackMessage>
-          <Button variant="secondary" size="sm" onClick={consents.retry}>다시 시도</Button>
+          <Button variant="secondary" size="sm" aria-label="동의 내역 다시 불러오기" onClick={consents.retry}>다시 시도</Button>
         </div>
       )}
       {loading ? (
@@ -49,7 +50,7 @@ export function AccountTermsSection() {
       ) : terms.length === 0 ? (
         <div className="grid justify-items-start gap-3 px-1">
           <FeedbackMessage tone="error">약관 목록을 불러오지 못했어요.</FeedbackMessage>
-          <Button variant="secondary" size="sm" onClick={reload}>다시 시도</Button>
+          <Button variant="secondary" size="sm" aria-label="약관 목록 다시 불러오기" onClick={reload}>다시 시도</Button>
         </div>
       ) : (
         <>
@@ -80,11 +81,15 @@ export function AccountTermsSection() {
         {consents.status === 'ready' && consents.error && <FeedbackMessage tone="error">{consents.error}</FeedbackMessage>}
         </>
       )}
-      <Dialog open={open !== null} onClose={() => setOpen(null)} title={open ? legalDocumentTitle(open, served) : ''}
-        // Wider than the 512px Dialog default for long legal text, as in the footer and on the login screen.
-        className="max-w-3xl">
-        {open && <LegalDocumentBody document={open} terms={served} />}
-      </Dialog>
+      {/* Outside the tab's panel (whose styles and `hidden` would reach it), as the report dialog is. */}
+      {createPortal(
+        <Dialog open={open !== null} onClose={() => setOpen(null)} title={open ? legalDocumentTitle(open, served) : ''}
+          // Wider than the 512px Dialog default for long legal text, as in the footer and on the login screen.
+          className="max-w-3xl">
+          {open && <LegalDocumentBody document={open} terms={served} />}
+        </Dialog>,
+        document.body,
+      )}
     </section>
   )
 }

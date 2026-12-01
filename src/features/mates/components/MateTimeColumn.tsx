@@ -132,7 +132,6 @@ export function MateTimeColumn({
           userId={roadmap.userId}
           formatDuration={roadmap.formatDuration}
           tour="my-mates-affinity"
-          worldTour="my-mates-world"
         />
       )}
 

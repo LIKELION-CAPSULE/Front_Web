@@ -5,6 +5,7 @@ import { api, ApiError } from '@/shared/api/client'
 import { Button } from '@/shared/ui/Button'
 import { Dialog } from '@/shared/ui/Dialog'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
+import { Icon } from '@/shared/ui/Icon'
 import {
   markReplyReported, nextRating, REPORT_DETAIL_MAX, REPORT_REASONS, reportRequest, setReplyRating,
   type ReplyRating, type ReportReason,
@@ -30,20 +31,11 @@ export const REPLY_ACTIONS_COPY = {
   deleteLabel: '메시지 지우기',
 } as const
 
-/** 「지우기」 (55) for a line with a server id: the trash can, on the same hover / focus menu as 👍 · 👎 · 신고. */
-function TrashIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-      <path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
-        d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />
-    </svg>
-  )
-}
-
+/** 「지우기」 (55) for a line with a server id: the shared trash can icon, on the same hover / focus menu as 👍 · 👎 · 신고. */
 function DeleteAction({ onDelete }: { onDelete: () => void }) {
   return (
     <button type="button" className="reply-action" aria-label={REPLY_ACTIONS_COPY.deleteLabel} title={REPLY_ACTIONS_COPY.deleteLabel} aria-haspopup="dialog" onClick={onDelete}>
-      <TrashIcon />
+      <Icon name="trash" size={16} />
     </button>
   )
 }

@@ -12,7 +12,7 @@ export function VoiceSampleButton({
   url,
   disabled,
   onStatusChange,
-  idleLabel = '목소리 샘플 듣기',
+  label = '목소리 듣기',
   idleIcon = 'volume',
   iconSize = 15,
   className,
@@ -20,8 +20,9 @@ export function VoiceSampleButton({
   url?: string
   disabled: boolean
   onStatusChange?: (status: VoiceSampleStatus) => void
-  /** Button copy and icon while nothing plays (the mate detail page says "목소리 듣기"). */
-  idleLabel?: string
+  /** The button's one name, whatever plays: the state is `aria-pressed` (and the icon), not a flipping label. */
+  label?: string
+  /** The icon while nothing plays (it turns into a pause while it plays). */
   idleIcon?: IconName
   iconSize?: number
   className?: string
@@ -54,7 +55,7 @@ export function VoiceSampleButton({
           }}
         >
           <Icon name={active ? 'pause' : idleIcon} size={iconSize} />
-          {active ? '목소리 샘플 멈추기' : idleLabel}
+          {label}
         </Button>
         {status === 'playing' && (
           <span className="mate-voice-wave" aria-hidden="true">

@@ -1,5 +1,6 @@
 import { eventNoteLabel, type EventNote } from '../call-event-notes'
 import { chatClock } from '../chat-groups'
+import { Icon } from '@/shared/ui/Icon'
 
 /**
  * One of her event lines in the call's chat log (2026-12-01; call-event-notes.ts): a small side bubble under its own
@@ -21,9 +22,7 @@ export function EventLineNote({ note, mateName, onDelete }: { note: EventNote; m
         {/* A line the server gave (it has an id) can be deleted (55), like her replies: on hover / focus of the bubble. */}
         {onDelete && (
           <button type="button" className="chat-log-aux-delete" aria-label="메시지 지우기" title="메시지 지우기" aria-haspopup="dialog" onClick={onDelete}>
-            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-              <path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />
-            </svg>
+            <Icon name="trash" size={14} />
           </button>
         )}
       </div>

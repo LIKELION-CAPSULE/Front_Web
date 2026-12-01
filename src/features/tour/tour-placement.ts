@@ -14,6 +14,8 @@
 
 export type Box = { left: number; top: number; right: number; bottom: number }
 export type Size = { width: number; height: number }
+/** A kept-clear box; `weight` makes covering it cost that many times more (the mate's face: the one thing a press must reach). */
+export type AvoidBox = Box & { weight?: number }
 
 export type GuideLayout = 'row' | 'stack'
 /** The guide's top-left corner (screen px), its layout, the side its mascot sits on and the mascot's size. */
@@ -36,7 +38,7 @@ export type GuideInput = {
 export type GuideRoom = {
   viewport: Size
   /** Kept clear besides the lit area. */
-  avoid: readonly Box[]
+  avoid: readonly AvoidBox[]
   /** How far from the screen's sides the guide stays. */
   margin?: number
   /** The guide's top never goes above this (the app header). */
@@ -91,7 +93,7 @@ export function guideCost(place: GuidePlace, input: GuideInput, spot: Box, room:
   const box = boxAt(place.left, place.top, size)
   const pad = 8
   let total = overlap(box, { left: spot.left - pad, top: spot.top - pad, right: spot.right + pad, bottom: spot.bottom + pad }) * COVER_WEIGHT
-  for (const part of room.avoid) total += overlap(box, part) * COVER_WEIGHT
+  for (const part of room.avoid) total += overlap(box, part) * COVER_WEIGHT * (part.weight ?? 1)
   const margin = room.margin ?? 16
   const inside = overlap(box, { left: 0, top: 0, right: room.viewport.width, bottom: room.viewport.height })
   total += (size.width * size.height - inside) * OFFSCREEN_WEIGHT

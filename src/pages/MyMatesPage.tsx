@@ -351,10 +351,10 @@ export default function MyMatesPage() {
   const actions = (
     <>
       {import.meta.env.DEV && previewMate ? (
-        <span className="my-mates-meet my-mates-meet--disabled" aria-disabled="true" data-tour="my-mates-meet">시안 메이트예요</span>
+        <span className="my-mates-meet my-mates-meet--disabled" aria-disabled="true">시안 메이트예요</span>
       ) : (
         // The tour's 「만나러 와」 step points at both actions together, so its line never covers 「프로필 보기」.
-        <div className="my-mates-meet-group" data-tour="my-mates-meet">
+        <div className="my-mates-meet-group">
           {meet.error && <FeedbackMessage tone="error">{meet.error}</FeedbackMessage>}
           {resetDone === selectedMate.id && <FeedbackMessage tone="success">대화를 초기화했어요.</FeedbackMessage>}
           <Button className="my-mates-meet" loading={meet.busy} onClick={() => void meet.connect({ pickup: true })}>
@@ -383,7 +383,7 @@ export default function MyMatesPage() {
           <MateSwitcher mates={switcherMates} selectedId={selectedId} onSelect={selectMate} />
         </div>
 
-        <div className="my-mates-scene" data-tour="my-mates-scene">
+        <div className="my-mates-scene">
           <Suspense fallback={<SkeletonLine className="my-mates-scene-loading" />}>
             <CapsuleJar
               // One scene per mate: nothing of the previous mate's opening or record card can linger.

@@ -60,7 +60,7 @@ export default function TourCallPage() {
   // 「말하는 중」 on the box's name tag while her greeting types (as on the call screen).
   const [greeting, setGreeting] = useState(false)
   const stageWrapRef = useRef<HTMLDivElement>(null)
-  const showAffinity = resolveMateFeatures(import.meta.env.DEV, null).affinity
+  const showAffinity = resolveMateFeatures(import.meta.env.DEV, new URLSearchParams(location.search).get('features')).affinity
   // The call screen's 「남은 크레딧」 chip, from the same balance (use-credit-display.ts); nothing is asked for here.
   const credits = useCreditDisplay().value
   const mate = availableMates(backend.home).find((value) => value.id === mateId)
@@ -128,12 +128,12 @@ export default function TourCallPage() {
           </div>
           {/* The middle of the bar (the call screen's): 대화 모드 │ 말 걸기. */}
           <div className="connection-titlebar-center">
-            <div className="connection-mode-segment" role="group" aria-label="대화 모드" data-tour="call-mode">
+            <div className="connection-mode-segment" role="group" aria-label="대화 모드">
               <button type="button" className="connection-mode-option" data-active aria-pressed onClick={NOOP}><span>기본<span className="connection-mode-detail connection-mode-detail--free"> · 크레딧 없음</span></span></button>
               <button type="button" className="connection-mode-option" aria-pressed={false} onClick={NOOP}><span>고급<span className="connection-mode-detail"> · 1턴 {CREDIT_PRICING.advanced}</span></span></button>
             </div>
             <span className="connection-titlebar-divider" aria-hidden="true" />
-            <div className="connection-talk" role="radiogroup" aria-label="말 걸기 빈도" data-tour="call-talk">
+            <div className="connection-talk" role="radiogroup" aria-label="말 걸기 빈도">
               <span className="connection-talk-label" aria-hidden="true"><Icon name="chat" size={13} /><span className="connection-talk-label-text">말 걸기</span></span>
               {TALK_OPTIONS.map((option) => (
                 <button key={option.value} type="button" role="radio" aria-checked={option.value === 'sometimes'} title={option.description} className="connection-talk-option" onClick={NOOP}>
