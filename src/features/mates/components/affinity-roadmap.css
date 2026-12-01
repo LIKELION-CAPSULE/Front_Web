@@ -1,11 +1,13 @@
 /*
  * 친밀도 로드맵 (AffinityRoadmap.tsx). Base rules (docs/DESIGN_SYSTEM.md): no outlines on cards, no gold; violet marks
- * the progress (the road so far and the current stage), reached stages keep a soft violet, locked ones stay neutral.
+ * the stages (reached ones a soft violet, the current one solid, locked ones neutral), while the road's fill, its percent
+ * and the heart are 친밀도 pink (the affection tokens) — the one place pink is allowed besides the call and the record.
  * The surface comes from the caller (내 메이트: the column's glass block).
  */
 .affinity-roadmap { position: relative; -webkit-user-select: none; user-select: none; } /* A dragged card row: no selection paint (selection.css). */
 .affinity-roadmap-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .affinity-roadmap-head > .mate-game-label { margin: 0; }
+.affinity-roadmap-head .mate-game-label-icon { color: var(--color-affection); }
 
 /* The row: one card per stage, sideways (mate-world.css `.mate-world-strip-list`: scroll, fade, drag), about two at a
    time. */
@@ -25,7 +27,7 @@
 .affinity-roadmap-list > li { display: flex; flex-direction: column; gap: 8px; padding-right: 12px; }
 .affinity-roadmap-list > li:last-child { padding-right: 2px; }
 
-/* The road over the cards: each card's mark, and the stretch from it to the next card's (violet as far as the user has
+/* The road over the cards: each card's mark, and the stretch from it to the next card's (pink as far as the user has
    come; into the current stage by its progress). */
 .affinity-roadmap-rail { position: relative; display: flex; height: 24px; align-items: center; }
 .affinity-roadmap-seg {
@@ -42,7 +44,7 @@
   inset: 0 auto 0 0;
   width: calc(var(--fill, 0) * 100%);
   border-radius: inherit;
-  background: var(--color-primary);
+  background: var(--color-affection);
   transition: width 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -52,7 +54,7 @@
   bottom: calc(100% + 3px);
   left: 50%;
   translate: -50% 0;
-  color: var(--color-text-accent);
+  color: var(--color-affection-text);
   font-size: 11px;
   line-height: 14px;
   font-weight: 700;
@@ -164,7 +166,8 @@
 .affinity-roadmap-card-line { color: var(--color-subtle); }
 [data-state='current'] .affinity-roadmap-card-line { color: var(--color-text-accent); font-weight: 600; }
 
-.affinity-roadmap-up { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0; color: var(--color-text-accent); font-size: 12.5px; line-height: 18px; font-weight: 700; }
+.affinity-roadmap-up { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0; color: var(--color-affection-text); font-size: 12.5px; line-height: 18px; font-weight: 700; }
+.affinity-roadmap-up .app-icon { color: var(--color-affection-strong); }
 
 /* The stage-up of this visit: the new marks pop in steps, their worlds come out of the blur (the road's width eases). */
 @media (prefers-reduced-motion: no-preference) {
@@ -177,7 +180,7 @@
   .affinity-roadmap-thumb img { transition: none; }
 }
 @keyframes affinity-roadmap-pop {
-  0% { transform: scale(0.4); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 60%, transparent); }
+  0% { transform: scale(0.4); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-affection) 60%, transparent); }
   60% { transform: scale(1.25); }
   100% { transform: scale(1); }
 }

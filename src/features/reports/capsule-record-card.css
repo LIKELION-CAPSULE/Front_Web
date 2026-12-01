@@ -300,10 +300,10 @@
   height: auto;
 }
 
-/* Purple like the rest of the stage-up (gold is kept for attendance rewards and credits, docs/DESIGN_SYSTEM.md). */
+/* The stage-up's sparkle is 친밀도 pink (the affection tokens; gold is kept for attendance rewards and credits, docs/DESIGN_SYSTEM.md). */
 .capsule-record-star {
-  color: var(--color-text-accent-hover);
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-primary) 85%, transparent));
+  color: var(--color-affection-strong);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-affection) 85%, transparent));
 }
 
 /* ① Header: the title on the left, the mate on the right. */
@@ -487,7 +487,7 @@
   width: var(--progress);
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--color-primary), var(--color-text-accent));
+  background: linear-gradient(90deg, var(--color-affection), var(--color-affection-strong));
 }
 
 .capsule-record-progress::after {
@@ -496,10 +496,10 @@
   left: clamp(6px, var(--progress), calc(100% - 6px));
   width: 12px;
   height: 12px;
-  border: 2px solid var(--color-text-accent);
+  border: 2px solid var(--color-affection-strong);
   border-radius: 50%;
   background: var(--color-ink);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--color-primary) 80%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-affection) 80%, transparent);
   translate: -50% -50%;
   content: '';
 }
@@ -510,7 +510,7 @@
 }
 
 .capsule-record-affinity--levelup .capsule-record-affinity-label {
-  color: var(--color-text-accent);
+  color: var(--color-affection-text);
 }
 
 .capsule-record-stage-change {
@@ -545,10 +545,17 @@
 .capsule-record-stage--current {
   padding: 10px 26px;
   background: var(--color-primary);
-  box-shadow: 0 0 26px color-mix(in srgb, var(--color-primary) 65%, transparent);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--color-affection) 70%, transparent),
+    0 0 28px color-mix(in srgb, var(--color-affection) 60%, transparent);
   font-size: 20px;
   font-weight: 700;
   color: var(--color-on-solid);
+}
+
+/* The new stage's chip stays violet (a selection); its heart is the lit 친밀도 pink. */
+.capsule-record-stage--current .app-icon {
+  color: var(--color-affection-strong);
 }
 
 .capsule-record-levelup-next {

@@ -1370,8 +1370,9 @@
 /*
  * 친밀도 card (CallAffinityCard), the stage's top left where 「말 걸기」 was (2026-12-01): stage and name, a gauge, the
  * percent and the time left. The tile's drag keeps clear of it (use-draggable-self-tile obstacles). Same glass as the
- * pills it replaced; violet only for what is filled. A narrow stage drops the time line, then the percent line, so the
- * card never reaches her face.
+ * pills it replaced. 친밀도 pink (docs/DESIGN_SYSTEM.md: the affection tokens) for the heart, the gauge's fill, the percent
+ * figure and the stage-up emphasis only; the words stay neutral. A narrow stage drops the time line, then the percent line,
+ * so the card never reaches her face.
  */
 .connection-affinity-card {
   position: absolute;
@@ -1398,7 +1399,8 @@
   font-weight: 700;
   line-height: 18px;
 }
-.connection-affinity-head > svg { flex: none; color: var(--color-subtle); }
+/* The heart is the Icon's .app-icon span (the svg is not a direct child). */
+.connection-affinity-head .app-icon { flex: none; color: var(--color-affection); }
 .connection-affinity-stage { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .connection-affinity-gauge {
   position: relative;
@@ -1411,7 +1413,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--color-primary);
+  background: var(--color-affection);
   transform: scaleX(var(--fill, 0));
   transform-origin: left center;
 }
@@ -1423,20 +1425,23 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.connection-affinity-percent { color: var(--color-affection-text); font-weight: 700; }
 .connection-affinity-left { color: var(--color-subtle); }
 .connection-affinity-top { color: var(--color-muted); }
 @media (prefers-reduced-motion: no-preference) {
   .connection-affinity-fill { transition: transform 1s linear; }
-  /* The stage just went up: a short violet ring and a lift. */
+  /* The stage just went up: a short pink ring and glow, and a lift; the heart lights up with it. */
   .connection-affinity-card[data-leveled] { animation: connection-affinity-leveled 2.2s ease-out both; }
 }
 /* Still under reduced motion: the ring stays while the emphasis lasts, nothing moves. */
-.connection-affinity-card[data-leveled] { box-shadow: 0 0 0 2px var(--color-primary); }
+.connection-affinity-card[data-leveled] { box-shadow: 0 0 0 2px var(--color-affection), 0 0 22px color-mix(in srgb, var(--color-affection) 55%, transparent); }
+.connection-affinity-card[data-leveled] .connection-affinity-head .app-icon { color: var(--color-affection-strong); }
+.connection-affinity-card[data-leveled] .connection-affinity-head svg { fill: var(--color-affection); }
 @keyframes connection-affinity-leveled {
-  0% { transform: scale(0.96); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 70%, transparent); }
-  18% { transform: scale(1.04); box-shadow: 0 0 0 3px var(--color-primary); }
-  45% { transform: none; box-shadow: 0 0 0 2px var(--color-primary); }
-  100% { transform: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 0%, transparent); }
+  0% { transform: scale(0.96); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-affection) 70%, transparent); }
+  18% { transform: scale(1.04); box-shadow: 0 0 0 3px var(--color-affection), 0 0 30px color-mix(in srgb, var(--color-affection) 70%, transparent); }
+  45% { transform: none; box-shadow: 0 0 0 2px var(--color-affection), 0 0 22px color-mix(in srgb, var(--color-affection) 55%, transparent); }
+  100% { transform: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-affection) 0%, transparent), 0 0 0 0 transparent; }
 }
 @container connection-stage (max-width: 640px) {
   .connection-affinity-card { width: 188px; padding: 8px 10px 9px; }

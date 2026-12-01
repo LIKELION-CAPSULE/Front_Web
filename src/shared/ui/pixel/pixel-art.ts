@@ -118,7 +118,7 @@ const SPARK: PixelArt = {
 /** A pixel heart in the affection pink (the call chat's stage-up line; DESIGN_SYSTEM: 호감도·친밀도 = pink). */
 const HEART: PixelArt = {
   rows: ['.aa.aa.', 'awaaaaa', 'aaaaaaa', '.aaaaa.', '..aaa..', '...a...'],
-  palette: { a: '#F971B3', w: '#F4A9C9' },
+  palette: { a: '#E88FB4', w: '#FFD0E3' }, // --color-affection · --color-affection-strong
 }
 
 /** One row of the dotted constellation (B3), tiled horizontally: dots every 4 art px, a small cross star now and then. */
