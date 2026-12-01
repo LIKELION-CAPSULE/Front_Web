@@ -132,7 +132,7 @@ export default function TourCallPage() {
             <div className="connection-stage" data-layout="mate">
               {/* The 친밀도 card (the call screen's): a made-up, fixed value — the practice never reads or counts anything. */}
               {showAffinity && <CallAffinityCard view={PRACTICE_AFFINITY} stageName="처음 만남" nextStageName="아는 사이" formatDuration={durationInMinutes} tour="call-affinity" />}
-              <section className="connection-mate" aria-label={mate.name} style={{ background: CALL_STAGE_GRADIENT }} data-tour="call-mate">
+              <section className="connection-mate" aria-label={mate.name} data-speaking={greeting || undefined} style={{ background: CALL_STAGE_GRADIENT }} data-tour="call-mate">
                 {!bgFailed && (
                   <img src={mateCallBackground(mate.id).landscape} alt="" aria-hidden="true" className="connection-mate-bg-img" draggable={false} onError={() => setBgFailed(true)} />
                 )}
