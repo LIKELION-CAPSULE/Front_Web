@@ -79,24 +79,16 @@
 }
 
 /* The scene the call was in (MatePreview `sceneBackground`, a landscape picture cropped "cover" into the column) behind
-   the mate: softly blurred and shaded toward the page's violet night, so the closing line and the card read over it.
-   Only the scene: the usual room (no scene, or it failed to load) stays as drawn. */
-.capsule-record-mate .mate-scene-bg-img {
-  filter: blur(2.5px) saturate(0.92);
-  /* The blur's soft edge stays outside the stage. */
-  transform: scale(1.04);
-}
-
+   the mate, as drawn: no blur and no overall tint, so the place stays recognisable (2026-12-01, user choice V2). Only
+   toward the card (right) and under the closing line (bottom) does it darken, into the page. The usual room (no
+   scene, or it failed to load) has no shade. */
 .capsule-record-mate .mate-scene-bg-shade {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-canvas) 34%, transparent) 0%,
-    color-mix(in srgb, var(--color-primary) 16%, color-mix(in srgb, var(--color-canvas) 30%, transparent)) 48%,
-    color-mix(in srgb, var(--color-canvas) 64%, transparent) 100%
-  );
+  background:
+    linear-gradient(90deg, transparent 52%, color-mix(in srgb, var(--color-canvas) 55%, transparent) 100%),
+    linear-gradient(180deg, transparent 58%, color-mix(in srgb, var(--color-canvas) 72%, transparent) 100%);
 }
 
 /* The hero still keeps MatePreview's own framing (mates.css: contain, centre bottom) — the one the Live2D camera
@@ -732,6 +724,11 @@ button.capsule-record-unlock:hover {
 
 /* Under 1024px: the mate on top (about 55vh, closing line over it), the card below at full width. */
 @media (max-width: 1023px) {
+  /* The card is below the mate here: only the bottom, under the closing line, darkens. */
+  .capsule-record-mate .mate-scene-bg-shade {
+    background: linear-gradient(180deg, transparent 52%, color-mix(in srgb, var(--color-canvas) 72%, transparent) 100%);
+  }
+
   .capsule-record {
     grid-template-columns: 1fr;
     min-height: 0;

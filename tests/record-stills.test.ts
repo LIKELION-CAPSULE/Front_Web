@@ -94,8 +94,11 @@ test('record page: the scene of the call behind the mate (16 · 17), the usual r
   // The scene first, then the room; a failed picture is skipped (the room stays the fallback).
   assert.match(preview, /\[sceneBackground, roomBackground\]\.find\(/)
   assert.match(preview, /!failedBackgrounds\.includes\(url!\)/)
-  // Only the scene is shaded and blurred, and only on the record page.
+  // The scene as drawn (no blur, no overall tint, 2026-12-01 V2): only toward the card and under the closing line it
+  // darkens, and only on the record page.
   const css = read('../src/features/reports/capsule-record-card.css')
-  assert.match(/\.capsule-record-mate \.mate-scene-bg-img \{([^}]*)\}/.exec(css)?.[1] ?? '', /filter: blur\(/)
-  assert.match(css, /\.capsule-record-mate \.mate-scene-bg-shade \{/)
+  assert.doesNotMatch(css, /mate-scene-bg-img[^}]*filter/)
+  const shade = /\.capsule-record-mate \.mate-scene-bg-shade \{([^}]*)\}/.exec(css)?.[1] ?? ''
+  assert.match(shade, /linear-gradient\(90deg, transparent 52%/)
+  assert.match(shade, /linear-gradient\(180deg, transparent 58%/)
 })
