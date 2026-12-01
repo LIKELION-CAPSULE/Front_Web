@@ -25,7 +25,7 @@ import { formatNextStageCaption, resolveStageProgress } from '@/features/mates/a
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { previewStagePair, recordAffinity, recordAffinityMotion, recordOpensStage } from '@/features/reports/record-affinity'
 import { resolveMateFeatures } from '@/features/mates/mate-features'
-import { episodeLabel, openedWorldFrom, WORLD_COPY, worldName } from '@/features/mates/mate-worlds'
+import { episodeLabel, openedWorldFrom, WORLD_COPY, worldHue, worldName } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
 import { Button, ButtonLink } from '@/shared/ui/Button'
@@ -257,7 +257,7 @@ export default function ConnectionRecordPage() {
                   episode: episodeLabel(openedWorld.episode),
                   place: openedWorld.placeholder ? undefined : worldName(openedWorld),
                   imageUrl: openedWorld.backgroundUrl,
-                  hue: 250 + openedWorld.episode * 14,
+                  hue: worldHue(openedWorld.episode),
                   onOpen: () => setWorldOpen(true),
                 }
               : undefined

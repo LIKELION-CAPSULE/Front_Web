@@ -3,7 +3,7 @@ import { roadmapCardLine, takeStageUp, type AffinityRoadmap as Roadmap, type Roa
 import { affinityPercent } from '@/features/mates/affinity-progress'
 import { preloadWorldImage, worldImageReady } from '@/features/mates/world-image-cache'
 import { useSideScroll } from '@/features/mates/use-side-scroll'
-import { episodeLabel, mateWorldsForStage, WORLD_COPY, type MateWorld } from '@/features/mates/mate-worlds'
+import { episodeLabel, mateWorldsForStage, WORLD_COPY, worldHue, type MateWorld } from '@/features/mates/mate-worlds'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { cn } from '@/shared/lib/cn'
 import { Icon } from '@/shared/ui/Icon'
@@ -78,7 +78,7 @@ function RoadmapThumb({ world, stage, locked }: { world: MateWorld | null; stage
   // The place (「교실」); the card's text below already names the world.
   const place = world && !world.placeholder ? world.place : null
   return (
-    <span className="affinity-roadmap-thumb" aria-hidden="true" style={{ '--world-hue': 250 + stage * 14 } as CSSProperties}>
+    <span className="affinity-roadmap-thumb" aria-hidden="true" style={{ '--world-hue': worldHue(stage) } as CSSProperties}>
       {picture ? (
         <img src={picture} alt="" decoding="async" draggable={false} onError={() => fail(picture)} />
       ) : (

@@ -1,6 +1,6 @@
 import type { CSSProperties, RefObject } from 'react'
 import { mateArtwork } from '@/features/mates/artwork'
-import { episodeLabel, WORLD_COPY, worldLabel, worldLockedCaption, worldName, type MateWorld } from '@/features/mates/mate-worlds'
+import { episodeLabel, WORLD_COPY, worldHue, worldLabel, worldLockedCaption, worldName, type MateWorld } from '@/features/mates/mate-worlds'
 import { useWorldScene, type WorldScenePictureProps } from '@/features/mates/use-world-scene'
 import { warmWorldScene } from '@/features/mates/warm-world-scene'
 import { cn } from '@/shared/lib/cn'
@@ -30,7 +30,7 @@ export function WorldLabelText({ world }: { world: Pick<MateWorld, 'episode' | '
  */
 function WorldBackdrop({ world, className, picture }: { world: MateWorld; className?: string; picture?: WorldScenePictureProps }) {
   return (
-    <span className={cn('mate-world-backdrop', className)} style={{ '--world-hue': 250 + world.episode * 14 } as CSSProperties} aria-hidden="true">
+    <span className={cn('mate-world-backdrop', className)} style={{ '--world-hue': worldHue(world.episode) } as CSSProperties} aria-hidden="true">
       {world.backgroundUrl && (
         picture
           ? <img src={world.backgroundUrl} alt="" decoding="async" {...picture} />

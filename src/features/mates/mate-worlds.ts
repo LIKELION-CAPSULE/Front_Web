@@ -109,6 +109,9 @@ export const WORLD_COPY = {
 } as const
 
 /** 「EP.03」 */
+/** The hue (deg) of an episode's placeholder picture (`--world-hue`): each world its own tint while it has no background. */
+export const worldHue = (episode: number) => 250 + episode * 14
+
 export const episodeLabel = (episode: number) => `EP.${String(episode).padStart(2, '0')}`
 
 /** What a world is called: its name (「도서관에서」), or its place when it has none. */
