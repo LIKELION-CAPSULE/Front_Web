@@ -84,8 +84,13 @@ export default function MateDetailPage() {
   const signedIn = state.profile.loggedIn
   const met = (mine?.connectionCount ?? 0) > 0
   const stage = normalizeAffinityStage(mine?.relation?.stage, mine?.relation?.stageName)?.stage ?? (met ? null : 1)
+  // 37 still loading (signed in, no earlier answer): the strip is on its way, so its place is held with same-size
+  // placeholders (MateWorldStrip `worlds` null) — it is the one thing in this column that arrives late, and the
+  // connect button under it would otherwise be pushed down when it does. 50 only changes the cards' words, not their size.
+  const worldsWanted = features.world && !comingSoon
+  const worldsLoading = worldsWanted && signedIn && myMates.status === 'loading' && !myMates.data
   const worlds =
-    features.world && !comingSoon && stage !== null && (!signedIn || myMates.status !== 'loading' || myMates.data)
+    worldsWanted && !worldsLoading && stage !== null
       ? mateWorldsForStage(stage, { met, content: episodes ?? worldSamples ?? worldContentFromServer(mine?.unlocks) })
       : null
 
@@ -170,9 +175,9 @@ export default function MateDetailPage() {
             {description && <p className="mate-hero-description">{description}</p>}
 
             {/* 세계관 in the place the info tiles had (2026-11-29 user request): EP.01–05 in one sideways row, each card the
-                place's picture, its name and a line of hers; nothing (no gap) while the feature is off, 37 is loading or
-                there is none. */}
-            {worlds && <MateWorldStrip worlds={worlds} mateName={mate.name} className="mate-hero-world" tour="mate-detail-world" />}
+                place's picture, its name and a line of hers. While 37 loads: placeholder cards of the same size (2026-12-01,
+                nothing shifts when it arrives); nothing (no gap) while the feature is off or for a mate met with no stage. */}
+            {(worlds || worldsLoading) && <MateWorldStrip worlds={worlds} mateName={mate.name} className="mate-hero-world" tour="mate-detail-world" />}
 
             <div className="mate-hero-actions" data-tour="mate-detail-connect">
               {comingSoon ? <MateAlertButton mate={mate} /> : <ConnectMateButton mate={withComingSoon(mate, comingSoon)} pickup />}

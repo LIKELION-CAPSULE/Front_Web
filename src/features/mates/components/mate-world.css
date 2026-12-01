@@ -55,6 +55,20 @@ button.mate-world-tile:focus-visible { outline: 2px solid var(--color-focus-ring
 /* ── Strip (메이트 상세): the five in one sideways row; the edge with more beyond it fades ── */
 .mate-world-strip-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; color: var(--color-ink); font-size: 15px; line-height: 22px; font-weight: 700; }
 .mate-world-strip-count { color: var(--color-subtle); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Placeholders while 37 loads (MateWorldStrip with no worlds yet): bars in the card's own rows — the picture takes the
+   card's picture box, the name the name's 21px row, the two lines the line's 36px — so the strip is as tall as the real one.
+   Unlayered, so these shapes out-rank the bars' default utility radius. */
+.mate-world-strip-count-placeholder { border-radius: 6px; color: transparent; }
+.mate-world-thumb-placeholder { border-radius: 0; }
+.mate-world-placeholder-label { width: 64%; height: 13px; margin-block: 4px; }
+.mate-world-placeholder-line { width: 92%; height: 10px; margin-top: 4px; }
+.mate-world-placeholder-line--short { width: 58%; margin-top: 6px; }
+/* The real cards after placeholders: a short fade, once. It is on the row (which stays), not on the cards, which are
+   made again when 50's episodes replace the first words — they would fade again. The strip itself stays, so it does not rise in again. */
+@media (prefers-reduced-motion: no-preference) {
+  .mate-world-strip[data-after-placeholder] .mate-world-strip-list { animation: mate-world-reveal 260ms ease-out both; }
+}
+@keyframes mate-world-reveal { from { opacity: 0; } to { opacity: 1; } }
 .mate-world-strip-list {
   /* About 1.7 cards across the row (2026-11-29 user request: larger pictures; a phone about 1.2, below). */
   --strip-card: calc((100% - 12px) / 1.7);
