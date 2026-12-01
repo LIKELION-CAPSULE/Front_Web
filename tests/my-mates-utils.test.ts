@@ -2,19 +2,18 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { groupLockedVoices } from '../src/features/mates/my-mates-utils.ts'
 import { formatNextStageCaption } from '../src/features/mates/affinity-progress.ts'
-import { duration } from '../src/shared/lib/format.ts'
 
 
 test('formatNextStageCaption formats remaining time with nextStageName or fallback', () => {
-  assert.equal(formatNextStageCaption(undefined, duration), null)
-  assert.equal(formatNextStageCaption({ nextLevelSeconds: 0 }, duration), null)
+  assert.equal(formatNextStageCaption(undefined), null)
+  assert.equal(formatNextStageCaption({ nextLevelSeconds: 0 }), null)
   assert.equal(
-    formatNextStageCaption({ nextStageName: '친한 친구', nextLevelSeconds: 10800 }, duration),
-    '친한 친구까지 3시간',
+    formatNextStageCaption({ nextStageName: '친한 친구', nextLevelSeconds: 10800 }),
+    '친한 친구까지 3시간 남음',
   )
   assert.equal(
-    formatNextStageCaption({ nextLevelSeconds: 1800 }, duration),
-    '다음 단계까지 30분',
+    formatNextStageCaption({ nextLevelSeconds: 1800 }),
+    '다음 단계까지 30분 남음',
   )
 })
 

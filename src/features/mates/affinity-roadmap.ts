@@ -1,5 +1,6 @@
 import { AFFINITY_STAGES } from './affinity-stages.ts'
 import type { MateWorld } from './mate-worlds.ts'
+import { nextStageLeftCaption } from './affinity-progress.ts'
 
 /**
  * 친밀도 로드맵 (2026-11-29 team feedback): the five stages as one road — reached (✓), the current one, and the ones still
@@ -109,18 +110,18 @@ export function affinityRoadmap(relation: RoadmapRelation, worlds: readonly Mate
 }
 
 /**
- * One short line under a stage's card: 「달성」 / now 「친한 친구까지 1시간 30분」 (the server's time) / the next one
+ * One short line under a stage's card: 「달성」 / now 「친한 친구까지 1시간 30분 남음」 (the server's time, `nextStageLeftCaption`) / the next one
  * 「친한 친구에서 열려요」 (the time left is on the current card beside it, user decision 2026-11-29) / later
  * 「함께한 시간 약 15시간」 (the table's, so 「약」).
  */
-export function roadmapCardLine(item: RoadmapStage, roadmap: AffinityRoadmap, formatDuration: (seconds: number) => string): string {
+export function roadmapCardLine(item: RoadmapStage, roadmap: AffinityRoadmap): string {
   const left = roadmap.progress?.leftSeconds
   const hasLeft = left !== null && left !== undefined && left > 0
   if (item.state === 'done') return '달성'
   if (item.state === 'current') {
     if (roadmap.top) return '가장 가까운 사이'
     const next = roadmap.stages.find((value) => value.stage === item.stage + 1)
-    return hasLeft ? `${next ? `${next.name}까지` : '다음 단계까지'} ${formatDuration(left!)}` : item.stage === 1 ? '처음 만남' : '지금 단계'
+    return hasLeft ? nextStageLeftCaption(next?.name, left!) : item.stage === 1 ? '처음 만남' : '지금 단계'
   }
   if (item.stage === roadmap.current + 1) return `${item.name}에서 열려요`
   return item.hours !== null ? `함께한 시간 약 ${item.hours}시간` : '친밀도가 오르면'

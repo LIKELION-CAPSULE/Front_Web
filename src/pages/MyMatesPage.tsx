@@ -287,7 +287,7 @@ export default function MyMatesPage() {
       })
     : null
   // The one progress on the page: the affinity stage (the panel caption shows the stage, the column the rest).
-  const affinity = relation ? affinityProgressView(relation, AFFINITY_STAGE_COUNT, formatTogether) : null
+  const affinity = relation ? affinityProgressView(relation, AFFINITY_STAGE_COUNT) : null
   // 친밀도 로드맵 (2026-11-29 team feedback): the five stages and the worlds they open in one card. The current and next
   // stage are the server's; the other names and hours the table's (affinity-roadmap.ts).
   const roadmap = relation
