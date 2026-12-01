@@ -117,6 +117,47 @@ export function appendCreditPage(shown: readonly CreditEntry[], page: CreditPage
   return [...shown, ...page.entries.filter(entry => !seen.has(entry.id))]
 }
 
+/**
+ * [34] The activity list as shown for one request (`key`): the pages read so far, the next cursor, the first page's error
+ * and the state of 「더 보기」. `pages`: pages shown (a refreshed first page keeps the ones after it).
+ */
+export type CreditActivityState = {
+  key: string
+  entries: CreditEntry[]
+  nextCursor: string | null
+  error: string | null
+  more: 'idle' | 'loading' | 'error'
+  pages: number
+}
+
+/**
+ * The first page landed (a read, or a background refresh while the kept page shows). With pages after it already shown,
+ * or one on its way (「더 보기」 pressed on the kept page), it joins them at the top and their cursor stays — never
+ * dropping what 「더 보기」 added (as use-connection-list.ts). Otherwise it is the list.
+ */
+export function creditFirstPageLanded(previous: CreditActivityState | null, key: string, page: CreditPage): CreditActivityState {
+  if (previous && previous.key === key && !previous.error && (previous.pages > 1 || previous.more === 'loading')) {
+    return { ...previous, entries: appendCreditPage(page.entries, { entries: previous.entries, nextCursor: null }) }
+  }
+  return { key, entries: page.entries, nextCursor: page.nextCursor, error: null, more: 'idle', pages: 1 }
+}
+
+/** 「더 보기」 pressed on `shown` (the kept page while the first read is on its way, or the list): it goes on from there. */
+export function creditMoreLoading(previous: CreditActivityState | null, shown: CreditActivityState): CreditActivityState {
+  return { ...(previous?.key === shown.key ? previous : shown), more: 'loading' }
+}
+
+/** The page after `cursor` landed: appended, unless the list moved on meanwhile (another request or cursor). */
+export function creditMoreLanded(previous: CreditActivityState | null, key: string, cursor: string, page: CreditPage): CreditActivityState | null {
+  if (!previous || previous.key !== key || previous.nextCursor !== cursor) return previous
+  return { ...previous, entries: appendCreditPage(previous.entries, page), nextCursor: page.nextCursor, more: 'idle', pages: previous.pages + 1 }
+}
+
+/** The page after `cursor` failed: 「더 보기」 says so (and can be pressed again). */
+export function creditMoreFailed(previous: CreditActivityState | null, key: string, cursor: string): CreditActivityState | null {
+  return previous && previous.key === key && previous.nextCursor === cursor ? { ...previous, more: 'error' } : previous
+}
+
 const FRIEND_STATUS: Record<string, ReferralFriendView['status']> = { JOINED: 'joined', QUALIFIED: 'qualified' }
 
 /** [35] → the invitation screen. Throws without an object. */

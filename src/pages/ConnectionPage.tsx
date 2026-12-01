@@ -51,7 +51,7 @@ import '@/features/mates/mates.css'
 import '@/features/mates/connections.css'
 import { useConnectionPreferences } from '@/features/mates/connection-preferences-context'
 import { startModeToApply } from '@/features/mates/connection-start-mode'
-import { withConnectionCharacter } from '@/features/mates/connected-mate'
+import { entryConnection, withConnectionCharacter } from '@/features/mates/connected-mate'
 import { mateVoiceOn, mateVoicePatch, mateVoicePlayback, PIP_WINDOW_SIZE, QUICK_REPLIES, TALK_OPTIONS, voiceIntroKey } from '@/features/mates/connection-preferences'
 import { SampleAudioPlayer } from '@/features/mates/sample-audio'
 import { usePushToTalk } from '@/features/mates/use-push-to-talk'
@@ -78,7 +78,7 @@ import { addEventNote, eventLineKind, serverEventNotes, takenOverNotes, visibleE
 import { deleteChatLine } from '@/features/mates/chat-room'
 import { CallDialogueBox } from '@/features/mates/components/CallDialogueBox'
 import { CallAffinityCard } from '@/features/mates/components/CallAffinityCard'
-import { affinityStart, liveAffinity } from '@/features/mates/call-affinity-live'
+import { affinityStart, callAffinityView } from '@/features/mates/call-affinity-live'
 import { useMyMates } from '@/features/mates/use-my-mates'
 import { CallMateTitle } from '@/features/mates/components/CallMateTitle'
 import { callWorld } from '@/features/mates/call-world'
@@ -668,9 +668,8 @@ export default function ConnectionPage() {
   // The 친밀도 card (call-affinity-live.ts): the value 37 last settled for this mate plus the time this connection has
   // earned since (`sync.connectedSeconds`: the whole connection time, camera or not, what the server's affinity counts), held at 100% until 21 `stageUp`.
   const affinityBase = affinityStart({ settled: settledRelation, callStartStage: startRelation?.stage, loaded: settledMates.status === 'ready' || settledMates.data !== null })
-  const affinityView = active && relation
-    ? liveAffinity({ start: affinityBase ?? { stage: relation.stage }, earnedSeconds: sync.connectedSeconds, confirmedStage: relation.stage })
-    : null
+  // A first connection resumed in a new tab has no relation yet: the card counts from the stage-1 base (callAffinityView).
+  const affinityView = callAffinityView({ connected: Boolean(active), relation, base: affinityBase, earnedSeconds: sync.connectedSeconds })
   // Its names: this call's stage name when it is the confirmed stage, else the table's (a stage reached by the estimate).
   const affinityStage = affinityView
     ? normalizeAffinityStage(
@@ -948,6 +947,9 @@ export default function ConnectionPage() {
   const callStill = callStillFor(mate.id, scene?.outfit, matePortrait(mate.id, mate.image))
   if (!shown) {
     const heroSrc = mateHeroPortrait(mate.id, mate.image)
+    // A connection already running: 「다시 연결할까요?」 only when it is this mate's; another mate's is named, with its call.
+    const elsewhere = entryConnection(mate, { session: state.activeSession, summary: backend.activeSummary }, availableMates(backend.home))
+    const resume = elsewhere.kind === 'resume'
     return (
       <main id="main-content" tabIndex={-1} className="connection-entry focus:outline-none">
         <section className="connection-entry-window desktop-window desktop-window--active" aria-labelledby="connection-entry-title">
@@ -985,13 +987,24 @@ export default function ConnectionPage() {
             )}
           </div>
           <div className="connection-entry-body">
-            <h1 id="connection-entry-title">{backend.activeSummary ? `${withParticle(mate.name, '과', '와')} 다시 연결할까요?` : mate.name}</h1>
-            {backend.activeSummary && <p className="connection-entry-sub">하던 대화를 이어서 해요.</p>}
-            <ConnectMateButton
-              mate={mate}
-              label={backend.activeSummary ? '다시 연결하기' : '연결하기'}
-              errorPlacement="above"
-            />
+            <h1 id="connection-entry-title">{resume ? `${withParticle(mate.name, '과', '와')} 다시 연결할까요?` : mate.name}</h1>
+            {resume && <p className="connection-entry-sub">하던 대화를 이어서 해요.</p>}
+            {elsewhere.kind === 'other' ? (
+              <>
+                <p className="connection-entry-sub" role="status">
+                  {elsewhere.name ? `지금 ${withParticle(elsewhere.name, '과', '와')} 연결 중이에요.` : '지금 다른 메이트와 연결 중이에요.'} 그 연결을 먼저 마쳐 주세요.
+                </p>
+                {elsewhere.mate && (
+                  <ButtonLink to={`/connect/${elsewhere.mate.id}`}>{`${withParticle(elsewhere.mate.name, '과', '와')}의 연결로 가기`}</ButtonLink>
+                )}
+              </>
+            ) : (
+              <ConnectMateButton
+                mate={mate}
+                label={resume ? '다시 연결하기' : '연결하기'}
+                errorPlacement="above"
+              />
+            )}
             <ButtonLink to="/" variant="ghost" size="sm">홈으로</ButtonLink>
           </div>
         </section>

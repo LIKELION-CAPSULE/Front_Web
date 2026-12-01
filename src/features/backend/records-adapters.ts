@@ -133,7 +133,9 @@ export function mergeMyMates(entries: readonly MyMateView[]): MyMateView {
   }
   return {
     ...latest,
-    serverIds: entries.flatMap(entry => entry.serverIds),
+    // The entry met most recently first: its `relation` is the one kept, so `serverIds[0]` is the id that relation
+    // belongs to (its episodes and world lock, MyMatesPage).
+    serverIds: [...latest.serverIds, ...entries.filter(entry => entry !== latest).flatMap(entry => entry.serverIds)],
     firstMetAt: dates(entry => entry.firstMetAt, Math.min),
     lastConnectedAt: dates(entry => entry.lastConnectedAt, Math.max),
     connectionCount: entries.reduce((sum, entry) => sum + entry.connectionCount, 0),

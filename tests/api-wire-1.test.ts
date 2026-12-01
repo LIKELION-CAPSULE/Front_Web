@@ -80,7 +80,8 @@ test('37: the two 서진 entries are one 서도현 (sums, widest dates, newest r
   const byMate = myMatesByLaunchMate(myMates(myMatesExample), mates)
   assert.deepEqual([...byMate.keys()].sort(), ['chaerin', 'dohyun'])
   const dohyun = byMate.get('dohyun')!
-  assert.deepEqual(dohyun.serverIds, [2, 3])
+  // The entry met most recently (id 3) first: the kept relation is its own, and its episodes go with it (MyMatesPage).
+  assert.deepEqual(dohyun.serverIds, [3, 2])
   assert.equal(dohyun.connectionCount, 3)
   assert.equal(dohyun.totalConnectedSeconds, 2400)
   assert.equal(dohyun.firstMetAt, Date.parse('2026-11-18T10:00:00Z'))
@@ -290,4 +291,18 @@ test('48: the login 채린 takes her own server entry (not 「말포이」), a u
   const withEngine = loginMateWithServer(base, { mates: [{ ...production.mates![1]!, model: { ...production.mates![1]!.model!, engineUrl: 'https://cdn/engine.js', playerUrl: 'https://cdn/player.js' } }] })
   assert.deepEqual(withEngine.v2Model, { modelJsonUrl: 'https://cdn/chaerin/v5/model.json', engineUrl: 'https://cdn/engine.js', playerUrl: 'https://cdn/player.js', format: 'ALIVING2D_V2' })
   } finally { await server.close() }
+})
+
+// Review 2026-12-02 (low, defensive): with a persona listed twice, the merged entry kept the latest entry's relation but
+// `serverIds[0]` was the first listed id, so 내 메이트 read the other entry's episodes (world lock) for that relation.
+test('37 merged persona: serverIds[0] is the id whose relation is kept, whatever the listing order', () => {
+  const mates = availableMates({ mates: [{ id: 2, name: '서진' }, { id: 3, name: '서진' }] })
+  const [older, newer] = myMates({ mates: myMatesExample.mates!.slice(1) })
+  for (const order of [[older!, newer!], [newer!, older!]]) {
+    const merged = mergeMyMates(order)
+    assert.equal(merged.relation?.stage, 2)
+    assert.equal(merged.serverIds[0], 3)
+    assert.deepEqual([...merged.serverIds].sort(), [2, 3])
+  }
+  assert.equal(myMatesByLaunchMate(myMates({ mates: myMatesExample.mates!.slice(1) }), mates).get('dohyun')?.serverIds[0], 3)
 })

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { useServerReport } from '@/features/backend/use-server-report'
+import { creditsExhausted, useServerCredits } from '@/features/backend/server-credits'
 import { useDemo } from '@/features/demo/demo-context'
 import { availableMates, launchMateId, mateHandwriting, mateProfile } from '@/features/mates/catalog'
 import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton'
@@ -12,7 +13,7 @@ import { recallCallBackground } from '@/features/mates/call-scene-background'
 import { recordOutfitCode } from '@/features/mates/call-outfit'
 import { resolveCallTapCount } from '@/features/mates/call-tap-count'
 import { matePortrait } from '@/features/mates/artwork'
-import { focusDetectedSeconds } from '@/features/session/focus'
+import { recordCameraSeconds } from '@/features/session/focus'
 import { AppNavigation } from '@/app/components/AppNavigation'
 import { HeaderAccount } from '@/app/components/HeaderAccount'
 import { SiteHeader } from '@/app/components/SiteHeader'
@@ -47,6 +48,8 @@ export default function ConnectionRecordPage() {
   const backend = useBackend()
   const { state } = useDemo()
   const { record, error, retry, redirectTo, missing } = useServerReport(connectionId)
+  // The server's balance (8 · 16 · 20 · 28 · 33, as the call screen): `backend.wallet` is a local preview's, null in production.
+  const serverCredits = useServerCredits(backend.me?.userId)
   const [modelAttempt, setModelAttempt] = useState(0)
   // Dev server only: force the level-up card (true) or the regular card (false) instead of what the record says.
   const [devLevelUp, setDevLevelUp] = useState<boolean | null>(null)
@@ -70,7 +73,8 @@ export default function ConnectionRecordPage() {
   // The stage-up's world: 50's episodes (as 내 메이트 · 메이트 상세); the examples only in development with the local
   // mock (production: none).
   const worldsOn = resolveMateFeatures(import.meta.env.DEV, null).world
-  const worldEpisodes = useMateEpisodes({ enabled: worldsOn, mateId: matchedMate?.characterId })
+  // The episodes of the server mate this record (and its relation) belongs to, not the /home card's id of the persona.
+  const worldEpisodes = useMateEpisodes({ enabled: worldsOn, mateId: matchedMate ? record?.characterIds[0] ?? matchedMate.characterId : undefined })
   const worldSamples = useMateWorldContent({ enabled: worldsOn, mateId, mateName: profile?.name, mateImage: matchedMate?.image })
   const loadMateDetail = backend.loadMateDetail
 
@@ -173,9 +177,7 @@ export default function ConnectionRecordPage() {
         previous: affinity?.previousStageName || relation?.previousStageName?.trim() || undefined,
         current: affinity?.stageName || relation?.stageName?.trim() || undefined,
       }
-  const creditExhausted = Boolean(
-    backend.wallet && backend.wallet.attendance + backend.wallet.invitation <= 0,
-  )
+  const creditExhausted = creditsExhausted(serverCredits)
   // A stage-up opens that stage's world (mate-worlds.ts `openedWorldFrom`): the new stage from the record, put on the stage
   // table by its name; its content from 50's episodes, else 22 · 23 `relation.unlocked[]` (the type is not fixed yet) or
   // the examples. The
@@ -244,7 +246,7 @@ export default function ConnectionRecordPage() {
           stage={stage}
           levelUp={levelUp}
           stats={{
-            togetherSeconds: record.cameraFocus ? focusDetectedSeconds(record) : null,
+            togetherSeconds: recordCameraSeconds(record),
             connectionSeconds: record.studySeconds,
             dialogueCount: typeof report?.messageCount === 'number' ? report.messageCount : undefined,
             // The server's total of strokes (22 · 23), else this tab's own count; nothing when there is none.

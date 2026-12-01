@@ -8,7 +8,7 @@ import { availableMates, launchMateId } from '@/features/mates/catalog'
 import { useMyMates } from '@/features/mates/use-my-mates'
 import { usePrefetchRecords, useRecordsData } from '@/features/records/use-records-data'
 import { RecordsPeriodTabs } from '@/features/records/RecordsPeriodTabs'
-import { dayListRecords, isDayRecord, recordsSummary, type RecordsMate } from '@/features/records/records-source'
+import { dayCardOutcome, dayListRecords, isDayRecord, recordsSummary, type RecordsMate } from '@/features/records/records-source'
 import { useConnectionList } from '@/features/backend/use-connection-list'
 import { DayListMore } from '@/features/records/DayListMore'
 import { mateAvatar } from '@/features/mates/artwork'
@@ -17,7 +17,6 @@ import { MateCommentBubble } from '@/features/records/MateCommentBubble'
 import { collectRecordsFacts, mateCommentFromFacts, voiceFor } from '@/features/records/mate-comment'
 import { CameraLabel, CapsuleDayDetail, DayRemainderRow, RecordConnectionRow } from '@/features/records/RecordConnectionRow'
 import { defaultCapsuleDay, selectCapsuleDay } from '@/features/records/capsule-calendar'
-import { connectionDayKey } from '@/features/records/connection-day'
 import { CapsuleBoard } from '@/features/records/capsule-board/CapsuleBoard'
 import { RecordsEmptyJar } from '@/features/records/empty-jar/RecordsEmptyJar'
 import { ContributionGrid, ContributionLegend } from '@/features/records/ContributionGrid'
@@ -296,8 +295,16 @@ export default function RecordsPage() {
     }, 240)
     return () => window.clearTimeout(timer)
   }, [dayCard?.phase])
-  // Only real connections open a record card (a day record has no time of day or connection record behind it).
+  // Only real connections open a record card (a day record has no time of day or connection record behind it). The card
+  // opens on the selected day's rows (54's list of the day once read, any day — not only 38's newest five); a day whose
+  // list holds none closes it again unseen (records-source.ts `dayCardOutcome`).
   const dayCardRecords = dayCard && selectedDay?.day.key === dayCard.key ? selectedDay.records.filter((record) => !isDayRecord(record)) : []
+  const dayCardDropped = Boolean(
+    dayCard?.phase === 'open' &&
+      dayCardOutcome({ cardKey: dayCard.key, selected: selectedDay && { key: selectedDay.day.key, records: selectedDay.records }, listLoading: dayListLoading }) === 'drop',
+  )
+  // Adjusted while rendering (the card never showed, so focus stays where it is; the next opening sets its own return).
+  if (dayCardDropped) setDayCard(null)
   const dayCardRecord = dayCard ? dayCardRecords[Math.min(dayCard.index, dayCardRecords.length - 1)] : undefined
   const dayCardCapsule = dayCardRecord ? capsuleFromStudyRecord(dayCardRecord) : null
   const dayCardMateId = dayCardRecord
@@ -416,8 +423,9 @@ export default function RecordsPage() {
   const showMateLegend = !shownMate && board.mates.length >= 2 && !showGrid
   const selectDay = (day: (typeof capsuleCalendar.days)[number]) => {
     setSelectedCellKey(day.key)
-    // A day with listed connections opens the same record card as a capsule in 내 메이트.
-    if (day.sessions > 0 && periodRecords.some((record) => !isDayRecord(record) && connectionDayKey(record) === day.key)) openDayCard(day.key)
+    // A day with connections opens the same record card as a capsule in 내 메이트, once its rows (38's newest five, else
+    // 54's list of the day) hold one (`dayCardOutcome` above).
+    if (day.sessions > 0) openDayCard(day.key)
   }
 
   return (
