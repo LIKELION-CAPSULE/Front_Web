@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { useDemo } from '@/features/demo/demo-context'
 import { availableMates, selectedCatalogMate, type AvailableMate } from '@/features/mates/catalog'
+import { runningMateOf } from '@/features/mates/connected-mate'
 import { chaerinArtwork, mateArtwork, matePortrait } from '@/features/mates/artwork'
 import { formatFirstMetDate } from '@/features/mates/my-mates-utils'
 import { mostCloseFirst } from '@/features/mates/my-mates-source'
@@ -119,10 +120,9 @@ export default function MyMatesPage() {
   )
   // A connection running now: the mate it is with is the one shown when `?mate=` is absent (the list itself keeps the
   // closeness order), so coming here from a call lands on that mate.
+  // By id or server name (connected-mate.ts `runningMateOf`): either server entry of a persona listed twice is that mate.
   const runningMate = useMemo(
-    () => mates.find((mate) =>
-      state.activeSession?.mateId === mate.id || Boolean(state.activeSession?.characterIds.includes(mate.characterId)) ||
-      String(activeSummary?.mateId) === mate.characterId),
+    () => runningMateOf({ session: state.activeSession, summary: activeSummary }, mates),
     [mates, state.activeSession, activeSummary],
   )
 
