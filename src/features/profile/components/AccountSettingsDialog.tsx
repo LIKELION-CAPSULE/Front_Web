@@ -58,7 +58,7 @@ function AccountLogout({
         </FeedbackMessage>
       )}
       <Button
-        variant="ghost"
+        variant="danger"
         size="md"
         className="account-settings-logout"
         disabled={disabled}

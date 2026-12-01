@@ -165,11 +165,10 @@
   padding-top: 16px;
 }
 
+/* 「로그아웃」: the design system's `danger` button (a 종료 action on a normal screen: danger-bg + danger text), not a ghost
+   in muted grey that read as part of the tab list (2026-12-01). */
 .account-settings-dialog .account-settings-logout {
   width: 100%;
-  justify-content: flex-start;
-  padding-inline: 12px;
-  color: var(--color-muted);
   font-size: 13.5px;
 }
 

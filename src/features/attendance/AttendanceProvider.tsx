@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAttendance } from './use-attendance'
-import { AttendanceContext, type AttendanceRunner } from './attendance-controller'
+import { AttendanceContext, type AttendanceRunner, type AttendanceStartOptions } from './attendance-controller'
 import { holdCreditPending, holdCreditReward, landCreditReward } from './credit-reward'
+import { flyCreditCoins } from './credit-fly'
 import { creditHoldPossible, settleAttendanceHold, type AttendanceHold } from './attendance-service'
 import { useBackend } from '@/features/backend/backend-context'
 import { businessDay } from '@/shared/lib/format'
@@ -55,14 +56,19 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
     settleAttendanceHold(left, landCreditReward)
   }, [])
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (options?: AttendanceStartOptions) => {
     if (runner.current) return runner.current()
     setBusy(true)
     try {
       const { credit } = await checkIn()
       const release = hold.current?.release
       hold.current = null
-      if (credit > 0) landCreditReward(credit, release)
+      if (credit > 0 && options?.origin) {
+        // The coins fly to the header chip first; the chip counts up and bounces when the first one gets there (with
+        // reduced motion, or without a chip on screen, at once).
+        const arrived = flyCreditCoins({ origin: options.origin, source: options.source ?? null, reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches })
+        void arrived.then(() => landCreditReward(credit, release))
+      } else if (credit > 0) landCreditReward(credit, release)
       else release?.()
     } finally {
       setBusy(false)

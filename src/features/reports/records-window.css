@@ -277,7 +277,9 @@
 .records-summary-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr));
-  align-items: start;
+  /* stretch: every cell is as tall as the tallest (the 함께한 시간 cell with its camera line), so the dividers
+     (each cell's left border) run the whole height of the card with or without that line (2026-12-01). */
+  align-items: stretch;
   min-width: 0;
   padding: 12px 6px;
   border-radius: 18px;
@@ -513,25 +515,17 @@
   font-weight: 700;
 }
 
-/* 「오늘」: the grid's today mark (a small dot in the text colour) with the word, as a quiet pill. */
+/* 「오늘」: just the word, as a quiet pill (the dot was dropped 2026-12-01; the grid's own today mark is in the grid). */
 .records-day-head-today {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 1px 9px 1px 7px;
+  padding: 1px 9px;
   border-radius: 999px;
   background: rgb(255 255 255 / 0.08);
   color: var(--color-ink);
   font-size: 12px;
   line-height: 18px;
   font-weight: 700;
-}
-.records-day-head-today::before {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  content: '';
 }
 
 .records-day-head-empty {
@@ -753,13 +747,6 @@
   color: var(--color-ink);
   font-size: 16.5px;
   font-weight: 600;
-  word-break: keep-all;
-}
-
-.records-empty-sub {
-  margin: -4px 0 4px;
-  color: var(--color-muted);
-  font-size: 14px;
   word-break: keep-all;
 }
 

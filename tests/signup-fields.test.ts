@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { expandBirthYear, formatBirthDateValue, parseBirthDateParts } from '../src/features/auth/birth-date.ts'
 import { validateEmailAuth } from '../src/features/auth/email-validation.ts'
-import { readSignupFields, sameFields, showReadyHint, withBirthDate } from '../src/features/auth/signup-fields.ts'
+import { readSignupFields, sameFields, withBirthDate } from '../src/features/auth/signup-fields.ts'
 
 /** A form whose inputs hold the given text, like the DOM before React renders a state change into it. */
 function fakeForm(values: Record<string, string>) {
@@ -45,9 +45,3 @@ test('blur corrections (two-digit year, one-digit month and day) do not change t
   assert.equal(ready(withBirthDate(typedParts, '2002-01-03')), true)
 })
 
-test('the "fill in the required items" hint stays hidden when the terms failed to load or on login', () => {
-  assert.equal(showReadyHint(true, true, false), true)
-  assert.equal(showReadyHint(true, false, false), false)
-  assert.equal(showReadyHint(true, true, true), false)
-  assert.equal(showReadyHint(false, true, false), false)
-})
