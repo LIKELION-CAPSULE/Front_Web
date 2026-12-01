@@ -37,6 +37,9 @@ export function removeAccountSnapshots(storage: SnapshotStorage, userId: number)
   removeMatching(storage, key => keys.has(key) || prefixes.some(prefix => key.startsWith(prefix)))
 }
 
+/** Per-connection leftovers of this tab's calls, keyed by connection id (no account id): the intimacy chip and the call room's background. */
+const TAB_CALL_PREFIXES = ['capsule-call-intimacy:', 'capsule-call-background:'] as const
+
 /**
  * This tab's sign-in, signup and call leftovers that carry no account id (the onboarding draft holds the nickname):
  * removed on withdrawal, where they can only belong to the account that just left. The device id
@@ -47,5 +50,5 @@ export function removeTabAccountState(storage: SnapshotStorage) {
     'capsule-login-provider', 'capsule-kakao', 'capsule-kakao-signup', 'capsule-onboarding-draft:v1',
     'capsule-tour-origin', 'capsule-tour-next',
   ])
-  removeMatching(storage, key => keys.has(key) || key.startsWith('capsule-call-intimacy:'))
+  removeMatching(storage, key => keys.has(key) || TAB_CALL_PREFIXES.some(prefix => key.startsWith(prefix)))
 }
