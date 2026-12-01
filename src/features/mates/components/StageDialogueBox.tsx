@@ -2,6 +2,7 @@ import type { HTMLAttributes, ReactNode, Ref } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
 import '../call-dialogue.css'
+import '@/styles/pixel-font.css'
 
 /**
  * Shared C1 pixel dialogue frame (call stage, login stage, connection record).

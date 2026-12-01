@@ -1,12 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { roadmapCardLine, takeStageUp, type AffinityRoadmap as Roadmap, type RoadmapStage } from '@/features/mates/affinity-roadmap'
 import { useSideScroll } from '@/features/mates/use-side-scroll'
-import { mateWorldsForStage, WORLD_COPY, worldLabel, type MateWorld } from '@/features/mates/mate-worlds'
+import { episodeLabel, mateWorldsForStage, WORLD_COPY, type MateWorld } from '@/features/mates/mate-worlds'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { cn } from '@/shared/lib/cn'
 import { Icon } from '@/shared/ui/Icon'
 import { BlockLabel } from './BlockLabel'
-import { MateWorldDialog, MateWorldLockedDialog } from './MateWorldTile'
+import { MateWorldDialog, MateWorldLockedDialog, WorldLabelText } from './MateWorldTile'
 import './affinity-roadmap.css'
 
 function safeLocal(): Storage | null {
@@ -192,7 +192,7 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
                 <span className="affinity-roadmap-card-text">
                   <span className="affinity-roadmap-card-name">{item.stage}단계 · {item.name}</span>
                   <span className="affinity-roadmap-card-ep">
-                    {world && !world.placeholder ? worldLabel(world) : `EP.${String(world?.episode ?? item.stage).padStart(2, '0')} · 준비 중`}
+                    {world && !world.placeholder ? <WorldLabelText world={world} /> : <><span className="world-episode">{episodeLabel(world?.episode ?? item.stage)}</span> · 준비 중</>}
                   </span>
                   <span className="affinity-roadmap-card-line">{roadmapCardLine(item, roadmap, formatDuration)}</span>
                 </span>

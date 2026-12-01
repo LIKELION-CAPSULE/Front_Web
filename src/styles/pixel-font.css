@@ -1,0 +1,19 @@
+/*
+ * The pixel font (Galmuri11 Bold, SIL OFL 1.1) for small 「game UI」 labels only — name tags, 「말하는 중」, day and
+ * episode marks, the stage-up label and stage chips (user decision 2026-12-01; docs/DESIGN_SYSTEM.md). Never body
+ * text: Galmuri's strokes are thin and its 11px grid blurs at other sizes. Imported by the components that draw these
+ * labels, so a screen without them carries neither the faces nor the font: the browser then fetches only the slice a
+ * label's letters live in (core ≈ 3 KB for every fixed label, KS X 1001 ≈ 38 KB for a server-sent name).
+ */
+@import './fonts/pixel-font-faces.css';
+
+.call-dialogue-name,
+.call-dialogue-speaking,
+.attendance-path-day,
+.world-episode,
+.capsule-record-card--levelup .capsule-record-affinity-label,
+.capsule-record-card--levelup .capsule-record-stage {
+  font-family: 'Capsule Pixel', var(--font-sans);
+  font-weight: 700;
+  letter-spacing: 0;
+}
