@@ -12,7 +12,8 @@ import type { CapsuleListSource } from '@/features/mates/capsule-jar/CapsuleList
 import { AFFINITY_STAGE_COUNT, resolveMateFeatures } from '@/features/mates/mate-features'
 import { MatePreview } from '@/features/mates/components/MatePreview'
 import { MateSwitcher, type MateSwitcherItem } from '@/features/mates/components/MateSwitcher'
-import { formatTogether, totalCapsuleSeconds } from '@/features/mates/capsule-jar/capsule-jar-data'
+import { totalCapsuleSeconds } from '@/features/mates/capsule-jar/capsule-jar-data'
+import { durationInMinutes } from '@/shared/lib/format'
 import { capsulesForConnection } from '@/features/mates/capsule-jar/capsule-floor-layout'
 import type { CapsuleJarHandle } from '@/features/mates/capsule-jar/CapsuleJar'
 import { MateTimeColumn } from '@/features/mates/components/MateTimeColumn'
@@ -296,7 +297,7 @@ export default function MyMatesPage() {
         mateId: selectedId,
         // Preview mates never remember a stage (nothing to play).
         userId: previewMate ? null : state.profile.userId,
-        formatDuration: formatTogether,
+        formatDuration: durationInMinutes,
       }
     : null
 

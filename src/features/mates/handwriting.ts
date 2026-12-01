@@ -46,8 +46,3 @@ export function handwritingSegments(text: string, id: HandwritingId): Handwritin
 export function handwritingShownText(text: string, id: HandwritingId): string {
   return handwritingSegments(text, id).map((segment) => (typeof segment === 'string' ? segment : segment.shown)).join('')
 }
-
-/** Whether a stored/served value is a known handwriting id (a typo or a retired font draws nothing special). */
-export function isHandwritingId(value: unknown): value is HandwritingId {
-  return typeof value === 'string' && Object.hasOwn(HANDWRITING_FAMILY, value)
-}

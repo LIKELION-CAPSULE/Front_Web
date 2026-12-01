@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
 import { launchMates, mateHandwriting } from '../src/features/mates/catalog.ts'
-import { handwritingSegments, handwritingShownText, HANDWRITING_FAMILY, isHandwritingId } from '../src/features/mates/handwriting.ts'
+import { handwritingSegments, handwritingShownText, HANDWRITING_FAMILY } from '../src/features/mates/handwriting.ts'
 
 const text = (segments: ReturnType<typeof handwritingSegments>) => segments.map((s) => (typeof s === 'string' ? s : s.original)).join('')
 
@@ -39,8 +39,7 @@ test('the launch mates each have a handwriting font; an unknown mate has none', 
   assert.equal(mateHandwriting('dohyun'), 'nanum-brush')
   assert.equal(mateHandwriting('someone-else'), undefined)
   assert.equal(mateHandwriting(undefined), undefined)
-  for (const mate of launchMates) assert.ok(mate.handwriting === undefined || isHandwritingId(mate.handwriting))
-  assert.equal(isHandwritingId('comic-sans'), false)
+  for (const mate of launchMates) assert.ok(mate.handwriting === undefined || Object.hasOwn(HANDWRITING_FAMILY, mate.handwriting))
 })
 
 test('every handwriting font has its stylesheet, a licence notice and a family declared in it', () => {

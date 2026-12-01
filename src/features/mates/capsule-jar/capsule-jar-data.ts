@@ -1,7 +1,7 @@
 import type { StudyRecord } from '../../demo/types.ts'
 import type { CapsuleRecord } from './capsule-jar-types.ts'
 import { isCompletedRecord } from '../../records/connection-day.ts'
-import { duration, durationInMinutes } from '../../../shared/lib/format.ts'
+import { duration } from '../../../shared/lib/format.ts'
 
 const finitePositive = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -102,14 +102,6 @@ export function hashId(value: string) {
 }
 
 // ── Formatting ────────────────────────────────────────────────────────────────
-
-/**
- * Minutes only, for target and reference times (the affinity roadmap, 「다음 단계까지」). A connection's own time shows
- * its seconds too (`duration`, 2026-12-01), so the lines add up to the total.
- */
-export function formatTogether(seconds: number) {
-  return durationInMinutes(seconds)
-}
 
 const seoulParts = (timestamp: number) => {
   const parts = new Intl.DateTimeFormat('en-US', {
