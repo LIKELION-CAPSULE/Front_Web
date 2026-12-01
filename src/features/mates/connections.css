@@ -446,8 +446,9 @@
   transform: scaleX(-1);
 }
 
-/* Camera off: my Live2D avatar (SelfTileBody) over the episode's background, blurred and a little dimmed so the
-   avatar stands out; the still (.connection-avatar) shows until the model is drawn. */
+/* Camera off: my Live2D avatar (SelfTileBody) over 「내 배경」 (self-tile.ts `selfAvatarBackdrop`): 없음 = the episode's
+   background, blurred and a little dimmed so the avatar stands out; 흐림 = the same, blurred more; a picture = the
+   picture, sharp and barely dimmed. The still (.connection-avatar) shows until the model is drawn. */
 .connection-self-avatar-bg {
   position: absolute;
   inset: 0;
@@ -457,6 +458,14 @@
   filter: blur(6px) brightness(0.8);
   scale: 1.12;
   pointer-events: none;
+}
+.connection-self-avatar-bg[data-backdrop='strong'] {
+  filter: blur(14px) brightness(0.72);
+  scale: 1.25;
+}
+.connection-self-avatar-bg[data-backdrop='picture'] {
+  filter: brightness(0.92);
+  scale: 1;
 }
 .connection-self-avatar {
   position: absolute;
