@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { CALL_TAP_PREFIX, MAX_CALL_TAPS, recallCallTapCount, rememberCallTap, resolveCallTapCount } from '../src/features/mates/call-tap-count.ts'
+import { adoptServerCallTaps, CALL_TAP_PREFIX, MAX_CALL_TAPS, recallCallTapCount, rememberCallTap, resolveCallTapCount } from '../src/features/mates/call-tap-count.ts'
+import { resumeTapCount } from '../src/features/backend/adapters.ts'
 import { removeTabAccountState } from '../src/features/auth/account-storage.ts'
 
 function memory() {
@@ -88,4 +89,49 @@ test('21 heartbeat · 22 끊기 본문에 tapCount: 이 탭의 누적을 싣고,
   assert.match(sync, /const body: HeartbeatRequest = totals\(current\)/)
   const provider = readFileSync(new URL('../src/features/demo/DemoProvider.tsx', import.meta.url), 'utf8')
   assert.match(provider, /const body: EndRequest = \{ \.\.\.\(options\.totals \?\? getSessionTotals\(current\)\)/)
+})
+
+test('이어하기(17): 시작값은 서버 값과 이 탭 값 중 큰 쪽 — 서버가 크면 거기서부터 센다', () => {
+  const storage = memory()
+  assert.equal(adoptServerCallTaps('41', 12, storage), 12, 'a reload with no local count: from the server total')
+  assert.equal(recallCallTapCount('41', storage), 12)
+  assert.equal(rememberCallTap('41', storage), 13, 'the next stroke continues from it')
+  // This tab is ahead of what the server has seen (a heartbeat not yet sent): it keeps its own.
+  rememberCallTap('42', storage); rememberCallTap('42', storage); rememberCallTap('42', storage)
+  assert.equal(adoptServerCallTaps('42', 2, storage), 3)
+  assert.equal(adoptServerCallTaps('42', 3, storage), 3)
+  assert.equal(recallCallTapCount('42', storage), 3)
+})
+
+test('이어하기(17): 필드 없음 · 0 · 잘못된 값 · 상한 초과는 무시하고 던지지 않는다', () => {
+  const storage = memory()
+  rememberCallTap('41', storage)
+  for (const bad of [undefined, 0, -1, 2.5, NaN, Infinity, MAX_CALL_TAPS + 1, '9' as never, null as never]) {
+    assert.equal(adoptServerCallTaps('41', bad, storage), 1, String(bad))
+  }
+  assert.equal(recallCallTapCount('41', storage), 1)
+  assert.equal(adoptServerCallTaps('43', undefined, storage), 0)
+  assert.equal(adoptServerCallTaps('43', MAX_CALL_TAPS, storage), MAX_CALL_TAPS, 'the limit itself is valid')
+  assert.equal(adoptServerCallTaps(undefined, 5, storage), 0)
+  assert.equal(adoptServerCallTaps('44', 5, undefined as never), 0, 'no storage: nothing to continue')
+  const broken = { getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') } }
+  assert.equal(adoptServerCallTaps('45', 5, broken), 0)
+})
+
+test('17 tapCount 어댑터: 0~100,000 정수만, 아니면 없는 값', () => {
+  assert.equal(resumeTapCount({ tapCount: 7 }), 7)
+  assert.equal(resumeTapCount({ tapCount: 0 }), 0)
+  assert.equal(resumeTapCount({ tapCount: MAX_CALL_TAPS }), MAX_CALL_TAPS)
+  for (const bad of [undefined, null, -1, 1.5, NaN, MAX_CALL_TAPS + 1, '7', {}]) {
+    assert.equal(resumeTapCount({ tapCount: bad as never }), undefined, String(bad))
+  }
+  assert.equal(resumeTapCount({}), undefined, 'an older server')
+  assert.equal(resumeTapCount(undefined), undefined)
+})
+
+test('이어하기는 17 응답의 tapCount를 설치 직전에 받아들이고, mock 17도 그 값을 준다', () => {
+  const provider = readFileSync(new URL('../src/features/demo/DemoProvider.tsx', import.meta.url), 'utf8')
+  assert.match(provider, /if \(active\.initialTotals\) adoptServerCallTaps\(active\.id, adapt\.resumeTapCount\(dto as ResumeResponse\)\)/)
+  const transport = readFileSync(new URL('../src/features/local-demo/transport.ts', import.meta.url), 'utf8')
+  assert.match(transport, /operation === 'resume'[^]*?tapCount: active\.tapCount \?\? 0/)
 })

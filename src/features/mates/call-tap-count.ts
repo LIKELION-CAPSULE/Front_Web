@@ -6,7 +6,8 @@
  * (17) in another tab counts from 0 there, which the server's «larger only» rule never lets lower the stored one.
  * `resolveCallTapCount` picks what the record shows: the server's total, else (an older server without the field, or 0)
  * this tab's own count; 0 shows no chip (never 「0번」, never a guess). Only a tap that made her react counts (a tap during
- * the cooldown or while a reply is on its way does nothing). Storage failures never throw. Dependency-free
+ * the cooldown or while a reply is on its way does nothing). A resumed connection continues from 17's `tapCount`
+ * (`adoptServerCallTaps`). Storage failures never throw. Dependency-free
  * (tests/call-tap-count.test.ts).
  */
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
@@ -35,6 +36,22 @@ export function recallCallTapCount(connectionId: string | undefined, storage: St
     return Number.isSafeInteger(value) && value > 0 ? Math.min(value, MAX_CALL_TAPS) : 0
   } catch {
     return 0
+  }
+}
+
+/**
+ * A connection resumed (17, a reload or another tab) continues from the server's total: 17 `tapCount` is the largest 21 · 22
+ * value it got. Raises this tab's own count to it when it is the larger one (a lower or invalid value changes nothing: the
+ * tab's count may be ahead of a heartbeat the server has not seen yet), and returns the count to continue from. Never throws.
+ */
+export function adoptServerCallTaps(connectionId: string | undefined, server: number | undefined, storage: StorageLike | undefined = sessionStorageOrUndefined()): number {
+  const local = recallCallTapCount(connectionId, storage)
+  if (!connectionId || !storage || server === undefined || !Number.isSafeInteger(server) || server <= local || server > MAX_CALL_TAPS) return local
+  try {
+    storage.setItem(key(connectionId), String(server))
+    return server
+  } catch {
+    return local
   }
 }
 
