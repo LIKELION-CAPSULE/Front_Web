@@ -342,7 +342,9 @@ export class LocalBetaStore {
     if (changed) this.changed()
   }
   snapshot = () => ({ wallet: structuredClone(this.data.wallet), records: structuredClone(this.data.records),
-    messages: structuredClone(this.data.messages), affinities: Object.fromEntries(LOCAL_MATES.map(mate => [mate.characterId, this.affinity()])), settings: { ...this.data.settings } })
+    // Lines she said first (`trigger`: 16 greeting, 19 quiet talk · away · back) are the server's, read back through 32 like in production; the
+    // app's own messages never hold them (a copy here showed the greeting twice after a reload: the 32 line and this one, which has no id).
+    messages: structuredClone(this.data.messages.filter(message => !message.trigger)), affinities: Object.fromEntries(LOCAL_MATES.map(mate => [mate.characterId, this.affinity()])), settings: { ...this.data.settings } })
   affinity = (): AffinityChange => ({ points: this.data.points, level: 3, stage: LOCAL_AFFINITY.stage, stageName: LOCAL_AFFINITY.stageName })
   /** 8 · 16 · 20 · 33 `credits` from the local wallet. The first summary after the day's grant says so, once. */
   credits = (): Credits => {
