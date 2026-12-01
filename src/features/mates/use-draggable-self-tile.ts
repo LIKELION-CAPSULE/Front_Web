@@ -15,6 +15,13 @@ export const KEY_STEP_BIG = 64
 /** How long the tile eases into its place after a drop or a key step (CSS `[data-settling]`; none under reduced motion). */
 const SETTLE_MS = 220
 
+/** Where the tile is going to rest: the written `left` / `top` (the eased `offsetLeft` lags behind a key held down). */
+function restingPoint(tile: HTMLElement): Point {
+  const x = Number.parseFloat(tile.style.left)
+  const y = Number.parseFloat(tile.style.top)
+  return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: tile.offsetLeft, y: tile.offsetTop }
+}
+
 type Measure = { tile: Size; bounds: Bounds; boxes: Box[] }
 type DragState = { pointerId: number; startX: number; startY: number; origin: Point; moved: boolean; threshold: number; zoom: number; bounds: Bounds }
 
@@ -236,7 +243,7 @@ export function useDraggableSelfTile({ stageRef, tileRef, liveRef, obstacles, ac
       event.preventDefault()
       if (!m) return
       const step = event.shiftKey ? KEY_STEP_BIG : KEY_STEP
-      const result = stepTile({ x: tile.offsetLeft, y: tile.offsetTop }, direction[0]! * step, direction[1]! * step, m.tile, m.boxes, m.bounds)
+      const result = stepTile(restingPoint(tile), direction[0]! * step, direction[1]! * step, m.tile, m.boxes, m.bounds)
       if (result.outcome === 'edge' || result.outcome === 'blocked') { announce(result.outcome, result.point, m.bounds); return }
       place(result.point, true)
       ratio.current = ratioFromPoint(result.point, m.bounds)
