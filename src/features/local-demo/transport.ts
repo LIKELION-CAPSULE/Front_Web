@@ -664,7 +664,9 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       const result = { requestId: body.requestId, characterId: activeMate.characterId, content: answer.content, affinity: answer.affinity, emotion: '웃음',
         expression: LOCAL_REPLY_EXPRESSIONS[activeMate.mateId] ?? LOCAL_REPLY_EXPRESSIONS.chaerin, fallback: false, audioBase64: null, motion: null,
         mode: advanced ? 'ADVANCED' : 'BASIC', charged: answer.charged, credits: store.credits(), safety: null, background: null, voice: answer.voice,
-        ...(lines ? { lines } : {}) }
+        ...(lines ? { lines } : {}),
+        // #364 · #365: the ids 32 and 55 use (a resend gets the same ones). QA: `capsule-local-stream` = `legacy` sends none, as an old server.
+        ...(quirk === 'legacy' ? {} : { userMessageId: messageIdOf(`local-user-${body.requestId}`), replyMessageId: messageIdOf(`local-reply-${body.requestId}`) }) }
       if (operation === 'messages') return reply(result)
       // As the server: voice pieces between the replies and after `done`, then `audio_end`.
       // QA: `sessionStorage['capsule-local-stream']` replays what production sent on 2026-11-29 —

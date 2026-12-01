@@ -277,6 +277,7 @@ POST /api/connections { mateId }
 
 - 요청 `{ requestId, characterId, content(1~300자), inputType(TEXT · QUICK · VOICE), mode?, tts? }`. `characterId`는 연결 중인 메이트 id(= `mateId`).
 - 같은 `requestId`는 한 번만 처리하고 저장된 답장을 돌려준다(재전송은 `affinity.delta` 0, 표정 null, 속도 제한에 안 셈).
+- 20 · 28 `done`은 이번 두 줄의 id(`userMessageId` · `replyMessageId`)를 준다. 프론트는 이 id를 방금 보낸 줄과 받은 답장에 붙여 55(지우기)를 바로 쓴다.
 - **28 이벤트:** `reply`(지금까지 글 전체) 0번 이상 → `done`(20 응답 전체) 1번. 음성이 켜진 턴은 `audio { seq, format: "mp3", data, expression }` 조각이 사이사이와 `done` 뒤에 오고 마지막에 `audio_end { chunks, complete }`. 스트림 도중 오류는 `done` 대신 `error`. 스트림을 열기 전 오류는 보통 JSON 오류 응답이다.
 - 28은 `Accept: text/event-stream, application/json`을 보낸다. `EventSource`가 아니라 `fetch`로 부른다.
 - 첫 글자를 7초 안에 못 보내면 대체 대사(`reply` 없이 `done`만). 첫 글자를 보낸 뒤에는 끝까지 기다린다.
@@ -1046,6 +1047,7 @@ POST /api/connections { mateId }
 | `safety` | string | — | 안전 경고 턴이면 `WARNING`, 아니면 null |
 | `background` | [Background](#background) | — | [Background](#background). 바뀌었을 때만 |
 | `voice` | boolean | — | 이번 턴에 음성을 보냈는지(28). 20 · 재전송은 false |
+| `userMessageId` · `replyMessageId` | integer (int64) | — | 이번 사용자 말 · 메이트 답장의 `messageId`(32와 같은 값, 55로 지움). 재전송이어도 같은 값. 대체 대사 · 안전 경고 답장도 저장되므로 값이 있다. 28은 `done`에 들어감(백엔드 #364 · #365, 2026-12-01). 옛 서버는 없음. 프론트(`message-stream.ts` `withLines` · `message-id.ts`): 양의 정수(숫자 · 글)면 문자열로 두 줄에 바로 붙이고(`DemoProvider.sendMessage`), 아니면 그 칸만 버린다. 값이 있으면 방금 보낸 줄에도 32를 다시 읽지 않고 「지우기」가 나온다. 없으면 전처럼 32가 id를 줄 때 나온다(같은 `requestId` 줄이라 중복 없음) |
 
 ### ModelInfo
 
