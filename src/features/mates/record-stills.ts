@@ -1,9 +1,6 @@
-import chaerinLaugh from '@/assets/characters/chaerin-v2/record/laugh.webp'
-import chaerinHappy from '@/assets/characters/chaerin-v2/record/happy.webp'
-import dohyunLaugh from '@/assets/characters/seojin/record/laugh.webp'
-import dohyunHappy from '@/assets/characters/seojin/record/happy.webp'
 import { DEFAULT_EXPRESSION_MAPPING } from '@/features/auth/login-backgrounds/desktop/desktop-config'
 import { toV2ExpressionName } from '@/features/mate-render/expression-map'
+import { mateConfig } from './mate-registry.ts'
 
 /** The face the connection record gives the model (MatePreview `mode="record"`): `celebrate` after a stage-up. */
 export type RecordExpression = 'smile' | 'celebrate'
@@ -22,12 +19,10 @@ export function recordExpressionFile(expression: RecordExpression): string {
 
 /**
  * Hero-view stills of each mate's production model wearing a record face, once it has settled
- * (scripts/render-record-stills.mjs), by v2 expression name.
+ * (scripts/render-record-stills.mjs): `src/assets/characters/<stills>/record/<v2 expression name>.webp`, where
+ * `<stills>` is the registry entry's folder (mate-registry.ts).
  */
-const RECORD_STILLS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  chaerin: { laugh: chaerinLaugh, happy: chaerinHappy },
-  dohyun: { laugh: dohyunLaugh, happy: dohyunHappy },
-}
+const RECORD_STILLS = import.meta.glob<string>('../../assets/characters/*/record/*.webp', { eager: true, import: 'default', query: '?url' })
 
 /**
  * The still the connection record shows before (and instead of) the model: the hero still's view with the model's own
@@ -37,6 +32,6 @@ const RECORD_STILLS: Readonly<Record<string, Readonly<Record<string, string>>>> 
 export function recordStillImage(mateId: string, expression: RecordExpression): string | undefined {
   const name = toV2ExpressionName(recordExpressionFile(expression))
   if (!name) return undefined
-  const stills = Object.hasOwn(RECORD_STILLS, mateId) ? RECORD_STILLS[mateId] : undefined
-  return stills && Object.hasOwn(stills, name) ? stills[name] : undefined
+  const folder = mateConfig(mateId)?.stills
+  return folder ? RECORD_STILLS[`../../assets/characters/${folder}/record/${name}.webp`] : undefined
 }

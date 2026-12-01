@@ -2,6 +2,7 @@ import { mateArtwork } from '../mates/artwork'
 import { sampleMateWorlds } from '../mates/mate-world-samples'
 import { businessDay } from '../../shared/lib/format'
 import { mateLine } from '../mates/mate-lines'
+import { BRAND_MATE_ID, byMate } from '../mates/mate-registry'
 import { localAvatarFigure, localAvatarImage, localAvatarItems, resolveLocalAvatarThumbnails } from './local-avatars'
 import terms from '../auth/data/legal/terms.md?raw'
 import privacy from '../auth/data/legal/privacy.md?raw'
@@ -43,23 +44,18 @@ import type {
  * (`live2d_expressions.name`), mirroring the backend seed table (reactions.default.json v3). Lines are local copy.
  * Keys are API 18 types (`AWAY` · `RETURN` · `IDLE_TALK`; `PRESENT` has no reaction).
  */
-const line = (mateId: string, key: Parameters<typeof mateLine>[1], expression: string) => ({ expression, line: mateLine(mateId, key)! })
-/** 채린: her persona's lines (mate-lines.ts) on the closest model expressions. */
-const CHAERIN_REACTIONS: Record<string, { expression: string; line: string }> = {
-  AWAY: line('chaerin', 'away', '삐짐'),
-  RETURN: line('chaerin', 'back', '웃음'),
-  IDLE_TALK: line('chaerin', 'quiet', '하품'),
-}
-/** 서도현: his persona's lines (mate-lines.ts) on the closest model expressions; never 채린's lines. */
-const DOHYUN_REACTIONS: Record<string, { expression: string; line: string }> = {
-  AWAY: line('dohyun', 'away', '삐짐'),
-  RETURN: line('dohyun', 'back', '웃음'),
-  IDLE_TALK: line('dohyun', 'quiet', '집중'),
-}
-const LOCAL_REACTIONS: Record<string, Record<string, { expression: string; line: string }>> = { chaerin: CHAERIN_REACTIONS, dohyun: DOHYUN_REACTIONS }
-const LOCAL_REPLY_EXPRESSIONS: Record<string, { name: string }> = { chaerin: { name: '웃음' }, dohyun: { name: '집중' } }
-/** 20 · 28 `lines` (2026-12-01): each sentence of the scripted reply on its own model face (the first is the reply's face). */
-const LOCAL_REPLY_LINE_FACES: Record<string, string[]> = { chaerin: ['웃음', '수줍음', '삐짐'], dohyun: ['집중', '행복', '집중'] }
+/** Each mate's persona lines (registry `lines`) on the closest model expressions (`local.reactionFaces`); never another mate's lines. */
+const LOCAL_REACTIONS: Record<string, Record<string, { expression: string; line: string }>> = byMate(({ lines, local: { reactionFaces } }) => ({
+  AWAY: { expression: reactionFaces.AWAY, line: lines.away },
+  RETURN: { expression: reactionFaces.RETURN, line: lines.back },
+  IDLE_TALK: { expression: reactionFaces.IDLE_TALK, line: lines.quiet },
+}))
+/**
+ * 20 · 28 `lines` (2026-12-01): each sentence of the scripted reply on its own model face (registry `local.replyFaces`;
+ * the first is the reply's face).
+ */
+const LOCAL_REPLY_LINE_FACES: Record<string, readonly string[]> = byMate(({ local }) => local.replyFaces)
+const LOCAL_REPLY_EXPRESSIONS: Record<string, { name: string }> = byMate(({ local }) => ({ name: local.replyFaces[0] }))
 /** A reply cut into sentences as the server does (joined with one space they are the reply again). */
 export function localReplySentences(text: string) {
   return text.match(/\S.*?[.!?](?=\s|$)|\S.*\S|\S/g) ?? [text]
@@ -70,7 +66,7 @@ export function localReplySentences(text: string) {
  */
 export function localReplyLines(mateId: string, content: string, resend: boolean) {
   if (resend) return [{ content, emotion: null, expression: null }]
-  const faces = LOCAL_REPLY_LINE_FACES[mateId] ?? LOCAL_REPLY_LINE_FACES.chaerin!
+  const faces = LOCAL_REPLY_LINE_FACES[mateId] ?? LOCAL_REPLY_LINE_FACES[BRAND_MATE_ID]!
   return localReplySentences(content).map((sentence, index) => {
     const face = faces[index] ?? null
     return { content: sentence, emotion: face, expression: face ? { name: face, file: null } : null }
@@ -606,7 +602,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       return store.data.records.some(record => Number(record.id) === connectionId) ? error('CONNECTION_ENDED', 409) : error('CONNECTION_NOT_FOUND', 404)
     }
     const activeMate = store.activeMate()
-    const reactions = LOCAL_REACTIONS[activeMate.mateId] ?? CHAERIN_REACTIONS
+    const reactions = LOCAL_REACTIONS[activeMate.mateId] ?? LOCAL_REACTIONS[BRAND_MATE_ID]!
     if (operation === 'resume') return reply({ ...figures(), connectedSeconds: active.studySeconds, presentSeconds: active.presentSeconds,
       cameraOnSeconds: Math.max(active.presentSeconds, active.cameraOnSeconds ?? 0), pipSeconds: active.pipSeconds ?? 0, tapCount: active.tapCount ?? 0 })
     if (operation === 'heartbeat' || operation === 'end') {
@@ -662,7 +658,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       const quirk = qa('capsule-local-stream')
       const lines = quirk === 'legacy' ? null : localReplyLines(activeMate.mateId, answer.content, answer.resend === true)
       const result = { requestId: body.requestId, characterId: activeMate.characterId, content: answer.content, affinity: answer.affinity, emotion: '웃음',
-        expression: LOCAL_REPLY_EXPRESSIONS[activeMate.mateId] ?? LOCAL_REPLY_EXPRESSIONS.chaerin, fallback: false, audioBase64: null, motion: null,
+        expression: LOCAL_REPLY_EXPRESSIONS[activeMate.mateId] ?? LOCAL_REPLY_EXPRESSIONS[BRAND_MATE_ID], fallback: false, audioBase64: null, motion: null,
         mode: advanced ? 'ADVANCED' : 'BASIC', charged: answer.charged, credits: store.credits(), safety: null, background: null, voice: answer.voice,
         ...(lines ? { lines } : {}),
         // #364 · #365: the ids 32 and 55 use (a resend gets the same ones). QA: `capsule-local-stream` = `legacy` sends none, as an old server.
