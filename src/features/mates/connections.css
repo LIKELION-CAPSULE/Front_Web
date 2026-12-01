@@ -431,6 +431,14 @@
   background: currentColor;
 }
 
+/* Camera on, shown as the avatar: the camera's on (the dot and the camera) and a small avatar mark after them. */
+.connection-self-camera-avatar {
+  display: inline-flex;
+  margin-left: -1px;
+  padding-left: 5px;
+  border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+}
+
 .connection-self-body {
   position: relative;
   flex: 1;
@@ -647,7 +655,8 @@
   z-index: 25;
 }
 
-/* The dock's 「배경」 panel (GlassDock `popover`): the settings' picker on the dock's dark glass. */
+/* The dock's 「내 화면」 panel (GlassDock `popover`): 「보이는 모습」 [내 모습 | 아바타] over the settings' background picker, on
+   the dock's dark glass. With the camera off the segment shows 「아바타」, dimmed (no line explains it). */
 .call-background-panel {
   display: grid;
   gap: 10px;
@@ -660,6 +669,38 @@
   font-weight: 700;
   line-height: 16px;
 }
+.call-self-view-segment {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-on-solid) 10%, transparent);
+}
+.call-self-view-option {
+  display: grid;
+  place-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.call-self-view-option:hover { color: var(--color-on-solid); }
+.call-self-view-option:has(input:checked) {
+  background: color-mix(in srgb, var(--color-primary) 62%, transparent);
+  color: var(--color-on-solid);
+  font-weight: 600;
+}
+.call-self-view-option:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
+.call-self-view-option:has(input:disabled) { cursor: not-allowed; opacity: 0.55; }
+.call-self-view-option:has(input:disabled):hover { color: var(--color-muted); }
+.call-self-view-option:has(input:disabled:checked):hover { color: var(--color-on-solid); }
 .call-background-panel .self-view-picker { justify-content: center; gap: 6px; flex-wrap: nowrap; }
 .call-background-panel .self-view-option { width: 64px; }
 .call-background-panel .self-view-label { color: var(--color-muted); }

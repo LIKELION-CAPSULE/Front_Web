@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   applyRecordingMouth, RECORDING_SYLLABLE_MS, recordingMouthLevel, recordingMouthSource, SELF_AVATAR_STAGE_OPTIONS, SELF_TILE_FRAME,
-  selfAvatarBackdrop, selfAvatarWanted, selfTilePlacement, selfTileView,
+  parseSelfView, selfAvatarBackdrop, selfAvatarWanted, selfFaceFollowing, selfTilePlacement, selfTileView, selfViewShown,
 } from '../src/features/mates/self-tile.ts'
+import { toServerSettings } from '../src/features/mates/connection-settings-sync.ts'
 import { CAMERA_BACKGROUND_CHOICES, CAMERA_BACKGROUND_IMAGES } from '../src/features/media/camera-backgrounds.ts'
 import { measureFigure, type FigureSource, type Live2DFigureBounds } from '../src/features/live2d/live2d-stage.ts'
 import { localAvatarFigure, localAvatarItems } from '../src/features/local-demo/local-avatars.ts'
@@ -32,6 +33,51 @@ test('turning the camera on and off switches between camera and avatar', () => {
     return selfTileView({ cameraOn, avatarWanted, avatarStatus: avatarWanted ? 'ready' : 'missing' })
   })
   assert.deepEqual(sequence, ['avatar', 'camera', 'avatar'])
+})
+
+test('「보이는 모습」: camera off is always 「아바타」 (the choice kept), camera on is the choice', () => {
+  for (const choice of ['camera', 'avatar'] as const) {
+    assert.equal(selfViewShown({ cameraOn: false, choice }), 'avatar', choice)
+    assert.equal(selfViewShown({ cameraOn: true, choice }), choice)
+  }
+  assert.equal(parseSelfView('avatar'), 'avatar')
+  for (const value of [undefined, null, 'still', 1]) assert.equal(parseSelfView(value), 'camera', String(value))
+  assert.deepEqual(toServerSettings({ selfView: 'avatar' }), {}, 'browser only: never sent to the server (30 refuses unknown keys)')
+})
+
+test('camera on with 「아바타」: the avatar loads and follows the face; the camera picture is not shown', () => {
+  const avatarWanted = selfAvatarWanted({ cameraOn: true, choice: 'avatar', ...capable })
+  assert.equal(avatarWanted, true)
+  const view = selfTileView({ cameraOn: true, choice: 'avatar', avatarWanted, avatarStatus: 'ready' })
+  assert.equal(view, 'avatar')
+  assert.equal(selfFaceFollowing({ cameraOn: true, view }), true)
+  assert.equal(selfTileView({ cameraOn: true, choice: 'avatar', avatarWanted, avatarStatus: 'loading' }), 'still', 'the still while it loads, not the camera')
+  assert.equal(selfFaceFollowing({ cameraOn: true, view: 'still' }), false)
+  // Camera off: the same avatar idles, nothing follows the face.
+  assert.equal(selfFaceFollowing({ cameraOn: false, view: 'avatar' }), false)
+  // 「내 모습」: the camera.
+  assert.equal(selfAvatarWanted({ cameraOn: true, choice: 'camera', ...capable }), false)
+  assert.equal(selfTileView({ cameraOn: true, choice: 'camera', avatarWanted: false, avatarStatus: 'missing' }), 'camera')
+})
+
+test('switching camera and 「보이는 모습」: camera ↔ avatar as the table says', () => {
+  const steps: [boolean, 'camera' | 'avatar'][] = [[false, 'camera'], [true, 'camera'], [true, 'avatar'], [false, 'avatar'], [true, 'avatar'], [true, 'camera']]
+  const sequence = steps.map(([cameraOn, choice]) => {
+    const avatarWanted = selfAvatarWanted({ cameraOn, choice, ...capable })
+    const view = selfTileView({ cameraOn, choice, avatarWanted, avatarStatus: avatarWanted ? 'ready' : 'missing' })
+    return `${view}${selfFaceFollowing({ cameraOn, view }) ? '+face' : ''}`
+  })
+  assert.deepEqual(sequence, ['avatar', 'camera', 'avatar+face', 'avatar', 'avatar+face', 'camera'])
+})
+
+test('「아바타」 with reduced motion or a low-end device: the still, nothing follows the face', () => {
+  for (const flags of [{ reducedMotion: true, lowEnd: false }, { reducedMotion: false, lowEnd: true }]) {
+    const avatarWanted = selfAvatarWanted({ cameraOn: true, choice: 'avatar', ...flags })
+    assert.equal(avatarWanted, false)
+    const view = selfTileView({ cameraOn: true, choice: 'avatar', avatarWanted, avatarStatus: 'missing' })
+    assert.equal(view, 'still')
+    assert.equal(selfFaceFollowing({ cameraOn: true, view }), false)
+  }
 })
 
 test('reduced motion or a low-end device keeps the still and loads nothing', () => {
