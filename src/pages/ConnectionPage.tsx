@@ -365,6 +365,8 @@ export default function ConnectionPage() {
   // (Volume 0 is silence: nothing is heard, so the typing line decides, as with a muted reply voice.)
   const mouthVoice = mateVoiceSpeech(voice.speech, settings.volume > 0 ? tapStatus : 'idle')
   const mouthTalking = useMateTalking(mouthVoice, talking)
+  // The stage's green frame, the name tag's 「말하는 중」 (also in the PIP window) and her mouth are this one value: they
+  // come on and go off in the same moment (no frame while the voice is only on its way or after it ended mid-line).
   const voiceSpeaking = mouthVoice === 'speaking'
   useEffect(() => {
     const stage = backend.live2dStage
@@ -1076,7 +1078,7 @@ export default function ConnectionPage() {
             <section
               className="connection-mate"
               aria-label={mate.name}
-              data-speaking={talking || voicePlaying || undefined}
+              data-speaking={mouthTalking || undefined}
               style={{ background: CALL_STAGE_GRADIENT }}
             >
               {callBackground && (
@@ -1152,7 +1154,7 @@ export default function ConnectionPage() {
               name={mate.name}
               line={stageLine}
               waiting={sending && !ending}
-              speaking={talking || voicePlaying}
+              speaking={mouthTalking}
               linger={voicePlaying}
               announce={stageLineRead}
               onTypingChange={setLineTyping}
@@ -1420,7 +1422,7 @@ export default function ConnectionPage() {
           }}
           speech={showPipSpeech ? (latestReply && (latestReply.createdAt ?? 0) >= speech.at ? latestReply.text : speech.text) : undefined}
           // The call stage's own parts, small: the same background and world, the call time, 말하는 중 / her reply on its way.
-          speaking={talking || voicePlaying}
+          speaking={mouthTalking}
           waiting={showPipSpeech && sending && !ending}
           background={callBackground}
           world={headerWorld}
