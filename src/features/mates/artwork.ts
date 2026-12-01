@@ -1,13 +1,6 @@
-import chaerinCard from '@/assets/characters/chaerin-v2/chaerin-v2-card.webp'
-import chaerinHero from '@/assets/characters/chaerin-v2/chaerin-v2-hero.webp'
-import chaerinAvatar from '@/assets/characters/chaerin-v2/chaerin-v2-avatar.webp'
-import chaerinFull from '@/assets/characters/chaerin-v2/chaerin-v2-full.webp'
-import dohyunCard from '@/assets/characters/seojin/seojin-card.webp'
-import dohyunHero from '@/assets/characters/seojin/seojin-hero.webp'
-import dohyunAvatar from '@/assets/characters/seojin/seojin-avatar.webp'
-import dohyunFull from '@/assets/characters/seojin/seojin-full.webp'
 import chaerinCallBgPortrait from '@/assets/characters/chaerin-call-bg/chaerin-call-bg-portrait.webp'
 import chaerinCallBgLandscape from '@/assets/characters/chaerin-call-bg/chaerin-call-bg-landscape.webp'
+import { BRAND_MATE_ID, MATES, type MateId } from './mate-registry.ts'
 
 /** Fallback violet gradient shown while callBackground loads or if it fails. */
 export const CALL_STAGE_GRADIENT =
@@ -36,33 +29,31 @@ export interface MateArtwork {
 /** The classroom room picture has no character in it; it is the shared room until a mate gets its own. */
 const sharedCallBackground: CallBackgroundAssets = { portrait: chaerinCallBgPortrait, landscape: chaerinCallBgLandscape }
 
-export const chaerinArtwork = {
-  portrait: chaerinCard,
-  card: chaerinCard,
-  hero: chaerinHero,
-  avatar: chaerinAvatar,
-  full: chaerinFull,
-  callBackground: sharedCallBackground,
-} satisfies MateArtwork
-
 /**
- * 서도현 (model bundle `seojin`): temporary stills rendered from the model (scripts/render-mate-stills.mjs) until the
- * illustrated ones arrive. 서도현's own room picture (the neighbourhood study room) does not exist yet: shared room.
+ * Every mate's stills by file name: `src/assets/characters/<stills>/<stills>-{card,hero,avatar,full}.webp`, where
+ * `<stills>` is the registry entry's folder (mate-registry.ts). 서도현 (`seojin`) has temporary stills rendered from the
+ * model (scripts/render-mate-stills.mjs) until the illustrated ones arrive. No mate has its own room picture yet
+ * (서도현's neighbourhood study room does not exist): all use the shared room.
  */
-export const dohyunArtwork = {
-  portrait: dohyunCard,
-  card: dohyunCard,
-  hero: dohyunHero,
-  avatar: dohyunAvatar,
-  full: dohyunFull,
-  callBackground: sharedCallBackground,
-} satisfies MateArtwork
+const stills = import.meta.glob<string>('../../assets/characters/*/*-{card,hero,avatar,full}.webp', { eager: true, import: 'default', query: '?url' })
 
-const artworks: Readonly<Record<string, MateArtwork>> = { chaerin: chaerinArtwork, dohyun: dohyunArtwork }
+function artworkOf(folder: string): MateArtwork {
+  const still = (kind: string) => {
+    const url = stills[`../../assets/characters/${folder}/${folder}-${kind}.webp`]
+    if (!url) throw new Error(`Missing still ${folder}-${kind}.webp`)
+    return url
+  }
+  return { portrait: still('card'), card: still('card'), hero: still('hero'), avatar: still('avatar'), full: still('full'), callBackground: sharedCallBackground }
+}
+
+const artworks: Readonly<Record<MateId, MateArtwork>> = Object.fromEntries(MATES.map(mate => [mate.id, artworkOf(mate.stills)])) as Record<MateId, MateArtwork>
+
+/** The brand mate's stills (login, doze and other brand art). */
+export const chaerinArtwork = artworks[BRAND_MATE_ID]
 
 /** The bundled stills of a launch mate (undefined for others: they use the server's image). */
 export function mateArtwork(id: string | undefined): MateArtwork | undefined {
-  return id ? artworks[id] : undefined
+  return id && Object.hasOwn(artworks, id) ? artworks[id as MateId] : undefined
 }
 
 /** The room picture behind a mate (shared room for mates without their own). */
@@ -71,13 +62,13 @@ export function mateCallBackground(id: string | undefined): CallBackgroundAssets
 }
 
 export function matePortrait(id: string, serverImage?: string) {
-  return artworks[id]?.portrait || serverImage
+  return mateArtwork(id)?.portrait || serverImage
 }
 
 export function mateAvatar(id: string, serverImage?: string) {
-  return artworks[id]?.avatar || serverImage
+  return mateArtwork(id)?.avatar || serverImage
 }
 
 export function mateHeroPortrait(id: string, serverImage?: string) {
-  return artworks[id]?.hero || serverImage
+  return mateArtwork(id)?.hero || serverImage
 }

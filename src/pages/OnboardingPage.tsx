@@ -510,6 +510,7 @@ export default function OnboardingPage() {
             disabled={!!busy}
             layout="arc"
             railHint
+            pageKeys
             fallback={<AvatarIllustration settings={state.profile.avatar} />}
             greeting={greeting}
           />

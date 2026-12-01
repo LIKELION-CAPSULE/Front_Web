@@ -1,0 +1,40 @@
+{
+  "mateId": "chaerin",
+  "model": "https://belbmclzeenlntgpekww.supabase.co/storage/v1/object/public/live2d-model/chaerin/v6/model.json",
+  "engine": "https://belbmclzeenlntgpekww.supabase.co/storage/v1/object/public/live2d-model/aliving2d/v2/",
+  "size": [
+    1600,
+    1200
+  ],
+  "view": "CHAERIN_V2_RENDERS.card (zoom 2.5129, cx 640, cy 265.3)",
+  "face": "neutral",
+  "outfits": [
+    {
+      "name": "default",
+      "label": "school_uniform"
+    },
+    {
+      "name": "o3ad7a5",
+      "label": "gym_uniform"
+    },
+    {
+      "name": "od77196",
+      "label": "weekend_hoodie"
+    },
+    {
+      "name": "od8ee85",
+      "label": "track_jersey"
+    },
+    {
+      "name": "o611cbd",
+      "label": "home_wear"
+    }
+  ],
+  "skipped": [
+    {
+      "name": "oc4ad1",
+      "label": "네이비 가디건"
+    }
+  ],
+  "renderedAt": "2026-12-01"
+}

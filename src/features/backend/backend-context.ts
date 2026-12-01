@@ -41,8 +41,8 @@ export type BackendContextValue = {
   betaSettings?: BetaFeatureSnapshot['settings']
   /**
    * A local or review preview's injected wallet (null in production). Not a data source for credits any more: 내 크레딧,
-   * 친구 초대, 출석 and the credit chips read the server (33 · 34 · 35 · server-credits.ts). Only the call screen's and the
-   * connection record's credit pre-checks still read it (follow-up: move them to `useServerCredits`).
+   * 친구 초대, 출석, the credit chips, the call screen and the connection record read the server (33 · 34 · 35 ·
+   * server-credits.ts). Nothing outside the local and review previews reads it.
    */
   wallet: BetaWallet | null
   /** 8 · 11 `activeConnection`: a connection to continue (17), when not running on this screen. */

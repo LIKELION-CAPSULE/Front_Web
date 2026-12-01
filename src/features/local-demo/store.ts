@@ -4,6 +4,7 @@ import type { Message, StudyRecord } from '../demo/types.ts'
 import type { ReportResponse, MeResponse, AffinityChange, ActiveConnectionSummary, ConnectionTotals, Credits, EndType, IntimacyView, UpdateMeRequest } from '../../shared/api/types.ts'
 import { LOCAL_CACHE_PREFIX, LOCAL_PANEL_OPEN_KEY } from './storage.ts'
 import { mateProfileByName } from '../mates/catalog.ts'
+import { MATES, type MateId } from '../mates/mate-registry.ts'
 import { REFERRAL_STORAGE_KEY } from '../auth/referral-code.ts'
 import { isPatternRecordId, isRecordPattern, PATTERN_ID_BASE, patternSessions, type RecordPattern } from './record-patterns.ts'
 import { attendanceSource, type AttendanceSource } from '../attendance/attendance-source.ts'
@@ -20,30 +21,35 @@ export {
 } from './local-asset-urls.ts'
 
 export const LOCAL_USER_ID = 990101
-/** 11-25: the mate id is the character id (16 `mateId` = 20 `characterId`). */
-export const LOCAL_CHARACTER_ID = 990301
-/** 서도현 (second mate, model bundle `seojin`; server name 「서진」, mapped by catalog.ts `sourceNames`). */
-export const LOCAL_DOHYUN_CHARACTER_ID = 990302
+/** 11-25: the mate id is the character id (16 `mateId` = 20 `characterId`); each registry mate's `local.characterId`. */
+export const LOCAL_CHARACTER_ID = MATES[0].local.characterId
+/** 서도현 (second mate, model bundle `seojin`; server name 「서진」, mapped by the registry's `serverNames`). */
+export const LOCAL_DOHYUN_CHARACTER_ID = MATES[1].local.characterId
 /** @deprecated 11-22 room ids; the app's room id is the mate id since 11-25. */
 export const LOCAL_ROOM_ID = LOCAL_CHARACTER_ID
 /** @deprecated see LOCAL_ROOM_ID. */
 export const LOCAL_DOHYUN_ROOM_ID = LOCAL_DOHYUN_CHARACTER_ID
 export const LOCAL_STORAGE_KEY = 'capsule-local-beta:v1'
-/** 채린's local reply and closing line (and the pre-made voice of it: a sample from the tap voices, `closingLineAudioUrl` 2026-12-01): her persona lines (mate-lines.ts), as 서도현's are his. */
-export const LOCAL_REPLY = '…그거 나도 몰라. 같이 찾아보든가. 너 혼자 끙끙대는 거 보기 답답하니까.'
-const CHAERIN_CLOSING_LINE = '다 했네? …뭐, 오늘은 좀 봐줄게. 수고했어.'
 
+export type LocalMate = { characterId: number; name: string; mateId: MateId; reply: string; closingLine: string; closingLineAudioUrl: string; myRole: string }
 /**
- * The local mates, in the server's shape (mate id = character id, server name). `mateId` is the front-end catalog id.
- * The boy mate carries the production server name 「서진」 so the name mapping is exercised as against the real server.
- * Replies and closing lines are each mate's own (서도현's from his persona, mate-lines.ts), never mixed.
+ * The local mates, in the server's shape (mate id = character id, server name), one per registry mate
+ * (mate-registry.ts `local`). `mateId` is the front-end catalog id. 서도현 carries the production server name 「서진」 so
+ * the name mapping is exercised as against the real server. Replies and closing lines are each mate's own persona lines
+ * (registry `lines`), never mixed; the closing line's pre-made voice is a sample from the mate's tap voices
+ * (`closingLineAudioUrl` 2026-12-01). The mock's sample history mixes the first two.
  */
-export const LOCAL_MATES = [
-  { characterId: LOCAL_CHARACTER_ID, name: '채린', mateId: 'chaerin', reply: LOCAL_REPLY, closingLine: CHAERIN_CLOSING_LINE, closingLineAudioUrl: '/voice/tap/chaerin/EP01-1.mp3', myRole: '함께 공부하는 학생' },
-  { characterId: LOCAL_DOHYUN_CHARACTER_ID, name: '서진', mateId: 'dohyun',
-    reply: '잠깐 봐봐. …아, 이거네. 여기부터 다시 해.', closingLine: '다 했네. 오늘 좀 열심히 했다? 수고했어.', closingLineAudioUrl: '/voice/tap/dohyun/EP01-1.mp3', myRole: '어릴 때부터 함께 자란 소꿉친구이자 공부 메이트' },
-] as const
-export type LocalMate = (typeof LOCAL_MATES)[number]
+export const LOCAL_MATES: readonly [LocalMate, LocalMate, ...LocalMate[]] = MATES.map(({ id, profile, lines, local }): LocalMate => ({
+  characterId: local.characterId,
+  name: local.serverName,
+  mateId: id,
+  reply: lines[local.replyLine],
+  closingLine: lines[local.closingLine],
+  closingLineAudioUrl: `/voice/tap/${id}/EP01-1.mp3`,
+  myRole: profile.role,
+})) as [LocalMate, LocalMate, ...LocalMate[]]
+/** 채린's local reply (her persona line, as 서도현's is his). */
+export const LOCAL_REPLY = LOCAL_MATES[0].reply
 /** The local mate of a character id (채린 for unknown ids, as in data saved before 서도현 existed). */
 export function localMate(characterId: number | string | undefined): LocalMate {
   return LOCAL_MATES.find(mate => String(mate.characterId) === String(characterId)) ?? LOCAL_MATES[0]
@@ -81,6 +87,8 @@ export const LOCAL_LEDGER_TITLES = {
   expiration: '출석분 소멸',
   invited: (nickname: string) => `친구 초대 · ${nickname}님 첫 연결`,
   inviteReceived: '친구 초대 · 초대 코드 보상',
+  /** 34 `REFUND` (#373): a voice turn whose audio did not fully play gets its 20 back. */
+  refund: (mate: string) => `보이스 환불 · ${mate}`,
   spend: (mate: string, voice: boolean, advanced: boolean) => `${[advanced ? '고급 모드' : '', voice ? '보이스 대화' : ''].filter(Boolean).join(' · ')} · ${mate}`,
 } as const
 /** Friends who used my code, in order (local sample nicknames). */
@@ -197,6 +205,7 @@ function seedWallet(now: number): LocalWallet {
     lines.push({ at: start + 3 * 3_600_000, kind: 'attendance', change: 1500, description: LOCAL_LEDGER_TITLES.attendance })
     lines.push({ at: start + 4 * 3_600_000, kind: 'use', change: -30, description: LOCAL_LEDGER_TITLES.spend('채린', false, true) })
     lines.push({ at: start + 4 * 3_600_000 + 600_000, kind: 'use', change: -20, description: LOCAL_LEDGER_TITLES.spend('채린', true, false) })
+    if (ago === 1) lines.push({ at: start + 4 * 3_600_000 + 1_200_000, kind: 'refund', change: 20, description: LOCAL_LEDGER_TITLES.refund('채린') })
     if (ago === 4) lines.push({ at: start + 6 * 3_600_000, kind: 'invite', change: 1000, description: LOCAL_LEDGER_TITLES.invited(LOCAL_FRIEND_NAMES[0]) })
     if (ago === 2) lines.push({ at: start + 6 * 3_600_000, kind: 'invite', change: 1000, description: LOCAL_LEDGER_TITLES.invited(LOCAL_FRIEND_NAMES[1]) })
     // The rest of that day's attendance part goes at the next day's 05:00 — not yet before 05:00 today.
@@ -342,7 +351,9 @@ export class LocalBetaStore {
     if (changed) this.changed()
   }
   snapshot = () => ({ wallet: structuredClone(this.data.wallet), records: structuredClone(this.data.records),
-    messages: structuredClone(this.data.messages), affinities: Object.fromEntries(LOCAL_MATES.map(mate => [mate.characterId, this.affinity()])), settings: { ...this.data.settings } })
+    // Lines she said first (`trigger`: 16 greeting, 19 quiet talk · away · back) are the server's, read back through 32 like in production; the
+    // app's own messages never hold them (a copy here showed the greeting twice after a reload: the 32 line and this one, which has no id).
+    messages: structuredClone(this.data.messages.filter(message => !message.trigger)), affinities: Object.fromEntries(LOCAL_MATES.map(mate => [mate.characterId, this.affinity()])), settings: { ...this.data.settings } })
   affinity = (): AffinityChange => ({ points: this.data.points, level: 3, stage: LOCAL_AFFINITY.stage, stageName: LOCAL_AFFINITY.stageName })
   /** 8 · 16 · 20 · 33 `credits` from the local wallet. The first summary after the day's grant says so, once. */
   credits = (): Credits => {

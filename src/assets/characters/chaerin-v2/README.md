@@ -79,3 +79,27 @@ PLAYWRIGHT_CHROMIUM=<설치된 Chromium 실행 파일 경로, 선택> \
 - 다시 만들기(운영 모델·엔진이 바뀌거나 기록 표정이 바뀌면): dev 서버를 띄우고
   `PLAYWRIGHT_MODULE=… PLAYWRIGHT_CHROMIUM=… node scripts/render-record-stills.mjs http://127.0.0.1:5241`
   (서도현 `../seojin/record/`도 함께 만들어요).
+- 의상별(2026-12-01): 기록 화면도 통화 때 입은 옷을 입어요(`call-outfit.ts`: 22·23 `outfit` → 없으면 이 탭이 통화 때 기억한 코드 → 기본).
+  기본 외 의상은 `record/<의상 name>/{laugh,happy}.webp`(아래 표, `record.json` `outfits`).
+
+## 통화 의상별 정지 그림 (`call/`)
+
+미니 모드(Document PiP)를 연 동안 원래 창이 보여 주는 그림이에요(모델이 PiP 창으로 옮겨 가 있을 때). 통화 화면 카드 구도
+(`CHAERIN_V2_RENDERS.card`, `computeCallImageBox`·`computeCallView`)에 무표정·정면 시선, 이 연결의 의상(16·17 `outfit.code`)을 입은
+모습이라 PiP 창의 모델과 옷이 같고 위치도 1px 안으로 맞아요(코드 `src/features/mates/call-stills.ts` `callStillFor`). 모델 오류 정지 그림,
+PiP 창의 모델 없는 정지 그림, Safari 미니 모드 준비 중 그림도 이걸 써요.
+
+- 파일: `<의상 name>.webp`, `call.json`(모델·엔진·의상 목록·제외한 의상·렌더 날짜). 1600×1200(표시 800×600, 2배), 투명 배경, 품질 0.86
+- 같은 스크립트(`scripts/render-record-stills.mjs`, `--only call|record`로 하나만)가 운영 모델로 만들어요.
+- **서버 에피소드가 쓰는 의상만** 만들어요(스크립트 `SERVER_OUTFIT_CODES`, 백엔드 profile.yml 2026-12-01). 서버 코드 = 모델 `outfits[].label`:
+
+| 서버 의상 코드 | 모델 label | 모델 name(파일) | 정지 그림 |
+|---|---|---|---|
+| `school_uniform` | `school_uniform` | `default` | `call/default.webp`, `record/{laugh,happy}.webp` |
+| `gym_uniform` | `gym_uniform` | `o3ad7a5` | `call/o3ad7a5.webp`, `record/o3ad7a5/` |
+| `weekend_hoodie` | `weekend_hoodie` | `od77196` | `call/od77196.webp`, `record/od77196/` |
+| `track_jersey` | `track_jersey` | `od8ee85` | `call/od8ee85.webp`, `record/od8ee85/` |
+| `home_wear` | `home_wear` | `o611cbd` | `call/o611cbd.webp`, `record/o611cbd/` |
+| (없음) | `네이비 가디건` | `oc4ad1` | 만들지 않음 — 어떤 에피소드도 안 씀(mock·QA용). 이 코드가 오면 기본 의상 그림 |
+
+서버 코드가 이 표에 없거나 그림이 없는 의상이면 기본 의상 그림(통화는 카드 정지 그림)을 보여 줘요. 서도현 모델은 의상이 없어 해당 없음.

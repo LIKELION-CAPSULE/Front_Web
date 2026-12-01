@@ -59,6 +59,7 @@ export function MatePreview({
   pixelScale,
   stillImage,
   sceneBackground,
+  outfit,
   talking = false,
   onSettled,
 }: {
@@ -91,6 +92,11 @@ export function MatePreview({
    * softly blurred for the text over it. On failure (or undefined) the usual room.
    */
   sceneBackground?: string
+  /**
+   * What the v2 model wears (a server outfit code; null/undefined: the default). The connection record passes the call's
+   * outfit; `stillImage` should then be a still in that outfit.
+   */
+  outfit?: string | null
   /**
    * Her mouth moves (the model's talk motion) while true: the connection record's closing voice is playing (one value,
    * decided by the caller, as the call screen's mouth is: mate-talking.ts). Off ends it within a chunk.
@@ -127,6 +133,7 @@ export function MatePreview({
     tracking: !reduced && !paused,
     framing,
     pixelScale,
+    outfit,
   })
   const stage = legacy.stage
   const status = source.kind === 'aliving' ? aliving.status : legacy.status

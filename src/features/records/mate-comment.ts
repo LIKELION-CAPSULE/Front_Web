@@ -3,6 +3,7 @@ import { businessDay, dayKey, duration } from '../../shared/lib/format.ts'
 import { withParticle } from '../../shared/lib/korean.ts'
 import { getRecordRange, periodDays, recordsInRange, type RecordRange } from '../reports/record-period.ts'
 import { completedRecords, connectionDayKey, connectionStartedAt } from './connection-day.ts'
+import { BRAND_MATE_ID, isMateId, type MateId } from '../mates/mate-registry.ts'
 
 /**
  * Rule-based "mate's comment" for the records page.
@@ -452,11 +453,15 @@ export const dohyunVoice: MateVoice = {
   },
 }
 
-const voices = new Map<string, MateVoice>([[chaerinVoice.id, chaerinVoice], [dohyunVoice.id, dohyunVoice]])
+/**
+ * Every registry mate's voice (mate-registry.ts: a new entry fails the type check until its voice is here). Kept here,
+ * not in the registry, so only the records screens load the templates.
+ */
+const MATE_VOICES: Readonly<Record<MateId, MateVoice>> = { chaerin: chaerinVoice, dohyun: dohyunVoice }
 
-/** Voice for a mate slug. Mates without their own lines speak with the shared friendly voice. */
+/** Voice for a mate slug. Mates without their own lines (not in the registry) speak with the brand mate's friendly voice. */
 export function voiceFor(mateId: string | undefined): MateVoice {
-  return (mateId && voices.get(mateId)) || chaerinVoice
+  return isMateId(mateId) ? MATE_VOICES[mateId] : MATE_VOICES[BRAND_MATE_ID]
 }
 
 /** FNV-1a 32-bit. */

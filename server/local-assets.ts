@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
+import { MATES } from '../src/features/mates/mate-registry.ts'
 
 type Mount = { prefix: string; dir: string; allow: RegExp }
 
@@ -26,17 +27,9 @@ const MOUNTS: readonly Mount[] = [
     dir: '../local-assets/chaerin/',
     allow: /^\/(model\.model3\.json|files\/\d{3}\.(moc3|png|physics3\.json|cdi3\.json|exp3\.json))$/,
   },
-  {
-    prefix: '/__local-assets/chaerin-v3',
-    dir: '../local-assets/chaerin-v3/',
-    allow: V2_MATE_ALLOW,
-  },
-  {
-    // 서진 (second mate): the same Aliving2D bundle layout and rule as chaerin-v3.
-    prefix: '/__local-assets/seojin',
-    dir: '../local-assets/seojin/',
-    allow: V2_MATE_ALLOW,
-  },
+  // Every registry mate's Aliving2D bundle (mate-registry.ts `local.modelFolder`: chaerin-v3, seojin), all with the
+  // same layout and rule.
+  ...MATES.map(({ local: { modelFolder } }) => ({ prefix: `/__local-assets/${modelFolder}`, dir: `../local-assets/${modelFolder}/`, allow: V2_MATE_ALLOW })),
   {
     prefix: '/__local-assets/avatars',
     dir: '../local-assets/avatars/',

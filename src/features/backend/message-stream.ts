@@ -1,4 +1,5 @@
 import { ApiError, toApiError, unwrapApiResponse, type ApiClient } from '../../shared/api/client.ts'
+import { serverMessageId } from '../../shared/api/message-id.ts'
 import type { ExpressionRef, MessageLine, MessageRequest, MessageResponse, MessageStreamAudio, MessageStreamAudioEnd, MessageStreamReply } from '../../shared/api/types.ts'
 
 /** First send plus two resends with the same `requestId`. */
@@ -38,11 +39,15 @@ export function messageLines(value: unknown): MessageLine[] | undefined {
   return lines
 }
 
-/** The response with its `lines` checked (`messageLines`): kept only when they are usable. */
+/**
+ * The response with its `lines` checked (`messageLines`) and its `userMessageId` · `replyMessageId` (#364 · #365)
+ * kept as strings: each only when it is usable, else dropped (an old server sends none; the line then gets its id when 32 is read).
+ */
 function withLines(response: MessageResponse): MessageResponse {
-  const { lines: raw, ...rest } = response
+  const { lines: raw, userMessageId: user, replyMessageId: reply, ...rest } = response
   const lines = messageLines(raw)
-  return lines ? { ...rest, lines } : rest
+  const userMessageId = serverMessageId(user), replyMessageId = serverMessageId(reply)
+  return { ...rest, ...(lines ? { lines } : {}), ...(userMessageId ? { userMessageId } : {}), ...(replyMessageId ? { replyMessageId } : {}) }
 }
 
 /** A 28 `audio` piece with its `expression` checked (`expressionRef`; null: the face before stays). */

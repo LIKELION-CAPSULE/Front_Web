@@ -104,3 +104,21 @@ test('server credits: during a normal call, reaction answers still refresh the c
   assert.equal(attendanceGrantFor(7)?.amount, 1500)
   clearServerCredits()
 })
+
+// Production bug (review 2026-12-02): the record page's 「크레딧 소진 → 친구 초대」 notice read `backend.wallet`, a local
+// preview's (null in production), so it never showed there. It reads the server summary now.
+test('credits exhausted: only the server balance at 0 says so; no summary yet is not exhausted', async () => {
+  const { creditsExhausted } = await import('../src/features/backend/server-credits.ts')
+  clearServerCredits()
+  // Production: no local wallet; the server says 0 left.
+  const productionWallet = null as { attendance: number; invitation: number } | null
+  assert.equal(Boolean(productionWallet && productionWallet.attendance + productionWallet.invitation <= 0), false)
+  noteServerCredits({ todayRemaining: 0, attendanceRemaining: 0, inviteBalance: 0 }, 7)
+  assert.equal(creditsExhausted(serverCreditsFor(7)), true)
+  noteServerCredits({ todayRemaining: 20 })
+  assert.equal(creditsExhausted(serverCreditsFor(7)), false)
+  assert.equal(creditsExhausted(serverCreditsFor(8)), false)
+  assert.equal(creditsExhausted(null), false)
+  assert.equal(creditsExhausted({ todayRemaining: Number.NaN }), false)
+  clearServerCredits()
+})

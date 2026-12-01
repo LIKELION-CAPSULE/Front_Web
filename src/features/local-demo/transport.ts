@@ -1,7 +1,8 @@
 import { mateArtwork } from '../mates/artwork'
 import { sampleMateWorlds } from '../mates/mate-world-samples'
-import { businessDay } from '../../shared/lib/format'
+import { businessDay, nextSeoulMidnight } from '../../shared/lib/format'
 import { mateLine } from '../mates/mate-lines'
+import { BRAND_MATE_ID, byMate } from '../mates/mate-registry'
 import { localAvatarFigure, localAvatarImage, localAvatarItems, resolveLocalAvatarThumbnails } from './local-avatars'
 import terms from '../auth/data/legal/terms.md?raw'
 import privacy from '../auth/data/legal/privacy.md?raw'
@@ -43,23 +44,18 @@ import type {
  * (`live2d_expressions.name`), mirroring the backend seed table (reactions.default.json v3). Lines are local copy.
  * Keys are API 18 types (`AWAY` · `RETURN` · `IDLE_TALK`; `PRESENT` has no reaction).
  */
-const line = (mateId: string, key: Parameters<typeof mateLine>[1], expression: string) => ({ expression, line: mateLine(mateId, key)! })
-/** 채린: her persona's lines (mate-lines.ts) on the closest model expressions. */
-const CHAERIN_REACTIONS: Record<string, { expression: string; line: string }> = {
-  AWAY: line('chaerin', 'away', '삐짐'),
-  RETURN: line('chaerin', 'back', '웃음'),
-  IDLE_TALK: line('chaerin', 'quiet', '하품'),
-}
-/** 서도현: his persona's lines (mate-lines.ts) on the closest model expressions; never 채린's lines. */
-const DOHYUN_REACTIONS: Record<string, { expression: string; line: string }> = {
-  AWAY: line('dohyun', 'away', '삐짐'),
-  RETURN: line('dohyun', 'back', '웃음'),
-  IDLE_TALK: line('dohyun', 'quiet', '집중'),
-}
-const LOCAL_REACTIONS: Record<string, Record<string, { expression: string; line: string }>> = { chaerin: CHAERIN_REACTIONS, dohyun: DOHYUN_REACTIONS }
-const LOCAL_REPLY_EXPRESSIONS: Record<string, { name: string }> = { chaerin: { name: '웃음' }, dohyun: { name: '집중' } }
-/** 20 · 28 `lines` (2026-12-01): each sentence of the scripted reply on its own model face (the first is the reply's face). */
-const LOCAL_REPLY_LINE_FACES: Record<string, string[]> = { chaerin: ['웃음', '수줍음', '삐짐'], dohyun: ['집중', '행복', '집중'] }
+/** Each mate's persona lines (registry `lines`) on the closest model expressions (`local.reactionFaces`); never another mate's lines. */
+const LOCAL_REACTIONS: Record<string, Record<string, { expression: string; line: string }>> = byMate(({ lines, local: { reactionFaces } }) => ({
+  AWAY: { expression: reactionFaces.AWAY, line: lines.away },
+  RETURN: { expression: reactionFaces.RETURN, line: lines.back },
+  IDLE_TALK: { expression: reactionFaces.IDLE_TALK, line: lines.quiet },
+}))
+/**
+ * 20 · 28 `lines` (2026-12-01): each sentence of the scripted reply on its own model face (registry `local.replyFaces`;
+ * the first is the reply's face).
+ */
+const LOCAL_REPLY_LINE_FACES: Record<string, readonly string[]> = byMate(({ local }) => local.replyFaces)
+const LOCAL_REPLY_EXPRESSIONS: Record<string, { name: string }> = byMate(({ local }) => ({ name: local.replyFaces[0] }))
 /** A reply cut into sentences as the server does (joined with one space they are the reply again). */
 export function localReplySentences(text: string) {
   return text.match(/\S.*?[.!?](?=\s|$)|\S.*\S|\S/g) ?? [text]
@@ -70,7 +66,7 @@ export function localReplySentences(text: string) {
  */
 export function localReplyLines(mateId: string, content: string, resend: boolean) {
   if (resend) return [{ content, emotion: null, expression: null }]
-  const faces = LOCAL_REPLY_LINE_FACES[mateId] ?? LOCAL_REPLY_LINE_FACES.chaerin!
+  const faces = LOCAL_REPLY_LINE_FACES[mateId] ?? LOCAL_REPLY_LINE_FACES[BRAND_MATE_ID]!
   return localReplySentences(content).map((sentence, index) => {
     const face = faces[index] ?? null
     return { content: sentence, emotion: face, expression: face ? { name: face, file: null } : null }
@@ -88,7 +84,7 @@ const SETTING_VALUES: Record<keyof UserSettings, (value: unknown) => boolean> = 
   defaultMode: value => ['BASIC', 'ADVANCED'].includes(value as string),
   pipSize: value => ['S', 'M', 'L'].includes(value as string),
 }
-const ENTRY_TYPES = { attendance: 'ATTENDANCE', invite: 'INVITE', use: 'USE', expiration: 'EXPIRE' } as const
+const ENTRY_TYPES = { attendance: 'ATTENDANCE', invite: 'INVITE', use: 'USE', expiration: 'EXPIRE', refund: 'REFUND' } as const
 const integer = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0
 
 /** API 21 · 22 checks: `0 ≤ present ≤ cameraOn ≤ connected ≤ elapsed`, `0 ≤ pip ≤ connected`. */
@@ -122,12 +118,16 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
   const messageIdOf = (id: string) => { let value = messageIds.get(id); if (value === undefined) { value = 5000 + messageIds.size; messageIds.set(id, value) } return value }
   /** Kakao sign-up tickets already spent in this tab (they are single use). */
   const usedSignupTokens = new Set<string>()
+  /** 기본 모드 `requestId`s answered on this page load (QA `capsule-local-chat-limit`). */
+  const basicRequests = new Set<string>()
   /**
    * QA (session storage, development only): `capsule-local-coming-soon` = a mate's catalogue id (e.g. `dohyun`) makes that
    * mate coming soon (11 · 31 `comingSoon`, 16 refuses it, 46 accepts the alert, 48 leaves it out);
    * `capsule-local-beta-full` = `1` makes a new signup (4) and Kakao (6 and its sign-up step) answer 403 `BETA_FULL`;
    * `capsule-local-kakao-signup` = `expired` | `invalid` | `terms` makes the Kakao sign-up step answer 401
    * `SIGNUP_TOKEN_EXPIRED` (and its ticket last 1 s) | 401 `SIGNUP_TOKEN_INVALID` | 400 `TERMS_NOT_AGREED`;
+   * `capsule-local-chat-limit` = N makes the (N+1)-th 기본 모드 reply of this page load answer 429 `DAILY_CHAT_LIMIT`
+   * (`0`: the first one; 고급 모드 and a resend of a counted `requestId` are never refused; `detail.resetAt` = the next 00:00 KST);
    * `capsule-local-notifications` = `empty` | `error` empties 43 or makes it fail; `capsule-local-chat-delay` (ms) slows
    * 32 and `capsule-local-chat-fail` (N) fails its next N reads; `capsule-local-records-delay` (ms) slows 38.
    */
@@ -606,7 +606,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       return store.data.records.some(record => Number(record.id) === connectionId) ? error('CONNECTION_ENDED', 409) : error('CONNECTION_NOT_FOUND', 404)
     }
     const activeMate = store.activeMate()
-    const reactions = LOCAL_REACTIONS[activeMate.mateId] ?? CHAERIN_REACTIONS
+    const reactions = LOCAL_REACTIONS[activeMate.mateId] ?? LOCAL_REACTIONS[BRAND_MATE_ID]!
     if (operation === 'resume') return reply({ ...figures(), connectedSeconds: active.studySeconds, presentSeconds: active.presentSeconds,
       cameraOnSeconds: Math.max(active.presentSeconds, active.cameraOnSeconds ?? 0), pipSeconds: active.pipSeconds ?? 0, tapCount: active.tapCount ?? 0 })
     if (operation === 'heartbeat' || operation === 'end') {
@@ -654,6 +654,13 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       if (body.mode !== undefined && body.mode !== 'BASIC' && body.mode !== 'ADVANCED') return error('INVALID_REQUEST', 400)
       store.expireAttendance()
       const advanced = body.mode === 'ADVANCED' || body.mode === undefined && store.data.settings.advanced
+      // 20 · 28 (#372): 기본 모드 replies are capped per day. QA `capsule-local-chat-limit` = N: the (N+1)-th is refused, before
+      // any stream opens (plain JSON), with `detail.resetAt` = the next 00:00 KST. Not counted: 고급 모드, a resend.
+      const chatLimit = qa('capsule-local-chat-limit')
+      if (!advanced && chatLimit !== null && Number.isInteger(Number(chatLimit)) && !basicRequests.has(body.requestId) && basicRequests.size >= Number(chatLimit)) {
+        return error('DAILY_CHAT_LIMIT', 429, { resetAt: new Date(nextSeoulMidnight(Date.now())).toISOString() })
+      }
+      if (!advanced) basicRequests.add(body.requestId)
       // 28 with `tts: true` and 「메이트 음성」 on: a voice turn (20 more), the test tone in pieces (20 never asks: no voice).
       const answer = store.reply(body.requestId, body.content, advanced, operation === 'messages/stream' && body.tts === true && settings.voiceEnabled)
       if (!answer) return error('CREDIT_INSUFFICIENT', 409, { credits: store.credits() })
@@ -662,9 +669,11 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       const quirk = qa('capsule-local-stream')
       const lines = quirk === 'legacy' ? null : localReplyLines(activeMate.mateId, answer.content, answer.resend === true)
       const result = { requestId: body.requestId, characterId: activeMate.characterId, content: answer.content, affinity: answer.affinity, emotion: '웃음',
-        expression: LOCAL_REPLY_EXPRESSIONS[activeMate.mateId] ?? LOCAL_REPLY_EXPRESSIONS.chaerin, fallback: false, audioBase64: null, motion: null,
+        expression: LOCAL_REPLY_EXPRESSIONS[activeMate.mateId] ?? LOCAL_REPLY_EXPRESSIONS[BRAND_MATE_ID], fallback: false, audioBase64: null, motion: null,
         mode: advanced ? 'ADVANCED' : 'BASIC', charged: answer.charged, credits: store.credits(), safety: null, background: null, voice: answer.voice,
-        ...(lines ? { lines } : {}) }
+        ...(lines ? { lines } : {}),
+        // #364 · #365: the ids 32 and 55 use (a resend gets the same ones). QA: `capsule-local-stream` = `legacy` sends none, as an old server.
+        ...(quirk === 'legacy' ? {} : { userMessageId: messageIdOf(`local-user-${body.requestId}`), replyMessageId: messageIdOf(`local-reply-${body.requestId}`) }) }
       if (operation === 'messages') return reply(result)
       // As the server: voice pieces between the replies and after `done`, then `audio_end`.
       // QA: `sessionStorage['capsule-local-stream']` replays what production sent on 2026-11-29 —

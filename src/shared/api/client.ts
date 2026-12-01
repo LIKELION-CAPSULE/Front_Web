@@ -212,6 +212,8 @@ const errorMessages: Record<string, string> = {
   CHARACTER_NOT_IN_SESSION: '현재 연결 중인 메이트에게만 보낼 수 있어요.',
   EVENT_NOT_FOUND: '상태 기록을 찾지 못했어요.', INVALID_EVENT: '상태 기록을 저장하지 못했어요. 다시 시도해 주세요.', EMPTY_MESSAGE: '메시지를 입력해 주세요.',
   CHAT_SUSPENDED: '안전 정책에 따라 대화가 잠시 멈췄어요.', CREDIT_INSUFFICIENT: '크레딧이 부족해요. 기본 모드로 대화해 주세요.',
+  // 20 · 28 (#372): 기본 모드 replies are capped per day (00:00 KST); 고급 모드 is not counted.
+  DAILY_CHAT_LIMIT: '오늘 기본 대화는 다 썼어요. 자정(00:00)에 다시 열려요. 고급 모드는 크레딧으로 계속할 수 있어요.',
   // Messages · feedback · referrals (36, 39–42)
   MESSAGE_NOT_FOUND: '메시지를 찾지 못했어요.', ALREADY_REPORTED: '이미 신고한 답장이에요.', FEEDBACK_ALREADY_TODAY: '오늘은 이미 평가를 남겼어요.',
   REFERRAL_CODE_NOT_FOUND: '확인할 수 없는 초대 코드예요.', REFERRAL_SELF: '내 초대 코드는 입력할 수 없어요.',

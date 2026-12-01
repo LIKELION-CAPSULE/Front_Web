@@ -25,7 +25,7 @@ export interface ComposerTalk {
  * key hint below it and the send button's states: off (grey) while there is nothing to send or sending is not possible,
  * 「답장을 기다리는 중」 (a spinner; `waiting`) while her reply is on its way — typing goes on meanwhile.
  */
-export function ChatComposer({ name, text, onChange, onSend, sendDisabled, waiting = false, talk, quickReplies, onQuickReply, hint = false }: {
+export function ChatComposer({ name, text, onChange, onSend, sendDisabled, waiting = false, talk, quickReplies, onQuickReply, hint = false, placeholder }: {
   name: string
   text: string
   onChange: (text: string) => void
@@ -38,6 +38,8 @@ export function ChatComposer({ name, text, onChange, onSend, sendDisabled, waiti
   onQuickReply?: (text: string) => void
   /** 「Enter 보내기 · Shift+Enter 줄바꿈」 under the box. */
   hint?: boolean
+  /** Replaces 「{name}에게 한마디…」 (e.g. when sending is closed for the day and the box says why). */
+  placeholder?: string
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const submitting = useRef(false)
@@ -118,7 +120,7 @@ export function ChatComposer({ name, text, onChange, onSend, sendDisabled, waiti
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); void submit() }
         }}
         maxLength={300}
-        placeholder={`${name}에게 한마디…`}
+        placeholder={placeholder ?? `${name}에게 한마디…`}
       />
       <div className="session-chat-composer-tools">
         <button

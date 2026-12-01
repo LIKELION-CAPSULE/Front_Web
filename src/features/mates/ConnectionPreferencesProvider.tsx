@@ -5,7 +5,7 @@ import { getSettings, updateSettings as saveServerSettings } from '@/features/ba
 import { api } from '@/shared/api/client'
 import { ConnectionSettingsStore, PipSpeechPreference, type ConnectionSettings } from './connection-preferences'
 import { ConnectionPreferencesContext } from './connection-preferences-context'
-import { fromServerSettings, toServerSettings } from './connection-settings-sync'
+import { fromServerSettings, settingsChangeBody, toServerSettings } from './connection-settings-sync'
 import { SettingsSaveQueue, type SettingsSaveStatus } from './settings-save-queue'
 
 /**
@@ -54,10 +54,10 @@ export function ConnectionPreferencesProvider({ children }: { children: ReactNod
   const updateSettings = useCallback((patch: Partial<ConnectionSettings>) => {
     const before = store.getSnapshot()
     store.update(patch)
-    const after = store.getSnapshot()
-    const changed = Object.fromEntries((Object.keys(after) as (keyof ConnectionSettings)[]).filter(key => after[key] !== before[key]).map(key => [key, after[key]])) as Partial<ConnectionSettings>
-    queue?.change(toServerSettings(changed))
-    if (changed.voice !== undefined || changed.speed !== undefined) void queue?.flushNow()
+    // The keys set are sent even when the browser copy had them (connection-settings-sync.ts `settingsChangeBody`).
+    const body = settingsChangeBody(before, store.getSnapshot(), patch)
+    queue?.change(body)
+    if (body.voiceEnabled !== undefined || body.voiceSpeed !== undefined) void queue?.flushNow()
   }, [store, queue])
   const setShowPipSpeech = useCallback((visible: boolean) => {
     if (preference.getSnapshot() === visible) return

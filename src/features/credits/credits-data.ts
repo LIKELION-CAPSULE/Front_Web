@@ -9,12 +9,14 @@ import { CREDIT_PRICING } from './credit-utils.ts'
  * 내 크레딧 · 친구 초대 · 출석 from the server (docs/BACKEND_API.md 33 · 34 · 35 · 36 · 39). Every field is optional on
  * the wire (OpenAPI marks none required), so each adapter states what it cannot do without and what it fills in:
  * - 33 needs `todayRemaining` (the balance); the rest default to 0 / unknown.
- * - 34 needs `items[]`; an item without a numeric `change` or a readable `createdAt` is left out.
+ * - 34 needs `items[]`; an item without a numeric `change` or a readable `createdAt` is left out. A `type` this app does not
+ *   know (the server may add one) shows as 「크레딧 변동」 with the server's title and sign. `REFUND` (+, a voice turn whose
+ *   audio did not fully play) comes only with `filter=ALL`.
  * - 35 needs an object; a missing code shows 「준비 중」, counts default to 0, `canEnterCode` to false.
  * Server copy stays as sent except where the screen names things differently (`displayTitle`).
  */
 
-export type CreditKind = 'attendance' | 'invite' | 'use' | 'expiration' | 'other'
+export type CreditKind = 'attendance' | 'invite' | 'use' | 'expiration' | 'refund' | 'other'
 export type CreditEntry = { id: string; at: number; title: string; kind: CreditKind; change: number; balance: number | null }
 export type CreditSummary = {
   /** 「남은 크레딧」 = attendance + invitation part. */
@@ -78,17 +80,18 @@ export function creditSummary(dto: CreditSummaryResponse | null | undefined): Cr
   }
 }
 
-const KINDS: Record<string, CreditKind> = { ATTENDANCE: 'attendance', INVITE: 'invite', USE: 'use', EXPIRE: 'expiration' }
-const FALLBACK_TITLES: Record<CreditKind, string> = { attendance: '출석', invite: '친구 초대', use: '사용', expiration: '출석분 소멸', other: '크레딧 변동' }
+const KINDS: Record<string, CreditKind> = { ATTENDANCE: 'attendance', INVITE: 'invite', USE: 'use', EXPIRE: 'expiration', REFUND: 'refund' }
+const FALLBACK_TITLES: Record<CreditKind, string> = { attendance: '출석', invite: '친구 초대', use: '사용', expiration: '출석분 소멸', refund: '환불', other: '크레딧 변동' }
 
 /**
- * The server's ledger line as the screen names it. The server writes 「보이스 대화」 (4.5 `보이스 대화 · 채린`); the app
- * calls that feature 「메이트 음성」 everywhere, so only the display changes. Anything else is shown as sent.
+ * The server's ledger line as the screen names it. The server writes 「보이스 대화」 (4.5 `보이스 대화 · 채린`) and, for a
+ * refunded voice turn, 「보이스 환불」 (34 `REFUND`, `보이스 환불 · 채린`); the app calls that feature 「메이트 음성」
+ * everywhere, so only the display changes. Anything else is shown as sent.
  */
 export function displayTitle(title: string | null | undefined, kind: CreditKind): string {
   const value = text(title)
   if (!value) return FALLBACK_TITLES[kind]
-  return value.replaceAll('보이스 대화', '메이트 음성')
+  return value.replaceAll('보이스 대화', '메이트 음성').replaceAll('보이스 환불', '메이트 음성 환불')
 }
 
 /** [34] one item, or null when it cannot be shown. */
@@ -112,6 +115,47 @@ export function creditPage(dto: CreditTransactionsResponse | null | undefined): 
 export function appendCreditPage(shown: readonly CreditEntry[], page: CreditPage): CreditEntry[] {
   const seen = new Set(shown.map(entry => entry.id))
   return [...shown, ...page.entries.filter(entry => !seen.has(entry.id))]
+}
+
+/**
+ * [34] The activity list as shown for one request (`key`): the pages read so far, the next cursor, the first page's error
+ * and the state of 「더 보기」. `pages`: pages shown (a refreshed first page keeps the ones after it).
+ */
+export type CreditActivityState = {
+  key: string
+  entries: CreditEntry[]
+  nextCursor: string | null
+  error: string | null
+  more: 'idle' | 'loading' | 'error'
+  pages: number
+}
+
+/**
+ * The first page landed (a read, or a background refresh while the kept page shows). With pages after it already shown,
+ * or one on its way (「더 보기」 pressed on the kept page), it joins them at the top and their cursor stays — never
+ * dropping what 「더 보기」 added (as use-connection-list.ts). Otherwise it is the list.
+ */
+export function creditFirstPageLanded(previous: CreditActivityState | null, key: string, page: CreditPage): CreditActivityState {
+  if (previous && previous.key === key && !previous.error && (previous.pages > 1 || previous.more === 'loading')) {
+    return { ...previous, entries: appendCreditPage(page.entries, { entries: previous.entries, nextCursor: null }) }
+  }
+  return { key, entries: page.entries, nextCursor: page.nextCursor, error: null, more: 'idle', pages: 1 }
+}
+
+/** 「더 보기」 pressed on `shown` (the kept page while the first read is on its way, or the list): it goes on from there. */
+export function creditMoreLoading(previous: CreditActivityState | null, shown: CreditActivityState): CreditActivityState {
+  return { ...(previous?.key === shown.key ? previous : shown), more: 'loading' }
+}
+
+/** The page after `cursor` landed: appended, unless the list moved on meanwhile (another request or cursor). */
+export function creditMoreLanded(previous: CreditActivityState | null, key: string, cursor: string, page: CreditPage): CreditActivityState | null {
+  if (!previous || previous.key !== key || previous.nextCursor !== cursor) return previous
+  return { ...previous, entries: appendCreditPage(previous.entries, page), nextCursor: page.nextCursor, more: 'idle', pages: previous.pages + 1 }
+}
+
+/** The page after `cursor` failed: 「더 보기」 says so (and can be pressed again). */
+export function creditMoreFailed(previous: CreditActivityState | null, key: string, cursor: string): CreditActivityState | null {
+  return previous && previous.key === key && previous.nextCursor === cursor ? { ...previous, more: 'error' } : previous
 }
 
 const FRIEND_STATUS: Record<string, ReferralFriendView['status']> = { JOINED: 'joined', QUALIFIED: 'qualified' }

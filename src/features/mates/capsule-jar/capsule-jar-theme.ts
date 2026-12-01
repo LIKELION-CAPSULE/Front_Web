@@ -2,11 +2,13 @@ import { BRAND_CAPSULE_COLORS } from '../../../shared/three/capsule-shape.ts'
 import type { CapsuleJarTheme } from './capsule-jar-types.ts'
 import type { TimeBand } from './capsule-moments.ts'
 import { launchMateId } from '../catalog.ts'
+import { byMate } from '../mate-registry.ts'
 
 /**
- * 채린 follows the two tones of the logo v2 capsule (design/brand/capsule-logo-2026-11-22-v2/README.md: white → #D4C3FA
- * body, #B397FC → #8053F2 seam) as frosted and pale violet glass, glowing from a core inside. Its glass tones are the
- * brand capsule every other screen draws (BRAND_CAPSULE_COLORS).
+ * The brand capsule (the registry's `color: 'brand'`: the brand mate 채린). 채린 follows the two tones of the logo v2
+ * capsule (design/brand/capsule-logo-2026-11-22-v2/README.md: white → #D4C3FA body, #B397FC → #8053F2 seam) as frosted
+ * and pale violet glass, glowing from a core inside. Its glass tones are the brand capsule every other screen draws
+ * (BRAND_CAPSULE_COLORS).
  */
 export const CHAERIN_JAR_THEME: CapsuleJarTheme = {
   lightHalf: BRAND_CAPSULE_COLORS.lightHalf,
@@ -57,12 +59,8 @@ export function mateThemeFromHue(hue: number): CapsuleJarTheme {
  */
 export const MATE_HUE_RANGE = { min: 225, max: 320 } as const
 
-/** Registered mate colours (catalog ids). Add a mate here when it launches. */
-const MATE_JAR_THEMES: Readonly<Record<string, CapsuleJarTheme>> = {
-  chaerin: CHAERIN_JAR_THEME,
-  // 서도현 (2026-11-25): the blue-violet kept for the 남학생 placeholder until he launched.
-  dohyun: mateThemeFromHue(230),
-}
+/** Registered mate colours (catalog ids): the registry's `color` (mate-registry.ts), the brand capsule or a hue. */
+const MATE_JAR_THEMES: Readonly<Record<string, CapsuleJarTheme>> = byMate(({ color }) => (color === 'brand' ? CHAERIN_JAR_THEME : mateThemeFromHue(color.hue)))
 
 /** Hues for mates without a registered colour: inside the range and clear of 채린 (~255°) and 서도현 (230°). */
 export const MATE_FALLBACK_HUES = [284, 298, 312] as const

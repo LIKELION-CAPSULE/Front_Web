@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { CUBISM_TO_V2_EXPRESSION } from '../src/features/mate-render/expression-map.ts'
 import { CHAERIN_V2_RENDERS } from '../src/features/mate-render/aliving-view.ts'
 import { recallCallBackground, rememberCallBackground, sceneBackgroundUrl } from '../src/features/mates/call-scene-background.ts'
+import { MATES } from '../src/features/mates/mate-registry.ts'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -29,7 +30,7 @@ test('record stills: each mate has the record faces in the hero still view (same
   // A stage-up is the bright eyes-closed smile (2026-12-01), not the login reaction `shinyFound` (contempt).
   assert.deepEqual(faces, { smile: 'laugh', celebrate: 'happy' })
   const hero = CHAERIN_V2_RENDERS.hero.size
-  for (const dir of ['chaerin-v2', 'seojin']) {
+  for (const dir of MATES.map(mate => mate.stills)) {
     for (const face of Object.values(faces)) {
       assert.deepEqual(webpSize(`../src/assets/characters/${dir}/record/${face}.webp`), [hero.width * 2, hero.height * 2])
     }
@@ -37,12 +38,12 @@ test('record stills: each mate has the record faces in the hero still view (same
     assert.deepEqual(manifest.faces, faces, `${dir}: re-render the record stills after the record faces change`)
     assert.deepEqual(manifest.size, [hero.width * 2, hero.height * 2])
   }
-  // The module maps both mates' faces by v2 name, from the same expression files as MatePreview.
+  // The module finds every registry mate's faces by v2 name in its stills folder, from the same expression files as MatePreview.
   const stills = read('../src/features/mates/record-stills.ts')
-  for (const face of Object.values(faces)) {
-    assert.match(stills, new RegExp(`chaerin-v2/record/${face}\\.webp`))
-    assert.match(stills, new RegExp(`seojin/record/${face}\\.webp`))
-  }
+  assert.match(stills, /'\.\.\/\.\.\/assets\/characters\/\*\/record\/\*\.webp', '\.\.\/\.\.\/assets\/characters\/\*\/record\/\*\/\*\.webp'/)
+  assert.match(stills, /lookupRecordStill\(RECORD_FILES, mateId, name, outfit\)/)
+  const lookup = read('../src/features/mates/call-still-lookup.ts')
+  assert.match(lookup, /const folder = mateConfig\(mateId\)\?\.stills/)
   assert.match(stills, /RECORD_CELEBRATE_EXPRESSION : DEFAULT_EXPRESSION_MAPPING\.greet/)
   assert.doesNotMatch(stills, /MAPPING\.shinyFound/)
 })
@@ -50,7 +51,8 @@ test('record stills: each mate has the record faces in the hero still view (same
 test('record page: the still wears the model face, and the model shows only once that face has settled', () => {
   const page = read('../src/pages/ConnectionRecordPage.tsx')
   assert.match(page, /initialExpression=\{recordFace\}/)
-  assert.match(page, /stillImage=\{recordStillImage\(profile\.id, recordFace\)\}/)
+  assert.match(page, /stillImage=\{recordStillImage\(profile\.id, recordFace, outfit\)\}/)
+  assert.match(page, /outfit=\{outfit\}/)
   const preview = read('../src/features/mates/components/MatePreview.tsx')
   // One source for the record face (the still is rendered from it).
   assert.match(preview, /const defaultRecordExpression = recordExpressionFile\(initialExpression\)/)

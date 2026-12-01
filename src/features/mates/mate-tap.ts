@@ -1,7 +1,7 @@
 /**
  * Tapping the mate on the connection screen (and in the PIP window): a short local reaction — a face for a moment, a
- * small nod, and one of her own short lines in her voice — with no server call and no credits. Dependency-free
- * (tests/mate-tap.test.ts).
+ * small nod, and one of her own short lines in her voice — with no server call and no credits. Dependency-free apart
+ * from the registry (tests/mate-tap.test.ts).
  *
  * - Seven lines per episode (the connection's scene, 16 `episode`), picked at random, never the same one twice in a row.
  *   Written from each mate's character sheet and scene (backend `characters/<code>/profile.yml`). Nothing describes what
@@ -14,14 +14,19 @@
  * - While a chat reply is on its way, typing or speaking, a tap does nothing (the reply has the stage).
  */
 
+import { isMateId, type MateId } from './mate-registry.ts'
+
 export const TAP_COOLDOWN_MS = 1500
 export const TAP_FACE_MS = 1800
 
 /** [face, line]. Faces are v2 expression names (mate-render/expression-map.ts). */
 type TapLine = readonly [face: string, line: string]
 
-/** Per mate, per episode (index 0 = EP01): seven lines each. */
-const TAP_LINES: Readonly<Record<string, readonly (readonly TapLine[])[]>> = {
+/**
+ * Per mate, per episode (index 0 = EP01): seven lines each. Every registry mate (mate-registry.ts) has an entry — a new
+ * one fails the type check until its lines are here; they stay out of the registry so only the call screen loads them.
+ */
+const TAP_LINES: Readonly<Record<MateId, readonly (readonly TapLine[])[]>> = {
   chaerin: [
     [ // EP01 노을 진 방과 후 교실
       ['contempt', '…왜. 화면은 왜 눌러.'],
@@ -135,7 +140,7 @@ export class MateTap {
   tap(mateId: string, episode: number | null, busy: boolean, now: number = performance.now()): TapReaction | null {
     if (busy || now - this.lastAt < TAP_COOLDOWN_MS) return null
     this.lastAt = now
-    const scenes = TAP_LINES[mateId]
+    const scenes = isMateId(mateId) ? TAP_LINES[mateId] : undefined
     if (!scenes) return FALLBACK
     const scene = episode && episode >= 1 && episode <= scenes.length ? episode : 1
     const lines = scenes[scene - 1]!

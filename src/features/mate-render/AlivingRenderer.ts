@@ -103,6 +103,8 @@ export class AlivingRenderer implements MateRenderer {
   private player: CapsuleV2PlayerLike | null = null
   private view: AlivingView | null = null
   private paused = false
+  /** 미니 모드(보기 전용) (docs/SAFARI_MINI_MODE.md): the caller steps the frames (`stepFrame`); no loop of our own. */
+  private external = false
   private destroyed = false
   private booting = false
   private pendingExpression: string | null | undefined = undefined
@@ -234,7 +236,7 @@ export class AlivingRenderer implements MateRenderer {
     const player = this.player
     if (!player || this.status === 'error') return
     const host = this.host
-    const shouldPause = this.paused || !host || Boolean(host.ownerDocument?.hidden)
+    const shouldPause = this.external || this.paused || !host || Boolean(host.ownerDocument?.hidden)
     if (shouldPause) {
       this.stopLoop()
       return
@@ -262,6 +264,32 @@ export class AlivingRenderer implements MateRenderer {
       player.raf = win.requestAnimationFrame(tick)
     }
     player.raf = win.requestAnimationFrame(tick)
+  }
+
+  /**
+   * 미니 모드(보기 전용) (Safari video PiP): while on, the caller draws every frame with `stepFrame` — also while the tab is hidden, where the
+   * window has no animation frames — and copies the canvas in the same task (the WebGL buffer is not preserved, so a
+   * later copy can be blank). Off: the host window's own loop again.
+   */
+  setExternalFrames(on: boolean) {
+    if (this.external === on) return
+    this.external = on
+    if (on && this.player) this.player.last = performance.now()
+    this.applyPauseState()
+  }
+
+  /** One frame now; the canvas to copy in this same task, or null (not ready, broken, not attached, or not external). */
+  stepFrame(now: number): HTMLCanvasElement | null {
+    const player = this.player
+    if (!this.external || !player || !this.host || this.destroyed || this.status !== 'ready') return null
+    try {
+      this.steerMouth(player, now)
+      player.frame(now)
+    } catch (error) {
+      this.failRendering(error)
+      return null
+    }
+    return this.canvas
   }
 
   /** A frame threw: stop drawing and report `error` so the screen falls back to the still image. */
@@ -511,19 +539,26 @@ export class AlivingRenderer implements MateRenderer {
    * What the mate wears (2026-11-29): the server's outfit code (16 · 17 `outfit.code`), matched to the model's
    * `outfits[].label`; null or no match wears `default`. Kept for a player still loading and worn once it is ready; the
    * same player moves between hosts (PiP), so the outfit goes with it. A player without outfits, or one that throws,
-   * is left as it is.
+   * is left as it is. `ms`: the cross-fade (the player's own default when omitted).
    */
-  setOutfit(code: string | null): void {
+  setOutfit(code: string | null, ms?: number): void {
     if (this.destroyed) return
     this.pendingOutfit = code
-    if (this.player) this.applyOutfit(this.player)
+    if (this.player) this.applyOutfit(this.player, ms)
   }
 
-  private applyOutfit(player: CapsuleV2PlayerLike) {
+  /** The outfit code last asked for (null: the default); undefined: never asked, the model wears its own. */
+  outfitCode(): string | null | undefined {
+    return this.pendingOutfit
+  }
+
+  private applyOutfit(player: CapsuleV2PlayerLike, ms?: number) {
     if (this.pendingOutfit === undefined) return
     try {
       if (typeof player.setOutfit !== 'function') return
-      player.setOutfit(outfitNameFor(player.outfits, this.pendingOutfit))
+      const name = outfitNameFor(player.outfits, this.pendingOutfit)
+      if (ms === undefined) player.setOutfit(name)
+      else player.setOutfit(name, ms)
     } catch {
       // An engine without working outfits: the model keeps what it wears.
     }

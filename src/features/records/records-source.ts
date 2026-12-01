@@ -281,6 +281,22 @@ export function dayListRecords(
   return [...rows, ...extra].sort(byConnectionStartDesc)
 }
 
+/**
+ * The record card of a board day the user selected (a day with connections): `show` once the selected day's rows hold a
+ * real connection — 38's newest five, or 54's list of that day, so a day outside the newest five opens it too; `wait`
+ * while 54 is still read for it; `drop` when that day has none to show (only its sums, the list failed, or another day is
+ * selected now).
+ */
+export function dayCardOutcome({ cardKey, selected, listLoading }: {
+  cardKey: string
+  selected: { key: string; records: readonly Pick<StudyRecord, 'id'>[] } | null
+  listLoading: boolean
+}): 'show' | 'wait' | 'drop' {
+  if (!selected || selected.key !== cardKey) return 'drop'
+  if (selected.records.some(record => !isDayRecord(record))) return 'show'
+  return listLoading ? 'wait' : 'drop'
+}
+
 /** The summary row of the records page from 38's sums. */
 export function recordsSummary(totals: RecordsView, mates: number) {
   return {

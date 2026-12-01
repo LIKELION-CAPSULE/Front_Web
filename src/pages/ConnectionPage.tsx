@@ -1,4 +1,4 @@
-import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
+import { capsuleJarTheme, mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
 import { lazy, startTransition, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useParams } from 'react-router'
@@ -17,12 +17,16 @@ import { ConnectionIdleClock } from '@/features/mates/connection-idle'
 import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton'
 import { ConnectionPip } from '@/features/mates/components/ConnectionPip'
 import { useDocumentPip } from '@/features/mates/use-document-pip'
+import { useVideoPip, useVideoPipFeed } from '@/features/mates/use-video-pip'
+import { VIDEO_PIP_TEXT, videoPipPlayLabel } from '@/features/mates/video-pip'
+import { VideoPipDiagnostics } from '@/features/mates/components/VideoPipDiagnostics'
 import { PIP_UNSUPPORTED } from '@/features/mates/document-pip'
 const AccountSettingsDialog = lazy(() => import('@/features/profile/components/AccountSettingsDialog'))
 import { withParticle } from '@/shared/lib/korean'
 import { appZoom, toCss } from '@/shared/lib/app-zoom'
 import { talkNoteCenter } from '@/features/mates/talk-note-position'
 import { CALL_STAGE_GRADIENT, mateAvatar, mateCallBackground, mateHeroPortrait, matePortrait } from '@/features/mates/artwork'
+import { callStillFor } from '@/features/mates/call-stills'
 import { Live2DFigure } from '@/features/live2d/components/Live2DFigure'
 import { useExpressionDirector } from '@/features/live2d/use-live2d'
 import { ReplyFaces } from '@/features/live2d/line-faces'
@@ -40,14 +44,14 @@ import { AnimatedClock } from '@/shared/ui/AnimatedClock'
 import { clock } from '@/shared/lib/format'
 import { api, ApiError } from '@/shared/api/client'
 import { deleteChatMessage } from '@/features/backend/server-api'
-import { CREDIT_PRICING, callCreditsShort } from '@/features/credits/credit-utils'
+import { CREDIT_PRICING, callCreditsShortage } from '@/features/credits/credit-utils'
 import NotFoundPage from './NotFoundPage'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
 import '@/features/mates/connections.css'
 import { useConnectionPreferences } from '@/features/mates/connection-preferences-context'
 import { startModeToApply } from '@/features/mates/connection-start-mode'
-import { withConnectionCharacter } from '@/features/mates/connected-mate'
+import { entryConnection, withConnectionCharacter } from '@/features/mates/connected-mate'
 import { mateVoiceOn, mateVoicePatch, mateVoicePlayback, PIP_WINDOW_SIZE, QUICK_REPLIES, TALK_OPTIONS, voiceIntroKey } from '@/features/mates/connection-preferences'
 import { SampleAudioPlayer } from '@/features/mates/sample-audio'
 import { usePushToTalk } from '@/features/mates/use-push-to-talk'
@@ -74,21 +78,22 @@ import { addEventNote, eventLineKind, serverEventNotes, takenOverNotes, visibleE
 import { deleteChatLine } from '@/features/mates/chat-room'
 import { CallDialogueBox } from '@/features/mates/components/CallDialogueBox'
 import { CallAffinityCard } from '@/features/mates/components/CallAffinityCard'
-import { affinityStart, liveAffinity } from '@/features/mates/call-affinity-live'
+import { affinityStart, callAffinityView } from '@/features/mates/call-affinity-live'
 import { useMyMates } from '@/features/mates/use-my-mates'
 import { CallMateTitle } from '@/features/mates/components/CallMateTitle'
 import { callWorld } from '@/features/mates/call-world'
-import { serverItemsFromUnlocked, worldContentFromServer } from '@/features/mates/mate-worlds'
+import { episodeLabel, serverItemsFromUnlocked, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
-import { connectionBackground, connectionBackgroundName, connectionEpisode } from '@/features/backend/adapters'
+import { connectionBackground, connectionBackgroundName, connectionEpisode, connectionOutfitCode } from '@/features/backend/adapters'
 import { callIntimacy, callIntimacyStart, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
 import { pickStageLine } from '@/features/mates/call-dialogue'
 import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
 import { LineActions, MESSAGE_DELETE_COPY, MessageDeleteDialog, ReplyActions, ReportedReply } from '@/features/mates/components/ReplyActions'
 import { CreditShortNotice } from '@/features/mates/components/CreditShortNotice'
-import { CREDIT_NOTICE_COPY, creditShortage, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
+import { CALL_SHORT_COPY, CREDIT_NOTICE_COPY, DAILY_LIMIT_COPY, creditShortage, dailyChatLimit, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
+import { DailyLimitNotice } from '@/features/mates/components/DailyLimitNotice'
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
 import { mateVoiceSpeech, useMateTalking, VOICE_TALK_RENEW_MS } from '@/features/mate-render/mate-talking'
 import type { VoiceTurn } from '@/features/mates/voice-player'
@@ -252,6 +257,11 @@ export default function ConnectionPage() {
     typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false,
   )
   const pip = useDocumentPip()
+  // 미니 모드(보기 전용) — Safari (no Document PiP): the call drawn into a video PiP window (docs/SAFARI_MINI_MODE.md).
+  // While it is open the call counts as in sight (voice, presence), like the Document PiP window.
+  // (`attachHost` apart: it is a ref callback, and the rest is read while rendering.)
+  const { attachHost: videoPipHost, ...videoPip } = useVideoPip({ documentPip: pip.supported, stage: backend.live2dStage, enabled: Boolean(active) && !finishing && !ending })
+  const videoPipOpen = videoPip.status === 'open'
   // The mate's voice (T-2…T-4): replies and reaction lines ask for it while 「메이트 음성」 is on — only once the user
   // turned it on (settings or the dock's button, one value: `mateVoiceOn`); never from the service tour (no credits
   // there). The volume is this browser's; the speed is the server's TTS.
@@ -395,6 +405,17 @@ export default function ConnectionPage() {
     if (active) modeAppliedFor.add(active.id)
     backend.setConnectionMode(mode)
   }
+  // 기본 모드's daily cap used up (429 DAILY_CHAT_LIMIT): shut for 기본 모드 until `resetAt` (00:00 KST); the line that did
+  // not go is kept for 「고급 모드로 계속」. Nothing is sent again by itself.
+  const [dailyLimit, setDailyLimit] = useState<{ text: string; inputType: 'TEXT' | 'QUICK'; resetAt: number } | null>(null)
+  useEffect(() => {
+    if (!dailyLimit) return
+    // `resetAt` is always ahead of now when set (dailyChatLimit), so the cap lifts from the timer.
+    const timer = setTimeout(() => setDailyLimit(null), Math.min(Math.max(0, dailyLimit.resetAt - Date.now()), 2_147_483_647))
+    return () => clearTimeout(timer)
+  }, [dailyLimit])
+  // The cap shuts 기본 모드 only (고급 모드 is not counted): the chat box, quick replies and 누르고 말하기 wait for 00:00 or 고급 모드.
+  const dailyCapped = dailyLimit !== null && backend.connectionMode !== 'advanced'
   // 「누르고 말하기」: browser speech recognition while the mic button or Space (T-8) is held; the sentence goes out
   // as a chat message (same API and credit rule). Same rule as the chat box: not while a reply is on its way.
   const pushToTalk = usePushToTalk({
@@ -402,7 +423,7 @@ export default function ConnectionPage() {
     windows: [typeof window === 'undefined' ? null : window, pip.window],
     userId: state.profile.userId,
     send: (text) => send(text),
-    canListen: () => !sending && !speaking && !finishing && Boolean(active),
+    canListen: () => !sending && !speaking && !finishing && Boolean(active) && !dailyCapped,
   })
   // The connection ending stops a press and drops what was being heard.
   const cancelTalk = pushToTalk.cancel
@@ -453,15 +474,15 @@ export default function ConnectionPage() {
   useEffect(() => { if (!callLive) stopVoices() }, [callLive, stopVoices])
   const pipWindow = pip.window
   /** What a voice that arrives later (a reaction line) checks right before it plays (voice-reply.ts `voiceMayPlayNow`). */
-  const voiceGate = useRef({ voiceOn, listening, pipWindow })
-  useLayoutEffect(() => { voiceGate.current = { voiceOn, listening, pipWindow } }, [voiceOn, listening, pipWindow])
+  const voiceGate = useRef({ voiceOn, listening, pipWindow, videoPipOpen })
+  useLayoutEffect(() => { voiceGate.current = { voiceOn, listening, pipWindow, videoPipOpen } }, [voiceOn, listening, pipWindow, videoPipOpen])
   useEffect(() => {
     const onVisibility = () => {
-      if (voiceStopsWhenHidden({ hidden: document.hidden, pipOpen: Boolean(pipWindow && !pipWindow.closed) })) stopVoices()
+      if (voiceStopsWhenHidden({ hidden: document.hidden, pipOpen: videoPipOpen || Boolean(pipWindow && !pipWindow.closed) })) stopVoices()
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [pipWindow, stopVoices])
+  }, [pipWindow, videoPipOpen, stopVoices])
   const cue = useCallback((input: Parameters<typeof expressions.cue>[0]) => expressions.cue(input), [expressions])
   // A reply's faces sentence by sentence (line-faces.ts): with her voice, each piece's face as it starts playing; else
   // the face of the sentence the dialogue box is typing (its `onProgress`). An old server's reply keeps one face.
@@ -564,7 +585,7 @@ export default function ConnectionPage() {
       const gate = voiceGate.current
       if (content && reply?.audioBase64 && voiceMayPlayNow({
         voiceOn: gate.voiceOn, listening: gate.listening, callLive: callLiveRef.current,
-        hidden: document.hidden, pipOpen: Boolean(gate.pipWindow && !gate.pipWindow.closed),
+        hidden: document.hidden, pipOpen: gate.videoPipOpen || Boolean(gate.pipWindow && !gate.pipWindow.closed),
       })) voice.player.play(reply.audioBase64, voiceTicket)
       if (reply?.characterId) cue({ characterId: reply.characterId, expression: reply.expression, event, stage: 'speech', text: reply.content })
     },
@@ -658,9 +679,8 @@ export default function ConnectionPage() {
   // The 친밀도 card (call-affinity-live.ts): the value 37 last settled for this mate plus the time this connection has
   // earned since (`sync.connectedSeconds`: the whole connection time, camera or not, what the server's affinity counts), held at 100% until 21 `stageUp`.
   const affinityBase = affinityStart({ settled: settledRelation, callStartStage: startRelation?.stage, loaded: settledMates.status === 'ready' || settledMates.data !== null })
-  const affinityView = active && relation
-    ? liveAffinity({ start: affinityBase ?? { stage: relation.stage }, earnedSeconds: sync.connectedSeconds, confirmedStage: relation.stage })
-    : null
+  // A first connection resumed in a new tab has no relation yet: the card counts from the stage-1 base (callAffinityView).
+  const affinityView = callAffinityView({ connected: Boolean(active), relation, base: affinityBase, earnedSeconds: sync.connectedSeconds })
   // Its names: this call's stage name when it is the confirmed stage, else the table's (a stage reached by the estimate).
   const affinityStage = affinityView
     ? normalizeAffinityStage(
@@ -672,12 +692,13 @@ export default function ConnectionPage() {
   // The connection's scene (2026-11-29): the server picks the episode at 16 and keeps it to the end; 16 · 17 send its
   // background (a code in `backgrounds[]`). Kept for the connection on screen through the hang-up (/end clears
   // `visuals`), so the room does not change under the ending call. None (an older server): the usual room and the
-  // stage's world, as before. 20 · 28 `background` is never read (null for a mate whose episode has one).
+  // stage's world, as before. 20 · 28 `background` is never read (null for a mate whose episode has one). `outfit` is what
+  // the live model wears (16 · 17 `outfit.code`, DemoProvider `setOutfit`), for the stills that stand in for it.
   const liveScene = shown && visuals && String(visuals.connectionId) === shown.id
-    ? { id: shown.id, background: connectionBackground(visuals), place: connectionBackgroundName(visuals), episode: connectionEpisode(visuals) }
+    ? { id: shown.id, background: connectionBackground(visuals), place: connectionBackgroundName(visuals), episode: connectionEpisode(visuals), outfit: connectionOutfitCode(visuals) ?? null }
     : null
   const [keptScene, setKeptScene] = useState<typeof liveScene>(null)
-  if (liveScene && (keptScene?.id !== liveScene.id || keptScene.background !== liveScene.background || keptScene.place !== liveScene.place || keptScene.episode !== liveScene.episode)) {
+  if (liveScene && (keptScene?.id !== liveScene.id || keptScene.background !== liveScene.background || keptScene.place !== liveScene.place || keptScene.episode !== liveScene.episode || keptScene.outfit !== liveScene.outfit)) {
     setKeptScene(liveScene)
   }
   const scene = liveScene ?? (keptScene && keptScene.id === shown?.id ? keptScene : null)
@@ -840,6 +861,8 @@ export default function ConnectionPage() {
       })
       if (!mounted.current) return false
       setCreditShort(null)
+      // A reply in 기본 모드 means the cap is not reached (a 고급 모드 one says nothing about it).
+      if (result.mode !== 'ADVANCED') setDailyLimit(null)
       doneVoice = result.voice
       noteMissingVoice()
       // Asked for voice but it came as text (credits short): said once (only when settings save didn't fail).
@@ -857,7 +880,9 @@ export default function ConnectionPage() {
       }
       if (mounted.current) {
         const short = creditShortage(reason)
+        const capped = dailyChatLimit(reason)
         if (reason instanceof ApiError && reason.code === 'CONNECTION_ENDED') serverEnded()
+        else if (capped) { setCreditShort(null); setDailyLimit({ text, inputType, resetAt: capped.resetAt }) }
         else if (short) setCreditShort({ text, inputType, credits: short.credits })
         else setError(reason instanceof Error ? reason.message : '요청을 처리하지 못했어요.')
       }
@@ -888,12 +913,72 @@ export default function ConnectionPage() {
       void document.documentElement.requestFullscreen?.().catch(() => {})
     }
   }
+  // What 미니 모드(보기 전용) draws — the Document PiP's parts (her line as it shows it, 친밀도 when the call shows it,
+  // what the user is saying) — and what its ⏯ does (video-pip.ts; Safari sends nothing for ±10 on a live stream).
+  const talkStatus = pushToTalk.snapshot.status
+  // The window's ⏯ is 말하기 where speech recognition is there (user decision 2026-12-01; her voice only in the tab).
+  const talkFromPip = pushToTalk.supported && !finishing
+  // Near the dock (pointer or focus): 미니 모드(보기 전용) gets its stream ready, since a video needs frames before PiP can
+  // open; leaving it lets an unused warm-up go after a while.
+  const { available: videoPipAvailable, warm: warmVideoPip, cool: coolVideoPip } = videoPip
+  const dockShown = Boolean(shown)
+  useEffect(() => {
+    const dock = stageWrapRef.current?.querySelector<HTMLElement>('.connection-controls')
+    if (!videoPipAvailable || !dock) return
+    dock.addEventListener('pointermove', warmVideoPip, { passive: true })
+    dock.addEventListener('focusin', warmVideoPip)
+    dock.addEventListener('pointerleave', coolVideoPip)
+    dock.addEventListener('focusout', coolVideoPip)
+    return () => {
+      dock.removeEventListener('pointermove', warmVideoPip)
+      dock.removeEventListener('focusin', warmVideoPip)
+      dock.removeEventListener('pointerleave', coolVideoPip)
+      dock.removeEventListener('focusout', coolVideoPip)
+    }
+  }, [videoPipAvailable, warmVideoPip, coolVideoPip, dockShown])
+  useVideoPipFeed(videoPip, {
+    scene: {
+      mateName: mate?.name ?? '',
+      episode: headerWorld ? episodeLabel(headerWorld.episode) : null,
+      affinity: resolveMateFeatures(import.meta.env.DEV, null).affinity && affinityView
+        ? { stageName: affinityStage.stageName, ratio: affinityView.top ? 1 : affinityView.ratio }
+        : null,
+      line: showPipSpeech ? (latestReply && (latestReply.createdAt ?? 0) >= speech.at ? latestReply.text : speech.text) : undefined,
+      waiting: showPipSpeech && sending && !ending,
+      speaking: mouthTalking,
+      voiceOn,
+      accent: mate ? capsuleJarTheme(mate.id, mate.name).tintHalfShade : undefined,
+      talk: talkStatus !== 'idle'
+        ? { label: PUSH_TO_TALK_STATUS_LABEL[talkStatus], text: pushToTalk.snapshot.text || (talkStatus === 'listening' ? '말해 보세요…' : ''), tone: talkStatus === 'unsent' ? 'error' : 'info' }
+        : pushToTalk.snapshot.notice ? { label: '말하기', text: pushToTalk.snapshot.notice, tone: pushToTalk.snapshot.noticeTone } : null,
+      hints: { play: videoPipPlayLabel(talkFromPip) },
+    },
+    time: at => clock(sessionStudySeconds(shown, ending?.at ?? at)),
+    background: background(scene?.background, mate ? mateCallBackground(mate.id).landscape : undefined),
+    still: (mate && callStillFor(mate.id, scene?.outfit, matePortrait(mate.id, mate.image))) ?? '',
+    title: mate?.name ?? 'CAPSULE',
+    artist: '연결 중 · CAPSULE',
+    // ⏯ as play/pause: ⏸ shown while not listening (press to talk), ▶ while listening (press to send).
+    playing: talkFromPip ? talkStatus !== 'listening' : voiceOn,
+    handlers: {
+      setVoice: on => { if (on !== voiceOn) toggleVoice() },
+      // ⏯ = 말하기: press once to listen, once more to send — from the window, no page gesture (Safari to confirm, docs).
+      toggleTalk: talkFromPip
+        ? () => { if (talkStatus === 'listening') pushToTalk.release('videopip'); else pushToTalk.press('videopip', null) }
+        : undefined,
+    },
+  })
   if (!mate) return <NotFoundPage />
   // Before the call: the usual room. In the call: the server's episode background, else the usual room.
   const entryBackground = background(mateCallBackground(mate.id).portrait)
   const callBackground = background(scene?.background, mateCallBackground(mate.id).landscape)
+  // The mate's still on the call screen (the model in PiP, or no model): this connection's outfit, as the model wears it.
+  const callStill = callStillFor(mate.id, scene?.outfit, matePortrait(mate.id, mate.image))
   if (!shown) {
     const heroSrc = mateHeroPortrait(mate.id, mate.image)
+    // A connection already running: 「다시 연결할까요?」 only when it is this mate's; another mate's is named, with its call.
+    const elsewhere = entryConnection(mate, { session: state.activeSession, summary: backend.activeSummary }, availableMates(backend.home))
+    const resume = elsewhere.kind === 'resume'
     return (
       <main id="main-content" tabIndex={-1} className="connection-entry focus:outline-none">
         <section className="connection-entry-window desktop-window desktop-window--active" aria-labelledby="connection-entry-title">
@@ -931,13 +1016,24 @@ export default function ConnectionPage() {
             )}
           </div>
           <div className="connection-entry-body">
-            <h1 id="connection-entry-title">{backend.activeSummary ? `${withParticle(mate.name, '과', '와')} 다시 연결할까요?` : mate.name}</h1>
-            {backend.activeSummary && <p className="connection-entry-sub">하던 대화를 이어서 해요.</p>}
-            <ConnectMateButton
-              mate={mate}
-              label={backend.activeSummary ? '다시 연결하기' : '연결하기'}
-              errorPlacement="above"
-            />
+            <h1 id="connection-entry-title">{resume ? `${withParticle(mate.name, '과', '와')} 다시 연결할까요?` : mate.name}</h1>
+            {resume && <p className="connection-entry-sub">하던 대화를 이어서 해요.</p>}
+            {elsewhere.kind === 'other' ? (
+              <>
+                <p className="connection-entry-sub" role="status">
+                  {elsewhere.name ? `지금 ${withParticle(elsewhere.name, '과', '와')} 연결 중이에요.` : '지금 다른 메이트와 연결 중이에요.'} 그 연결을 먼저 마쳐 주세요.
+                </p>
+                {elsewhere.mate && (
+                  <ButtonLink to={`/connect/${elsewhere.mate.id}`}>{`${withParticle(elsewhere.mate.name, '과', '와')}의 연결로 가기`}</ButtonLink>
+                )}
+              </>
+            ) : (
+              <ConnectMateButton
+                mate={mate}
+                label={resume ? '다시 연결하기' : '연결하기'}
+                errorPlacement="above"
+              />
+            )}
             <ButtonLink to="/" variant="ghost" size="sm">홈으로</ButtonLink>
           </div>
         </section>
@@ -957,13 +1053,12 @@ export default function ConnectionPage() {
   const isAdvanced = backend.connectionMode === 'advanced'
   const canSwitchMode = !finishing
   const credits = creditDisplay.value
-  const creditInsufficient = callCreditsShort({
-    voiceOn,
-    advanced: isAdvanced,
-    balance: credits,
-  })
-  // The stage's short-credits warning, unless the chat's own card (CreditShortNotice) is up and already says it.
-  const stageCreditWarning = creditInsufficient && !(creditShort && chatOpen)
+  // The balance is the server's summary (the chip's, `credits`): it follows attendance, invitations, refunds and each reply,
+  // so the notice goes away by itself once the balance is enough again. (`backend.wallet` is a local preview's, null in production.)
+  const callShortage = callCreditsShortage({ voiceOn, advanced: isAdvanced, balance: credits })
+  // The stage's short-credits warning, unless the chat says it already: the card for 고급 (CreditShortNotice), or the note
+  // under a reply that came as text (voiceFallbackNote, below) — with the chat open those would repeat or pull apart.
+  const stageCreditWarning = callShortage !== null && !(chatOpen && (creditShort || voiceNote === 'shown'))
   const floatingErrors = [sync.error, devices.camera.error, pip.error].filter(Boolean)
   // Her reply came as text because the credits ran short for 메이트 음성: over the composer, or among the stage's
   // notices while the chat is closed (the voice is used most with the chat closed).
@@ -1015,7 +1110,7 @@ export default function ConnectionPage() {
       group: '대화',
       key: 'voice',
       label: voiceOn ? '메이트 음성 끄기' : '메이트 음성 켜기',
-      tooltip: voiceUnavailable ? VOICE_UNAVAILABLE : voiceOn ? `메이트 음성 끄기 · 답장마다 ${CREDIT_PRICING.voice} 크레딧` : '메이트 음성 켜기',
+      tooltip: voiceUnavailable ? VOICE_UNAVAILABLE : voiceOn ? (callShortage === 'voice' || callShortage === 'both' ? CALL_SHORT_COPY.voiceTooltip : `메이트 음성 끄기 · 답장마다 ${CREDIT_PRICING.voice} 크레딧`) : '메이트 음성 켜기',
       icon: voiceOn ? 'volume' : 'volumeOff',
       pressed: voiceOn,
       disabled: voiceUnavailable || finishing,
@@ -1057,18 +1152,31 @@ export default function ConnectionPage() {
       group: '화면',
       key: 'pip',
       // Without Document PiP (Safari, Firefox) it stays in place, dimmed, and says where 미니 모드 works (no error).
-      label: pip.status === 'open' ? '미니 모드 창으로 가기' : '미니 모드로 띄우기',
-      tooltip: !pip.supported ? PIP_UNSUPPORTED : '미니 모드',
-      icon: 'pip',
-      pressed: pip.status === 'open',
-      disabled: pip.status === 'opening',
-      unavailable: !pip.supported,
-      busy: pip.status === 'opening',
-      secondary: true,
-      onAction: () => {
-        if (!pip.supported) { setPipNote(true); return }
-        void pip.open(PIP_WINDOW_SIZE[settings.pipSize])
-      },
+      ...(videoPip.available ? {
+        // Safari: 미니 모드(보기 전용) (open: the button closes it; the window's own ⤶ also comes back here).
+        label: videoPipOpen ? VIDEO_PIP_TEXT.close : VIDEO_PIP_TEXT.open,
+        tooltip: `${VIDEO_PIP_TEXT.label} · ${VIDEO_PIP_TEXT.hint}`,
+        icon: 'pip' as const,
+        pressed: videoPipOpen,
+        disabled: videoPip.status === 'opening',
+        busy: videoPip.status === 'opening',
+        secondary: true,
+        // Inside the click: the PiP request must not wait for anything (user activation).
+        onAction: () => { if (videoPipOpen) videoPip.close(); else videoPip.open() },
+      } : {
+        label: pip.status === 'open' ? '미니 모드 창으로 가기' : '미니 모드로 띄우기',
+        tooltip: !pip.supported ? PIP_UNSUPPORTED : '미니 모드',
+        icon: 'pip' as const,
+        pressed: pip.status === 'open',
+        disabled: pip.status === 'opening',
+        unavailable: !pip.supported,
+        busy: pip.status === 'opening',
+        secondary: true,
+        onAction: () => {
+          if (!pip.supported) { setPipNote(true); return }
+          void pip.open(PIP_WINDOW_SIZE[settings.pipSize])
+        },
+      }),
     },
     {
       group: '화면',
@@ -1242,6 +1350,8 @@ export default function ConnectionPage() {
               data-speaking={mouthTalking || undefined}
               style={{ background: CALL_STAGE_GRADIENT }}
             >
+              {/* 미니 모드(보기 전용)'s video while inline: in the page (Safari plays and presents only such), behind the room. */}
+              {videoPip.available && <div ref={videoPipHost} className="video-pip-host" aria-hidden="true" />}
               {callBackground && (
                 <img
                   key={callBackground}
@@ -1257,11 +1367,12 @@ export default function ConnectionPage() {
               <div className="connection-mate-figure">
                 {backend.live2dStage ? (
                   <>
-                    {pip.window && <img key={stillBounce} data-bounce={stillBounce > 0 || undefined} src={matePortrait(mate.id, mate.image)} width={800} height={600} alt="" className="connection-mate-fallback-img" />}
+                    {/* The model is in the 미니 모드 window: this still wears its outfit and stands where it stood. */}
+                    {pip.window && <img key={stillBounce} data-bounce={stillBounce > 0 || undefined} src={callStill} width={800} height={600} alt="" className="connection-mate-fallback-img" />}
                     <Live2DFigure stage={backend.live2dStage} />
                   </>
                 ) : (
-                  <img key={stillBounce} data-bounce={stillBounce > 0 || undefined} src={matePortrait(mate.id, mate.image)} width={800} height={600} alt="" className="connection-mate-fallback-img" />
+                  <img key={stillBounce} data-bounce={stillBounce > 0 || undefined} src={callStill} width={800} height={600} alt="" className="connection-mate-fallback-img" />
                 )}
               </div>
             </section>
@@ -1356,7 +1467,7 @@ export default function ConnectionPage() {
             />
           </div>
 
-          {(stageCreditWarning || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen) || pipNote || selfViewNote) && (
+          {(stageCreditWarning || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen) || (dailyCapped && !chatOpen) || pipNote || selfViewNote || videoPipOpen || videoPip.error) && (
             <div className="connection-floating-notices" aria-live="polite">
               {!chatOpen && voiceFallbackNote}
               {/* 메이트 음성 is on but this browser could not prepare the audio: no voice is asked for (or paid). */}
@@ -1378,7 +1489,20 @@ export default function ConnectionPage() {
                   {PIP_UNSUPPORTED}
                 </div>
               )}
-              {voiceIntro && (
+              {/* 미니 모드(보기 전용): what it can do, while it is open; or that it did not open. */}
+              {videoPipOpen && (
+                <div className="connection-notice-card connection-pip-unsupported">
+                  <Icon name="pip" size={16} />
+                  {VIDEO_PIP_TEXT.hint}
+                </div>
+              )}
+              {videoPip.error && (
+                <div className="connection-notice-card">
+                  <FeedbackMessage tone="error">{videoPip.error}</FeedbackMessage>
+                </div>
+              )}
+              {/* Not while the voice cannot be paid for: the short-credits warning says it will not come (the two would contradict). */}
+              {voiceIntro && callShortage !== 'voice' && callShortage !== 'both' && (
                 <div className="connection-notice-card connection-voice-intro" role="status">
                   <Icon name="volume" size={16} />
                   메이트 목소리로 답해요 · 답장마다 {CREDIT_PRICING.voice} 크레딧
@@ -1393,9 +1517,14 @@ export default function ConnectionPage() {
               )}
               {/* With the chat open, the log's stage-up line says it (the card would repeat it next to the panel). */}
               {showAffinity && <StageUpNotice stageUp={sync.stageUp} world={mateFeatures.world} mateId={mate.id} episodes={episodes} mateName={mate.name} inLog={chatOpen} />}
+              {dailyCapped && !chatOpen && (
+                <div className="connection-notice-card">
+                  <FeedbackMessage tone="warning">{DAILY_LIMIT_COPY.title}. {DAILY_LIMIT_COPY.body}</FeedbackMessage>
+                </div>
+              )}
               {stageCreditWarning && (
                 <div className="connection-notice-card">
-                  <FeedbackMessage tone="warning">크레딧이 부족해요. 기본 대화로 계속할 수 있어요.</FeedbackMessage>
+                  <FeedbackMessage tone="warning">{callShortage && CALL_SHORT_COPY[callShortage]}</FeedbackMessage>
                 </div>
               )}
               {floatingErrors.map((message, index) => (
@@ -1526,6 +1655,18 @@ export default function ConnectionPage() {
                 onBasic={() => {
                   const retry = creditShort
                   chooseMode('basic')
+                  // 기본 모드 is shut for today (DAILY_CHAT_LIMIT): its notice says so; the line waits in the box.
+                  if (dailyLimit) { setCreditShort(null); return }
+                  void send(retry.text, retry.inputType)
+                }}
+              />
+            )}
+            {dailyCapped && dailyLimit && (
+              <DailyLimitNotice
+                busy={sending}
+                onAdvanced={() => {
+                  const retry = dailyLimit
+                  chooseMode('advanced')
                   void send(retry.text, retry.inputType)
                 }}
               />
@@ -1541,7 +1682,8 @@ export default function ConnectionPage() {
               text={draft}
               onChange={setDraft}
               onSend={sendTyped}
-              sendDisabled={sending || speaking || finishing}
+              sendDisabled={sending || speaking || finishing || dailyCapped}
+              placeholder={dailyCapped ? DAILY_LIMIT_COPY.placeholder : undefined}
               waiting={sending}
               hint
               quickReplies={chatEmpty ? undefined : QUICK_REPLIES}
@@ -1585,6 +1727,7 @@ export default function ConnectionPage() {
           target={pip.window}
           mate={mate}
           stage={backend.live2dStage}
+          still={callStill}
           onTapMate={tapMate}
           talk={{
             supported: pushToTalk.supported,
@@ -1613,6 +1756,8 @@ export default function ConnectionPage() {
           onReturn={() => { window.focus(); pip.close() }}
         />
       )}
+      {videoPip.available && <p className="sr-only" role="status" aria-live="polite">{videoPip.announcement}</p>}
+      {videoPip.debug && videoPip.available && <VideoPipDiagnostics stats={videoPip.stats} stream={videoPip.stream} />}
       {settingsOpen && (
         <Suspense fallback={null}>
           <AccountSettingsDialog initialView="settings" onClose={() => setSettingsOpen(false)} />
