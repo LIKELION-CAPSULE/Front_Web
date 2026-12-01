@@ -277,7 +277,9 @@
 .records-summary-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr));
-  align-items: start;
+  /* stretch: every cell is as tall as the tallest (the 함께한 시간 cell with its camera line), so the dividers
+     (each cell's left border) run the whole height of the card with or without that line (2026-12-01). */
+  align-items: stretch;
   min-width: 0;
   padding: 12px 6px;
   border-radius: 18px;
