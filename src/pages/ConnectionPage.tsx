@@ -1362,7 +1362,7 @@ export default function ConnectionPage() {
                 </button>
               )}
               {/* With the chat open, the log's stage-up line says it (the card would repeat it next to the panel). */}
-              {showAffinity && <StageUpNotice stageUp={sync.stageUp} world={mateFeatures.world} mateId={mate.id} mateName={mate.name} inLog={chatOpen} />}
+              {showAffinity && <StageUpNotice stageUp={sync.stageUp} world={mateFeatures.world} mateId={mate.id} episodes={episodes} mateName={mate.name} inLog={chatOpen} />}
               {stageCreditWarning && (
                 <div className="connection-notice-card">
                   <FeedbackMessage tone="warning">크레딧이 부족해요. 기본 대화로 계속할 수 있어요.</FeedbackMessage>
@@ -1449,7 +1449,7 @@ export default function ConnectionPage() {
                 notes={showAffinity ? [...callNotes, ...eventLines] : eventLines}
                 renderNote={note => 'kind' in note
                   ? <EventLineNote note={note} mateName={mate.name} onDelete={note.messageId && state.profile.userId !== undefined ? () => askDelete({ id: note.id, messageId: note.messageId }, note) : undefined} />
-                  : <StageUpLine stage={note.stage} stageName={note.stageName} unlocked={note.unlocked} world={mateFeatures.world} mateId={mate.id} mateName={mate.name} />}
+                  : <StageUpLine stage={note.stage} stageName={note.stageName} unlocked={note.unlocked} world={mateFeatures.world} mateId={mate.id} episodes={episodes} mateName={mate.name} />}
                 typing={sending && messages.at(-1)?.sender !== 'character'}
                 renderText={message => (
                   message.sender === 'character' && message.requestId && chat.room.reported.has(message.requestId) ? (
