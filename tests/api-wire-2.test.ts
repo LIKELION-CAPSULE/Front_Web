@@ -8,7 +8,10 @@ import {
   nextRating, REPORT_DETAIL_MAX, REPORT_REASONS, reportRequest, setReplyRating,
 } from '../src/features/mates/chat-room.ts'
 import { appendNotifications, inAppLink, markRead, notificationPage, relativeTime, unreadIds, UNREAD_REFRESH_MS } from '../src/features/notifications/notifications.ts'
-import { CREDIT_NOTICE_COPY, creditShortage, shouldNoteVoiceFallback } from '../src/features/mates/credit-notice.ts'
+import { CREDIT_NOTICE_COPY, DAILY_LIMIT_COPY, creditShortage, dailyChatLimit, shouldNoteVoiceFallback } from '../src/features/mates/credit-notice.ts'
+import { isRetryableMessageError } from '../src/features/backend/message-stream.ts'
+import { toApiError } from '../src/shared/api/client.ts'
+import { nextSeoulMidnight } from '../src/shared/lib/format.ts'
 
 // Examples built from docs/BACKEND_API.md (11-25) 32 · 40 · 41 · 43 · 44 tables.
 
@@ -292,6 +295,35 @@ test('409 CREDIT_INSUFFICIENT: the notice with the remaining credits (number or 
   assert.equal(CREDIT_NOTICE_COPY.title, '크레딧이 부족해요')
   assert.equal(CREDIT_NOTICE_COPY.basic, '기본 모드로 계속')
   assert.equal(CREDIT_NOTICE_COPY.invite, '친구 초대로 받기')
+})
+
+test('429 DAILY_CHAT_LIMIT (20 · 28, #372): the copy comes from the code, resetAt is read, and it is never resent by itself', () => {
+  const body = { success: false, code: 'DAILY_CHAT_LIMIT', message: 'DAILY_CHAT_LIMIT', detail: { resetAt: '2026-12-03T00:00:00+09:00' } }
+  const error = toApiError(429, body)
+  assert.equal(error.status, 429)
+  assert.equal(error.code, 'DAILY_CHAT_LIMIT')
+  assert.equal(error.message, '오늘 기본 대화는 다 썼어요. 자정(00:00)에 다시 열려요. 고급 모드는 크레딧으로 계속할 수 있어요.')
+  const now = Date.parse('2026-12-02T15:00:00+09:00')
+  assert.deepEqual(dailyChatLimit(error, now), { resetAt: Date.parse('2026-12-03T00:00:00+09:00') })
+  // No / unreadable / already past resetAt: the next Seoul midnight.
+  const midnight = Date.parse('2026-12-03T00:00:00+09:00')
+  assert.deepEqual(dailyChatLimit(toApiError(429, { code: 'DAILY_CHAT_LIMIT' }), now), { resetAt: midnight })
+  assert.deepEqual(dailyChatLimit(toApiError(429, { code: 'DAILY_CHAT_LIMIT', detail: { resetAt: 'soon' } }), now), { resetAt: midnight })
+  assert.deepEqual(dailyChatLimit(toApiError(429, { code: 'DAILY_CHAT_LIMIT', detail: { resetAt: '2026-12-01T00:00:00+09:00' } }), now), { resetAt: midnight })
+  // Other errors (the generic 429, 409 credits, plain errors) are not it.
+  assert.equal(dailyChatLimit(toApiError(429, { code: 'TOO_MANY_REQUESTS' })), null)
+  assert.equal(dailyChatLimit(new ApiError('x', 409, 'CREDIT_INSUFFICIENT')), null)
+  assert.equal(dailyChatLimit(new Error('DAILY_CHAT_LIMIT')), null)
+  // A refusal before the stream is final: no automatic resend.
+  assert.equal(isRetryableMessageError(error), false)
+  assert.equal(DAILY_LIMIT_COPY.advanced, '고급 모드로 계속')
+})
+
+test('nextSeoulMidnight: the next 00:00 KST, also across the UTC date line', () => {
+  assert.equal(nextSeoulMidnight(Date.parse('2026-12-01T23:59:59+09:00')), Date.parse('2026-12-02T00:00:00+09:00'))
+  assert.equal(nextSeoulMidnight(Date.parse('2026-12-02T00:00:00+09:00')), Date.parse('2026-12-03T00:00:00+09:00'))
+  assert.equal(nextSeoulMidnight(Date.parse('2026-12-01T16:30:00Z')), Date.parse('2026-12-02T00:00:00+09:00') + 86_400_000)
+  assert.equal(nextSeoulMidnight(Date.parse('2026-12-01T14:59:00Z')), Date.parse('2026-12-02T00:00:00+09:00'))
 })
 
 test('done.voice false: a short note once, and only when a voice reply was asked for', () => {

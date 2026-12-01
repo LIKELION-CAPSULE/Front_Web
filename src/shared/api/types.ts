@@ -606,7 +606,7 @@ export type CreditTransactionFilter = 'ALL' | 'ATTENDANCE' | 'USE' | 'INVITE'
 /** 34 `items[]` — the real shape (credit/dto/CreditTransactionsResponse.java); OpenAPI shows the notification `Item`. */
 export type CreditTransaction = {
   id?: number
-  type?: 'ATTENDANCE' | 'INVITE' | 'USE' | 'EXPIRE' | (string & {})
+  type?: 'ATTENDANCE' | 'INVITE' | 'USE' | 'EXPIRE' | 'REFUND' | (string & {})
   title?: string
   /** + granted, − used or expired. */
   change?: number

@@ -9,12 +9,14 @@ import { CREDIT_PRICING } from './credit-utils.ts'
  * 내 크레딧 · 친구 초대 · 출석 from the server (docs/BACKEND_API.md 33 · 34 · 35 · 36 · 39). Every field is optional on
  * the wire (OpenAPI marks none required), so each adapter states what it cannot do without and what it fills in:
  * - 33 needs `todayRemaining` (the balance); the rest default to 0 / unknown.
- * - 34 needs `items[]`; an item without a numeric `change` or a readable `createdAt` is left out.
+ * - 34 needs `items[]`; an item without a numeric `change` or a readable `createdAt` is left out. A `type` this app does not
+ *   know (the server may add one) shows as 「크레딧 변동」 with the server's title and sign. `REFUND` (+, a voice turn whose
+ *   audio did not fully play) comes only with `filter=ALL`.
  * - 35 needs an object; a missing code shows 「준비 중」, counts default to 0, `canEnterCode` to false.
  * Server copy stays as sent except where the screen names things differently (`displayTitle`).
  */
 
-export type CreditKind = 'attendance' | 'invite' | 'use' | 'expiration' | 'other'
+export type CreditKind = 'attendance' | 'invite' | 'use' | 'expiration' | 'refund' | 'other'
 export type CreditEntry = { id: string; at: number; title: string; kind: CreditKind; change: number; balance: number | null }
 export type CreditSummary = {
   /** 「남은 크레딧」 = attendance + invitation part. */
@@ -78,17 +80,18 @@ export function creditSummary(dto: CreditSummaryResponse | null | undefined): Cr
   }
 }
 
-const KINDS: Record<string, CreditKind> = { ATTENDANCE: 'attendance', INVITE: 'invite', USE: 'use', EXPIRE: 'expiration' }
-const FALLBACK_TITLES: Record<CreditKind, string> = { attendance: '출석', invite: '친구 초대', use: '사용', expiration: '출석분 소멸', other: '크레딧 변동' }
+const KINDS: Record<string, CreditKind> = { ATTENDANCE: 'attendance', INVITE: 'invite', USE: 'use', EXPIRE: 'expiration', REFUND: 'refund' }
+const FALLBACK_TITLES: Record<CreditKind, string> = { attendance: '출석', invite: '친구 초대', use: '사용', expiration: '출석분 소멸', refund: '환불', other: '크레딧 변동' }
 
 /**
- * The server's ledger line as the screen names it. The server writes 「보이스 대화」 (4.5 `보이스 대화 · 채린`); the app
- * calls that feature 「메이트 음성」 everywhere, so only the display changes. Anything else is shown as sent.
+ * The server's ledger line as the screen names it. The server writes 「보이스 대화」 (4.5 `보이스 대화 · 채린`) and, for a
+ * refunded voice turn, 「보이스 환불」 (34 `REFUND`, `보이스 환불 · 채린`); the app calls that feature 「메이트 음성」
+ * everywhere, so only the display changes. Anything else is shown as sent.
  */
 export function displayTitle(title: string | null | undefined, kind: CreditKind): string {
   const value = text(title)
   if (!value) return FALLBACK_TITLES[kind]
-  return value.replaceAll('보이스 대화', '메이트 음성')
+  return value.replaceAll('보이스 대화', '메이트 음성').replaceAll('보이스 환불', '메이트 음성 환불')
 }
 
 /** [34] one item, or null when it cannot be shown. */

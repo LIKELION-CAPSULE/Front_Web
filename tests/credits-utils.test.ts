@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ATTENDANCE_EXPIRY_FALLBACK, attendanceBarRatio, attendanceExpiryText, attendanceRemainingSeconds, callCreditsShort, groupCreditEntriesByDate } from '../src/features/credits/credit-utils.ts'
+import { CALL_SHORT_COPY } from '../src/features/mates/credit-notice.ts'
+import { ATTENDANCE_EXPIRY_FALLBACK, attendanceBarRatio, attendanceExpiryText, attendanceRemainingSeconds, callCreditsShort, callCreditsShortage, groupCreditEntriesByDate } from '../src/features/credits/credit-utils.ts'
 import type { BetaCreditEntry } from '../src/features/credits/beta-types.ts'
 
 test('attendanceBarRatio computes and clamps ratio for 0, mid, max, over-max, negative, and non-finite values', () => {
@@ -53,6 +54,36 @@ test('callCreditsShort: only what the call really spends can run short (voice ac
   assert.equal(callCreditsShort({ voiceOn: true, advanced: true, balance: 50 }), false)
   // The wallet not read yet: no warning.
   assert.equal(callCreditsShort({ voiceOn: true, advanced: true, balance: null }), false)
+})
+
+test('callCreditsShortage: what ran short — the voice only, 고급 only, or both (server rules: 고급 30, voice 20 / 50 with 고급)', () => {
+  const short = (voiceOn: boolean, advanced: boolean, balance: number | null) => callCreditsShortage({ voiceOn, advanced, balance })
+  // Voice only: a text reply still comes below 20.
+  assert.equal(short(true, false, 10), 'voice')
+  assert.equal(short(true, false, 19), 'voice')
+  assert.equal(short(true, false, 20), null)
+  // 고급 only: refused below 30.
+  assert.equal(short(false, true, 29), 'advanced')
+  assert.equal(short(false, true, 30), null)
+  // Both on: under 30 both fail (고급 is refused), 30–49 only the voice does (needs 50), 50 and up neither.
+  assert.equal(short(true, true, 0), 'both')
+  assert.equal(short(true, true, 29), 'both')
+  assert.equal(short(true, true, 30), 'voice')
+  assert.equal(short(true, true, 49), 'voice')
+  assert.equal(short(true, true, 50), null)
+  // Nothing spent, or no balance read yet: no notice; it lifts by itself when the balance is enough again.
+  assert.equal(short(false, false, 0), null)
+  assert.equal(short(true, true, null), null)
+  assert.equal(short(true, false, 10), 'voice')
+  assert.equal(short(true, false, 1500), null)
+})
+
+test('call short-credits copy: each cause says its own thing, the voice tooltip says text only', () => {
+  assert.equal(CALL_SHORT_COPY.voice, '크레딧이 부족해서 메이트 음성은 나오지 않아요. 글로는 계속 대화할 수 있어요.')
+  assert.equal(CALL_SHORT_COPY.advanced, '크레딧이 부족해요. 기본 대화로 계속할 수 있어요.')
+  assert.match(CALL_SHORT_COPY.both, /고급 대화와 메이트 음성.*기본 대화는 글로 계속/)
+  assert.equal(CALL_SHORT_COPY.voiceTooltip, '크레딧 부족 · 음성 없이 글로 와요')
+  assert.equal(new Set([CALL_SHORT_COPY.voice, CALL_SHORT_COPY.advanced, CALL_SHORT_COPY.both]).size, 3)
 })
 
 test('attendanceRemainingSeconds counts down only while attendance credit is above 0', () => {
