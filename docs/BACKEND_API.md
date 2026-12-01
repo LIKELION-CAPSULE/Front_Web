@@ -226,9 +226,9 @@ POST /api/connections { mateId }
   다시 보임                   → 18 { type: RETURN } → 19
   말 걸기 타이머               → 18 { type: IDLE_TALK } → 19 (IDLE 대사)
   사용자 말                    → 28 stream (또는 20)
-  1분마다                     → 21 heartbeat { connectedSeconds, presentSeconds, cameraOnSeconds, pipSeconds }
+  1분마다                     → 21 heartbeat { connectedSeconds, presentSeconds, cameraOnSeconds, pipSeconds, tapCount? }
 끊기:
-  POST /api/connections/{id}/end { 누적 4개, endType } → ReportResponse
+  POST /api/connections/{id}/end { 누적 4개, tapCount?, endType } → ReportResponse
   GET  /api/connections/{id}                          → 같은 ReportResponse (새로고침)
 ```
 
@@ -248,7 +248,7 @@ POST /api/connections { mateId }
 
 **비정상 종료.** heartbeat가 2분 넘게 없으면 끊긴 상태로 기다린다. 8 · 11의 `activeConnection` → 이어하기 팝업 → 17. 6시간 동안 이어하지 않으면 배치가 `AUTO_CLOSED`로 마감하고 마지막 heartbeat 값으로 정산한다. 17이 409 `CONNECTION_ENDED`면 23으로 간다.
 
-**heartbeat · 끊기 검사.** `0 ≤ presentSeconds ≤ cameraOnSeconds ≤ connectedSeconds ≤ 시작부터 지난 시간`, `0 ≤ pipSeconds ≤ connectedSeconds`. 어기거나 본문이 없으면 400 `INVALID_CONNECTION_TIME`. 21은 400이어도 생존 신호(`last_heartbeat_at`)는 갱신한다.
+**heartbeat · 끊기 검사.** `0 ≤ presentSeconds ≤ cameraOnSeconds ≤ connectedSeconds ≤ 시작부터 지난 시간`, `0 ≤ pipSeconds ≤ connectedSeconds`, `0 ≤ tapCount ≤ 100,000`(보냈다면). 어기거나 본문이 없으면 400 `INVALID_CONNECTION_TIME`. 21은 400이어도 생존 신호(`last_heartbeat_at`)는 갱신한다.
 
 ### 4.3. 이벤트와 반응 (18 · 19)
 
@@ -619,6 +619,7 @@ POST /api/connections { mateId }
 | `presentSeconds` | integer (int32) | — | 카메라가 켜져 있고 얼굴이 보인 시간. 필수 |
 | `cameraOnSeconds` | integer (int32) | — | 카메라를 켠 시간. 필수 |
 | `pipSeconds` | integer (int32) | — | PIP로 띄운 시간. 필수 |
+| `tapCount` | integer (int32) | — | 이번 연결에서 메이트를 쓰다듬은 횟수 누적(2026-12-01, 선택). 21과 같음. 없으면 마지막 heartbeat 값. 프론트는 `use-session-sync.ts`가 21과 같은 값(탭의 sessionStorage 누적, 0이면 생략)을 보냄 |
 | `endType` | string | — | `NORMAL`(기본) · `AUTO_AWAY`(자리 비움 · 입력 없음 10분) · `MINOR_LIMIT`(청소년 3시간) · `CANCELLED`(전화 받기 연출 중 사용자 취소, 백엔드 #253 · 2026-11-28 배포: 그 연결은 홈 시간·37 내 메이트·38 내 기록의 모든 값에서 빠지고 시간 값은 받은 그대로, 보통 0. 프론트는 `use-connect-mate.ts`가 이번 클릭으로 시작한 연결만 0 누적값과 함께 보냄). 모르는 값 400 `INVALID_REQUEST` |
 
 ### EnterReferralRequest
@@ -740,6 +741,7 @@ POST /api/connections { mateId }
 | `presentSeconds` | integer (int32) | — | 함께한 시간 = 카메라 켜짐 + 얼굴 보임 |
 | `cameraOnSeconds` | integer (int32) | — | 카메라 켠 시간 |
 | `pipSeconds` | integer (int32) | — | PIP 시간. 검사: `0 ≤ present ≤ cameraOn ≤ connected ≤ 경과`, `0 ≤ pip ≤ connected` |
+| `tapCount` | integer (int32) | — | 이번 연결에서 메이트를 쓰다듬은 횟수, 연결 시작부터 누적(2026-12-01, 선택). 검사 `0 ≤ tapCount ≤ 100,000`(어기면 400 `INVALID_CONNECTION_TIME`). 서버는 지금까지 받은 값보다 큰 값만 저장(줄어든 값 · 늦게 온 heartbeat는 무시). 없으면 지난 값 그대로. 프론트는 0이면 생략하고 100,000을 넘기지 않음 |
 
 ### HeartbeatResponse
 
@@ -1286,6 +1288,7 @@ POST /api/connections { mateId }
 | `cameraOnSeconds` | integer (int32) | — | 카메라 켠 시간(연결 기록 '함께한 시간(캠)') |
 | `messageCount` | integer (int32) | — | 답장까지 받은 대화 턴 수 |
 | `returnCount` | integer (int32) | — | 자리 비운 뒤 돌아온 횟수 |
+| `tapCount` | integer (int32) | — | 이번 연결에서 쓰다듬은 횟수(21 · 22로 받은 누적값 중 가장 큰 값, 없으면 0. 2026-12-01). 연결 기록 칩 「쓰다듬기 N번」은 이 값이 1 이상이면 이 값, 아니면(옛 서버는 필드 없음) 이 탭의 sessionStorage 값, 0이면 칩 숨김 (`adapters.reportTapCount` · `call-tap-count.ts resolveCallTapCount`) |
 | `mate` | [MateRef](#materef) | — | [MateRef](#materef) |
 | `relation` | [IntimacyView](#intimacyview) | — | [IntimacyView](#intimacyview) |
 | `closingLine` | string | — | 완료 대사(새로고침해도 같음) |

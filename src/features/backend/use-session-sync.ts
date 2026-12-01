@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { connectionInterval, documentPipApi, isConnectionVisible } from '@/features/mates/document-pip'
 import { api } from '@/shared/api/client'
-import type { ConnectionTotals, EventRequest, EventResponse, HeartbeatRequest, HeartbeatResponse, ReactionRequest, ReactionResponse, StageUp } from '@/shared/api/types'
+import type { ConnectionTotals, EventRequest, EventResponse, HeartbeatRequest, HeartbeatResponse, ReactionRequest, ReactionResponse, StageUp, TapCountField } from '@/shared/api/types'
 import type { ActiveSession } from '../demo/types'
 import type { Observation } from '../media/types'
 import { sessionStudySeconds } from '../session/connection-time'
@@ -17,11 +17,12 @@ import { flushSessionOutbox } from './session-outbox'
 import { isConnectionEnded } from './ended-connection'
 import { minorDeadlineOf } from '../mates/minor-limit'
 import { reactionAnswer } from './reaction-answer'
+import { recallCallTapCount } from '../mates/call-tap-count'
 
-export type SessionTotals = ConnectionTotals
+export type SessionTotals = ConnectionTotals & TapCountField
 const totalsBySession = new Map<string, () => SessionTotals>()
 const queues = new Map<string, () => Promise<void>>()
-/** API 21 · 22 totals of a running connection (connected · present · camera-on · PiP seconds). */
+/** API 21 · 22 totals of a running connection (connected · present · camera-on · PiP seconds, and the strokes so far when any). */
 export function getSessionTotals(active: ActiveSession): SessionTotals {
   const getter = totalsBySession.get(active.id)
   if (!getter) throw new Error('연결 시간 동기화를 확인하지 못했어요.')
@@ -198,7 +199,9 @@ export function useSessionSync(input: Input) {
     const active = latest.current.active
     if (!active || active.id !== current.sessionId) throw new Error('진행 세션이 변경됐어요.')
     const { connectedSeconds, presentSeconds, cameraOnSeconds, pipSeconds } = current.clock.totals(sessionStudySeconds(active, Date.now()))
-    return { connectedSeconds, presentSeconds, cameraOnSeconds, pipSeconds }
+    // 21 · 22 `tapCount`: this tab's running total of strokes (call-tap-count.ts), left out until there is one.
+    const tapCount = recallCallTapCount(current.sessionId)
+    return { connectedSeconds, presentSeconds, cameraOnSeconds, pipSeconds, ...(tapCount > 0 ? { tapCount } : {}) }
   }, [])
   const tick = useCallback((current: Runtime) => {
     const { active, observation, camera } = latest.current

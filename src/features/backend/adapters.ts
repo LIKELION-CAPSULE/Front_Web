@@ -105,6 +105,15 @@ export function session(dto: StartResponse | ResumeResponse, now = Date.now()): 
   return active
 }
 
+/**
+ * 22 · 23 `tapCount`: a whole number ≥ 0 (the server answers 0 for none), else undefined — an older server's missing field or
+ * a malformed one is not a count (the record then falls back to this tab's own, call-tap-count.ts), never an error.
+ */
+export function reportTapCount(dto: Pick<ReportResponse, 'tapCount'> | undefined): number | undefined {
+  const value = dto?.tapCount
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined
+}
+
 /** 22 · 23 → a connection record. */
 export function report(dto: ReportResponse): StudyRecord {
   if (!dto.mate) throw new ApiError('연결 기록의 메이트 정보를 확인하지 못했어요.', 502)

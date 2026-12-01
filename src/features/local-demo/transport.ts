@@ -71,6 +71,12 @@ export function validConnectionTotals(body: Record<string, unknown>, elapsedSeco
     presentSeconds <= cameraOnSeconds && cameraOnSeconds <= connectedSeconds && connectedSeconds <= Math.ceil(elapsedSeconds) + 1 && pipSeconds <= connectedSeconds
 }
 
+/** API 21 · 22 `tapCount` (optional): a whole number 0 … 100,000; undefined when absent, null when malformed. */
+export function validTapCount(body: Record<string, unknown>): number | undefined | null {
+  if (body.tapCount === undefined || body.tapCount === null) return undefined
+  return integer(body.tapCount) && body.tapCount <= 100_000 ? body.tapCount : null
+}
+
 /** The local mock server: the 11-25 paths, bodies, responses and error codes, so mock and server modes share one code path. */
 export function createLocalTransport(store: LocalBetaStore, original: typeof fetch, origin: string): typeof fetch {
   const failures = new Set<string>()
@@ -563,11 +569,13 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       cameraOnSeconds: Math.max(active.presentSeconds, active.cameraOnSeconds ?? 0), pipSeconds: active.pipSeconds ?? 0 })
     if (operation === 'heartbeat' || operation === 'end') {
       if (!validConnectionTotals(body, (Date.now() - active.startedAt) / 1000)) return error('INVALID_CONNECTION_TIME', 400)
+      const tapCount = validTapCount(body)
+      if (tapCount === null) return error('INVALID_CONNECTION_TIME', 400)
       const totals = { connectedSeconds: body.connectedSeconds, presentSeconds: body.presentSeconds, cameraOnSeconds: body.cameraOnSeconds, pipSeconds: body.pipSeconds }
-      if (operation === 'heartbeat') { store.heartbeat(totals); return reply({ minorRemainingSeconds: minorRemaining(), serverTime: new Date().toISOString(), stageUp: null }) }
+      if (operation === 'heartbeat') { store.heartbeat(totals, tapCount); return reply({ minorRemainingSeconds: minorRemaining(), serverTime: new Date().toISOString(), stageUp: null }) }
       const endType = (body.endType ?? 'NORMAL') as EndType
       if (!END_TYPES.has(endType)) return error('INVALID_REQUEST', 400)
-      return reply(store.finish(totals, endType))
+      return reply(store.finish(totals, endType, tapCount))
     }
     if (operation === 'events') {
       const type = typeof body.type === 'string' ? body.type : ''

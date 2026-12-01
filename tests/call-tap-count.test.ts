@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { CALL_TAP_PREFIX, recallCallTapCount, rememberCallTap } from '../src/features/mates/call-tap-count.ts'
+import { CALL_TAP_PREFIX, MAX_CALL_TAPS, recallCallTapCount, rememberCallTap, resolveCallTapCount } from '../src/features/mates/call-tap-count.ts'
 import { removeTabAccountState } from '../src/features/auth/account-storage.ts'
 
 function memory() {
@@ -53,7 +53,39 @@ test('통화 화면은 쓰다듬기에 반응했을 때 세고, 기록 화면은
   const page = readFileSync(new URL('../src/pages/ConnectionPage.tsx', import.meta.url), 'utf8')
   assert.match(page, /logEventLine\(active\?\.id, 'TAP', reaction\.line\)\s*\n\s*\/\/[^\n]*\n\s*rememberCallTap\(active\?\.id\)/)
   const record = readFileSync(new URL('../src/pages/ConnectionRecordPage.tsx', import.meta.url), 'utf8')
+  assert.match(record, /resolveCallTapCount\(String\(record\.id\), reportTapCount\(report\)\)/)
   assert.match(record, /tapCount: tapCount \|\| undefined/)
   const card = readFileSync(new URL('../src/features/reports/components/CapsuleRecordCard.tsx', import.meta.url), 'utf8')
   assert.match(card, /stats\.tapCount !== undefined && stats\.tapCount > 0/)
+})
+
+test('기록 화면의 횟수: 서버 값 우선, 없거나 0이면 이 탭의 값, 둘 다 없으면 0(칩 없음)', () => {
+  const storage = memory()
+  rememberCallTap('41', storage); rememberCallTap('41', storage); rememberCallTap('41', storage)
+  assert.equal(resolveCallTapCount('41', 12, storage), 12, 'the server total wins (another tab or device)')
+  assert.equal(resolveCallTapCount('41', 2, storage), 2, 'the server value is the record, not a max')
+  assert.equal(resolveCallTapCount('41', undefined, storage), 3, 'an older server has no field: this tab\'s count')
+  assert.equal(resolveCallTapCount('41', 0, storage), 3, '0 from the server with a local count: the local one')
+  assert.equal(resolveCallTapCount('42', undefined, storage), 0)
+  assert.equal(resolveCallTapCount('42', 0, storage), 0)
+  assert.equal(resolveCallTapCount('41', 5, undefined as never), 5)
+})
+
+test('보내는 값은 서버 상한(100,000)을 넘지 않는다', () => {
+  const storage = memory()
+  storage.setItem(`${CALL_TAP_PREFIX}41`, '99999')
+  assert.equal(rememberCallTap('41', storage), MAX_CALL_TAPS)
+  assert.equal(rememberCallTap('41', storage), MAX_CALL_TAPS)
+  storage.setItem(`${CALL_TAP_PREFIX}41`, '250000')
+  assert.equal(recallCallTapCount('41', storage), MAX_CALL_TAPS)
+})
+
+test('21 heartbeat · 22 끊기 본문에 tapCount: 이 탭의 누적을 싣고, 0이면 생략한다', () => {
+  const sync = readFileSync(new URL('../src/features/backend/use-session-sync.ts', import.meta.url), 'utf8')
+  assert.match(sync, /const tapCount = recallCallTapCount\(current\.sessionId\)/)
+  assert.match(sync, /\.\.\.\(tapCount > 0 \? \{ tapCount \} : \{\}\)/)
+  // 21 sends `totals(current)` as is; 22 spreads `getSessionTotals(...)` (same getter) into the end body.
+  assert.match(sync, /const body: HeartbeatRequest = totals\(current\)/)
+  const provider = readFileSync(new URL('../src/features/demo/DemoProvider.tsx', import.meta.url), 'utf8')
+  assert.match(provider, /const body: EndRequest = \{ \.\.\.\(options\.totals \?\? getSessionTotals\(current\)\)/)
 })

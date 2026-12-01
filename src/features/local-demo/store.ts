@@ -89,6 +89,8 @@ export const localScenarios = ['normal', 'empty', 'loading', 'failure', 'exhaust
 export type LocalScenario = typeof localScenarios[number]
 /** A running connection; the totals are the last heartbeat's (API 21), as the server keeps them for 17. */
 type Session = { id: number; startedAt: number; characterId?: number; studySeconds: number; presentSeconds: number; cameraOnSeconds?: number; pipSeconds?: number
+  /** The most strokes 21 · 22 reported (the server keeps only a larger value). */
+  tapCount?: number
   /** The episode the local server picked at 16 (`EP03`), kept to the end like the server's. */
   episode?: string }
 /** One day's attendance credit: what is left of it and when it goes (the server's `CreditGrant` of kind ATTENDANCE). */
@@ -430,8 +432,9 @@ export class LocalBetaStore {
     return this.data.active
   }
   /** API 21: keeps the last totals (17 resumes from them). */
-  heartbeat(totals: ConnectionTotals) {
+  heartbeat(totals: ConnectionTotals, tapCount?: number) {
     if (!this.data.active) return
+    if (tapCount !== undefined) this.data.active.tapCount = Math.max(this.data.active.tapCount ?? 0, tapCount)
     Object.assign(this.data.active, { studySeconds: totals.connectedSeconds, presentSeconds: totals.presentSeconds, cameraOnSeconds: totals.cameraOnSeconds, pipSeconds: totals.pipSeconds })
     this.changed()
   }
@@ -474,8 +477,10 @@ export class LocalBetaStore {
     return true
   }
   /** API 22. */
-  finish(totals: ConnectionTotals, endType: EndType = 'NORMAL') {
+  finish(totals: ConnectionTotals, endType: EndType = 'NORMAL', tapCount?: number) {
     const active = this.data.active!
+    // 22's own `tapCount` counts like 21's (the server keeps the larger); the report says 0 for none.
+    const taps = Math.max(active.tapCount ?? 0, tapCount ?? 0)
     const mate = this.activeMate()
     const messageCount = this.data.messages.filter(message => message.sessionId === String(active.id) && message.sender === 'character').length
     // Cancelled during the pickup (22 CANCELLED): left out of every list and count, and no first-connection reward.
@@ -483,7 +488,7 @@ export class LocalBetaStore {
     const reward = !cancelled && this.rewardFirstConnection()
     const report: ReportResponse = { connectionId: active.id, mate: { id: mate.characterId, name: mate.name, myRole: mate.myRole }, startedAt: new Date(active.startedAt).toISOString(), endedAt: new Date(this.now()).toISOString(), endType,
       connectedSeconds: totals.connectedSeconds, presentSeconds: totals.presentSeconds, cameraOnSeconds: totals.cameraOnSeconds,
-      awaySeconds: Math.max(0, totals.cameraOnSeconds - totals.presentSeconds), returnCount: 0, messageCount,
+      awaySeconds: Math.max(0, totals.cameraOnSeconds - totals.presentSeconds), returnCount: 0, messageCount, tapCount: taps,
       relation: localIntimacy(), closingLine: mate.closingLine, referralReward: reward ? { amount: 1000 } : null, betaFeedbackAvailable: true }
     const record = toRecord(report)
     // New camera measurements belong to MediaProvider, never to a generated percentage.
