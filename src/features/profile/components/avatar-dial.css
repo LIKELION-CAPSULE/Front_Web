@@ -415,6 +415,8 @@
 
   @media (max-width: 479px) {
     .avatar-picker:not([data-size='compact']) { --stage-w: min(100%, 280px); --thumb: 58px; --slot: 66px; }
+    /* Phone width: the arc layout's credit runs edge to edge of the stage (the screen); keep it off the edges. */
+    .avatar-picker[data-layout='arc'] .avatar-picker-credit { right: 20px; left: 20px; }
     .avatar-picker-name { font-size: 24px; line-height: 32px; }
   }
 
