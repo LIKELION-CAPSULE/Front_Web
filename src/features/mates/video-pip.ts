@@ -1,20 +1,15 @@
 /**
  * 미니 모드(보기 전용) — Safari (docs/SAFARI_MINI_MODE.md). Safari has no Document Picture-in-Picture, so the call is
- * drawn into a canvas, the canvas is encoded and played back as a finite video (video-pip-mse.ts; the live stream
- * when that cannot run), and the video goes into Safari's ordinary video PiP window. Nothing in it can be typed or
- * tapped; the window's own buttons — ⏯, and ⟲10 / ⟳10 for the finite video — are mapped (`videoPipActions`), and the
- * picture says what each does.
+ * drawn into a canvas, the canvas streams live into a muted <video>, and the video goes into Safari's ordinary video
+ * PiP window. Nothing in it can be typed or tapped; the window's ⏯ is the one button that reaches the page (real
+ * Safari, 2026-12-01: its ±10 buttons do nothing for a live stream), mapped by `videoPipActions`, and the picture says
+ * what it does.
  *
  * Only where Document PiP is missing and WebKit's video PiP is there (desktop Safari); Chrome · Edge · Firefox 151+
  * keep the Document PiP 미니 모드 untouched.
  */
 
-import { startMseSource, type MseMetrics, type MseSource, type MseTuning } from './video-pip-mse.ts'
-
-/**
- * Frames per second while the PiP window is open. 24: the live stream at about 22 fps looked smooth in real Safari
- * (2026-12-01); 15 looked choppy through the MSE video. Costs more than 15 (docs §6-3).
- */
+/** Frames per second while the PiP window is open (real Safari, 2026-12-01: the live stream at about 22 fps looked smooth). */
 export const VIDEO_PIP_FPS = 24
 /** The scene's size in CSS pixels (portrait, like the Document PiP window's default shape) and its pixel density. */
 export const VIDEO_PIP_SIZE = { width: 320, height: 400 } as const
@@ -34,46 +29,13 @@ export const VIDEO_PIP_TEXT = {
   failed: '미니 모드를 열지 못했어요. 한 번 더 눌러 주세요',
 } as const
 
-/**
- * Development tuning for smoothness (real Safari, 2026-12-01: the MSE video stuttered): `pipFps` 15|24|30, `pipSlice`
- * (recorder piece, ms), `pipBitrate` (bits/s), `pipType` (`mp4` H.264 Baseline, `main` H.264 Main, `webm`, or a full
- * MIME type), `pipLatency` (s held behind the newest frame), `pipSource=stream` (the live stream, ⏯ only, to compare).
- */
-export type VideoPipTune = { fps?: number; source?: 'stream'; mse?: MseTuning }
 export type VideoPipDevFlags = {
   /** Diagnostics panel, the frame line in the picture, every video event and button in the log (`?safariPip=debug`). */
   debug: boolean
   /** Also where Document PiP exists, e.g. Chrome (`?safariPip=force`), to try it without Safari. */
   force: boolean
-  tune: VideoPipTune
 }
-const NO_FLAGS: VideoPipDevFlags = { debug: false, force: false, tune: {} }
-const TYPE_NAMES: Record<string, string> = { mp4: 'video/mp4;codecs=avc1.42E01E', main: 'video/mp4;codecs=avc1.4D401F', webm: 'video/webm;codecs=vp8' }
-
-/** The tuning in the address (development). */
-export function readVideoPipTune(params: URLSearchParams): VideoPipTune {
-  const number = (key: string, min: number, max: number) => {
-    const value = Number(params.get(key))
-    return params.has(key) && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : undefined
-  }
-  const tune: VideoPipTune = {}
-  const fps = number('pipFps', 5, 30)
-  if (fps) tune.fps = Math.round(fps)
-  if (params.get('pipSource') === 'stream') tune.source = 'stream'
-  const mse: MseTuning = {}
-  const slice = number('pipSlice', 50, 2000)
-  if (slice) mse.sliceMs = Math.round(slice)
-  const bitrate = number('pipBitrate', 200_000, 20_000_000)
-  if (bitrate) mse.bitrate = Math.round(bitrate)
-  const latency = number('pipLatency', 0.1, 5)
-  if (latency) mse.latency = latency
-  if (params.get('pipRequest') === '1') mse.requestData = true
-  if (params.get('pipRequest') === '0') mse.requestData = false
-  const type = params.get('pipType')
-  if (type) mse.type = TYPE_NAMES[type] ?? type
-  if (Object.keys(mse).length) tune.mse = mse
-  return tune
-}
+const NO_FLAGS: VideoPipDevFlags = { debug: false, force: false }
 const STORAGE_KEY = 'capsule:video-pip-dev'
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -91,11 +53,11 @@ export function readVideoPipDevFlags(search: string, store: Store | null, dev: b
   if (value === null) {
     try {
       const saved = JSON.parse(store?.getItem(STORAGE_KEY) ?? 'null') as Partial<VideoPipDevFlags> | null
-      return { debug: saved?.debug === true, force: saved?.force === true, tune: saved?.tune ?? {} }
+      return { debug: saved?.debug === true, force: saved?.force === true }
     } catch { return NO_FLAGS }
   }
   const words = value.split(',')
-  const flags = { debug: words.includes('debug'), force: words.includes('force'), tune: readVideoPipTune(new URLSearchParams(search)) }
+  const flags = { debug: words.includes('debug'), force: words.includes('force') }
   try { store?.setItem(STORAGE_KEY, JSON.stringify(flags)) } catch { /* This page only then. */ }
   return flags
 }
@@ -155,44 +117,31 @@ export function videoPipChosen(env: VideoPipEnvironment, force = false) {
   return !env.documentPip && env.webkit && env.finePointer
 }
 
-/** The call's actions the PiP window's buttons can reach. */
+/** The call's actions the PiP window's ⏯ can reach. */
 export type VideoPipHandlers = {
-  /** 메이트 음성 on / off. */
+  /** 메이트 음성 on / off: ⏯ only where there is no speech recognition. */
   setVoice: (on: boolean) => void
-  /** 말하기: start listening, or stop (and send). Absent: no speech recognition here. */
+  /** 말하기: start listening, or stop (and send). Absent: no speech recognition here (or the call is ending). */
   toggleTalk?: () => void
-  /** 쓰다듬기 (the short reaction of a tap on her). */
-  tap?: () => void
 }
-export type VideoPipAction = 'play' | 'pause' | 'seekbackward' | 'seekforward'
+export type VideoPipAction = 'play' | 'pause'
+/** What ⏯ does: 말하기 where speech recognition is there, else 메이트 음성 (the picture's bottom line names it). */
+export const videoPipPlayLabel = (talk: boolean) => (talk ? '말하기' : '음성')
 
 /**
- * The PiP window's buttons (real Safari, 2026-12-01): ⏯ = 메이트 음성 켜기·끄기 always; ⟲10 = 말하기 (start / stop and
- * send) and ⟳10 = 쓰다듬기 only for the finite video (`seekButtons`) — for a live stream Safari's ±10 do nothing.
- * The picture's bottom line says what they do (Safari draws them as media buttons).
+ * The PiP window's ⏯ (user decision, 2026-12-01): 말하기 — pressed once to listen, once more to send. Safari shows it
+ * as play/pause, so both are the same press. Without speech recognition it stays 메이트 음성 켜기·끄기.
+ * The ±10 buttons are not mapped: for a live stream Safari sends nothing for them (real Safari, 2026-12-01; no
+ * Media Session call, no `seeking`), and the picture never moves back (a live stream cannot).
  */
-export function videoPipActions(handlers: VideoPipHandlers, seekButtons: boolean): Partial<Record<VideoPipAction, () => void>> {
-  const actions: Partial<Record<VideoPipAction, () => void>> = {
-    play: () => handlers.setVoice(true),
-    pause: () => handlers.setVoice(false),
-  }
-  if (!seekButtons) return actions
-  if (handlers.toggleTalk) actions.seekbackward = handlers.toggleTalk
-  if (handlers.tap) actions.seekforward = handlers.tap
-  return actions
-}
-
-/**
- * A seek of the finite video read as one of the window's ±10 buttons: about ten seconds back or forward. Other moves
- * (dragging a timeline, if Safari shows one) do nothing; the video goes back to the live edge either way.
- */
-export function seekButton(from: number, to: number): 'seekbackward' | 'seekforward' | null {
-  const delta = to - from
-  if (Math.abs(delta) < 5 || Math.abs(delta) > 15) return null
-  return delta < 0 ? 'seekbackward' : 'seekforward'
+export function videoPipActions(handlers: VideoPipHandlers): Record<VideoPipAction, () => void> {
+  const talk = handlers.toggleTalk
+  if (talk) return { play: talk, pause: talk }
+  return { play: () => handlers.setVoice(true), pause: () => handlers.setVoice(false) }
 }
 
 export type VideoPipStatus = 'idle' | 'opening' | 'open'
+/** Once a second (diagnostics): frames drawn and shown. */
 export type VideoPipPerf = {
   fps: number
   /** Frames drawn per second, frames the video showed per second (requestVideoFrameCallback). */
@@ -201,12 +150,9 @@ export type VideoPipPerf = {
   /** getVideoPlaybackQuality per second: frames decoded / dropped (where the browser reports them). */
   decodedFps: number | null
   droppedFps: number | null
-  mse: MseMetrics | null
 }
 export type VideoPipStats = {
   status: VideoPipStatus
-  /** The video's source: the finite MSE video (±10 buttons work) or the live stream (⏯ only); none yet while starting. */
-  source: 'mse' | 'stream' | 'starting'
   /** Frames drawn in total / while the page was hidden (another tab or app in front). */
   frames: number
   hiddenFrames: number
@@ -216,24 +162,23 @@ export type VideoPipStats = {
   drawMs: number
   /** The last hidden stretch: how long, how many frames drawn. */
   lastHidden: { seconds: number; frames: number } | null
-  /** Once a second (diagnostics): frames drawn and shown, and the MSE pipeline's numbers. */
   perf: VideoPipPerf | null
   /** Buttons and video events (newest last). */
   log: string[]
   error: string
 }
-const EMPTY_STATS: VideoPipStats = {
-  status: 'idle', source: 'starting', frames: 0, hiddenFrames: 0, videoFrames: 0, drawMs: 0, lastHidden: null, perf: null, log: [], error: '',
-}
+const EMPTY_STATS: VideoPipStats = { status: 'idle', frames: 0, hiddenFrames: 0, videoFrames: 0, drawMs: 0, lastHidden: null, perf: null, log: [], error: '' }
 
 export type VideoPipController = ReturnType<typeof createVideoPipController>
 
-const DEBUG_EVENTS = ['seeking', 'seeked', 'pause', 'play', 'playing', 'waiting', 'stalled', 'durationchange', 'loadedmetadata', 'emptied', 'error'] as const
+const DEBUG_EVENTS = ['seeking', 'seeked', 'pause', 'play', 'playing', 'waiting', 'stalled', 'ratechange', 'loadedmetadata', 'emptied', 'error'] as const
+/** Diagnostics only: the buttons Safari shows but sends nothing for on a live stream, logged in case one ever arrives. */
+const PROBE_ACTIONS = ['seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack'] as const
 
 /**
- * The canvas → (encoded, MSE) video → PiP pipeline, made when it may be needed (warm-up) and destroyed whole when the
- * window closes or the call ends (`destroy`: frame clock, recorder, media source, object URL, stream track, video,
- * Media Session handlers). `paint` draws one frame (scaled to CSS pixels). `open` must run inside the click.
+ * The canvas → live stream → <video> → PiP pipeline, made when it may be needed (warm-up) and destroyed whole when the
+ * window closes or the call ends (`destroy`: frame clock, stream track, video, Media Session handlers).
+ * `paint` draws one frame (scaled to CSS pixels). `open` must run inside the click (user activation).
  */
 export function createVideoPipController(options: {
   /** Where the <video> lives while inline (Safari may not play or present a video that is not in the page). */
@@ -241,19 +186,16 @@ export function createVideoPipController(options: {
   paint: (ctx: CanvasRenderingContext2D, now: number, open: boolean, stats: VideoPipStats) => void
   /** Status changes (open / closed / failed). */
   onStatus?: (status: VideoPipStatus, error?: string) => void
-  /** The PiP window's buttons (read when it opens, and when the source falls back). */
-  actions?: (seekButtons: boolean) => Partial<Record<VideoPipAction, () => void>>
+  /** The PiP window's ⏯ (read when it opens). */
+  actions?: () => Partial<Record<VideoPipAction, () => void>>
   metadata?: () => { title: string; artist?: string; artwork?: string }
   /** Keep the warm-up rate at full rate (diagnostics). */
   live?: boolean
   /** Diagnostics (`?safariPip=debug`): every video event and button in the log (and the console). */
   debug?: boolean
-  /** Development tuning (`readVideoPipTune`). */
-  tune?: VideoPipTune
 }) {
   const debug = Boolean(options.debug)
-  const tune = options.tune ?? {}
-  const fps = tune.fps ?? VIDEO_PIP_FPS
+  const fps = VIDEO_PIP_FPS
   const doc = options.host.ownerDocument
   const view = doc.defaultView ?? window
   const canvas = doc.createElement('canvas')
@@ -270,6 +212,7 @@ export function createVideoPipController(options: {
   const manual = typeof CanvasCaptureMediaStreamTrack !== 'undefined' && 'requestFrame' in CanvasCaptureMediaStreamTrack.prototype
   const stream = canvas.captureStream(manual ? 0 : fps)
   const track = stream.getVideoTracks()[0] as (MediaStreamTrack & { requestFrame?: () => void }) | undefined
+  video.srcObject = stream
   options.host.append(video)
 
   const listeners = new Set<() => void>()
@@ -281,25 +224,6 @@ export function createVideoPipController(options: {
     if (debug) console.info(`[미니 모드] ${time} ${line}`)
     set({ log: [...stats.log, `${time} ${line}`].slice(debug ? -16 : -8) })
   }
-
-  // The video's source: the finite MSE video, or the live stream (no MSE here, or it failed: ⏯ only).
-  let mse: MseSource | null = null
-  const streamInstead = (reason?: string) => {
-    mse = null
-    video.srcObject = stream
-    if (reason) note(`실시간 스트림으로 (${reason})`)
-    set({ source: 'stream' })
-    void video.play().catch(() => {})
-    // The window's buttons change: the ±10 ones go.
-    if (stats.status === 'open') { releaseMediaSession(); claimMediaSession() }
-  }
-  mse = tune.source === 'stream' ? null : startMseSource(video, stream, {
-    log: debug ? note : undefined,
-    onFail: reason => { if (!destroyed) streamInstead(reason) },
-    onStart: () => { if (!destroyed) set({ source: 'mse' }) },
-    tuning: tune.mse,
-  })
-  if (!mse) streamInstead(debug ? (tune.source === 'stream' ? 'pipSource=stream' : 'MSE·MediaRecorder 없음') : undefined)
 
   // The frame clock: a Worker's timer keeps its pace while the page is hidden (the page's animation frames stop and
   // its timers slow down); its messages still reach the page (real Safari, 2026-12-01: 22 fps with other apps in front).
@@ -322,7 +246,7 @@ export function createVideoPipController(options: {
     stats.frames++
     if (doc.hidden) stats.hiddenFrames++
     if (drawCount >= 15) { stats.drawMs = +(drawTotal / drawCount).toFixed(2); drawTotal = 0; drawCount = 0 }
-    // Diagnostics, once a second: drawn and shown frames, decoded and dropped, the MSE pipeline.
+    // Diagnostics, once a second: frames drawn and shown, decoded and dropped.
     if (debug && now - perfAt >= 1000) {
       const seconds = (now - perfAt) / 1000
       const quality = video.getVideoPlaybackQuality?.()
@@ -332,7 +256,6 @@ export function createVideoPipController(options: {
         shownFps: +((stats.videoFrames - perfShown) / seconds).toFixed(1),
         decodedFps: quality ? +((quality.totalVideoFrames - perfDecoded) / seconds).toFixed(1) : null,
         droppedFps: quality ? +((quality.droppedVideoFrames - perfDropped) / seconds).toFixed(1) : null,
-        mse: mse?.measure() ?? null,
       }
       perfAt = now; perfFrames = stats.frames; perfShown = stats.videoFrames
       perfDecoded = quality?.totalVideoFrames ?? 0; perfDropped = quality?.droppedVideoFrames ?? 0
@@ -355,15 +278,9 @@ export function createVideoPipController(options: {
     worker = null
   }
 
-  // Frames the video showed; after a jump back to the live edge, how long the picture stood still (diagnostics).
-  let lastFrameAt = 0
-  let snap: { at: number; lastFrameAt: number } | null = null
-  const countVideoFrame = (now: number) => {
+  const countVideoFrame = () => {
     if (destroyed) return
     stats.videoFrames++
-    if (snap && debug) note(`되돌리기 뒤 첫 프레임: 프레임 간격 ${Math.round(now - snap.lastFrameAt)}ms (되돌리기부터 ${Math.round(now - snap.at)}ms)`)
-    snap = null
-    lastFrameAt = now
     video.requestVideoFrameCallback?.(countVideoFrame)
   }
   video.requestVideoFrameCallback?.(countVideoFrame)
@@ -394,18 +311,16 @@ export function createVideoPipController(options: {
     if (mode === 'picture-in-picture') setStatus('open')
     else if (mode === 'inline' && stats.status === 'open') setStatus('idle')
   }
-  const actions = () => options.actions?.(stats.source === 'mse') ?? {}
-  // A button handled through Media Session, just now: the video events that may follow are not a second press.
+  // One press of ⏯, however it arrives (Media Session, or the video paused by the window): not twice within 400 ms.
   let handled = -Infinity
   const press = (action: VideoPipAction, how: string) => {
     if (destroyed || stats.status !== 'open' || performance.now() - handled < 400) return
     handled = performance.now()
     note(`${how} → ${action}`)
-    actions()[action]?.()
+    options.actions?.()[action]?.()
   }
-  // The window's ⏯ may pause the video itself instead of calling Media Session: the same button (her voice off), and
-  // the picture keeps moving. Closing the window can pause it just before it leaves PiP, so only a pause while the
-  // video is still in the window counts.
+  // The window's ⏯ may pause the video itself instead of calling Media Session: the same press, and the picture keeps
+  // moving. Closing the window can pause it just before it leaves PiP, so only a pause while still in the window counts.
   const paused = () => {
     if (destroyed || stats.status !== 'open') return
     view.setTimeout(() => {
@@ -415,49 +330,16 @@ export function createVideoPipController(options: {
       press('pause', 'video pause')
     }, 200)
   }
-  // The finite video: Safari's ⟲10 / ⟳10 really move it by ten seconds (real Safari, 2026-12-01). The direction is
-  // read as the button, and the video goes straight back to the live edge in the same event (marked as its own seek,
-  // so it is not read again), so the picture never shows the past; once more when the seek settles, in case Safari
-  // finished its own move after ours. Any other move (a timeline dragged) only goes back.
-  let lastTime = 0
-  const timeupdate = () => { if (!mse?.isOwnSeek()) lastTime = video.currentTime }
-  const backToLive = (source: MseSource) => {
-    snap = { at: performance.now(), lastFrameAt }
-    source.seekLive()
-    lastTime = video.currentTime
-    if (video.paused) void video.play().catch(() => {})
-  }
-  const seeking = () => {
-    const source = mse
-    if (!source || source.isOwnSeek()) return
-    const from = lastTime
-    const to = video.currentTime
-    const button = seekButton(from, to)
-    if (debug) note(`seeking ${from.toFixed(1)} → ${to.toFixed(1)}${button ? '' : ' (버튼 아님)'}`)
-    backToLive(source)
-    if (button) press(button, 'video seeking')
-  }
-  const seeked = () => {
-    const source = mse
-    if (!source || source.isOwnSeek() || !video.buffered.length) return
-    const end = video.buffered.end(video.buffered.length - 1)
-    if (end - video.currentTime <= 2 && video.currentTime <= end) return
-    if (debug) note(`seeked 뒤 라이브에서 ${(end - video.currentTime).toFixed(1)}s 떨어짐 → 다시 되돌림`)
-    backToLive(source)
-  }
   const media = () => `t=${video.currentTime.toFixed(2)} dur=${video.duration} rate=${video.playbackRate}`
-  const logEvent = (event: Event) => { if (!mse?.isOwnSeek()) note(`video ${event.type} (${media()})`) }
+  const logEvent = (event: Event) => note(`video ${event.type} (${media()})`)
   video.addEventListener('enterpictureinpicture', entered)
   video.addEventListener('leavepictureinpicture', left)
   video.addEventListener('webkitpresentationmodechanged', presentation)
   video.addEventListener('pause', paused)
-  video.addEventListener('timeupdate', timeupdate)
-  video.addEventListener('seeking', seeking)
-  video.addEventListener('seeked', seeked)
   if (debug) for (const type of DEBUG_EVENTS) video.addEventListener(type, logEvent)
 
   const session = typeof navigator !== 'undefined' ? navigator.mediaSession : undefined
-  let claimed: VideoPipAction[] = []
+  let claimed: string[] = []
   function claimMediaSession() {
     if (!session) return
     try {
@@ -467,22 +349,30 @@ export function createVideoPipController(options: {
         : null
     } catch { /* Metadata is decoration. */ }
     claimed = []
-    for (const action of Object.keys(actions()) as VideoPipAction[]) {
+    for (const action of Object.keys(options.actions?.() ?? {}) as VideoPipAction[]) {
       try {
         session.setActionHandler(action, () => {
           if (debug) note(`mediaSession: ${action}`)
           handled = -Infinity
           press(action, 'mediaSession')
-          if (mse && (action === 'seekbackward' || action === 'seekforward')) backToLive(mse)
         })
         claimed.push(action)
       } catch { if (debug) note(`mediaSession ${action} 없음`) }
+    }
+    // Diagnostics: would Safari ever send the ±10 (or track) buttons for this video? Logged only, nothing done.
+    if (debug) {
+      for (const action of PROBE_ACTIONS) {
+        try {
+          session.setActionHandler(action, details => note(`mediaSession: ${action} (동작 없음)${details?.seekOffset ? ` offset=${details.seekOffset}` : ''}`))
+          claimed.push(action)
+        } catch { note(`mediaSession ${action} 없음`) }
+      }
     }
   }
   function releaseMediaSession() {
     if (!session) return
     for (const action of claimed) {
-      try { session.setActionHandler(action, null) } catch { /* Not set. */ }
+      try { session.setActionHandler(action as MediaSessionAction, null) } catch { /* Not set. */ }
     }
     claimed = []
     try { session.metadata = null } catch { /* Nothing to clear. */ }
@@ -534,11 +424,11 @@ export function createVideoPipController(options: {
       return false
     },
     close,
-    /** Media Session's ⏯ icon follows her voice (`playing`: on). */
+    /** Media Session's ⏯ icon: `paused` while listening (말하기), else `playing`; or her voice where ⏯ is 음성. */
     setPlaybackState(state: 'playing' | 'paused') {
       if (session && stats.status === 'open') try { session.playbackState = state } catch { /* Decoration. */ }
     },
-    /** Everything off and released: clock, recorder, media source, object URL, stream, video, Media Session. */
+    /** Everything off and released: clock, stream, video, Media Session. */
     destroy() {
       if (destroyed) return
       close()
@@ -551,17 +441,11 @@ export function createVideoPipController(options: {
       video.removeEventListener('leavepictureinpicture', left)
       video.removeEventListener('webkitpresentationmodechanged', presentation)
       video.removeEventListener('pause', paused)
-      video.removeEventListener('timeupdate', timeupdate)
-      video.removeEventListener('seeking', seeking)
-      video.removeEventListener('seeked', seeked)
       for (const type of DEBUG_EVENTS) video.removeEventListener(type, logEvent)
       releaseMediaSession()
-      mse?.destroy()
-      mse = null
       stream.getTracks().forEach(item => item.stop())
       video.pause()
       video.srcObject = null
-      video.removeAttribute('src')
       video.remove()
       listeners.clear()
     },

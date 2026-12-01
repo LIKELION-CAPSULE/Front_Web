@@ -35,14 +35,13 @@ const save = (data, name) => { if (data && shots) { mkdirSync(shots, { recursive
 const stats = page => page.evaluate(() => document.querySelector('aside[aria-label*="진단"]')?.textContent ?? '')
 const number = (text, label) => Number(new RegExp(`${label} (\\d+)`).exec(text)?.[1] ?? NaN)
 const sources = page => page.locator('.video-pip-host video').count()
-/** Until the video has its source (`mse`: the finite video, `stream`: the live fallback), as the panel says. */
-async function ready(page, ms = 12_000) {
+/** Until the source video has a frame (PiP can open). */
+async function ready(page, ms = 5_000) {
   for (let waited = 0; waited < ms; waited += 250) {
-    const source = /진단 · (mse|stream)/.exec(await stats(page))?.[1]
-    if (source) return source
+    if (await page.evaluate(() => (document.querySelector('.video-pip-host video')?.readyState ?? 0) >= 1)) return true
     await page.waitForTimeout(250)
   }
-  return null
+  return false
 }
 
 try {
@@ -65,14 +64,12 @@ try {
   await page.mouse.move(box.x + 40, box.y + box.height / 2)
   await page.waitForTimeout(500)
   check('near the dock: one source video in the page, behind the room', await sources(page) === 1)
-  const source = await ready(page)
-  check('the source is ready (WebKit: the finite MSE video)', which === 'webkit' ? source === 'mse' : Boolean(source), String(source))
+  check('the live stream is ready (a frame in the video)', await ready(page))
   const a = number(await stats(page), '그림')
   await page.waitForTimeout(2000)
   const text = await stats(page)
   check('debug: her live model drawn while warming (diagnostics)', number(text, '그림') - a >= 20, `${number(text, '그림') - a} frames in 2 s`)
-  // Headless WebKit composites nothing, so its MSE video reports few presented frames (about 4 a second).
-  check('frames reach the video', number(text, '영상') > (which === 'webkit' ? 3 : 10), text.match(/영상 \d+/)?.[0])
+  check('frames reach the video', number(text, '영상') > 10, text.match(/영상 \d+/)?.[0])
   save(await grab(page), `${which}-scene.png`)
 
   const button = page.getByRole('button', { name: '미니 모드(보기 전용)로 띄우기' })

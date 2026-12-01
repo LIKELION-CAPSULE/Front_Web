@@ -18,7 +18,7 @@ import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton
 import { ConnectionPip } from '@/features/mates/components/ConnectionPip'
 import { useDocumentPip } from '@/features/mates/use-document-pip'
 import { useVideoPip, useVideoPipFeed } from '@/features/mates/use-video-pip'
-import { VIDEO_PIP_TEXT } from '@/features/mates/video-pip'
+import { VIDEO_PIP_TEXT, videoPipPlayLabel } from '@/features/mates/video-pip'
 import { VideoPipDiagnostics } from '@/features/mates/components/VideoPipDiagnostics'
 import { PIP_UNSUPPORTED } from '@/features/mates/document-pip'
 import AccountSettingsDialog from '@/features/profile/components/AccountSettingsDialog'
@@ -868,9 +868,10 @@ export default function ConnectionPage() {
     }
   }
   // What 미니 모드(보기 전용) draws — the Document PiP's parts (her line as it shows it, 친밀도 when the call shows it,
-  // what the user is saying) — and what its buttons do: ⏯ her voice, ⟲10 말하기, ⟳10 쓰다듬기 (video-pip.ts; the ±10
-  // ones only while the picture plays as the finite MSE video).
+  // what the user is saying) — and what its ⏯ does (video-pip.ts; Safari sends nothing for ±10 on a live stream).
   const talkStatus = pushToTalk.snapshot.status
+  // The window's ⏯ is 말하기 where speech recognition is there (user decision 2026-12-01; her voice only in the tab).
+  const talkFromPip = pushToTalk.supported && !finishing
   // Near the dock (pointer or focus): 미니 모드(보기 전용) gets its stream ready, since a video needs frames before PiP can
   // open; leaving it lets an unused warm-up go after a while.
   const { available: videoPipAvailable, warm: warmVideoPip, cool: coolVideoPip } = videoPip
@@ -904,21 +905,21 @@ export default function ConnectionPage() {
       talk: talkStatus !== 'idle'
         ? { label: PUSH_TO_TALK_STATUS_LABEL[talkStatus], text: pushToTalk.snapshot.text || (talkStatus === 'listening' ? '말해 보세요…' : ''), tone: talkStatus === 'unsent' ? 'error' : 'info' }
         : pushToTalk.snapshot.notice ? { label: '말하기', text: pushToTalk.snapshot.notice, tone: pushToTalk.snapshot.noticeTone } : null,
-      hints: { talk: pushToTalk.supported, tap: true },
+      hints: { play: videoPipPlayLabel(talkFromPip) },
     },
     time: at => clock(sessionStudySeconds(shown, ending?.at ?? at)),
     background: background(scene?.background, mate ? mateCallBackground(mate.id).landscape : undefined),
     still: (mate && matePortrait(mate.id, mate.image)) ?? '',
     title: mate?.name ?? 'CAPSULE',
     artist: '연결 중 · CAPSULE',
-    voiceOn,
+    // ⏯ as play/pause: ⏸ shown while not listening (press to talk), ▶ while listening (press to send).
+    playing: talkFromPip ? talkStatus !== 'listening' : voiceOn,
     handlers: {
       setVoice: on => { if (on !== voiceOn) toggleVoice() },
-      // ⟲10 (the finite video only): press once to listen, once more to send — from the window, no page gesture.
-      toggleTalk: pushToTalk.supported && !finishing
+      // ⏯ = 말하기: press once to listen, once more to send — from the window, no page gesture (Safari to confirm, docs).
+      toggleTalk: talkFromPip
         ? () => { if (talkStatus === 'listening') pushToTalk.release('videopip'); else pushToTalk.press('videopip', null) }
         : undefined,
-      tap: tapMate,
     },
   })
   if (!mate) return <NotFoundPage />

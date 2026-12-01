@@ -2,7 +2,7 @@
  * 미니 모드(보기 전용): the call drawn small on a 2D canvas for Safari's video PiP window (video-pip.ts). A picture, not
  * a page: her live model (copied from the stage's WebGL canvas in the same task it was drawn), and over it the call's
  * few states — name and episode, call time, 친밀도, her latest line or what the user is saying, 「말하는 중」, whether
- * her voice is on — and, at the bottom, what the window's media buttons do here (Safari draws them as ⟲10 ⏯ ⟳10).
+ * her voice is on — and, at the bottom, what the window's ⏯ does here (Safari draws it as a media button).
  */
 
 export type VideoPipScene = {
@@ -25,8 +25,8 @@ export type VideoPipScene = {
   accent?: string
   /** 말하기 from the window (⟲10): its state label (「듣는 중」…) and what was heard; or a short notice. Takes her line's place. */
   talk?: { label: string; text: string; tone?: 'info' | 'error' } | null
-  /** The bottom line naming the window's buttons; `talk` / `tap` false leave that button out. Absent: no line. */
-  hints?: { talk: boolean; tap: boolean } | null
+  /** The bottom line naming what the window's ⏯ does (「말하기」 or 「음성」). Absent: no line. */
+  hints?: { play: string } | null
   /** Diagnostics: a short line in the corner (frame count), so the PiP window itself shows whether it keeps moving. */
   debug?: string
 }
@@ -179,26 +179,18 @@ export function paintVideoPipScene(
   const pad = 12
   let bottom = h - pad
   if (scene.hints) {
-    const items: { icon: 'back' | 'play' | 'forward'; label: string }[] = []
-    if (scene.hints.talk) items.push({ icon: 'back', label: '말하기' })
-    items.push({ icon: 'play', label: '음성' })
-    if (scene.hints.tap) items.push({ icon: 'forward', label: '쓰다듬기' })
+    // Safari shows ⏯ (and ±10, which do nothing for a live stream): the line names ⏯ alone.
+    const label = scene.hints.play
     ctx.font = `600 11px ${font}`
-    const gap = 12
-    const widths = items.map(item => 16 + ctx.measureText(item.label).width)
-    const total = widths.reduce((sum, value) => sum + value, 0) + gap * (items.length - 1) + 20
+    const total = 16 + ctx.measureText(label).width + 20
     const barH = 22
     const barY = h - 8 - barH
-    let x = (w - total) / 2
+    const x = (w - total) / 2
     ctx.fillStyle = 'rgba(14,10,30,.6)'; roundRect(ctx, x, barY, total, barH, 11); ctx.fill()
-    x += 10
     const cy = barY + barH / 2
-    items.forEach((item, index) => {
-      drawButtonIcon(ctx, item.icon, x + 6, cy, font)
-      ctx.fillStyle = '#fff'; ctx.font = `600 11px ${font}`; ctx.textBaseline = 'middle'
-      ctx.fillText(item.label, x + 15, cy + 0.5)
-      x += widths[index]! + gap
-    })
+    drawPlayIcon(ctx, x + 16, cy)
+    ctx.fillStyle = '#fff'; ctx.font = `600 11px ${font}`; ctx.textBaseline = 'middle'
+    ctx.fillText(label, x + 25, cy + 0.5)
     bottom = barY - 8
   }
 
@@ -273,34 +265,12 @@ export function paintVideoPipScene(
   }
 }
 
-/** Safari's PiP buttons, drawn small: ⟲10 (`back`), ⏯ (`play`), ⟳10 (`forward`), centered on (cx, cy). */
-function drawButtonIcon(ctx: CanvasRenderingContext2D, icon: 'back' | 'play' | 'forward', cx: number, cy: number, font: string) {
+/** Safari's ⏯, drawn small, centered on (cx, cy). */
+function drawPlayIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
   ctx.save()
-  ctx.strokeStyle = '#fff'
   ctx.fillStyle = '#fff'
-  ctx.lineWidth = 1.3
-  if (icon === 'play') {
-    ctx.beginPath(); ctx.moveTo(cx - 5.5, cy - 4.5); ctx.lineTo(cx - 0.5, cy); ctx.lineTo(cx - 5.5, cy + 4.5); ctx.closePath(); ctx.fill()
-    ctx.fillRect(cx + 1, cy - 4.5, 1.8, 9)
-    ctx.fillRect(cx + 4.2, cy - 4.5, 1.8, 9)
-  } else {
-    // A circle open at the top with an arrowhead, 「10」 inside (back: counter-clockwise, forward: clockwise).
-    const r = 6
-    const back = icon === 'back'
-    ctx.beginPath()
-    if (back) ctx.arc(cx, cy, r, -Math.PI / 2 + 0.5, -Math.PI / 2 - 0.25 + Math.PI * 2, false)
-    else ctx.arc(cx, cy, r, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.25 - Math.PI * 2, true)
-    ctx.stroke()
-    const tipX = cx + (back ? -1 : 1) * 1.5
-    const tipY = cy - r
-    ctx.beginPath()
-    ctx.moveTo(tipX + (back ? -2.6 : 2.6), tipY)
-    ctx.lineTo(tipX + (back ? 0.6 : -0.6), tipY - 2.6)
-    ctx.lineTo(tipX + (back ? 0.6 : -0.6), tipY + 2.6)
-    ctx.closePath(); ctx.fill()
-    ctx.font = `700 6.5px ${font}`
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    ctx.fillText('10', cx, cy + 0.5)
-  }
+  ctx.beginPath(); ctx.moveTo(cx - 5.5, cy - 4.5); ctx.lineTo(cx - 0.5, cy); ctx.lineTo(cx - 5.5, cy + 4.5); ctx.closePath(); ctx.fill()
+  ctx.fillRect(cx + 1, cy - 4.5, 1.8, 9)
+  ctx.fillRect(cx + 4.2, cy - 4.5, 1.8, 9)
   ctx.restore()
 }
