@@ -26,6 +26,7 @@ import { withParticle } from '@/shared/lib/korean'
 import { appZoom, toCss } from '@/shared/lib/app-zoom'
 import { talkNoteCenter } from '@/features/mates/talk-note-position'
 import { CALL_STAGE_GRADIENT, mateAvatar, mateCallBackground, mateHeroPortrait, matePortrait } from '@/features/mates/artwork'
+import { callStillFor } from '@/features/mates/call-stills'
 import { Live2DFigure } from '@/features/live2d/components/Live2DFigure'
 import { useExpressionDirector } from '@/features/live2d/use-live2d'
 import { ReplyFaces } from '@/features/live2d/line-faces'
@@ -84,7 +85,7 @@ import { callWorld } from '@/features/mates/call-world'
 import { episodeLabel, serverItemsFromUnlocked, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
-import { connectionBackground, connectionBackgroundName, connectionEpisode } from '@/features/backend/adapters'
+import { connectionBackground, connectionBackgroundName, connectionEpisode, connectionOutfitCode } from '@/features/backend/adapters'
 import { callIntimacy, callIntimacyStart, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
 import { pickStageLine } from '@/features/mates/call-dialogue'
 import { unreadArrivals } from '@/features/mates/chat-groups'
@@ -669,12 +670,13 @@ export default function ConnectionPage() {
   // The connection's scene (2026-11-29): the server picks the episode at 16 and keeps it to the end; 16 · 17 send its
   // background (a code in `backgrounds[]`). Kept for the connection on screen through the hang-up (/end clears
   // `visuals`), so the room does not change under the ending call. None (an older server): the usual room and the
-  // stage's world, as before. 20 · 28 `background` is never read (null for a mate whose episode has one).
+  // stage's world, as before. 20 · 28 `background` is never read (null for a mate whose episode has one). `outfit` is what
+  // the live model wears (16 · 17 `outfit.code`, DemoProvider `setOutfit`), for the stills that stand in for it.
   const liveScene = shown && visuals && String(visuals.connectionId) === shown.id
-    ? { id: shown.id, background: connectionBackground(visuals), place: connectionBackgroundName(visuals), episode: connectionEpisode(visuals) }
+    ? { id: shown.id, background: connectionBackground(visuals), place: connectionBackgroundName(visuals), episode: connectionEpisode(visuals), outfit: connectionOutfitCode(visuals) ?? null }
     : null
   const [keptScene, setKeptScene] = useState<typeof liveScene>(null)
-  if (liveScene && (keptScene?.id !== liveScene.id || keptScene.background !== liveScene.background || keptScene.place !== liveScene.place || keptScene.episode !== liveScene.episode)) {
+  if (liveScene && (keptScene?.id !== liveScene.id || keptScene.background !== liveScene.background || keptScene.place !== liveScene.place || keptScene.episode !== liveScene.episode || keptScene.outfit !== liveScene.outfit)) {
     setKeptScene(liveScene)
   }
   const scene = liveScene ?? (keptScene && keptScene.id === shown?.id ? keptScene : null)
@@ -909,7 +911,7 @@ export default function ConnectionPage() {
     },
     time: at => clock(sessionStudySeconds(shown, ending?.at ?? at)),
     background: background(scene?.background, mate ? mateCallBackground(mate.id).landscape : undefined),
-    still: (mate && matePortrait(mate.id, mate.image)) ?? '',
+    still: (mate && callStillFor(mate.id, scene?.outfit, matePortrait(mate.id, mate.image))) ?? '',
     title: mate?.name ?? 'CAPSULE',
     artist: '연결 중 · CAPSULE',
     // ⏯ as play/pause: ⏸ shown while not listening (press to talk), ▶ while listening (press to send).
@@ -926,6 +928,8 @@ export default function ConnectionPage() {
   // Before the call: the usual room. In the call: the server's episode background, else the usual room.
   const entryBackground = background(mateCallBackground(mate.id).portrait)
   const callBackground = background(scene?.background, mateCallBackground(mate.id).landscape)
+  // The mate's still on the call screen (the model in PiP, or no model): this connection's outfit, as the model wears it.
+  const callStill = callStillFor(mate.id, scene?.outfit, matePortrait(mate.id, mate.image))
   if (!shown) {
     const heroSrc = mateHeroPortrait(mate.id, mate.image)
     return (
@@ -1306,11 +1310,12 @@ export default function ConnectionPage() {
               <div className="connection-mate-figure">
                 {backend.live2dStage ? (
                   <>
-                    {pip.window && <img key={stillBounce} data-bounce={stillBounce > 0 || undefined} src={matePortrait(mate.id, mate.image)} width={800} height={600} alt="" className="connection-mate-fallback-img" />}
+                    {/* The model is in the 미니 모드 window: this still wears its outfit and stands where it stood. */}
+                    {pip.window && <img key={stillBounce} data-bounce={stillBounce > 0 || undefined} src={callStill} width={800} height={600} alt="" className="connection-mate-fallback-img" />}
                     <Live2DFigure stage={backend.live2dStage} />
                   </>
                 ) : (
-                  <img key={stillBounce} data-bounce={stillBounce > 0 || undefined} src={matePortrait(mate.id, mate.image)} width={800} height={600} alt="" className="connection-mate-fallback-img" />
+                  <img key={stillBounce} data-bounce={stillBounce > 0 || undefined} src={callStill} width={800} height={600} alt="" className="connection-mate-fallback-img" />
                 )}
               </div>
             </section>
@@ -1646,6 +1651,7 @@ export default function ConnectionPage() {
           target={pip.window}
           mate={mate}
           stage={backend.live2dStage}
+          still={callStill}
           onTapMate={tapMate}
           talk={{
             supported: pushToTalk.supported,

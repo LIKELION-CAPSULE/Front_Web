@@ -40,8 +40,10 @@ test('record stills: each mate has the record faces in the hero still view (same
   }
   // The module finds every registry mate's faces by v2 name in its stills folder, from the same expression files as MatePreview.
   const stills = read('../src/features/mates/record-stills.ts')
-  assert.match(stills, /assets\/characters\/\$\{folder\}\/record\/\$\{name\}\.webp/)
-  assert.match(stills, /const folder = mateConfig\(mateId\)\?\.stills/)
+  assert.match(stills, /'\.\.\/\.\.\/assets\/characters\/\*\/record\/\*\.webp', '\.\.\/\.\.\/assets\/characters\/\*\/record\/\*\/\*\.webp'/)
+  assert.match(stills, /lookupRecordStill\(RECORD_FILES, mateId, name, outfit\)/)
+  const lookup = read('../src/features/mates/call-still-lookup.ts')
+  assert.match(lookup, /const folder = mateConfig\(mateId\)\?\.stills/)
   assert.match(stills, /RECORD_CELEBRATE_EXPRESSION : DEFAULT_EXPRESSION_MAPPING\.greet/)
   assert.doesNotMatch(stills, /MAPPING\.shinyFound/)
 })
@@ -49,7 +51,8 @@ test('record stills: each mate has the record faces in the hero still view (same
 test('record page: the still wears the model face, and the model shows only once that face has settled', () => {
   const page = read('../src/pages/ConnectionRecordPage.tsx')
   assert.match(page, /initialExpression=\{recordFace\}/)
-  assert.match(page, /stillImage=\{recordStillImage\(profile\.id, recordFace\)\}/)
+  assert.match(page, /stillImage=\{recordStillImage\(profile\.id, recordFace, outfit\)\}/)
+  assert.match(page, /outfit=\{outfit\}/)
   const preview = read('../src/features/mates/components/MatePreview.tsx')
   // One source for the record face (the still is rendered from it).
   assert.match(preview, /const defaultRecordExpression = recordExpressionFile\(initialExpression\)/)

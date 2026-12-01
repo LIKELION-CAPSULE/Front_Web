@@ -44,8 +44,10 @@ export type MateConfig = {
    */
   serverNames: readonly string[]
   /**
-   * Folder of the bundled stills under src/assets/characters/: `<stills>-{card,hero,avatar,full}.webp` and
-   * `record/{laugh,happy}.webp` (scripts/render-mate-stills.mjs, render-record-stills.mjs).
+   * Folder of the bundled stills under src/assets/characters/: `<stills>-{card,hero,avatar,full}.webp`,
+   * `record/{laugh,happy}.webp` (+ `record/<outfit name>/…` per other episode outfit) and `call/<outfit name>.webp`
+   * (scripts/render-mate-stills.mjs, render-record-stills.mjs; looked up by record-stills.ts and call-stills.ts
+   * `callStillFor`).
    */
   stills: string
   /** Capsule and accent colour: the brand capsule (only the brand mate) or a hue inside `MATE_HUE_RANGE` (225–320). */

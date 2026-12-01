@@ -29,6 +29,7 @@ import { connectedMate, frontMateOf } from '@/features/mates/connected-mate'
 import { withParticle } from '@/shared/lib/korean'
 import { isSessionSurface } from '@/features/mates/session-surface'
 import { matePortrait } from '@/features/mates/artwork'
+import { callStillFor } from '@/features/mates/call-stills'
 import type { BetaAccountPort, BetaAccountResult, BetaOnboardingInput, BetaProfileInput, BetaSignupInput } from '@/features/auth/beta-account'
 import { checkedAccountDetails } from '@/features/auth/beta-account'
 import { birthDateError } from '@/features/auth/birth-date'
@@ -38,6 +39,7 @@ import { checkedMateDetail } from '@/features/mates/mate-contract'
 import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
 import { forgetAllChatRooms, forgetChatRoom } from '@/features/mates/chat-room'
 import { rememberCallBackground } from '@/features/mates/call-scene-background'
+import { rememberCallOutfit } from '@/features/mates/call-outfit'
 import type { BetaFeaturePort, BetaFeatureSnapshot } from '@/features/backend/beta-feature-port'
 import { clearServerCredits, noteServerCredits } from '@/features/backend/server-credits'
 import { clearServerDataCache } from '@/features/backend/server-data-cache'
@@ -597,15 +599,16 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
         setMateRooms([...getMateRooms(), adapt.mateRoom({ id: dto.mate.id, name: dto.mate.name, cardImageUrl: dto.mate.profileImageUrl })])
       }
       if (generation !== epoch.current || currentPath.current !== entry.pathname || modelEntry.current !== entry) throw new ApiError('연결이 취소됐어요.', 409)
-      // The same still the call screen shows without a model (matePortrait), used if the v2 model breaks mid-call.
-      const stage = await models.prepare(dto.mate, { stillImage: matePortrait(active.mateId ?? '', dto.mate?.profileImageUrl) })
+      // The episode's outfit (16 · 17 `outfit`, 2026-11-29). Absent (an older server): the model keeps what it wears.
+      const outfit = adapt.connectionOutfitCode(dto)
+      // The same still the call screen shows without a model (callStillFor: this outfit, else matePortrait), used if
+      // the v2 model breaks mid-call.
+      const stage = await models.prepare(dto.mate, { stillImage: callStillFor(active.mateId, outfit, matePortrait(active.mateId ?? '', dto.mate?.profileImageUrl)) })
       if (generation !== epoch.current || currentPath.current !== entry.pathname || modelEntry.current !== entry) {
         if (modelEntry.current === entry) releaseModel()
         throw new ApiError('연결이 취소됐어요.', 409)
       }
-      // The episode's outfit (16 · 17 `outfit`, 2026-11-29), before the call screen shows the model. Absent (an older
-      // server): the model keeps what it wears. The same stage moves into PiP, so it wears the same there.
-      const outfit = adapt.connectionOutfitCode(dto)
+      // Worn before the call screen shows the model. The same stage moves into PiP, so it wears the same there.
       if (outfit !== undefined) stage?.setOutfit?.(outfit)
       setLive2dStage(stage)
       pendingSession.current = null
@@ -619,6 +622,8 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       setMeta(previous => ({ ...previous, visuals: dto, activeSummary: null }))
       // The record page after the hang-up shows the room of this call (22 · 23 carry no background).
       rememberCallBackground(active.id, adapt.connectionBackground(dto))
+      // …and the outfit she wore (until 22 · 23 send it; call-outfit.ts).
+      if (outfit !== undefined) rememberCallOutfit(active.id, outfit)
       try {
         localStorage.setItem(`capsule-session:${stateRef.current.profile.userId}:${active.id}`, JSON.stringify({ roomId: active.roomId, startedAt: active.startedAt, focus: active.focus, mateId: active.mateId }))
       } catch { /* Server report still works without browser storage. */ }

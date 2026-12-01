@@ -533,6 +533,13 @@ export type ReportResponse = {
   closingLine?: string | null
   /** The closing line's pre-made voice (CDN mp3 `voice/closing/<mate code>/<n>.mp3`; backend 2026-12-01). Null when the sentence is not a recorded one. */
   closingLineAudioUrl?: string | null
+  /**
+   * The connection's episode and what the mate wore (the same shape as 16 · 17 `episode` · `outfit`), so the record wears
+   * the call's outfit. Requested from the backend 2026-12-01, not sent yet: absent → the tab's memory of the call
+   * (call-outfit.ts), else the model's default.
+   */
+  episode?: string | null
+  outfit?: OutfitView | null
   referralReward?: ReferralRewardView | null
   betaFeedbackAvailable?: boolean
 }

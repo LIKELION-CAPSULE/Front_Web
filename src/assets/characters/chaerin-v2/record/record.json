@@ -11,5 +11,23 @@
     "smile": "laugh",
     "celebrate": "happy"
   },
+  "outfits": [
+    {
+      "name": "o3ad7a5",
+      "label": "gym_uniform"
+    },
+    {
+      "name": "od77196",
+      "label": "weekend_hoodie"
+    },
+    {
+      "name": "od8ee85",
+      "label": "track_jersey"
+    },
+    {
+      "name": "o611cbd",
+      "label": "home_wear"
+    }
+  ],
   "renderedAt": "2026-12-01"
 }

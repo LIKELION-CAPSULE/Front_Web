@@ -529,19 +529,26 @@ export class AlivingRenderer implements MateRenderer {
    * What the mate wears (2026-11-29): the server's outfit code (16 · 17 `outfit.code`), matched to the model's
    * `outfits[].label`; null or no match wears `default`. Kept for a player still loading and worn once it is ready; the
    * same player moves between hosts (PiP), so the outfit goes with it. A player without outfits, or one that throws,
-   * is left as it is.
+   * is left as it is. `ms`: the cross-fade (the player's own default when omitted).
    */
-  setOutfit(code: string | null): void {
+  setOutfit(code: string | null, ms?: number): void {
     if (this.destroyed) return
     this.pendingOutfit = code
-    if (this.player) this.applyOutfit(this.player)
+    if (this.player) this.applyOutfit(this.player, ms)
   }
 
-  private applyOutfit(player: CapsuleV2PlayerLike) {
+  /** The outfit code last asked for (null: the default); undefined: never asked, the model wears its own. */
+  outfitCode(): string | null | undefined {
+    return this.pendingOutfit
+  }
+
+  private applyOutfit(player: CapsuleV2PlayerLike, ms?: number) {
     if (this.pendingOutfit === undefined) return
     try {
       if (typeof player.setOutfit !== 'function') return
-      player.setOutfit(outfitNameFor(player.outfits, this.pendingOutfit))
+      const name = outfitNameFor(player.outfits, this.pendingOutfit)
+      if (ms === undefined) player.setOutfit(name)
+      else player.setOutfit(name, ms)
     } catch {
       // An engine without working outfits: the model keeps what it wears.
     }
