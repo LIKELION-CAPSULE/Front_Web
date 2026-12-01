@@ -112,7 +112,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     id: 'home-mates', screen: 'home', pose: 'waving',
     marks: [{ targets: ['[data-tour="mate-card"]'] }],
     title: '나만의 메이트를 선택해요',
-    say: '서로 다른 매력을 가진 메이트 중 마음에 드는 친구를 만나보세요',
+    say: '서로 다른 매력을 가진 메이트 중 마음에 드는 친구를 만나 보세요.',
   },
   {
     id: 'call-chat', screen: 'call', pose: 'pointing', waitMs: 6000, avoid: CALL_AVOID, narrow: true, tapMate: true,
@@ -139,7 +139,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
       { targets: ['[data-tour="my-mates-recent"]'], unless: 'affinity' },
     ],
     title: '메이트와 조금씩 가까워져요',
-    say: '함께하는 시간이 늘어날수록 메이트의 새로운 모습과 일상을 하나씩 만나볼 수 있어요',
+    say: '함께하는 시간이 늘어날수록 메이트의 새로운 모습과 일상을 하나씩 만나 볼 수 있어요.',
     titleWithout: '함께한 시간을 모아 봐요',
     sayWithout: '함께한 시간은 캡슐로 쌓여요. 최근 캡슐에서 연결별 기록을 열어 볼 수 있어요.',
   },

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ATTENDANCE_NOTE, MATE_FACE_AREA, SCREEN_LABELS, TOUR_STEPS, stepPath, tourHref, tourSteps, type TourContext } from '../src/features/tour/tour-steps.ts'
 import { DAILY_ATTENDANCE_CREDIT } from '../src/features/attendance/attendance-config.ts'
-import { PRACTICE_TAP_EVENT, pressPracticeMate } from '../src/features/tour/tour-tap.ts'
+import { PRACTICE_TAP_EVENT, PRACTICE_TAP_LINE_EVENT, announcePracticeLine, pressPracticeMate } from '../src/features/tour/tour-tap.ts'
 import { SPOT_RADIUS, closedSpot, spotBetween, spotlightTransforms } from '../src/features/tour/tour-spotlight.ts'
 
 const ALL_ON: TourContext = { mateId: 'chaerin', features: { affinity: true, world: true } }
@@ -38,12 +38,20 @@ test('every step names its mascot pose; the outro cheers', () => {
 test('the PM’s titles and lines, in the polite form, step by step', () => {
   const lines = TOUR_STEPS.map((step) => [step.id, step.title, step.say])
   assert.deepEqual(lines, [
-    ['home-mates', '나만의 메이트를 선택해요', '서로 다른 매력을 가진 메이트 중 마음에 드는 친구를 만나보세요'],
+    ['home-mates', '나만의 메이트를 선택해요', '서로 다른 매력을 가진 메이트 중 마음에 드는 친구를 만나 보세요.'],
     ['call-chat', '자유롭게 대화를 나눠요', '메이트는 함께 나눈 이야기를 기억해요. 사소한 일상부터 고민까지, 둘만의 이야기를 만들어 보세요.'],
     ['call-minimode', '작은 화면으로 언제든 함께해요', '공부할 때도, 작업할 때도! 미니 모드를 켜면 다른 화면에서도 메이트를 곁에 둘 수 있어요.'],
-    ['my-mates', '메이트와 조금씩 가까워져요', '함께하는 시간이 늘어날수록 메이트의 새로운 모습과 일상을 하나씩 만나볼 수 있어요'],
+    ['my-mates', '메이트와 조금씩 가까워져요', '함께하는 시간이 늘어날수록 메이트의 새로운 모습과 일상을 하나씩 만나 볼 수 있어요.'],
     ['outro', '준비 끝!', '이제 메이트를 만나러 가 볼까요?'],
   ])
+})
+
+test('every line ends with a full stop (the outro asks), and 「만나 보세요」 is spaced', () => {
+  for (const step of TOUR_STEPS) {
+    const lines = [step.say, step.sayWithout, step.sayWithoutPip].filter((text): text is string => Boolean(text))
+    for (const line of lines) assert.match(line, step.id === 'outro' ? /[.?]$/ : /\.$/, `${step.id}: ${line}`)
+    for (const line of lines) assert.doesNotMatch(line, /만나(보|볼)/, `${step.id}: ${line}`)
+  }
 })
 
 test('every line is one or two short sentences, polite (요), and names what its step lights', () => {
@@ -163,6 +171,13 @@ test('the press on the practice mate reaches the practice call as one window eve
   const target = { dispatchEvent: (event: Event) => { heard.push(event.type); return true } }
   pressPracticeMate(target)
   assert.deepEqual(heard, [PRACTICE_TAP_EVENT])
+})
+
+test('her answer goes to the tour layer as one event carrying the line (it is read out there, the call is inert)', () => {
+  const heard: { type: string; text: unknown }[] = []
+  const target = { dispatchEvent: (event: Event) => { heard.push({ type: event.type, text: (event as CustomEvent).detail?.text }); return true } }
+  announcePracticeLine('왔냐.', target)
+  assert.deepEqual(heard, [{ type: PRACTICE_TAP_LINE_EVENT, text: '왔냐.' }])
 })
 
 test('the light: four shades and four corner caps around the hole, the side strips as tall as the hole', () => {

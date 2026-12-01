@@ -177,7 +177,7 @@ export default function MateDetailPage() {
             {/* 세계관 in the place the info tiles had (2026-11-29 user request): EP.01–05 in one sideways row, each card the
                 place's picture, its name and a line of hers. While 37 loads: placeholder cards of the same size (2026-12-01,
                 nothing shifts when it arrives); nothing (no gap) while the feature is off or for a mate met with no stage. */}
-            {(worlds || worldsLoading) && <MateWorldStrip worlds={worlds} mateName={mate.name} className="mate-hero-world" tour="mate-detail-world" />}
+            {(worlds || worldsLoading) && <MateWorldStrip worlds={worlds} mateName={mate.name} mateId={mate.id} className="mate-hero-world" tour="mate-detail-world" />}
 
             <div className="mate-hero-actions" data-tour="mate-detail-connect">
               {comingSoon ? <MateAlertButton mate={mate} /> : <ConnectMateButton mate={withComingSoon(mate, comingSoon)} pickup />}

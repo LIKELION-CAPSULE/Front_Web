@@ -180,11 +180,21 @@
   height: 32px;
   place-items: center;
   border-radius: 999px;
-  background: var(--color-canvas);
+  background: var(--color-control);
   color: var(--color-ink);
   cursor: pointer;
 }
-.capsule-record-quote-voice:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.capsule-record-quote-voice:hover { background: var(--color-control-hover); }
+.capsule-record-quote-voice:active { background: var(--color-control-active); }
+/* Playing (aria-pressed): the soft-primary pair, so the state is not the colour of a hover alone (the icon flips too). */
+.capsule-record-quote-voice[aria-pressed="true"] { background: var(--color-primary-soft); color: var(--color-text-accent); }
+.capsule-record-quote-voice[aria-pressed="true"]:hover { background: var(--color-primary-soft-hover); }
+.capsule-record-quote-voice[aria-pressed="true"]:active { background: var(--color-primary-soft-active); }
+.capsule-record-quote-voice:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 4px; }
+/* Under 768px the touch area is 44px (the 32px circle stays as drawn; the hit area grows around it). */
+@media (max-width: 767px) {
+  .capsule-record-quote-voice::after { content: ''; position: absolute; inset: -6px; }
+}
 
 /* Side by side (1024px and up): a window taller than the frame centres the frame, so the mate and the card sit in the
    middle of the screen instead of at its top with the rest empty. */

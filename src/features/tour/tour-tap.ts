@@ -6,8 +6,15 @@
  */
 
 export const PRACTICE_TAP_EVENT = 'capsule-practice-tap'
+/** The reaction line the practice call chose (`detail.text`): the tour layer reads it out, as the call itself is inert under the tour. */
+export const PRACTICE_TAP_LINE_EVENT = 'capsule-practice-tap-line'
 
 /** Tells the practice call the mate was pressed. */
 export function pressPracticeMate(target: Pick<EventTarget, 'dispatchEvent'> = window) {
   target.dispatchEvent(new Event(PRACTICE_TAP_EVENT))
+}
+
+/** Tells the tour layer which line she answered with (an aria-live region there says it; the practice call is inert). */
+export function announcePracticeLine(text: string, target: Pick<EventTarget, 'dispatchEvent'> = window) {
+  target.dispatchEvent(new CustomEvent(PRACTICE_TAP_LINE_EVENT, { detail: { text } }))
 }

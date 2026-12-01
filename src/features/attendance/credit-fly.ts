@@ -1,7 +1,12 @@
 import { COIN_COUNT, COIN_FRAME_MS, COIN_FLIGHT_FRAMES, FIRST_ARRIVAL_MS, FLIGHT_END_MS, coinFrames, type Point } from './credit-fly-frames'
+import { appZoom, toCss } from '@/shared/lib/app-zoom'
 import { creditTarget } from './credit-reward'
 
-const center = (rect: DOMRect): Point => ({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
+/** A rect's centre in CSS px: rects are screen px, the overlay's transforms are CSS px (wide-window zoom, app-zoom.ts). */
+const center = (rect: DOMRect, zoom: number): Point => ({
+  x: toCss(rect.left + rect.width / 2, zoom),
+  y: toCss(rect.top + rect.height / 2, zoom),
+})
 
 /**
  * Flies a few coins from `origin` (the coin in the check-in button, its rect taken before the button changes) to the
@@ -13,8 +18,9 @@ const center = (rect: DOMRect): Point => ({ x: rect.left + rect.width / 2, y: re
 export function flyCreditCoins({ origin, source, reduced }: { origin: DOMRect; source: Element | null; reduced: boolean }): Promise<void> {
   const target = creditTarget()
   if (reduced || !target || typeof document === 'undefined') return Promise.resolve()
-  const from = center(origin)
-  const to = center(target.getBoundingClientRect())
+  const zoom = appZoom()
+  const from = center(origin, zoom)
+  const to = center(target.getBoundingClientRect(), zoom)
   const layer = document.createElement('div')
   layer.setAttribute('aria-hidden', 'true')
   layer.className = 'credit-fly-layer'

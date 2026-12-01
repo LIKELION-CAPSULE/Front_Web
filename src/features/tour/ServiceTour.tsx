@@ -421,7 +421,17 @@ export default function ServiceTour() {
   }
 
   return (
-    <div className="service-tour" data-reduced={reduced || undefined} data-outro={centred || undefined}>
+    // The one modal dialog of the tour: the bubble's text and buttons and the press target over the mate (a
+    // sibling of the guide, see TourMateTap.tsx) are all inside its boundary.
+    <div
+      className="service-tour"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="service-tour-title"
+      aria-describedby="service-tour-description"
+      data-reduced={reduced || undefined}
+      data-outro={centred || undefined}
+    >
       {/* The blurred dim with its lit hole: shades and corner caps (tour-spotlight.ts). */}
       <div ref={dimRef} className="service-tour-dim" data-shades="" aria-hidden="true">
         <div className="service-tour-shade" data-side="top" />

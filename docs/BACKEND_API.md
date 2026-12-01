@@ -18,7 +18,7 @@
 | Swagger UI | `https://api.capsule.ai.kr/swagger-ui/index.html` (Railway 주소 `https://backendlab-production-3052.up.railway.app`도 같은 서버) |
 | OpenAPI 원본 | `GET https://api.capsule.ai.kr/v3/api-docs` — 두 주소의 응답이 바이트 단위로 같음 (2026-11-25 확인) |
 | OpenAPI 버전 · 제목 | `3.1.0` · `캡슐 API` (`dev`) |
-| 규모 | **41개 경로 · 44개 작업 · 114개 스키마** (번호 1~11, 16~48. 12~15는 없음) |
+| 규모 | **41개 경로 · 44개 작업 · 114개 스키마** (번호 1~11, 16~48. 12~15는 없음). 이 11-25 스냅샷 기준이다. 뒤의 스냅샷(11-29 · 출석)과 운영 확인으로 50~55가 더해져 §3 표는 **50개**다(카카오 가입 49는 이 문서가 다루지 않음) |
 | 보관 원본 | [BACKEND_OPENAPI_2026-11-25.json](BACKEND_OPENAPI_2026-11-25.json) |
 | 원본 SHA-256 | `1a478f659fb3d5442aebda17436760d2b429775b9996a57061033db530264662` |
 | 명세 원본 | 백엔드 저장소 `docs/specs/api.md` (OpenAPI `info.description`이 가리키는 파일) |
@@ -80,7 +80,7 @@
 - 응답 필드는 대부분 null일 수 있다. OpenAPI에 nullable 표시가 없으니 스키마 사전의 "없으면 null"을 따른다.
 - 프런트는 같은 출처 프록시 `/api/backend/*`를 거쳐 부른다(`server/backend-proxy.ts`). 프록시는 경로를 그대로 `/api/*`로 넘기고 경로 허용 목록은 없다. 응답에는 `cache-control: no-store`를 붙인다.
 
-## 3. 전체 엔드포인트 (44개)
+## 3. 전체 엔드포인트 (50개)
 
 번호는 OpenAPI `summary`의 번호다. 분류는 OpenAPI 태그를 따랐다(태그 `공부 세션` · `리포트`는 이름만 옛것이고 내용은 연결이다). "요청"의 `(필수)`는 본문 자체가 필수라는 뜻이고, 안의 필드 필수 여부는 [스키마 사전](#8-스키마-사전)을 본다. 성공 상태는 **코드 기준**이며, OpenAPI 표기와 다르면 괄호에 적었다.
 
@@ -88,7 +88,7 @@
 
 | 번호 | 메서드·경로 | 설명 | 요청 | 응답 |
 |---|---|---|---|---|
-| 1 | `GET /api/terms` | 가입 화면의 필수 약관 2종 최신 버전 | 없음 | `200` → [TermsResponse](#termsresponse) |
+| 1 | `GET /api/terms` | 가입 화면의 약관 4종(`SERVICE` · `PRIVACY` · `PRIVACY_COLLECTION` · `MARKETING`) 최신 버전 | 없음 | `200` → [TermsResponse](#termsresponse) |
 | 2 | `POST /api/auth/email/verification` | 6자리 인증번호 발송(5분). 1분에 1번 | [EmailRequest](#emailrequest) (필수) | `202` → [ExpiresResponse](#expiresresponse) |
 | 3 | `POST /api/auth/email/verification/confirm` | 인증번호 확인 → 가입용 토큰(10분). 5회 틀리면 번호 폐기 | [ConfirmRequest](#confirmrequest) (필수) | `200` → [VerificationResponse](#verificationresponse) |
 | 4 | `POST /api/auth/email/signup` | 가입 + 바로 로그인. **생년월일 · 기기 값 필수**, 만 14세 미만 거부, 정원 초과 403 | [SignupRequest](#signuprequest) (필수) | `201`(OpenAPI 200) → [LoginResponse](#loginresponse) |
@@ -196,7 +196,7 @@
 
 ```text
 GET  /api/login-mates                   → 로그인 화면 메이트 모델 (로그인 없이)
-GET  /api/terms                         → 필수 약관 버전 id
+GET  /api/terms                         → 약관 버전 id (필수 + 선택)
 POST /api/auth/email/verification       → 202 { expiresInSeconds: 300 }
 POST /api/auth/email/verification/confirm → { verificationToken }
 (초대 링크로 왔으면) GET /api/referrals/{code} → { inviterNickname, rewardOnFirstConnection }
@@ -1178,7 +1178,7 @@ POST /api/connections { mateId }
 |---|---|---|---|
 | `trigger` | string | — | `GREETING`(16) · `AWAY` · `RETURN` · `IDLE` |
 | `intensity` | integer (int32) | — | AWAY면 이 연결에서 몇 번째 자리 비움(1~3), 아니면 null |
-| `line` | string | — | 지금은 늘 null. 대사는 19로 |
+| `line` | string | — | 16 `greeting`은 인사 문장이 온다(백엔드 #353 · #354 이후, 예전엔 null). 대사 스트림은 19로 |
 | `expression` | string | — | **문자열** 표정 이름(반응표). 없으면 null |
 | `audio` | — | — | 지금은 늘 null |
 
@@ -1344,7 +1344,7 @@ POST /api/connections { mateId }
 | `verificationToken` | string | — | 3에서 받은 토큰(10분) |
 | `password` | string | — | 8자 이상, 72바이트 이하 |
 | `nickname` | string | — | 1~20자 |
-| `agreedTermVersionIds` | array<integer (int64)> | — | 필수 약관 버전 id |
+| `agreedTermVersionIds` | array<integer (int64)> | — | 동의한 약관 버전 id (`required`인 약관은 모두, 선택 약관은 동의한 것만) |
 | `birthDate` | string | — | `YYYY-MM-DD`. **필수**. 만 14세 미만 `UNDER_14` |
 | `deviceHash` | string | — | 프런트가 만든 기기 값 1~64자. **필수** |
 
@@ -1388,7 +1388,7 @@ POST /api/connections { mateId }
 | `settings` | [SettingsInfo](#settingsinfo) | — | [SettingsInfo](#settingsinfo). 연결 화면이 29를 따로 부르지 않게 |
 | `serverTime` | string (date-time) | — | 서버 시각(타이머 보정) |
 | `firstMeet` | boolean | — | 이 메이트와 처음이면 true |
-| `greeting` | [ReactionView](#reactionview) | — | [ReactionView](#reactionview) 인사(`GREETING`). `line` · `audio`는 지금 null |
+| `greeting` | [ReactionView](#reactionview) | — | [ReactionView](#reactionview) 인사(`GREETING`). `line`에 인사 문장이 온다(#353 · #354 이후, 예전엔 null). `audio`는 지금 null |
 | `minorRemainingSeconds` | integer (int32) | — | 청소년이면 오늘 남은 시간, 아니면 null |
 | `relation` | [Now](#now) | — | [Now](#now) |
 | `credits` | [Credits](#credits) | — | [Credits](#credits) |
@@ -1404,7 +1404,7 @@ POST /api/connections { mateId }
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
 | `termVersionId` | integer (int64) | — | 동의할 때 보낼 id |
-| `code` | string | — | `SERVICE` · `PRIVACY` |
+| `code` | string | — | `SERVICE`(이용약관) · `PRIVACY`(개인정보 처리방침) · `PRIVACY_COLLECTION`(개인정보 수집 및 이용 동의) · `MARKETING`(마케팅 정보 수신 동의, 선택) |
 | `name` | string | — | 표시 이름 |
 | `required` | boolean | — | 필수 여부 |
 | `content` | string | — | 약관 전문 |
@@ -1415,7 +1415,7 @@ POST /api/connections { mateId }
 
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
-| `terms` | array<[TermVersion](#termversion)> | — | 최신 필수 약관 2종 |
+| `terms` | array<[TermVersion](#termversion)> | — | 최신 약관 4종(위 `code`). 프런트는 목록을 그대로 보이고(필수 먼저, 선택 뒤), 코드가 늘어도 코드 수정 없이 나온다 |
 
 ### Unlock
 

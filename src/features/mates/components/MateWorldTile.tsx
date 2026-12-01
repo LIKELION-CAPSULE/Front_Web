@@ -52,9 +52,11 @@ function WorldBackdrop({ world, className, picture }: { world: MateWorld; classN
  * Reuse: the worlds from `useMateWorlds` (use-mate-worlds.ts), each as `<MateWorldTile world={w} layout="card"
  * onOpen={setDetail} />`, and `{detail && <MateWorldDialog world={detail} mateName={name} onClose={…} />}` (MateWorldStrip does both).
  */
-export function MateWorldTile({ world, layout, onOpen, onLocked }: {
+export function MateWorldTile({ world, layout, mateId, onOpen, onLocked }: {
   world: MateWorld
   layout: 'row' | 'card'
+  /** The mate's id: warms the same scene (with her still) the opened dialog shows. */
+  mateId?: string
   onOpen?: (world: MateWorld) => void
   onLocked?: (world: MateWorld) => void
 }) {
@@ -91,8 +93,8 @@ export function MateWorldTile({ world, layout, onOpen, onLocked }: {
       className={className}
       data-episode={world.episode}
       aria-haspopup="dialog"
-      onPointerEnter={() => warmWorldScene(world)}
-      onFocus={() => warmWorldScene(world)}
+      onPointerEnter={() => warmWorldScene(world, mateId)}
+      onFocus={() => warmWorldScene(world, mateId)}
       onClick={() => onOpen(world)}
     >
       {body}
