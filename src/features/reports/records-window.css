@@ -809,6 +809,22 @@
   }
 }
 
+/* Phone width: the main number (「1시간 45분 30초」, one line) needs the whole row, or it runs into the next cell; 함께한 날
+   and 연결 횟수 share the row below it, 함께한 메이트 (the longest title) takes the last. */
+@media (max-width: 479px) {
+  .records-summary-grid[data-cols='4'] > .records-stat-card--primary,
+  .records-summary-grid[data-cols='4'] > .records-stat-card:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+  .records-summary-grid[data-cols='4'] > .records-stat-card:nth-child(2),
+  .records-summary-grid[data-cols='4'] > .records-stat-card:nth-child(4) {
+    border-left: 0;
+  }
+  .records-summary-grid[data-cols='4'] > .records-stat-card:nth-child(3) {
+    border-left: 1px solid rgb(255 255 255 / 0.06);
+  }
+}
+
 @media (max-width: 720px) {
   .records-window-body {
     padding: 16px 14px 24px;
