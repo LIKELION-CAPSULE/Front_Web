@@ -63,6 +63,15 @@ export function sortCapsules(capsules: readonly CapsuleRecord[]): CapsuleRecord[
   return capsules.slice().sort((a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id))
 }
 
+/**
+ * The record behind each capsule id, for the record card. The list's rows come from the full connection list (real
+ * start times); the scene's capsules may only have an estimated start for the same connection, so a row wins over a
+ * capsule of the same id. A capsule the list does not have still opens its card.
+ */
+export function recordLookup(listRows: readonly CapsuleRecord[], capsules: readonly CapsuleRecord[]): Map<string, CapsuleRecord> {
+  return new Map([...capsules, ...listRows].map((capsule) => [capsule.id, capsule]))
+}
+
 export function capsuleEndedAt(capsule: CapsuleRecord) {
   return capsule.endedAt ?? capsule.startedAt + Math.max(0, capsule.durationSeconds) * 1000
 }

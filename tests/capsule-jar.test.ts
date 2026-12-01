@@ -270,3 +270,15 @@ test('affinity stages: one table of five stage names and conditions', () => {
   assert.equal(normalizeAffinityStage(undefined, undefined), null)
 })
 
+
+test('the record lookup prefers the full list row (real start time) over the scene capsule of the same id', async () => {
+  const { recordLookup } = await import('../src/features/mates/capsule-jar/capsule-jar-data.ts')
+  const estimated: CapsuleRecord = { id: '54', startedAt: NOW - 7_200_000, durationSeconds: 1_800, connectionId: '54' }
+  const actual: CapsuleRecord = { id: '54', startedAt: NOW - 3_600_000, durationSeconds: 1_800, connectionId: '54' }
+  const sceneOnly: CapsuleRecord = { id: '37', startedAt: NOW - 9_000_000, durationSeconds: 600 }
+  const lookup = recordLookup([actual], [estimated, sceneOnly])
+  assert.equal(lookup.get('54')?.startedAt, actual.startedAt)
+  assert.equal(lookup.get('37'), sceneOnly)
+  assert.equal(lookup.size, 2)
+  assert.equal(recordLookup([], [estimated]).get('54'), estimated)
+})

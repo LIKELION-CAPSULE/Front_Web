@@ -5,6 +5,7 @@ import {
   capsuleJarSummary,
   type CapsuleJarTotals,
   formatCapsuleShortDate,
+  recordLookup,
   totalCapsuleSeconds,
   withParticle,
 } from './capsule-jar-data.ts'
@@ -172,7 +173,7 @@ export default function CapsuleJar({
   // The list's rows (newest first): the full list when the page reads it, else the scene's connections. A row of the
   // list beyond the scene's opens its record card as well.
   const listRows = useMemo(() => listSource?.rows ?? capsules.slice().reverse(), [listSource, capsules])
-  const recordById = useMemo(() => new Map([...listRows, ...capsules].map((capsule) => [capsule.id, capsule])), [listRows, capsules])
+  const recordById = useMemo(() => recordLookup(listRows, capsules), [listRows, capsules])
   const freshIds = useMemo(
     () => new Set(capsules.filter((capsule) => dropIds.includes(capsule.id)).slice(-MAX_NEW).map((capsule) => capsule.id)),
     [capsules, dropIds],
