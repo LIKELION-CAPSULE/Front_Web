@@ -134,3 +134,11 @@ test('without PIP (Safari) the call step does not offer it, and keeps the rest o
   // No other line names PIP, so no other step needs its own line.
   for (const step of TOUR_STEPS) if (!step.sayWithoutPip) assert.doesNotMatch(`${step.say} ${step.sayWithout ?? ''} ${step.note ?? ''}`, /PIP/, step.id)
 })
+
+test('practice call: the mate\'s frame follows her greeting typing (data-speaking), like the real call screen', async () => {
+  const { readFileSync } = await import('node:fs')
+  const source = readFileSync(new URL('../src/features/tour/TourCallPage.tsx', import.meta.url), 'utf8')
+  const section = source.match(/<section className="connection-mate"[^>]*>/)?.[0] ?? ''
+  assert.match(section, /data-speaking=\{greeting \|\| undefined\}/)
+  assert.match(source, /onTypingChange=\{setGreeting\}/)
+})

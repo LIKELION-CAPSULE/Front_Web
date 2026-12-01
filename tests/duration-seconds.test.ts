@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { duration, durationInMinutes } from '../src/shared/lib/format.ts'
-import { recordAmountText, recordTime, recordTimeText } from '../src/features/reports/capsule-record.ts'
+import { recordTime, recordTimeText } from '../src/features/reports/capsule-record.ts'
 
 // 연결 시간은 초까지 (사용자 결정 2026-12-01): 줄들의 합과 합계가 눈으로 맞는다.
 const CASES: [number, string][] = [
@@ -60,8 +60,3 @@ test('연결 기록 카드의 시간(recordTime)은 duration과 같은 말로 �
   assert.deepEqual(recordTime(3_930), [{ value: '1', unit: '시간' }, { value: '5', unit: '분' }, { value: '30', unit: '초' }])
 })
 
-test('다음 단계까지의 시간(recordAmountText)은 분 단위 그대로', () => {
-  assert.equal(recordAmountText(42), '42초')
-  assert.equal(recordAmountText(1_500), '25분')
-  assert.equal(recordAmountText(7_920), '132분')
-})

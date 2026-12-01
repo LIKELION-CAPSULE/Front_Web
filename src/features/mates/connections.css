@@ -608,18 +608,18 @@
 }
 .call-background-title {
   margin: 0;
-  color: #f7f3ff;
+  color: var(--color-ink);
   font-size: 12px;
   font-weight: 700;
   line-height: 16px;
 }
 .call-background-panel .self-view-picker { justify-content: center; gap: 6px; flex-wrap: nowrap; }
 .call-background-panel .self-view-option { width: 64px; }
-.call-background-panel .self-view-label { color: #cfc8e6; }
-.call-background-panel .self-view-option:has(input:checked) .self-view-label { color: #fff; }
+.call-background-panel .self-view-label { color: var(--color-muted); }
+.call-background-panel .self-view-option:has(input:checked) .self-view-label { color: var(--color-on-solid); }
 .call-background-note {
   margin: 0;
-  color: #cfc8e6;
+  color: var(--color-muted);
   font-size: 11.5px;
   line-height: 16px;
   text-align: center;
@@ -859,62 +859,12 @@
   }
 }
 
-.connection-record-speech-slot {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 14px;
-  z-index: 6;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.connection-record-speech-slot .character-speech-bubble--pill {
-  position: static;
-  top: auto;
-  right: auto;
-  left: auto;
-  margin: 0;
-  max-width: 100%;
-  padding: 9px 15px;
-  border-radius: 999px;
-  border: 1px solid rgba(250, 250, 253, 0.16);
-  background: rgba(15, 14, 23, 0.84);
-  backdrop-filter: blur(14px) saturate(140%);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
-  color: var(--color-ink);
-  font-size: 13.5px;
-  line-height: 1.45;
-  pointer-events: auto;
-}
-
-.connection-record-speech-slot .character-speech-bubble--pill::before {
-  display: none;
-}
-
-.connection-record-speech-slot .character-speech-bubble--pill .character-speech-bubble-text {
-  text-shadow: none;
-}
-
 .connection-record-invite-link {
   color: var(--color-text-accent);
   font-weight: 600;
   white-space: nowrap;
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-@media (max-width: 959px) {
-  .connection-record-speech-slot {
-    bottom: 10px;
-    left: 12px;
-    right: 12px;
-  }
-  .connection-record-speech-slot .character-speech-bubble--pill {
-    padding: 7px 13px;
-    font-size: 13px;
-  }
 }
 
 @media (max-width: 1120px) {
@@ -1020,22 +970,27 @@
   }
 }
 
+/* ≤ 720px: the bar is two rows, never three — row 1: the mate (left) and ? · 남은 크레딧 · 연결 시간 (right, one line, so
+   the call time never drops under the credit); row 2: 대화 모드 │ 말 걸기 across the width. */
 @media (max-width: 720px) {
-  .connection-titlebar-right {
-    flex-wrap: wrap;
-    row-gap: 4px;
+  .connection-titlebar.desktop-window-titlebar,
+  .app-surface .connection-titlebar.desktop-window-titlebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'left right' 'center center';
+    align-items: center;
+    row-gap: 8px;
+    column-gap: 8px;
   }
+  .connection-titlebar-left { grid-area: left; }
+  .connection-titlebar-center { grid-area: center; justify-content: center; }
+  .connection-titlebar-right { grid-area: right; flex-wrap: nowrap; gap: 4px; }
+  .connection-timer { font-size: 15px; padding-left: 8px; }
+  .connection-talk-note { max-width: min(320px, calc(100vw - 24px)); }
 }
-
-@media (max-width: 680px) {
-  .connection-stage-wrap { --connection-self-h: 96px; }
-  .connection-stage .connection-self.desktop-window {
-    width: 120px;
-  }
-  .connection-self.desktop-window .connection-avatar {
-    width: 44px;
-    height: 44px;
-  }
+@media (max-width: 380px) {
+  .connection-titlebar-divider { display: none; }
+  .connection-timer { font-size: 14px; padding-left: 6px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1284,7 +1239,8 @@
   .connection-stt > p { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 }
 
-/* A narrow stage (≈ 900px window with the chat open): a smaller tile, clear of 「말 걸기」 on the left. */
+/* A narrow stage (≈ 900px window with the chat open, or a phone): a smaller tile, clear of the 친밀도 card on the left. The
+   stage's own width decides (one query; the window's width says nothing about how much room the chat leaves). */
 @container connection-stage (max-width: 640px) {
   .connection-stage,
   .connection-floating-notices { --connection-self-h: 98px; }
@@ -1295,6 +1251,12 @@
     width: 44px;
     height: 44px;
   }
+}
+/* A phone's stage (≤ 400px): tile and card both narrower, so the two still fit side by side (card 164 + tile 112). */
+@container connection-stage (max-width: 400px) {
+  .connection-stage,
+  .connection-floating-notices { --connection-self-h: 92px; }
+  .connection-stage .connection-self.desktop-window { width: 112px; }
 }
 
 /* 「말 걸기 빈도」 in the titlebar's middle, after 「대화 모드」 (2026-12-01; it was on the stage's top left, where the
@@ -1447,6 +1409,9 @@
   .connection-affinity-card { width: 188px; padding: 8px 10px 9px; }
   .connection-affinity-left { display: none; }
 }
+@container connection-stage (max-width: 400px) {
+  .connection-stage-corner .connection-affinity-card { width: 164px; }
+}
 
 /* A tap on the mate (mate-tap.ts): the pointer says so over her; the keyboard reaches the same through a button that
    shows on focus only; the still image (no live model) gives a small hop instead of the nod. */
@@ -1461,10 +1426,20 @@
   border: 0;
   white-space: nowrap;
 }
-.connection-mate-pet:focus-visible {
+/* In the stage's top-left column (`.connection-stage-corner`) it sits under the 친밀도 card, in the flow: never over it. */
+.connection-stage-corner {
   position: absolute;
-  top: 52px;
+  top: 12px;
   left: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.connection-stage-corner .connection-affinity-card { position: relative; top: auto; left: auto; }
+.connection-mate-pet:focus-visible {
+  position: relative;
   z-index: 20;
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-canvas) 78%, transparent);

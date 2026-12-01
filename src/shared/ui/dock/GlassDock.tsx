@@ -3,6 +3,7 @@ import type { KeyboardEvent, ReactNode, RefObject } from 'react'
 import { Icon, type IconName } from '@/shared/ui/Icon'
 import { cn } from '@/shared/lib/cn'
 import { appZoom } from '@/shared/lib/app-zoom'
+import { moreButtonAction, moreButtonControls } from './dock-more'
 import './glass-dock.css'
 
 export interface GlassDockItem {
@@ -104,6 +105,7 @@ export function GlassDock({
   const panelFolded = Boolean(compact && panelItem?.secondary)
   const panelKey = panelItem ? (panelFolded ? 'more' : panelItem.key) : null
   const moreVisible = compact && moreOpen && secondaryItems.length > 0 && !panelFolded
+  const panelId = `${id}-panel`
 
   useEffect(() => {
     if (!moreVisible) return
@@ -145,10 +147,15 @@ export function GlassDock({
     icon: 'more',
     expanded: moreVisible || panelFolded,
     hasPopup: 'true',
-    controls: moreVisible ? `${id}-more-tools` : undefined,
+    controls: moreButtonControls({ moreVisible, panelFolded, menuId: `${id}-more-tools`, panelId }),
     dividerBefore: lastSecondary?.dividerBefore,
     group: lastSecondary?.group,
-    onAction: () => setMoreOpen((open) => !open),
+    onAction: () => {
+      const next = moreButtonAction({ panelFolded, moreOpen })
+      setMoreOpen(next.moreOpen)
+      // (The focus stays on the 「…」 button that was pressed.)
+      if (next.dismissPanel) panelItem?.onDismiss?.()
+    },
   }
 
   const visibleItems: GlassDockItem[] = (() => {
@@ -307,7 +314,7 @@ export function GlassDock({
               aria-pressed={item.pressed}
               aria-expanded={item.expanded}
               aria-haspopup={item.hasPopup}
-              aria-controls={item.controls}
+              aria-controls={item.controls ?? (item.key === panelKey && item.expanded ? panelId : undefined)}
               aria-keyshortcuts={item.shortcut}
               disabled={item.disabled}
               aria-disabled={item.unavailable || undefined}
@@ -358,6 +365,7 @@ export function GlassDock({
             </span>
             {item.key === panelKey && panelItem?.popover && (
               <div
+                id={panelId}
                 data-dock-panel
                 role="dialog"
                 aria-label={panelItem.popoverLabel ?? panelItem.label}

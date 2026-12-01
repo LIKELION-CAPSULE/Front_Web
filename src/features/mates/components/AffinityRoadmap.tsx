@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { roadmapCardLine, takeStageUp, type AffinityRoadmap as Roadmap, type RoadmapStage } from '@/features/mates/affinity-roadmap'
+import { affinityPercent } from '@/features/mates/affinity-progress'
 import { useSideScroll } from '@/features/mates/use-side-scroll'
 import { episodeLabel, mateWorldsForStage, WORLD_COPY, type MateWorld } from '@/features/mates/mate-worlds'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
@@ -144,11 +145,11 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
   }
 
   // The stage's own figures, for screen readers on the current card (what is left is on the card itself).
-  const figures = !top && progress && progress.spanSeconds !== null && progress.doneSeconds !== null
-    ? `${formatDuration(progress.doneSeconds)} / ${formatDuration(progress.spanSeconds)} · ${Math.round(ratio * 100)}%`
-    : !top && progress ? `${Math.round(ratio * 100)}%` : null
-  // The same value and rounding as `figures` (screen readers get it there: the number on the road is aria-hidden with the road).
-  const percent = !top && progress ? Math.round(ratio * 100) : null
+  // The percent is the one every screen shows (affinityPercent: rounded down, 100 only when the stage is complete).
+  const percent = !top && progress ? affinityPercent(ratio, ratio >= 1) : null
+  const figures = percent !== null && progress && progress.spanSeconds !== null && progress.doneSeconds !== null
+    ? `${formatDuration(progress.doneSeconds)} / ${formatDuration(progress.spanSeconds)} · ${percent}%`
+    : percent !== null ? `${percent}%` : null
   const currentName = stages.find((item) => item.stage === current)?.name ?? ''
 
   return (
@@ -194,7 +195,7 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
                   <span className="affinity-roadmap-card-ep">
                     {world && !world.placeholder ? <WorldLabelText world={world} /> : <><span className="world-episode">{episodeLabel(world?.episode ?? item.stage)}</span> · 준비 중</>}
                   </span>
-                  <span className="affinity-roadmap-card-line">{roadmapCardLine(item, roadmap, formatDuration)}</span>
+                  <span className="affinity-roadmap-card-line">{roadmapCardLine(item, roadmap)}</span>
                 </span>
                 <span className="sr-only">
                   , {item.state === 'done' ? '달성' : item.state === 'current' ? '지금 단계' : '잠김'}

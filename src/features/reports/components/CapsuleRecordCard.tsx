@@ -2,6 +2,7 @@ import { Fragment, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { capsuleLogo } from '@/shared/design/brand-logo'
 import { Icon } from '@/shared/ui/Icon'
+import { affinityPercent } from '@/features/mates/affinity-progress'
 import { RecordClosingLine } from './RecordClosingLine'
 import {
   CAPSULE_RECORD_COPY as COPY,
@@ -222,10 +223,21 @@ function UnlockRow({ unlock }: { unlock: CapsuleRecordUnlock }) {
   )
 }
 
+/** The bar to the next stage: a progressbar with the same percent every screen shows (affinityPercent), the caption beside it says the time left. */
 function StageProgress({ value }: { value?: number }) {
   if (value === undefined) return null
+  const percent = affinityPercent(value, value >= 1)
   return (
-    <div className="capsule-record-progress" aria-hidden="true" style={{ '--progress': `${Math.round(value * 100)}%` } as CSSProperties}>
+    <div
+      className="capsule-record-progress"
+      role="progressbar"
+      aria-label="다음 단계까지"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={`${percent}%`}
+      style={{ '--progress': `${percent}%` } as CSSProperties}
+    >
       <span />
     </div>
   )

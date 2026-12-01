@@ -25,7 +25,6 @@ import {
   reactionBubbleDurationMs,
 } from '@/features/auth/login-backgrounds/desktop/mate-reactions'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
-import { CharacterSpeechBubble } from '@/features/session/components/CharacterSpeechBubble'
 import { Button } from '@/shared/ui/Button'
 import { QuarterRingSpinner } from '@/shared/ui/QuarterRingSpinner'
 import type { VoiceSampleStatus } from './VoiceSampleButton'
@@ -50,7 +49,6 @@ export function MatePreview({
   audioStatus = 'idle',
   suppressSpeech = false,
   mode = 'detail',
-  staticSpeech,
   initialExpression = 'smile',
   overrideExpression,
   stageClassName,
@@ -71,7 +69,6 @@ export function MatePreview({
   audioStatus?: VoiceSampleStatus
   suppressSpeech?: boolean
   mode?: 'detail' | 'record'
-  staticSpeech?: string
   initialExpression?: 'smile' | 'celebrate'
   overrideExpression?: string | null
   stageClassName?: string
@@ -361,13 +358,6 @@ export function MatePreview({
               {speechBubble}
             </div>
           )}
-        </div>
-      )}
-
-      {/* Record mode: server closingLine in bottom-center pill speech bubble (same style as ConnectionPage) */}
-      {isRecord && staticSpeech && status !== 'error' && (
-        <div className="connection-record-speech-slot">
-          <CharacterSpeechBubble key={staticSpeech} name={name} text={staticSpeech} expanded variant="pill" />
         </div>
       )}
 

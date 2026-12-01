@@ -1,8 +1,9 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from 'react'
 import { appZoom } from '@/shared/lib/app-zoom'
 import {
-  avoidBoxes, clampPoint, loadSelfTileRatio, nudgePoint, pointFromRatio, ratioFromPoint, saveSelfTileRatio, snapPoint, tileBounds,
-  type Box, type Bounds, type Point, type Ratio, type Size,
+  avoidBoxes, clampPoint, loadSelfTileRatio, pointFromRatio, pressEnded, ratioFromPoint, saveSelfTileRatio, selfTileAnnouncement,
+  selfTilePlaceLabel, setLiveText, snapPoint, stepTile, tileBounds,
+  type Box, type Bounds, type Point, type Ratio, type Size, type StepOutcome,
 } from './self-tile-position'
 
 /** A press that moves less than this (screen px) is a click, not a drag. Fingers shake more than a mouse. */
@@ -13,6 +14,13 @@ export const KEY_STEP = 16
 export const KEY_STEP_BIG = 64
 /** How long the tile eases into its place after a drop or a key step (CSS `[data-settling]`; none under reduced motion). */
 const SETTLE_MS = 220
+
+/** Where the tile is going to rest: the written `left` / `top` (the eased `offsetLeft` lags behind a key held down). */
+function restingPoint(tile: HTMLElement): Point {
+  const x = Number.parseFloat(tile.style.left)
+  const y = Number.parseFloat(tile.style.top)
+  return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: tile.offsetLeft, y: tile.offsetTop }
+}
 
 type Measure = { tile: Size; bounds: Bounds; boxes: Box[] }
 type DragState = { pointerId: number; startX: number; startY: number; origin: Point; moved: boolean; threshold: number; zoom: number; bounds: Bounds }
@@ -27,10 +35,15 @@ type DragState = { pointerId: number; startX: number; startY: number; origin: Po
  * `obstacles` are the elements to stay clear of when the tile comes to rest (the dock, the 친밀도 card); while
  * it is being dragged it only stays inside the stage. `active`: the tile is on screen (the hook runs before the
  * page's early returns, so the tile mounts later than the hook).
+ *
+ * Keys: arrows (Shift = big step) step over the card / dock instead of bouncing off them and say where the tile is
+ * (`liveRef`); Home puts it back in its default corner.
  */
-export function useDraggableSelfTile({ stageRef, tileRef, obstacles, active }: {
+export function useDraggableSelfTile({ stageRef, tileRef, liveRef, obstacles, active }: {
   stageRef: RefObject<HTMLElement | null>
   tileRef: RefObject<HTMLElement | null>
+  /** An `aria-live="polite"` element (outside the tile) that gets the key steps' place / boundary sentences. */
+  liveRef?: RefObject<HTMLElement | null>
   obstacles: () => readonly (Element | null | undefined)[]
   active: boolean
 }) {
@@ -134,19 +147,38 @@ export function useDraggableSelfTile({ stageRef, tileRef, obstacles, active }: {
     saveSelfTileRatio(ratio.current)
   }, [measure, place])
 
-  const end = useCallback((event: PointerEvent<HTMLElement>) => {
+  // A press that ends outside the tile (before the drag started, so nothing was captured yet) never reaches the tile's
+  // own pointerup: the window hears it, and a later re-entry cannot continue a drag nobody holds.
+  const onWindowEndRef = useRef<(event: globalThis.PointerEvent) => void>(() => {})
+  const onWindowEnd = useCallback((event: globalThis.PointerEvent) => onWindowEndRef.current(event), [])
+  useLayoutEffect(() => () => {
+    window.removeEventListener('pointerup', onWindowEnd)
+    window.removeEventListener('pointercancel', onWindowEnd)
+  }, [onWindowEnd])
+
+  /** Ends the press `pointerId` started (pointer up / cancel anywhere, lost capture, or a move with no button down). */
+  const finish = useCallback((pointerId: number) => {
     const state = drag.current
-    if (!state || state.pointerId !== event.pointerId) return
+    if (!state || state.pointerId !== pointerId) return
     drag.current = null
-    if (!state.moved) return
-    const tile = event.currentTarget
+    window.removeEventListener('pointerup', onWindowEnd)
+    window.removeEventListener('pointercancel', onWindowEnd)
+    const tile = tileRef.current
+    if (!state.moved || !tile) return
     delete tile.dataset.dragging
-    try { if (tile.hasPointerCapture(event.pointerId)) tile.releasePointerCapture(event.pointerId) } catch { /* Already released. */ }
+    try { if (tile.hasPointerCapture(pointerId)) tile.releasePointerCapture(pointerId) } catch { /* Already released. */ }
     // The click that follows a drag's release is not a click on the tile.
     swallowClick.current = true
     setTimeout(() => { swallowClick.current = false }, 0)
     settleAt({ x: tile.offsetLeft, y: tile.offsetTop }, true)
-  }, [settleAt])
+  }, [settleAt, tileRef, onWindowEnd])
+  useLayoutEffect(() => { onWindowEndRef.current = (event) => finish(event.pointerId) }, [finish])
+
+  const announce = useCallback((outcome: StepOutcome | 'home', point: Point, bounds: Bounds) => {
+    const live = liveRef?.current
+    if (!live) return
+    setLiveText(live, selfTileAnnouncement(outcome, selfTilePlaceLabel(point, bounds)))
+  }, [liveRef])
 
   return useMemo(() => ({
     tabIndex: 0,
@@ -160,10 +192,13 @@ export function useDraggableSelfTile({ stageRef, tileRef, obstacles, active }: {
         origin: { x: tile.offsetLeft, y: tile.offsetTop }, moved: false, bounds: m.bounds,
         threshold: event.pointerType === 'touch' ? TOUCH_DRAG_START_PX : DRAG_START_PX, zoom: appZoom(),
       }
+      window.addEventListener('pointerup', onWindowEnd)
+      window.addEventListener('pointercancel', onWindowEnd)
     },
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
       const state = drag.current
       if (!state || state.pointerId !== event.pointerId) return
+      if (pressEnded(event)) { finish(event.pointerId); return }
       const screenDx = event.clientX - state.startX
       const screenDy = event.clientY - state.startY
       if (!state.moved) {
@@ -177,8 +212,9 @@ export function useDraggableSelfTile({ stageRef, tileRef, obstacles, active }: {
       // Pointer movement is screen px; `left` / `top` are CSS px (the wide-window zoom, app-zoom.ts).
       place(clampPoint({ x: state.origin.x + screenDx / state.zoom, y: state.origin.y + screenDy / state.zoom }, state.bounds))
     },
-    onPointerUp: end,
-    onPointerCancel: end,
+    onPointerUp: (event: PointerEvent<HTMLElement>) => finish(event.pointerId),
+    onPointerCancel: (event: PointerEvent<HTMLElement>) => finish(event.pointerId),
+    onLostPointerCapture: (event: PointerEvent<HTMLElement>) => finish(event.pointerId),
     onClickCapture: (event: MouseEvent<HTMLElement>) => {
       if (!swallowClick.current) return
       swallowClick.current = false
@@ -189,14 +225,31 @@ export function useDraggableSelfTile({ stageRef, tileRef, obstacles, active }: {
     onDragStart: (event: DragEvent<HTMLElement>) => event.preventDefault(),
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
       if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return
+      const m = measure()
+      const tile = event.currentTarget
+      if (event.key === 'Home') {
+        event.preventDefault()
+        if (!m) return
+        // The default corner again (the stylesheet's top right); not remembered as a place.
+        ratio.current = null
+        loaded.current = true
+        saveSelfTileRatio(null)
+        unplace()
+        announce('home', { x: m.bounds.maxX, y: m.bounds.minY }, m.bounds)
+        return
+      }
       const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
       if (!direction) return
       event.preventDefault()
-      const m = measure()
       if (!m) return
       const step = event.shiftKey ? KEY_STEP_BIG : KEY_STEP
-      const tile = event.currentTarget
-      settleAt(nudgePoint({ x: tile.offsetLeft, y: tile.offsetTop }, direction[0]! * step, direction[1]! * step, m.bounds), false)
+      const result = stepTile(restingPoint(tile), direction[0]! * step, direction[1]! * step, m.tile, m.boxes, m.bounds)
+      if (result.outcome === 'edge' || result.outcome === 'blocked') { announce(result.outcome, result.point, m.bounds); return }
+      place(result.point, true)
+      ratio.current = ratioFromPoint(result.point, m.bounds)
+      loaded.current = true
+      saveSelfTileRatio(ratio.current)
+      announce(result.outcome, result.point, m.bounds)
     },
-  }), [measure, place, end, settleAt])
+  }), [measure, place, unplace, finish, onWindowEnd, announce])
 }

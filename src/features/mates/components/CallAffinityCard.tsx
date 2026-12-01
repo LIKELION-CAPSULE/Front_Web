@@ -1,13 +1,9 @@
 import type { CSSProperties } from 'react'
 import { Icon } from '@/shared/ui/Icon'
 import { affinityStageLabel } from '../affinity-stages'
+import { affinityPercent, nextStageLeftCaption } from '../affinity-progress'
 import type { LiveAffinity } from '../call-affinity-live'
-
-/** 「1분 안」: a time left under a minute still reads as a time, not 「0분」. */
-function leftCaption(nextName: string | null, leftSeconds: number, formatDuration: (seconds: number) => string) {
-  const target = nextName ? `${nextName}까지` : '다음 단계까지'
-  return leftSeconds < 60 ? `${target} 1분 미만 남음` : `${target} ${formatDuration(leftSeconds)} 남음`
-}
+import { affinityValueText } from '../call-affinity-text'
 
 /**
  * The 친밀도 card on the call stage, top left (user decision 2026-12-01; it replaced the titlebar's small chip):
@@ -17,15 +13,14 @@ function leftCaption(nextName: string | null, leftSeconds: number, formatDuratio
  * `leveled`: the stage just went up (a short emphasis; none under reduced motion, the stylesheet keeps it still).
  * The gauge moves by a transform with a one-second transition, so a per-second update looks continuous.
  */
-export function CallAffinityCard({ view, stageName, nextStageName, formatDuration, leveled = false, tour }: {
+export function CallAffinityCard({ view, stageName, nextStageName, leveled = false, tour }: {
   view: LiveAffinity
   stageName: string
   nextStageName: string | null
-  formatDuration: (seconds: number) => string
   leveled?: boolean
   tour?: string
 }) {
-  const percent = view.ratio === null ? null : view.held ? 100 : Math.min(99, Math.floor(view.ratio * 100))
+  const percent = view.ratio === null ? null : affinityPercent(view.ratio, view.held)
   return (
     <section className="connection-affinity-card" aria-label="친밀도" data-leveled={leveled || undefined} data-top={view.top || undefined} data-tour={tour}>
       <p className="connection-affinity-head">
@@ -43,6 +38,7 @@ export function CallAffinityCard({ view, stageName, nextStageName, formatDuratio
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
+            aria-valuetext={affinityValueText(percent, view, nextStageName)}
             data-held={view.held || undefined}
           >
             <span className="connection-affinity-fill" style={{ '--fill': view.ratio ?? 0 } as CSSProperties} />
@@ -51,7 +47,7 @@ export function CallAffinityCard({ view, stageName, nextStageName, formatDuratio
           {view.held ? (
             <p className="connection-affinity-line connection-affinity-left">곧 단계가 올라요</p>
           ) : view.leftSeconds !== null && (
-            <p className="connection-affinity-line connection-affinity-left">{leftCaption(nextStageName, view.leftSeconds, formatDuration)}</p>
+            <p className="connection-affinity-line connection-affinity-left">{nextStageLeftCaption(nextStageName, view.leftSeconds)}</p>
           )}
         </>
       )}

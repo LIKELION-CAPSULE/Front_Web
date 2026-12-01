@@ -34,7 +34,7 @@ import { AvatarImage } from '@/shared/ui/AvatarImage'
 import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
 import { Icon } from '@/shared/ui/Icon'
 import { AnimatedClock } from '@/shared/ui/AnimatedClock'
-import { clock, durationInMinutes } from '@/shared/lib/format'
+import { clock } from '@/shared/lib/format'
 import { ApiError } from '@/shared/api/client'
 import { CREDIT_PRICING, callCreditsShort } from '@/features/credits/credit-utils'
 import NotFoundPage from './NotFoundPage'
@@ -74,7 +74,7 @@ import { serverItemsFromUnlocked, worldContentFromServer } from '@/features/mate
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
 import { connectionBackground, connectionBackgroundName, connectionEpisode } from '@/features/backend/adapters'
-import { callIntimacy, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
+import { callIntimacy, callIntimacyStart, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
 import { pickStageLine } from '@/features/mates/call-dialogue'
 import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
@@ -84,7 +84,7 @@ import { CREDIT_NOTICE_COPY, creditShortage, shouldNoteVoiceFallback } from '@/f
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
 import { mateVoiceSpeech, useMateTalking, VOICE_TALK_RENEW_MS } from '@/features/mate-render/mate-talking'
 import type { VoiceTurn } from '@/features/mates/voice-player'
-import { voiceMayPlayNow, voiceMissing, voiceRequested, voiceStopsForListening, voiceStopsWhenHidden } from '@/features/mates/voice-reply'
+import { voiceMayPlayNow, voiceMissing, voiceRequested, stopMateVoices, voiceStopsForListening, voiceStopsWhenHidden } from '@/features/mates/voice-reply'
 import hangupHandset from '@/assets/connection/hangup-handset-3d.webp'
 import hangupHandsetRed from '@/assets/connection/hangup-handset-3d-red.webp'
 import { useCreditDisplay } from '@/features/attendance/use-credit-display'
@@ -225,7 +225,10 @@ export default function ConnectionPage() {
   const ttsWanted = voiceRequested({ voiceEnabled: voiceOn, practice: new URLSearchParams(location.search).has('tour'), playable: voiceReady })
   // Turned off (here, in the settings, or on another device's copy): the voice stops at once, and a voice asked for
   // before (a reaction line on its way) never plays.
-  useEffect(() => { if (!voiceOn) voice.player.cut() }, [voiceOn, voice.player])
+  // (The reply voice and a tap's pre-made voice both: `stopVoices`.)
+  const replyPlayer = voice.player
+  const stopVoices = useCallback(() => stopMateVoices({ reply: replyPlayer, tap: tapVoice }), [replyPlayer, tapVoice])
+  useEffect(() => { if (!voiceOn) stopVoices() }, [voiceOn, stopVoices])
   /** The first time 메이트 음성 is turned on here: a short note of what it does and costs (once per account and browser). */
   const [voiceIntro, setVoiceIntro] = useState(false)
   useEffect(() => {
@@ -268,9 +271,11 @@ export default function ConnectionPage() {
   // clear of the dock and the 친밀도 card, and its place is remembered in this browser (self-tile-position.ts).
   const selfTileRef = useRef<HTMLElement>(null)
   const selfTileHintId = useId()
+  const selfTileLiveRef = useRef<HTMLSpanElement>(null)
   const selfTileDrag = useDraggableSelfTile({
     stageRef,
     tileRef: selfTileRef,
+    liveRef: selfTileLiveRef,
     active: callShown && Boolean(mate),
     obstacles: () => [stageRef.current?.querySelector('.connection-affinity-card'), stageWrapRef.current?.querySelector('.connection-controls')],
   })
@@ -366,7 +371,7 @@ export default function ConnectionPage() {
   // A tap's pre-made voice counts like a reply voice (sound, not the typing letters, decides the mouth).
   const tapStatus = useSyncExternalStore(tapVoice.subscribe, tapVoice.getSnapshot)
   // (Volume 0 is silence: nothing is heard, so the typing line decides, as with a muted reply voice.)
-  const mouthVoice = mateVoiceSpeech(voice.speech, settings.volume > 0 ? tapStatus : 'idle')
+  const mouthVoice = mateVoiceSpeech(voice.speech, tapStatus, settings.volume <= 0)
   const mouthTalking = useMateTalking(mouthVoice, talking)
   // The stage's green frame, the name tag's 「말하는 중」 (also in the PIP window) and her mouth are this one value: they
   // come on and go off in the same moment (no frame while the voice is only on its way or after it ended mid-line).
@@ -392,22 +397,22 @@ export default function ConnectionPage() {
   // The voice stops when the user starts talking (누르고 말하기), when the call ends or is being hung up, and when the
   // tab goes out of sight with no PiP window (with PiP the call goes on there, and so does the voice).
   const listening = voiceStopsForListening(pushToTalk.snapshot.status)
-  useEffect(() => { if (listening) voice.player.cut() }, [listening, voice.player])
+  useEffect(() => { if (listening) stopVoices() }, [listening, stopVoices])
   const callLive = Boolean(active) && !finishing && !ending
   const callLiveRef = useRef(callLive)
   useLayoutEffect(() => { callLiveRef.current = callLive }, [callLive])
-  useEffect(() => { if (!callLive) voice.player.cut() }, [callLive, voice.player])
+  useEffect(() => { if (!callLive) stopVoices() }, [callLive, stopVoices])
   const pipWindow = pip.window
   /** What a voice that arrives later (a reaction line) checks right before it plays (voice-reply.ts `voiceMayPlayNow`). */
   const voiceGate = useRef({ voiceOn, listening, pipWindow })
   useLayoutEffect(() => { voiceGate.current = { voiceOn, listening, pipWindow } }, [voiceOn, listening, pipWindow])
   useEffect(() => {
     const onVisibility = () => {
-      if (voiceStopsWhenHidden({ hidden: document.hidden, pipOpen: Boolean(pipWindow && !pipWindow.closed) })) voice.player.cut()
+      if (voiceStopsWhenHidden({ hidden: document.hidden, pipOpen: Boolean(pipWindow && !pipWindow.closed) })) stopVoices()
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [pipWindow, voice.player])
+  }, [pipWindow, stopVoices])
   const cue = useCallback((input: Parameters<typeof expressions.cue>[0]) => expressions.cue(input), [expressions])
   const navigateToRecord = useCallback((recordId: string, afterHangup = false) => {
     const target = `/connections/${recordId}`
@@ -540,14 +545,15 @@ export default function ConnectionPage() {
   // 17 resume has no relation: the stage this tab last showed for the connection (session storage) keeps the chip.
   const visuals = backend.visuals
   const startRelation = active && visuals && 'relation' in visuals && String(visuals.connectionId) === active.id ? visuals.relation : null
-  const liveIntimacy = active ? callIntimacy(startRelation, sync.stageUp) : null
+  const settledMates = useMyMates()
+  const settledRelation = mate ? settledMates.byMate.get(mate.id)?.relation : undefined
+  // No 16 relation (a 17 resume in a new tab) and nothing remembered: this mate's 37 relation is the base (a stageUp still wins).
+  const liveIntimacy = active ? callIntimacy(callIntimacyStart(startRelation, settledRelation), sync.stageUp) : null
   const relation = active ? callIntimacy(liveIntimacy, recallCallIntimacy(active.id)) : null
   const relationStage = relation?.stage ?? 0
   const relationName = relation?.stageName
   // The 친밀도 card (call-affinity-live.ts): the value 37 last settled for this mate plus the time this connection has
   // earned since (`sync.presentSeconds`: camera on and a face seen, what 21 reports), held at 100% until 21 `stageUp`.
-  const settledMates = useMyMates()
-  const settledRelation = mate ? settledMates.byMate.get(mate.id)?.relation : undefined
   const affinityBase = affinityStart({ settled: settledRelation, callStartStage: startRelation?.stage, loaded: settledMates.status === 'ready' || settledMates.data !== null })
   const affinityView = active && relation
     ? liveAffinity({ start: affinityBase ?? { stage: relation.stage }, earnedSeconds: sync.presentSeconds, confirmedStage: relation.stage })
@@ -1092,18 +1098,19 @@ export default function ConnectionPage() {
       <div className="connection-content" data-chat={chatOpen || undefined}>
         <div ref={stageWrapRef} className="connection-stage-wrap">
           <div ref={stageRef} className="connection-stage" data-layout="mate" onClick={onStageClick} onPointerMove={onStagePointerMove} onPointerLeave={(event) => event.currentTarget.removeAttribute('data-over-mate')}>
-            {/* The 친밀도 card (top left, where 「말 걸기」 used to be): the stage and its gauge, moving with the call. */}
-            {showAffinity && affinityView && (
-              <CallAffinityCard
-                view={affinityView}
-                stageName={affinityStage.stageName}
-                nextStageName={affinityStage.nextStageName}
-                formatDuration={durationInMinutes}
-                leveled={stageLeveled}
-              />
-            )}
-            {/* The keyboard's way to tap the mate (shows on focus only). */}
-            <button type="button" className="connection-mate-pet" onClick={tapMate}>{mate.name} 쓰다듬기</button>
+            {/* The stage's top-left column: the 친밀도 card (where 「말 걸기」 used to be: the stage and its gauge, moving with
+                the call) and, under it, the keyboard's way to tap the mate (shows on focus only, never over the card). */}
+            <div className="connection-stage-corner">
+              {showAffinity && affinityView && (
+                <CallAffinityCard
+                  view={affinityView}
+                  stageName={affinityStage.stageName}
+                  nextStageName={affinityStage.nextStageName}
+                  leveled={stageLeveled}
+                />
+              )}
+              <button type="button" className="connection-mate-pet" onClick={tapMate}>{mate.name} 쓰다듬기</button>
+            </div>
             <section
               className="connection-mate"
               aria-label={mate.name}
@@ -1143,7 +1150,7 @@ export default function ConnectionPage() {
               aria-describedby={selfTileHintId}
               {...selfTileDrag}
             >
-              <span id={selfTileHintId} className="sr-only">끌어서 옮길 수 있어요. 키보드로는 방향키로 옮기고, Shift와 함께 누르면 더 크게 움직여요.</span>
+              <span id={selfTileHintId} className="sr-only">끌어서 옮길 수 있어요. 키보드로는 방향키로 옮기고, Shift와 함께 누르면 더 크게 움직여요. Home 키를 누르면 기본 위치로 돌아와요.</span>
               <div className="connection-self-titlebar">
                 <span className="connection-self-title">나</span>
                 <span
@@ -1177,6 +1184,8 @@ export default function ConnectionPage() {
                 />
               </div>
             </section>
+            {/* The tile's place after a key step (and why it did not move): read out politely. */}
+            <span ref={selfTileLiveRef} className="sr-only" role="status" aria-live="polite" aria-atomic="true" />
             {/* The dialogue box (C1 「대사창」) over the dock, chat open or closed; 「누르고 말하기」's heard text,
                 the sentence before it goes out and its notices stack over it. */}
             <CallDialogueBox

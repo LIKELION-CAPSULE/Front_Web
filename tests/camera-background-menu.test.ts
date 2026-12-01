@@ -40,3 +40,11 @@ test('the tooltip names the current choice and, with the camera off, when it sho
   assert.equal(cameraBackgroundTooltip({ value: 'blur', cameraOn: true }), '배경 · 흐림')
   assert.equal(cameraBackgroundTooltip({ value: 'none', cameraOn: false }), '배경 · 없음 · 카메라를 켜면 적용돼요')
 })
+
+test('the call\'s 「배경」 panel colours come from tokens, not hex literals', async () => {
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync(new URL('../src/features/mates/connections.css', import.meta.url), 'utf8')
+  const rules = css.split('}').filter(rule => rule.includes('.call-background-'))
+  assert.ok(rules.length >= 4)
+  for (const rule of rules) assert.doesNotMatch(rule, /#[0-9a-fA-F]{3,8}\b/, rule.trim().split('{')[0])
+})

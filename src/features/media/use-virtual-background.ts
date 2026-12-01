@@ -85,6 +85,7 @@ export function useVirtualBackground({ videoRef, canvasRef, stream, background, 
   background: CameraBackgroundId
   onFallback: () => void
 }): VirtualBackgroundState {
+  // Ready state of the running activation only (see the cleanup below): one per effect run, never carried to the next.
   const [state, setState] = useState<{ key: string; value: Exclude<VirtualBackgroundState, 'off'> } | null>(null)
   const key = stream && background !== 'none' ? `${stream.id}:${background}` : ''
   const fallback = useEffectEvent(onFallback)
@@ -145,6 +146,9 @@ export function useVirtualBackground({ videoRef, canvasRef, stream, background, 
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisibility)
       client.close()
+      // This activation's 「on」 ends with it: choosing 없음 and then the same background again (same stream, same key)
+      // starts over at 「preparing」 on its new canvas, instead of reusing the old ready state over a blank canvas.
+      setState(null)
     }
   }, [stream, background, videoRef, canvasRef])
 

@@ -219,6 +219,15 @@ test('tap voice: the reply voice wins, else the tap voice (loading → waiting, 
   assert.equal(mateVoiceSpeech('speaking', 'idle'), 'speaking')
 })
 
+test('volume 0: neither the reply voice nor a tap voice is heard, so the speech is none (the typing line decides)', () => {
+  for (const reply of ['none', 'waiting', 'speaking'] as const) {
+    for (const tap of ['idle', 'loading', 'playing', 'error'] as const) assert.equal(mateVoiceSpeech(reply, tap, true), 'none')
+  }
+  assert.equal(mateVoiceSpeech('speaking', 'idle', false), 'speaking')
+  // With the volume 0 the typing line moves the mouth even while the (silent) reply voice reports speaking.
+  assert.equal(mateTalking({ voice: mateVoiceSpeech('speaking', 'idle', true), typing: true, claimed: false }).talking, true)
+})
+
 test('tap voice: the mouth talks from the sound to its end, not while the letters type', async () => {
   const listeners: Record<string, () => void> = {}
   let started!: () => void
