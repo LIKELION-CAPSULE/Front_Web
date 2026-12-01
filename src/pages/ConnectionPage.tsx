@@ -282,7 +282,8 @@ export default function ConnectionPage() {
   const [backgroundReady] = useState(() => virtualBackgroundSupported())
   const closeBackground = useCallback(() => setBackgroundOpen(false), [])
   // The 「나」 tile can be taken and put anywhere on the stage (pointer drag, or arrow keys on the focused tile); it rests
-  // clear of the dock and the 친밀도 card, and its place is remembered in this browser (self-tile-position.ts).
+  // clear of the dock and the 친밀도 card, and its place is remembered in this browser (self-tile-position.ts). Its size can be
+  // changed too (the bottom corners' handles, or + / − / 0 on the focused tile), remembered the same way.
   const selfTileRef = useRef<HTMLElement>(null)
   const selfTileHintId = useId()
   const selfTileLiveRef = useRef<HTMLSpanElement>(null)
@@ -1162,9 +1163,9 @@ export default function ConnectionPage() {
               aria-roledescription="옮길 수 있는 창"
               data-movable=""
               aria-describedby={selfTileHintId}
-              {...selfTileDrag}
+              {...selfTileDrag.tile}
             >
-              <span id={selfTileHintId} className="sr-only">끌어서 옮길 수 있어요. 키보드로는 방향키로 옮기고, Shift와 함께 누르면 더 크게 움직여요. Home 키를 누르면 기본 위치로 돌아와요.</span>
+              <span id={selfTileHintId} className="sr-only">끌어서 옮길 수 있어요. 키보드로는 방향키로 옮기고, Shift와 함께 누르면 더 크게 움직여요. Home 키를 누르면 기본 위치로 돌아와요. 아래쪽 모서리를 끌거나 더하기·빼기 키를 누르면 크기를 바꾸고, 0 키를 누르면 기본 크기로 돌아와요.</span>
               <div className="connection-self-titlebar">
                 <span className="connection-self-title">나</span>
                 <span
@@ -1197,6 +1198,10 @@ export default function ConnectionPage() {
                   }
                 />
               </div>
+              {/* The corner handles (bottom left / right): drag to resize with the proportions kept, double click for the
+                  default size. Pointer only; the keyboard's way is + / − / 0 on the tile (see the hint above). */}
+              <span className="connection-self-resize" data-edge="left" aria-hidden="true" title="끌어서 크기 조절 · 두 번 누르면 기본 크기" {...selfTileDrag.resizeHandle('left')} />
+              <span className="connection-self-resize" data-edge="right" aria-hidden="true" title="끌어서 크기 조절 · 두 번 누르면 기본 크기" {...selfTileDrag.resizeHandle('right')} />
             </section>
             {/* The tile's place after a key step (and why it did not move): read out politely. */}
             <span ref={selfTileLiveRef} className="sr-only" role="status" aria-live="polite" aria-atomic="true" />

@@ -215,3 +215,104 @@ export function saveSelfTileRatio(ratio: Ratio | null, storage: WriteStorage | n
     else storage.setItem(SELF_TILE_KEY, JSON.stringify({ fx: Math.round(ratio.fx * 10000) / 10000, fy: Math.round(ratio.fy * 10000) / 10000 }))
   } catch { /* Not remembered. */ }
 }
+
+/*
+ * The tile's SIZE (user feedback 2026-12-01: half the window with the chat open left it too small). One number, the
+ * scale of the stylesheet's default size (1 = the default), so the tile keeps its proportions and a stage that changes
+ * size still gives the size it gave before (the default itself follows the stage). The place stays a ratio (above).
+ */
+
+/** The size is remembered apart from the place (a never-resized tile has no entry: the default). */
+export const SELF_TILE_SCALE_KEY = 'capsule-self-tile-scale:v1'
+/** Never narrower than this (CSS px): a face still reads, and the title bar's words still fit. */
+export const SELF_TILE_MIN_WIDTH = 112
+/** Never wider than this, nor than this share of the stage's free width / height. */
+export const SELF_TILE_MAX_WIDTH = 480
+export const SELF_TILE_MAX_SHARE = 0.55
+/** One +/− key step, and with Shift. */
+export const SELF_TILE_SCALE_STEP = 0.1
+export const SELF_TILE_SCALE_STEP_BIG = 0.25
+
+export type ScaleLimits = { min: number; max: number }
+export type ResizeEdge = 'left' | 'right'
+
+/** The scales the stage allows; the default (1) is always inside them (a stage too small for more keeps the default). */
+export function scaleLimits(base: Size, stage: Size, margin = SELF_TILE_MARGIN): ScaleLimits {
+  const freeW = Math.max(0, stage.w - margin * 2)
+  const freeH = Math.max(0, stage.h - margin * 2)
+  const min = Math.min(1, SELF_TILE_MIN_WIDTH / base.w)
+  const max = Math.min(SELF_TILE_MAX_WIDTH / base.w, (freeW * SELF_TILE_MAX_SHARE) / base.w, (freeH * SELF_TILE_MAX_SHARE) / base.h)
+  return { min, max: Math.max(1, max) }
+}
+
+export const clampScale = (scale: number, limits: ScaleLimits) => clamp(scale, limits.min, limits.max)
+
+/** Rounded so a remembered or announced scale is not 1.2000000000000002. */
+export const roundScale = (scale: number) => Math.round(scale * 1000) / 1000
+
+/**
+ * The scale a corner drag asks for: the pointer's travel (CSS px) from the press, the width and the height each give a
+ * scale and the two are averaged (so a drag along the diagonal follows the pointer and the proportions never change).
+ * The left corner grows the tile to the left (dx negative = bigger); both corners grow it down.
+ */
+export function dragScale({ edge, dx, dy, start, base }: { edge: ResizeEdge; dx: number; dy: number; start: Size; base: Size }): number {
+  const byWidth = (start.w + (edge === 'right' ? dx : -dx)) / base.w
+  const byHeight = (start.h + dy) / base.h
+  return (byWidth + byHeight) / 2
+}
+
+/**
+ * The most a drag from `edge` may grow to: the corner opposite the handle stays where it is, so the tile can grow only as
+ * far as the stage's margin on the handle's side and at the bottom.
+ */
+export function anchoredMaxScale({ edge, origin, start, base, stage, margin = SELF_TILE_MARGIN }: { edge: ResizeEdge; origin: Point; start: Size; base: Size; stage: Size; margin?: number }): number {
+  const room = edge === 'right' ? stage.w - margin - origin.x : origin.x + start.w - margin
+  return Math.min(room / base.w, (stage.h - margin - origin.y) / base.h)
+}
+
+/** The top-left after a resize: the side opposite the handle keeps its place (the right edge, when the left corner was dragged). */
+export function resizedOrigin(origin: Point, start: Size, next: Size, edge: ResizeEdge): Point {
+  return { x: edge === 'right' ? origin.x : origin.x + start.w - next.w, y: origin.y }
+}
+
+/** One +/− key: `direction` 1 bigger, −1 smaller; the result is held inside the limits. */
+export function stepScale(scale: number, direction: 1 | -1, big: boolean, limits: ScaleLimits): number {
+  return clampScale(roundScale(scale + direction * (big ? SELF_TILE_SCALE_STEP_BIG : SELF_TILE_SCALE_STEP)), limits)
+}
+
+export type ScaleOutcome = 'resized' | 'largest' | 'smallest' | 'default'
+
+/** The sentence announced after a size key (aria-live). */
+export function selfTileScaleAnnouncement(outcome: ScaleOutcome, scale: number): string {
+  const percent = `${Math.round(scale * 100)}%`
+  switch (outcome) {
+    case 'resized': return `나 화면 크기: ${percent}`
+    case 'largest': return `더 키울 수 없어요. 나 화면 크기: ${percent}`
+    case 'smallest': return `더 줄일 수 없어요. 나 화면 크기: ${percent}`
+    case 'default': return `기본 크기로 돌아왔어요. 나 화면 크기: ${percent}`
+  }
+}
+
+/** Saved values from other builds or by hand: one finite positive number; limits are applied when it is used. */
+export function parseSelfTileScale(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 10 ? value : null
+}
+
+/** `null` = never resized (the default size). */
+export function loadSelfTileScale(storage: ReadStorage | null = browserStorage()): number | null {
+  try {
+    const raw = storage?.getItem(SELF_TILE_SCALE_KEY)
+    return raw ? parseSelfTileScale(JSON.parse(raw)) : null
+  } catch {
+    return null
+  }
+}
+
+/** `null` (or the default, 1) forgets the size. A full or blocked storage just means it is not remembered. */
+export function saveSelfTileScale(scale: number | null, storage: WriteStorage | null = browserStorage()) {
+  try {
+    if (!storage) return
+    if (scale === null || Math.abs(scale - 1) < 0.001) storage.removeItem(SELF_TILE_SCALE_KEY)
+    else storage.setItem(SELF_TILE_SCALE_KEY, JSON.stringify(roundScale(scale)))
+  } catch { /* Not remembered. */ }
+}

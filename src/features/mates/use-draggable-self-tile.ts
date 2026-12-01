@@ -1,9 +1,10 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from 'react'
 import { appZoom } from '@/shared/lib/app-zoom'
 import {
-  avoidBoxes, clampPoint, loadSelfTileRatio, pointFromRatio, pressEnded, ratioFromPoint, saveSelfTileRatio, selfTileAnnouncement,
-  selfTilePlaceLabel, setLiveText, snapPoint, stepTile, tileBounds,
-  type Box, type Bounds, type Point, type Ratio, type Size, type StepOutcome,
+  anchoredMaxScale, avoidBoxes, clampPoint, clampScale, dragScale, loadSelfTileRatio, loadSelfTileScale, pointFromRatio, pressEnded, ratioFromPoint, resizedOrigin,
+  roundScale, saveSelfTileRatio, saveSelfTileScale, scaleLimits, selfTileAnnouncement, selfTilePlaceLabel, selfTileScaleAnnouncement, setLiveText, snapPoint,
+  stepScale, stepTile, tileBounds,
+  type Box, type Bounds, type Point, type Ratio, type ResizeEdge, type ScaleLimits, type ScaleOutcome, type Size, type StepOutcome,
 } from './self-tile-position'
 
 /** A press that moves less than this (screen px) is a click, not a drag. Fingers shake more than a mouse. */
@@ -22,7 +23,11 @@ function restingPoint(tile: HTMLElement): Point {
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: tile.offsetLeft, y: tile.offsetTop }
 }
 
+/** The stage's custom property the stylesheet multiplies the tile's default size (and the notices' offset) by. */
+const SCALE_PROPERTY = '--self-scale'
+
 type Measure = { tile: Size; bounds: Bounds; boxes: Box[] }
+type ResizeState = { pointerId: number; startX: number; startY: number; edge: ResizeEdge; origin: Point; start: Size; base: Size; limits: ScaleLimits; stage: Size; zoom: number; scale: number; initial: number }
 type DragState = { pointerId: number; startX: number; startY: number; origin: Point; moved: boolean; threshold: number; zoom: number; bounds: Bounds }
 
 /**
@@ -38,6 +43,14 @@ type DragState = { pointerId: number; startX: number; startY: number; origin: Po
  *
  * Keys: arrows (Shift = big step) step over the card / dock instead of bouncing off them and say where the tile is
  * (`liveRef`); Home puts it back in its default corner.
+ *
+ * Size (2026-12-01): `resizeHandle(edge)` gives the props of a corner handle (bottom left / right): dragging it scales the tile
+ * with its proportions kept, the opposite corner staying put; + / − on the focused tile do the same
+ * from the keyboard, 0 or a double click on a handle puts the default size back. The size is one number (the scale of the
+ * stylesheet's default size, `--self-scale` on the stage), remembered apart from the place and held between a least width
+ * and a share of the stage (self-tile-position.ts `scaleLimits`).
+ *
+ * Returns `{ tile, resizeHandle }`: spread `tile` on the tile; `resizeHandle(edge)` on each handle inside it.
  */
 export function useDraggableSelfTile({ stageRef, tileRef, liveRef, obstacles, active }: {
   stageRef: RefObject<HTMLElement | null>
@@ -49,6 +62,9 @@ export function useDraggableSelfTile({ stageRef, tileRef, liveRef, obstacles, ac
 }) {
   const ratio = useRef<Ratio | null>(null)
   const loaded = useRef(false)
+  /** The size the user chose (scale of the default); what is drawn is this held inside the stage's limits. */
+  const scale = useRef<number | null>(null)
+  const resize = useRef<ResizeState | null>(null)
   const drag = useRef<DragState | null>(null)
   const swallowClick = useRef(false)
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -69,6 +85,31 @@ export function useDraggableSelfTile({ stageRef, tileRef, liveRef, obstacles, ac
     })
     return { tile: size, bounds: tileBounds({ w: stage.offsetWidth, h: stage.offsetHeight }, size), boxes }
   }, [stageRef, tileRef])
+
+  /** The scale now written on the stage (1 = the default size). */
+  const appliedScale = useCallback(() => {
+    const value = Number.parseFloat(stageRef.current?.style.getPropertyValue(SCALE_PROPERTY) ?? '')
+    return Number.isFinite(value) && value > 0 ? value : 1
+  }, [stageRef])
+
+  /** The tile's default size on this stage (its drawn size divided by the scale it is drawn at), and the stage's own size. */
+  const baseAndStage = useCallback((): { base: Size; stage: Size; limits: ScaleLimits } | null => {
+    const stage = stageRef.current
+    const tile = tileRef.current
+    if (!stage || !tile || stage.offsetWidth === 0 || tile.offsetWidth === 0) return null
+    const applied = appliedScale()
+    const base = { w: tile.offsetWidth / applied, h: tile.offsetHeight / applied }
+    const size = { w: stage.offsetWidth, h: stage.offsetHeight }
+    return { base, stage: size, limits: scaleLimits(base, size) }
+  }, [stageRef, tileRef, appliedScale])
+
+  /** Draws the tile at `value` (a number held inside the stage's limits). */
+  const writeScale = useCallback((value: number) => {
+    const stage = stageRef.current
+    if (!stage) return
+    if (Math.abs(value - 1) < 0.001) stage.style.removeProperty(SCALE_PROPERTY)
+    else stage.style.setProperty(SCALE_PROPERTY, String(roundScale(value)))
+  }, [stageRef])
 
   const place = useCallback((point: Point, settle = false) => {
     const tile = tileRef.current
@@ -101,13 +142,19 @@ export function useDraggableSelfTile({ stageRef, tileRef, liveRef, obstacles, ac
     if (drag.current?.moved) return
     if (!loaded.current) {
       ratio.current = loadSelfTileRatio()
+      scale.current = loadSelfTileScale()
       loaded.current = true
     }
+    if (resize.current) return
+    // The chosen size, held inside what this stage allows now (a smaller stage draws it smaller; it is not forgotten).
+    const wanted = scale.current ?? 1
+    const fit = baseAndStage()
+    if (fit) writeScale(clampScale(wanted, fit.limits))
     if (!ratio.current) { unplace(); return }
     const m = measure()
     if (!m) return
     place(avoidBoxes(pointFromRatio(ratio.current, m.bounds), m.tile, m.boxes, m.bounds))
-  }, [measure, place, unplace])
+  }, [measure, place, unplace, writeScale, baseAndStage])
 
   useLayoutEffect(() => {
     if (!active) return
@@ -180,7 +227,117 @@ export function useDraggableSelfTile({ stageRef, tileRef, liveRef, obstacles, ac
     setLiveText(live, selfTileAnnouncement(outcome, selfTilePlaceLabel(point, bounds)))
   }, [liveRef])
 
-  return useMemo(() => ({
+  const announceScale = useCallback((outcome: ScaleOutcome, value: number) => {
+    const live = liveRef?.current
+    if (live) setLiveText(live, selfTileScaleAnnouncement(outcome, value))
+  }, [liveRef])
+
+  /** Remembers `value` as the chosen size (1 forgets it). */
+  const rememberScale = useCallback((value: number) => {
+    scale.current = Math.abs(value - 1) < 0.001 ? null : roundScale(value)
+    loaded.current = true
+    saveSelfTileScale(scale.current)
+  }, [])
+
+  /** Rests the tile after a size change: held inside the stage, clear of the dock and the card, place remembered. */
+  const settleSized = useCallback((point: Point) => {
+    const m = measure()
+    if (!m) return
+    const final = avoidBoxes(clampPoint(point, m.bounds), m.tile, m.boxes, m.bounds)
+    place(final, true)
+    ratio.current = ratioFromPoint(final, m.bounds)
+    saveSelfTileRatio(ratio.current)
+  }, [measure, place])
+
+  /** One + / − / 0 key. */
+  const keyResize = useCallback((tile: HTMLElement, key: 'bigger' | 'smaller' | 'default') => {
+    const fit = baseAndStage()
+    if (!fit) return
+    const current = appliedScale()
+    const origin = tile.dataset.placed !== undefined ? restingPoint(tile) : { x: tile.offsetLeft, y: tile.offsetTop }
+    const start = { w: tile.offsetWidth, h: tile.offsetHeight }
+    if (key === 'default') {
+      rememberScale(1)
+      writeScale(1)
+      refit()
+      announceScale('default', 1)
+      return
+    }
+    const next = stepScale(current, key === 'bigger' ? 1 : -1, false, fit.limits)
+    if (Math.abs(next - current) < 0.001) { announceScale(key === 'bigger' ? 'largest' : 'smallest', current); return }
+    writeScale(next)
+    rememberScale(next)
+    const size = { w: fit.base.w * next, h: fit.base.h * next }
+    // It grows and shrinks from the side of the stage it is nearer to: a tile in the right half keeps its right edge (the default
+    // corner stays the corner), one in the left half keeps its left edge.
+    const nearRight = origin.x + start.w / 2 > fit.stage.w / 2
+    settleSized(nearRight ? resizedOrigin(origin, start, size, 'left') : origin)
+    announceScale('resized', next)
+  }, [appliedScale, announceScale, baseAndStage, refit, rememberScale, settleSized, writeScale])
+
+  const finishResize = useCallback((pointerId: number) => {
+    const state = resize.current
+    if (!state || state.pointerId !== pointerId) return
+    resize.current = null
+    const tile = tileRef.current
+    if (!tile) return
+    delete tile.dataset.resizing
+    // A press that did not move (the first half of a double click) changes nothing.
+    if (Math.abs(state.scale - state.initial) < 0.001) return
+    rememberScale(state.scale)
+    settleSized(restingPoint(tile))
+    announceScale('resized', state.scale)
+  }, [announceScale, rememberScale, settleSized, tileRef])
+
+  const resizeHandle = useCallback((edge: ResizeEdge) => ({
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      if (event.button !== 0 || !event.isPrimary) return
+      // The handle is inside the tile: its press is not the tile's drag.
+      event.stopPropagation()
+      const tile = tileRef.current
+      const fit = baseAndStage()
+      if (!tile || !fit) return
+      event.preventDefault()
+      const placed = tile.dataset.placed !== undefined
+      resize.current = {
+        pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, edge,
+        origin: placed ? restingPoint(tile) : { x: tile.offsetLeft, y: tile.offsetTop },
+        start: { w: tile.offsetWidth, h: tile.offsetHeight }, base: fit.base, limits: fit.limits, stage: fit.stage,
+        zoom: appZoom(), scale: appliedScale(), initial: appliedScale(),
+      }
+      try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* The resize still follows the events it gets. */ }
+      tile.dataset.resizing = ''
+    },
+    onPointerMove: (event: PointerEvent<HTMLElement>) => {
+      const state = resize.current
+      if (!state || state.pointerId !== event.pointerId) return
+      if (pressEnded(event)) { finishResize(event.pointerId); return }
+      const tile = tileRef.current
+      if (!tile) return
+      const asked = dragScale({
+        edge: state.edge, base: state.base, start: state.start,
+        dx: (event.clientX - state.startX) / state.zoom, dy: (event.clientY - state.startY) / state.zoom,
+      })
+      const room = anchoredMaxScale({ edge: state.edge, origin: state.origin, start: state.start, base: state.base, stage: state.stage })
+      const next = clampScale(asked, { min: state.limits.min, max: Math.max(state.limits.min, Math.min(state.limits.max, room)) })
+      state.scale = next
+      writeScale(next)
+      place(resizedOrigin(state.origin, state.start, { w: state.base.w * next, h: state.base.h * next }, state.edge))
+    },
+    onPointerUp: (event: PointerEvent<HTMLElement>) => finishResize(event.pointerId),
+    onPointerCancel: (event: PointerEvent<HTMLElement>) => finishResize(event.pointerId),
+    onLostPointerCapture: (event: PointerEvent<HTMLElement>) => finishResize(event.pointerId),
+    // A double click puts the default size back (the press that starts it is a resize of 0 px).
+    onDoubleClick: (event: MouseEvent<HTMLElement>) => {
+      event.stopPropagation()
+      const tile = tileRef.current
+      if (tile) keyResize(tile, 'default')
+    },
+    // The tile's own click handling (none today) and its drag never see the handle's events.
+    onClick: (event: MouseEvent<HTMLElement>) => event.stopPropagation(),
+  }), [appliedScale, baseAndStage, finishResize, keyResize, place, tileRef, writeScale])
+
+  const tile = useMemo(() => ({
     tabIndex: 0,
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
       if (event.button !== 0 || !event.isPrimary) return
@@ -238,6 +395,13 @@ export function useDraggableSelfTile({ stageRef, tileRef, liveRef, obstacles, ac
         announce('home', { x: m.bounds.maxX, y: m.bounds.minY }, m.bounds)
         return
       }
+      // Size: + (or =) bigger, − (or _) smaller, 0 the default size.
+      const sizeKey = event.key === '+' || event.key === '=' ? 'bigger' : event.key === '-' || event.key === '_' ? 'smaller' : event.key === '0' ? 'default' : null
+      if (sizeKey) {
+        event.preventDefault()
+        keyResize(tile, sizeKey)
+        return
+      }
       const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
       if (!direction) return
       event.preventDefault()
@@ -251,5 +415,7 @@ export function useDraggableSelfTile({ stageRef, tileRef, liveRef, obstacles, ac
       saveSelfTileRatio(ratio.current)
       announce(result.outcome, result.point, m.bounds)
     },
-  }), [measure, place, unplace, finish, onWindowEnd, announce])
+  }), [measure, place, unplace, finish, onWindowEnd, announce, keyResize])
+
+  return { tile, resizeHandle }
 }
