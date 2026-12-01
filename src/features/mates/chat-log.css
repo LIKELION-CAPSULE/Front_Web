@@ -37,6 +37,22 @@
   line-height: 16px;
 }
 .chat-log-aux .chat-log-time { opacity: 1; }
+/* 「지우기」 of a server-given line: out of the way until the bubble is hovered or focused, then beside its time. */
+.chat-log-aux-delete {
+  display: inline-grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--color-subtle);
+  opacity: 0;
+  transition: opacity 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+.chat-log-aux:is(:hover, :focus-within) .chat-log-aux-delete { opacity: 1; }
+.chat-log-aux-delete:hover { background: var(--color-control); color: var(--color-ink); }
+.chat-log-aux-delete:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
+@media (hover: none) { .chat-log-aux-delete { opacity: 1; } }
 .chat-log-aux-bubble {
   width: fit-content;
   max-width: min(100%, 260px);

@@ -536,9 +536,15 @@ export type FeedbackCreated = { feedbackId?: number }
 
 // ── Chat room (32, 40, 41, 47) ────────────────────────────────────────────────────────────
 
+/** 32 `trigger`: what made a mate line she said first (backend #353 · #354): the greeting, quiet talk, away (twice) and back. */
+export type ChatTrigger = 'GREETING' | 'IDLE' | 'AWAY' | 'AWAY_2' | 'RETURN'
 export type ChatMessage = {
-  /** Same for the user's line and its reply; the path value of 40 · 41. */
-  requestId?: string
+  /** Same for the user's line and its reply; the path value of 40 · 41. A line she said first may come without one. */
+  requestId?: string | null
+  /** The line's own id (backend #353 · #354): the path value of 55 (delete). Number or string; kept as a string. */
+  messageId?: string | number | null
+  /** Set on a line the mate said first (`GREETING` · `IDLE` · `AWAY` · `AWAY_2` · `RETURN`); null on a user's line or a reply. An unknown string is a plain line. */
+  trigger?: ChatTrigger | (string & {}) | null
   sender?: 'USER' | 'MATE'
   content?: string
   inputType?: 'TEXT' | 'QUICK' | 'VOICE' | null

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addEventNote, EVENT_NOTE_LIMIT, eventLineKind, eventNoteLabel, visibleEventNotes, type EventNote } from '../src/features/mates/call-event-notes.ts'
+import { addEventNote, EVENT_NOTE_LIMIT, EVENT_NOTE_MATCH_MS, eventLineKind, eventNoteLabel, serverEventNotes, triggerLineKind, visibleEventNotes, type EventNote } from '../src/features/mates/call-event-notes.ts'
 import { chatTimeline } from '../src/features/mates/chat-groups.ts'
 
 const note = (id: string, at: number, text: string, patch: Partial<EventNote> = {}): EventNote => ({ id, at, connectionId: '7', kind: 'idle', text, ...patch })
@@ -24,11 +24,40 @@ test('an empty line is not logged; the log keeps the newest lines', () => {
   assert.equal(notes[0]!.id, 'n5')
 })
 
-test('a call shows its own lines only, and not one the history already holds as her message', () => {
-  const notes = [note('a', 1, '뭐해?'), note('b', 2, '왔네', { connectionId: '8' }), note('c', 3, '딸기라떼 줄까?', { kind: 'tap' })]
+test('a call shows its own lines only; the server\'s line of the same kind, words and time takes one over', () => {
+  const notes = [note('a', 1000, '뭐해?'), note('b', 2000, '왔네', { connectionId: '8' }), note('c', 3000, '딸기라떼 줄까?', { kind: 'tap' })]
   assert.deepEqual(visibleEventNotes(notes, '7', []).map(n => n.id), ['a', 'c'])
-  assert.deepEqual(visibleEventNotes(notes, '7', [{ sender: 'character', text: ' 뭐해? ' }, { sender: 'user', text: '딸기라떼 줄까?' }]).map(n => n.id), ['c'])
+  const server = (id: string, at: number, text: string, patch: Partial<EventNote> = {}): EventNote => ({ id, at, connectionId: '7', kind: 'idle', text, messageId: id, ...patch })
+  assert.deepEqual(visibleEventNotes(notes, '7', [server('s1', 1200, ' 뭐해? ')]).map(n => n.id), ['c'])
+  // A tap is never stored by the server: even the same words of another kind do not take it over.
+  assert.deepEqual(visibleEventNotes(notes, '7', [server('s2', 3000, '딸기라떼 줄까?')]).map(n => n.id), ['a', 'c'])
+  // Another kind, another connection, or far apart in time: a different line.
+  assert.deepEqual(visibleEventNotes(notes, '7', [server('s3', 1000, '뭐해?', { kind: 'away' })]).map(n => n.id), ['a', 'c'])
+  assert.deepEqual(visibleEventNotes(notes, '7', [server('s4', 1000, '뭐해?', { connectionId: '8' })]).map(n => n.id), ['a', 'c'])
+  assert.deepEqual(visibleEventNotes(notes, '7', [server('s5', 1000 + EVENT_NOTE_MATCH_MS + 1, '뭐해?')]).map(n => n.id), ['a', 'c'])
   assert.deepEqual(visibleEventNotes(notes, null, []), [])
+})
+
+test('the same words said twice stay two lines: each server line takes over one local line, the nearest', () => {
+  const notes = [note('a', 1000, '뭐해?'), note('b', 400_000, '뭐해?')]
+  const server = (id: string, at: number): EventNote => ({ id, at, connectionId: '7', kind: 'idle', text: '뭐해?', messageId: id })
+  assert.deepEqual(visibleEventNotes(notes, '7', [server('s1', 400_500)]).map(n => n.id), ['a'])
+  assert.deepEqual(visibleEventNotes(notes, '7', [server('s1', 1100), server('s2', 400_500)]).map(n => n.id), [])
+  // One server line cannot take over both local lines.
+  assert.deepEqual(visibleEventNotes([note('a', 1000, '뭐해?'), note('b', 1500, '뭐해?')], '7', [server('s1', 1200)]).map(n => n.id), ['b'])
+})
+
+test('32 `trigger` lines are the log\'s side bubbles; the second away line is an away line', () => {
+  assert.equal(triggerLineKind('GREETING'), 'greeting')
+  assert.equal(triggerLineKind('AWAY_2'), 'away')
+  assert.equal(eventNoteLabel('greeting'), '먼저 말 걸었어요')
+  assert.equal(eventLineKind('GREETING'), 'greeting')
+  const lines = [
+    { id: 'line:5', sender: 'character', text: '왔어?', createdAt: 10, sessionId: '7', messageId: '5', trigger: 'GREETING' as const },
+    { id: 'r1:reply', sender: 'character', text: '그래', createdAt: 20, sessionId: '7' },
+    { id: 'line:6', sender: 'user', text: '나', createdAt: 30, sessionId: '7', trigger: 'IDLE' as const },
+  ]
+  assert.deepEqual(serverEventNotes(lines), [{ id: 'line:5', at: 10, connectionId: '7', kind: 'greeting', text: '왔어?', messageId: '5' }])
 })
 
 test('in the log the lines sit between messages by their time, never inside a run', () => {

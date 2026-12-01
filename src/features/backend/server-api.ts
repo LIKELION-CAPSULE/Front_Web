@@ -53,6 +53,9 @@ export const getChatRoom = (client: Client, mateId: number, page: { cursor?: str
   client.request<ChatRoomResponse>(`/mates/${segment(mateId)}/messages${query({ cursor: page.cursor, size: page.size })}`)
 /** [47] 204. Hides the chat room and deletes memory; intimacy, unlocks and credits stay. 409 `CONNECTION_IN_PROGRESS`. */
 export const resetConversation = (client: Client, mateId: number) => client.request<null>(`/mates/${segment(mateId)}/conversation/reset`, { method: 'POST' })
+/** [55] `messageId` of a line of 32. 204 (an already deleted one too); another mate's or someone else's: 404 `MESSAGE_NOT_FOUND`. */
+export const deleteChatMessage = (client: Client, mateId: number, messageId: string) =>
+  client.request<null>(`/mates/${segment(mateId)}/messages/${segment(messageId)}`, { method: 'DELETE' })
 /** [40] `requestId` of the mate's reply. 204. `null` cancels. */
 export const rateMessage = (client: Client, requestId: string, rating: MessageRatingRequest['rating']) =>
   client.request<null>(`/messages/${segment(requestId)}/rating`, { method: 'PUT', body: { rating } satisfies MessageRatingRequest })

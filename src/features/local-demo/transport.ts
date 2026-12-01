@@ -92,6 +92,10 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
   /** 40 · 41 for this tab: the ratings 32 reads back, the replies already reported. */
   const ratings = new Map<string, 'UP' | 'DOWN'>()
   const reported = new Set<string>()
+  /** 32 `messageId`s of this tab's lines (the server's own ids), and the ones 55 already deleted (a second delete is 204 too). */
+  const messageIds = new Map<string, number>()
+  const deletedIds = new Set<number>()
+  const messageIdOf = (id: string) => { let value = messageIds.get(id); if (value === undefined) { value = 5000 + messageIds.size; messageIds.set(id, value) } return value }
   /** Kakao sign-up tickets already spent in this tab (they are single use). */
   const usedSignupTokens = new Set<string>()
   /**
@@ -513,9 +517,27 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
           .slice().sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
         const cursor = Number(url.searchParams.get('cursor') ?? 0)
         const page = list.slice(cursor, cursor + size)
-        const messages: ChatMessage[] = page.map(message => ({ requestId: message.requestId ?? message.id, sender: message.sender === 'user' ? 'USER' : 'MATE', content: message.text,
+        const messages: ChatMessage[] = page.map(message => ({ messageId: messageIdOf(message.id), trigger: message.trigger ?? null,
+          ...(message.trigger ? {} : { requestId: message.requestId ?? message.id }), sender: message.sender === 'user' ? 'USER' : 'MATE', content: message.text,
           inputType: message.sender === 'user' ? 'TEXT' : null, rating: message.sender === 'user' ? null : ratings.get(message.requestId ?? message.id) ?? null, createdAt: new Date(message.createdAt ?? 0).toISOString(), connectionId: Number(message.sessionId) }))
         return reply({ messages, nextCursor: cursor + size < list.length ? String(cursor + size) : null })
+      }
+      // 55: 204 (an already deleted line too); another mate's or an unknown id is 404 `MESSAGE_NOT_FOUND`.
+      const deleteMatch = rest.match(/^\/messages\/(\d+)$/)
+      if (deleteMatch && method === 'DELETE') {
+        // QA: `capsule-local-delete-fail` = N (the next N deletes answer 503).
+        const failing = Number(qa('capsule-local-delete-fail'))
+        if (failing > 0) {
+          try { globalThis.sessionStorage?.setItem('capsule-local-delete-fail', String(failing - 1)) } catch { /* Storage blocked. */ }
+          return error('LOCAL_TEST_FAILURE', 503)
+        }
+        const messageId = Number(deleteMatch[1])
+        if (deletedIds.has(messageId)) return reply(null, 204)
+        const found = store.data.messages.find(message => messageIds.get(message.id) === messageId && message.characterId === String(mate.characterId))
+        if (!found) return error('MESSAGE_NOT_FOUND', 404)
+        store.data.messages = store.data.messages.filter(message => message !== found); store.changed()
+        deletedIds.add(messageId)
+        return reply(null, 204)
       }
       return error('NOT_FOUND', 404)
     }
@@ -533,8 +555,15 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       store.data.active!.episode = picked
       store.changed()
       const firstMeet = !store.data.records.some(record => record.characterIds[0] === String(mate.characterId))
+      // Backend #353 · #354: her first words come with 16 (`greeting.line`) and are kept for 32 as a line with `trigger: GREETING`.
+      const greetingLine = mateLine(mate.mateId, 'greet')
+      if (greetingLine) {
+        store.data.messages.push({ id: `local-greeting-${store.data.active!.id}`, sessionId: String(store.data.active!.id), characterId: String(mate.characterId), sender: 'character',
+          text: greetingLine, voice: false, delivery: 'confirmed', createdAt: Date.now(), trigger: 'GREETING' })
+        store.changed()
+      }
       return reply({ ...figures(), startedAt: new Date(store.data.active!.startedAt).toISOString(), settings: { ...settings }, firstMeet,
-        greeting: { trigger: 'GREETING', intensity: null, line: null, expression: '웃음', audio: null },
+        greeting: { trigger: 'GREETING', intensity: null, line: greetingLine, expression: '웃음', audio: null },
         relation: { stage: LOCAL_AFFINITY.stage, stageName: LOCAL_AFFINITY.stageName }, credits: store.credits() }, 201)
     }
     const match = path.match(/^\/connections\/(\d+)(?:\/(.+))?$/)
@@ -580,6 +609,15 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       const face = reactions[type]
       // `tts: true` with 「메이트 음성」 on: the line comes with the test tone for 20 credits (text only when short).
       const voice = Boolean(face) && body.tts === true && settings.voiceEnabled && store.voiceLine()
+      // Kept for 32 as a line she said first (`trigger`): quiet talk, away (the second reminder is `AWAY_2`), back.
+      if (face) {
+        const trigger = type === 'IDLE_TALK' ? 'IDLE' : type === 'AWAY' ? (Number(body.intensity) >= 2 ? 'AWAY_2' : 'AWAY') : type === 'RETURN' ? 'RETURN' : null
+        if (trigger) {
+          store.data.messages.push({ id: `local-event-${operation.split('/')[1]}`, sessionId: String(active.id), characterId: String(activeMate.characterId), sender: 'character',
+            text: face.line, voice: false, delivery: 'confirmed', createdAt: Date.now(), trigger })
+          store.changed()
+        }
+      }
       return reply({ requestId: body.requestId, characters: [{ characterId: activeMate.characterId, ...(face ? { content: face.line, expression: { name: face.expression, file: null } } : {}), fallback: false, audioBase64: voice ? LOCAL_VOICE_TONE_MP3 : null }],
         charged: voice ? 20 : 0, credits: body.tts === true ? store.credits() : null })
     }
