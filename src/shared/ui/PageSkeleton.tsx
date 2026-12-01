@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { SkeletonScreen } from '@/shared/lib/loading-screen'
 import { AppFrame } from '@/app/layouts/AppFrame'
 import { AppNavigation } from '@/app/components/AppNavigation'
@@ -18,7 +19,7 @@ import { ConnectionRecordSkeletonBody } from '@/features/reports/components/Conn
 import { AppPanel } from './AppPanel'
 import { Brand } from './Brand'
 import { Icon } from './Icon'
-import { SkeletonLine } from './SkeletonLine'
+import { SkeletonLine, SkeletonText } from './SkeletonLine'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/home/home.css'
 import '@/features/mates/mates.css'
@@ -132,7 +133,11 @@ function Credits({ invite }: { invite: boolean }) {
   )
 }
 
-/** Step 1 of onboarding: the avatar arc and stage on the left, the form panel on the right. */
+/**
+ * Step 1 of onboarding on the page's own classes: the avatar arc (the real `.avatar-arc` with its five stills placed by
+ * the same `--arc` offsets) and the stage with the name and greeting rows on the left, the form panel on the right (the
+ * title, the nickname field, the button; the step meter only some sign-ups have is left out), so the panel and the caption have the real rows' heights.
+ */
 function Onboarding() {
   return (
     <div className="auth-panel-layout" data-app-header>
@@ -141,27 +146,29 @@ function Onboarding() {
         <div className="onboarding">
           <div className="onboarding-step-one">
             <div className="avatar-picker" data-layout="arc" data-size="large">
-              <div className="avatar-arc page-skeleton-arc">
-                <SkeletonLine className="size-14 rounded-full" />
-                <SkeletonLine className="size-[88px] rounded-full" />
-                <SkeletonLine className="size-14 rounded-full" />
+              <div className="avatar-arc">
+                <span className="avatar-arc-line" />
+                {[-2, -1, 0, 1, 2].map(arc => (
+                  <span key={arc} className="avatar-arc-option" style={{ '--arc': arc } as CSSProperties}><span className="skeleton-line avatar-arc-thumb" /></span>
+                ))}
               </div>
               <div className="avatar-picker-main">
                 <div className="avatar-picker-stage"><SkeletonLine className="page-skeleton-avatar" /></div>
                 <div className="avatar-picker-caption">
-                  <SkeletonLine className="h-9 w-36" />
-                  <SkeletonLine className="mt-2 h-5 w-64" />
+                  <p className="avatar-picker-name"><SkeletonText className="w-36" /></p>
+                  <p className="avatar-picker-greeting"><SkeletonText className="w-64" /></p>
                 </div>
               </div>
             </div>
             <div className="onboarding-panel">
-              <div className="onboarding-panel-body">
-                <SkeletonLine raised className="h-4 w-16" />
-                <SkeletonLine raised className="h-11 w-48" />
-                <SkeletonLine raised className="h-6 w-56" />
-                <SkeletonLine raised className="mt-2 h-4 w-14" />
-                <SkeletonLine raised className="h-12 w-full" />
-                <SkeletonLine raised className="h-[54px] w-full" />
+              <div className="onboarding-panel-clip">
+                <div className="onboarding-panel-inner">
+                  <div className="onboarding-panel-body">
+                    <h1 className="onboarding-title type-page-title"><SkeletonText raised className="w-48" /></h1>
+                    <div className="block"><div className="block"><span className="field-label"><SkeletonText raised className="w-14" /></span><SkeletonLine raised className="onboarding-skeleton-input" /></div></div>
+                    <SkeletonLine raised className="onboarding-primary" />
+                  </div>
+                </div>
               </div>
             </div>
           </div>

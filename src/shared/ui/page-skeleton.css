@@ -23,8 +23,19 @@
 .page-skeleton-dock { position: absolute; bottom: 16px; left: 50%; width: min(447px, 80%); height: 64px; border-radius: 999px; translate: -50% 0; }
 .page-skeleton-chat { display: flex; min-height: 0; flex-direction: column; gap: 16px; padding: 18px 16px; border-radius: 20px; background: var(--color-panel); }
 
-/* 온보딩: three stills on the arc's middle, the avatar's figure on the stage. */
-.page-skeleton-arc { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
+/* 온보딩: the avatar's figure on the stage, the nickname input's box. */
+.onboarding-skeleton-input.skeleton-line { min-height: 54px; }
+/* The stage's size as AvatarDial measures it (JS: `--arc-stage-w/h` from the main column's box, the stage 4:5), worked out
+   here in CSS: the column's width (the picker's, less the arc) and its height (the area under the header, or the stage's
+   own 4:5 height at the width it has before the measure, when that is taller), so the stage and the caption under it sit
+   where the real ones will. */
+.page-skeleton .avatar-picker[data-layout='arc'] { container-type: inline-size; }
+.page-skeleton .avatar-picker[data-layout='arc'] .avatar-picker-main {
+  --arc-main-w: calc(100cqw - var(--arc-w));
+  --arc-main-h: max(max(600px, 100dvh - var(--site-header-height, 83px)) - 24px, min(var(--arc-main-w), 634px) * 1.25);
+  --arc-stage-w: min(var(--arc-main-w), var(--arc-main-h) * 0.8);
+  --arc-stage-h: min(var(--arc-main-h), var(--arc-main-w) * 1.25);
+}
 .page-skeleton-avatar { position: absolute; inset: 14% 30% 33%; border-radius: 50% 50% 28px 28px; }
 
 @media (max-width: 820px) {
