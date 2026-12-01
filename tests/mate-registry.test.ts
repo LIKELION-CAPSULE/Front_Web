@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { BRAND_MATE_ID, MATES, isMateId, mateConfig, type MateLineKey } from '../src/features/mates/mate-registry.ts'
+import { BRAND_MATE_ID, DEFAULT_WORLD_FIGURE, MATES, isMateId, mateConfig, worldFigurePlacement, type MateLineKey } from '../src/features/mates/mate-registry.ts'
 import { availableMates, launchMateId, launchMates, mateHandwriting, mateProfile } from '../src/features/mates/catalog.ts'
 import { HANDWRITING_FAMILY } from '../src/features/mates/handwriting.ts'
 import { MATE_LINES, mateLine } from '../src/features/mates/mate-lines.ts'
@@ -125,4 +125,18 @@ test('registry: the module stays dependency-free (types only), so tests and ever
   const source = readFileSync(new URL('../src/features/mates/mate-registry.ts', import.meta.url), 'utf8')
   const imports = source.match(/^import .*$/gm) ?? []
   assert.ok(imports.every(line => line.startsWith('import type ')), imports.join('\n'))
+})
+
+test('registry: world window figure placement — 채린 keeps the default, 서도현 (waist-up images) is sunk below the frame foot', () => {
+  assert.deepEqual(worldFigurePlacement('chaerin', 'outfit'), DEFAULT_WORLD_FIGURE)
+  assert.deepEqual(worldFigurePlacement('chaerin', 'still'), DEFAULT_WORLD_FIGURE)
+  assert.deepEqual(worldFigurePlacement('unknown', 'outfit'), DEFAULT_WORLD_FIGURE)
+  assert.deepEqual(worldFigurePlacement(undefined, 'still'), DEFAULT_WORLD_FIGURE)
+  for (const kind of ['outfit', 'still'] as const) {
+    const { height, bottom } = worldFigurePlacement('dohyun', kind)
+    // His jacket hem ends ~80% down the picture: with the picture's top at 100 - height - bottom, that hem must lie below the frame (100).
+    const top = 100 - height - bottom
+    assert.ok(top + height * 0.8 > 100, `dohyun ${kind}: the cut edge is outside the frame`)
+    assert.ok(top >= 0, `dohyun ${kind}: the head is not cut by the frame's top`)
+  }
 })
