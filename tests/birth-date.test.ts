@@ -10,6 +10,7 @@ import {
   normalizeDayInput,
   normalizeMonthInput,
   normalizeYearInput,
+  padBlurredPart,
   parseBirthDateParts,
   validCalendarDate,
 } from '../src/features/auth/birth-date.ts'
@@ -184,4 +185,23 @@ test('typing a four-digit year is never interrupted: no jump to the month before
   assert.deepEqual(normalizeYearInput('95'), { value: '95', advance: false })
   assert.deepEqual(normalizeYearInput('19a'), { value: '19', advance: false })
   assert.deepEqual(normalizeYearInput('19955'), { value: '1995', advance: true })
+})
+
+test('moving on from a month typed as 10, 11 or 12 keeps both digits even though the render state still has one', () => {
+  // Typing the second digit moves focus to the day from inside onChange: the month blurs while `parts` still holds the first digit.
+  for (const month of ['10', '11', '12']) {
+    const stale = { year: '2002', month: month.slice(0, 1), day: '' }
+    assert.equal(padBlurredPart(stale, 'month', month), null, month)
+  }
+  for (const day of ['10', '15', '31']) {
+    assert.equal(padBlurredPart({ year: '2002', month: '03', day: day.slice(0, 1) }, 'day', day), null, day)
+  }
+})
+
+test('leaving a month or day with one digit pads it, but leaves 0 and empty alone', () => {
+  const parts = { year: '2002', month: '1', day: '3' }
+  assert.deepEqual(padBlurredPart(parts, 'month', '1'), { year: '2002', month: '01', day: '3' })
+  assert.deepEqual(padBlurredPart(parts, 'day', '3'), { year: '2002', month: '1', day: '03' })
+  assert.equal(padBlurredPart(parts, 'month', '0'), null)
+  assert.equal(padBlurredPart(parts, 'month', ''), null)
 })
