@@ -6,6 +6,9 @@ import { SiteFooter } from '@/app/components/SiteFooter'
 import { HeaderAccountPreview } from '@/app/components/HeaderAccount'
 import { useBackend } from '@/features/backend/backend-context'
 import { useDemo } from '@/features/demo/demo-context'
+import { availableMates } from '@/features/mates/catalog'
+import { MateWorldStrip } from '@/features/mates/components/MateWorldStrip'
+import { resolveMateFeatures } from '@/features/mates/mate-features'
 import { CreditsAppWindow } from '@/features/credits/components/CreditsAppWindow'
 import { CreditsSkeletonBody, InviteSkeletonBody } from '@/features/credits/components/CreditsSkeleton'
 import { MyMatesSkeletonBody } from '@/features/mates/components/MyMatesSkeleton'
@@ -163,7 +166,21 @@ function Onboarding() {
   )
 }
 
+/**
+ * 메이트 상세's 세계관 row is in the skeleton too (its place, so the connect button does not drop when the page replaces
+ * this). The skeleton does not know the mate's server answer, so the row is there unless the page would leave it out
+ * on its first render: the feature off (`?features=off` in development) or the /home card already says coming soon.
+ */
+function useMateWorldPlace() {
+  const { home } = useBackend()
+  const id = /^\/mates\/([^/]+)$/.exec(window.location.pathname)?.[1]
+  const world = resolveMateFeatures(import.meta.env.DEV, new URLSearchParams(window.location.search).get('features')).world
+  const card = id ? availableMates(home).find((mate) => mate.id === id) : undefined
+  return world && !card?.comingSoon
+}
+
 function Mate() {
+  const worldPlace = useMateWorldPlace()
   return (
     <div className="detail-shell min-h-dvh">
       <DetailHeader />
@@ -171,15 +188,16 @@ function Mate() {
         <div className="mate-hero-figure"><SkeletonLine className="page-skeleton-portrait" /></div>
         <section className="mate-hero-info page-container">
           <div className="mate-hero-copy">
+            {/* The page's own text rows (one line each, a non-breaking space inside the bar), so each row is as tall
+                as the real one and what is under them (the 세계관 row, the connect button) starts where it will. */}
             <div className="mate-hero-title">
-              <SkeletonLine className="h-[0.9em] w-[2.4em] text-[clamp(56px,6vw,92px)]" />
-              <div className="mate-hero-chips">
-                <SkeletonLine className="page-skeleton-chip" />
-              </div>
+              <div className="mate-hero-name"><span aria-hidden="true" className="skeleton-line page-skeleton-text w-[2.4em]">{'\u00a0'}</span></div>
+              <div className="mate-hero-chips"><div className="mate-hero-chip-slot"><SkeletonLine className="page-skeleton-chip" /></div></div>
             </div>
-            <SkeletonLine className="mt-5 h-7 w-4/5" />
-            <SkeletonLine className="mt-6 h-6 w-3/5" />
-            <SkeletonLine className="mt-3 h-6 w-full" />
+            <p className="mate-hero-tagline"><span aria-hidden="true" className="skeleton-line page-skeleton-text w-4/5">{'\u00a0'}</span></p>
+            <p className="mate-hero-situation"><span aria-hidden="true" className="skeleton-line page-skeleton-text w-3/5">{'\u00a0'}</span></p>
+            <p className="mate-hero-description"><span aria-hidden="true" className="skeleton-line page-skeleton-text w-full">{'\u00a0'}</span></p>
+            {worldPlace && <MateWorldStrip worlds={null} mateName="" className="mate-hero-world" />}
             <div className="mate-hero-actions"><SkeletonLine className="h-12 w-full" /></div>
           </div>
         </section>

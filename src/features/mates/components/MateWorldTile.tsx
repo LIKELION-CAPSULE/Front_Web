@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Dialog } from '@/shared/ui/Dialog'
 import { Icon } from '@/shared/ui/Icon'
+import { SkeletonLine } from '@/shared/ui/SkeletonLine'
 import './mate-world.css'
 
 /** The place's background, or a soft placeholder (a quiet gradient keyed by the episode). */
@@ -65,6 +66,25 @@ export function MateWorldTile({ world, layout, onOpen, onLocked }: {
       {body}
       <span className="sr-only">{WORLD_COPY.open}</span>
     </button>
+  )
+}
+
+/**
+ * The card of a world still on its way (MateWorldStrip, 37 loading): the card's own box and text rows, a bar for the
+ * picture, the name and the two lines of hers, so a strip of these is as tall as the real one.
+ */
+export function MateWorldTilePlaceholder() {
+  return (
+    <div className="mate-world-tile mate-world-tile--card" aria-hidden="true">
+      <SkeletonLine className="mate-world-thumb mate-world-thumb-placeholder" />
+      <span className="mate-world-text">
+        <span className="mate-world-label"><SkeletonLine className="mate-world-placeholder-label" /></span>
+        <span className="mate-world-line">
+          <SkeletonLine className="mate-world-placeholder-line" />
+          <SkeletonLine className="mate-world-placeholder-line mate-world-placeholder-line--short" />
+        </span>
+      </span>
+    </div>
   )
 }
 
