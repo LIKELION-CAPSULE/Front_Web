@@ -586,10 +586,10 @@ export default function ConnectionPage() {
   const relationStage = relation?.stage ?? 0
   const relationName = relation?.stageName
   // The 친밀도 card (call-affinity-live.ts): the value 37 last settled for this mate plus the time this connection has
-  // earned since (`sync.presentSeconds`: camera on and a face seen, what 21 reports), held at 100% until 21 `stageUp`.
+  // earned since (`sync.connectedSeconds`: the whole connection time, camera or not, what the server's affinity counts), held at 100% until 21 `stageUp`.
   const affinityBase = affinityStart({ settled: settledRelation, callStartStage: startRelation?.stage, loaded: settledMates.status === 'ready' || settledMates.data !== null })
   const affinityView = active && relation
-    ? liveAffinity({ start: affinityBase ?? { stage: relation.stage }, earnedSeconds: sync.presentSeconds, confirmedStage: relation.stage })
+    ? liveAffinity({ start: affinityBase ?? { stage: relation.stage }, earnedSeconds: sync.connectedSeconds, confirmedStage: relation.stage })
     : null
   // Its names: this call's stage name when it is the confirmed stage, else the table's (a stage reached by the estimate).
   const affinityStage = affinityView

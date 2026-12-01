@@ -86,6 +86,8 @@ export function useSessionSync(input: Input) {
   const { visuals } = useBackend()
   const [error, setError] = useState('')
   const [presentSeconds, setPresentSeconds] = useState(0)
+  /** This connection's whole running time: what the server's affinity counts since 2026-12-01 (#346 · #347), camera or not. */
+  const [connectedSeconds, setConnectedSeconds] = useState(0)
   /** API 21 results of the current connection (`signature`): under-19 remaining seconds and the `stageUp` preview. */
   const [pulse, setPulse] = useState<{ signature: string; minorDeadline: number | null; stageUp: StageUp | null } | null>(null)
   const latest = useRef(input)
@@ -213,7 +215,9 @@ export function useSessionSync(input: Input) {
     }
     // Camera off ends an absence without an event (API 18 never sends AWAY with the camera off): stop escalating it.
     if (presence === 'off' && current.flow.away) current.flow = { revision: current.flow.revision + 1, away: null }
-    setPresentSeconds(current.clock.totals(connected).presentSeconds)
+    const clockTotals = current.clock.totals(connected)
+    setPresentSeconds(clockTotals.presentSeconds)
+    setConnectedSeconds(clockTotals.connectedSeconds)
     if (current.alive && active.runningSince !== null) {
       const next = escalateAway(current.flow, now)
       if (next.intensity !== null && next.flow.away) {
@@ -302,5 +306,5 @@ export function useSessionSync(input: Input) {
   /** API 16 · 17 value until the first heartbeat of this connection answers. */
   const minorDeadline = current ? current.minorDeadline
     : minorDeadlineOf(visuals?.minorRemainingSeconds, visuals?.serverTime, input.active?.serverOffsetMs, null)
-  return { error, retry, presentSeconds, cancelReaction, minorDeadline, stageUp: current?.stageUp ?? null }
+  return { error, retry, presentSeconds, connectedSeconds, cancelReaction, minorDeadline, stageUp: current?.stageUp ?? null }
 }
