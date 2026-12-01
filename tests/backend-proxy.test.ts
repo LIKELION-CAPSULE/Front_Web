@@ -273,3 +273,28 @@ test('requests other than POST /auth/logout never get the logout expiry', async 
   assert.equal(failed.status, 502)
   assert.deepEqual(failed.headers.getSetCookie(), [])
 })
+
+test('proxy forwards client IP and Retry-After, clears refresh cookie on successful DELETE /me, and rejects >1 MiB bodies', async t => {
+  let forwardedIp: string | null = null
+  t.mock.method(globalThis, 'fetch', async (_url: URL, init: RequestInit) => {
+    forwardedIp = new Headers(init.headers).get('x-forwarded-for')
+    return new Response(null, { status: 204, headers: { 'retry-after': '30' } })
+  })
+  const withdraw = await proxyBackend(new Request('https://front.example/api/backend/me', {
+    method: 'DELETE',
+    headers: { origin: 'https://front.example', 'sec-fetch-site': 'same-origin', 'x-forwarded-for': '203.0.113.10' },
+  }), {})
+  assert.equal(withdraw.status, 204)
+  assert.equal(forwardedIp, '203.0.113.10')
+  assert.equal(withdraw.headers.get('retry-after'), '30')
+  assert.deepEqual(withdraw.headers.getSetCookie(), LOGOUT_EXPIRY)
+
+  const fetchMock = t.mock.method(globalThis, 'fetch')
+  const oversized = await proxyBackend(new Request('https://front.example/api/backend/me', {
+    method: 'PATCH',
+    headers: { origin: 'https://front.example', 'sec-fetch-site': 'same-origin', 'content-length': String(2_000_000) },
+    body: '{}',
+  }), {})
+  assert.equal(oversized.status, 413)
+  assert.equal(fetchMock.mock.callCount(), 0)
+})
