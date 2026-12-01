@@ -1,6 +1,6 @@
 import type { ApiClient } from '../../shared/api/client.ts'
 import type {
-  AttendanceCheckInResponse, AttendanceStatusResponse, ChatRoomResponse, ConnectionListQuery, ConnectionListResponse, EpisodesResponse, CreditSummaryResponse, CreditTransactionFilter, CreditTransactionsResponse, EnterReferralRequest,
+  AttendanceCheckInResponse, AttendanceStatusResponse, ChatRoomResponse, ConsentItem, ConsentsResponse, ConsentUpdateRequest, ConnectionListQuery, ConnectionListResponse, EpisodesResponse, CreditSummaryResponse, CreditTransactionFilter, CreditTransactionsResponse, EnterReferralRequest,
   FeedbackCreated, FeedbackRequest, LoginMatesResponse, MateDetailResponse, MeResponse, MessageRatingRequest,
   MessageReportRequest, MessageReportResponse, MyMatesResponse, NotificationList, RecordsRange, RecordsResponse,
   ReferralEntered, ReferralStatus, Unread, UpdateMeRequest, UserSettings, UserSettingsPatch,
@@ -28,6 +28,12 @@ export const updateMe = (client: Client, body: UpdateMeRequest) => client.reques
 export const getSettings = (client: Client) => client.request<UserSettings>('/me/settings')
 /** [30] Only the keys sent; `null` restores the default. Returns all seven. */
 export const updateSettings = (client: Client, body: UserSettingsPatch) => client.request<UserSettings>('/me/settings', { method: 'PATCH', body })
+
+/** [proposed, not in the backend yet] This account's agreements (docs/BACKEND_API.md §7). Use consents-port.ts. */
+export const getConsents = (client: Client) => client.request<ConsentsResponse>('/me/consents')
+/** [proposed] Withdraw or agree again to an optional term; a required term is refused (400 `TERMS_REQUIRED`). */
+export const putConsent = (client: Client, code: string, body: ConsentUpdateRequest) =>
+  client.request<ConsentItem>(`/me/consents/${segment(code)}`, { method: 'PUT', body })
 
 // ── Mates ──
 /** [31] */

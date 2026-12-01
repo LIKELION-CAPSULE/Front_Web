@@ -80,6 +80,26 @@ export type TermVersion = {
 }
 export type TermsResponse = { terms?: TermVersion[] }
 
+/**
+ * PROPOSED (not in the backend yet — docs/BACKEND_API.md §7): this account's agreements. `GET /me/consents` →
+ * `{ consents: ConsentItem[] }`; `PUT /me/consents/{code}` (optional terms only) → one `ConsentItem`.
+ * The front end reads them only through backend/consents-port.ts, so the real contract changes that one file.
+ */
+export type ConsentItem = {
+  code?: string
+  /** The version agreed to (not necessarily the latest one). */
+  termVersionId?: number
+  name?: string
+  required?: boolean
+  agreed?: boolean
+  agreedAt?: string | null
+  withdrawnAt?: string | null
+  latestTermVersionId?: number
+}
+export type ConsentsResponse = { consents?: ConsentItem[] }
+/** `{ agreed: false }` withdraws; `{ agreed: true, termVersionId }` agrees (again) to that version. */
+export type ConsentUpdateRequest = { agreed: boolean; termVersionId?: number }
+
 export type EmailRequest = { email: string }
 export type ExpiresResponse = { expiresInSeconds?: number }
 export type ConfirmRequest = { email: string; code: string }

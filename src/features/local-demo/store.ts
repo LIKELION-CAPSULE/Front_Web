@@ -108,6 +108,11 @@ type LocalData = {
   recordPattern?: RecordPattern
   /** How this account signed up (`/me` `loginType`); absent = EMAIL (data saved before, the sample account). */
   loginType?: 'EMAIL' | 'KAKAO'
+  /**
+   * The proposed `GET /me/consents` records by term code (`at`: when it was agreed, `withdrawnAt`: the last withdrawal).
+   * Absent in data saved before: the sample account then has every term agreed at first read (consent()).
+   */
+  consents?: Record<string, { agreed: boolean; at?: number; withdrawnAt?: number; termVersionId?: number }>
 }
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
 
@@ -424,6 +429,28 @@ export class LocalBetaStore {
     if (!this.data.rewardedCodes.includes(code)) this.data.rewardedCodes.push(code)
     this.changed()
     return null
+  }
+  /** The proposed consent record of a term: the sample account agreed to everything (marketing too) when it was made. */
+  consent(code: string, termVersionId: number) {
+    const saved = this.data.consents?.[code]
+    if (saved) return saved
+    this.data.consents = { ...this.data.consents, [code]: { agreed: true, at: this.consentSeedAt, termVersionId } }
+    return this.data.consents[code]!
+  }
+  private consentSeedAt = Date.now() - 3 * 86_400_000
+  /** The proposed `PUT /me/consents/{code}` for an optional term. */
+  setConsent(code: string, termVersionId: number, agreed: boolean) {
+    const before = this.consent(code, termVersionId)
+    this.data.consents![code] = agreed
+      ? { agreed: true, at: this.now(), termVersionId }
+      : { agreed: false, ...(before.at ? { at: before.at } : {}), withdrawnAt: this.now(), termVersionId: before.termVersionId ?? termVersionId }
+    this.changed()
+    return this.data.consents![code]!
+  }
+  /** What a new account agreed to at sign-up: `agreed` by code (4 · 49 `agreedTermVersionIds`). */
+  recordSignupConsents(terms: readonly { code: string; termVersionId: number; agreed: boolean }[]) {
+    this.data.consents = Object.fromEntries(terms.map(term => [term.code, term.agreed ? { agreed: true, at: this.now(), termVersionId: term.termVersionId } : { agreed: false, termVersionId: term.termVersionId }]))
+    this.changed()
   }
   setSettings = (settings: Partial<LocalData['settings']>) => { this.data.settings = { ...this.data.settings, ...settings }; this.changed() }
   start(characterId: number = LOCAL_CHARACTER_ID) {

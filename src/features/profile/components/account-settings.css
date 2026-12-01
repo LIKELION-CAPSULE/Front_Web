@@ -594,6 +594,8 @@
   .settings-row--link { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
   .settings-row--link .settings-row-control { justify-content: flex-end; }
 }
+/* 약관 tab: a switch (optional terms) beside 「보기」. */
+.settings-row--link .settings-row-control { align-items: center; gap: 12px; }
 
 /* Security Tab */
 .account-settings-action-card {
@@ -682,7 +684,7 @@
 
   .account-settings-menu {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
 

@@ -407,6 +407,7 @@ POST /api/connections { mateId }
 | 고정 대사 감정값 | `fallback: true`일 때 `emotion` 값 (19) |
 | 스크린샷 첨부 | 베타 피드백 첨부는 파일 저장소가 정해지면 (42) |
 | 친밀도 전체 단계 표 | 프런트 요청(2026-11-29): 단계 1~5의 이름과 필요 함께한 시간(누적 기준)을 내려 주기. 지금은 현재 · 다음 단계 이름과 다음까지 남은 시간만 와서, 프런트 표(PRD: 처음 만남 0 · 아는 사이 1h · 친구 5h · 친한 친구 15h · 단짝 40h)로 나머지를 채운다. 운영에서 2단계가 「친한 사이」로 와 표와 다르다. 제안: 37 `relation`(또는 50)에 `stages: [{ stage, name, requiredSeconds }]`, 그리고 현재 단계 구간을 정확히 보이도록 `stageSeconds`(이번 단계에서 쌓인 시간) · `stageTargetSeconds`(이번 단계 전체) |
+| 약관 동의 내역 조회 · 선택 약관 동의/철회 | 프런트 요청(2026-12-01, PR #247 초안): 계정 설정 「약관」 탭에서 내가 동의했는지 보여 주고 마케팅(선택)은 켜고 끌 수 있게. 지금은 API가 없어 프런트는 이 기능을 끄고(`VITE_ACCOUNT_CONSENTS_API` 미설정) 보기만 둔다. 제안: **`GET /api/me/consents`** → `{ consents: [{ code, termVersionId(동의한 버전), name, required, agreed, agreedAt, withdrawnAt, latestTermVersionId }] }`, **`PUT /api/me/consents/{code}`**(선택 약관만) 요청 `{ agreed: false }`(철회) · `{ agreed: true, termVersionId }`(재동의) → 같은 모양 한 건. 필수 약관 철회는 400 `TERMS_REQUIRED`, 없는 코드는 404. 철회 시각을 남기고 가입 때 `agreedTermVersionIds`로 낸 것이 최초 동의가 된다. 준비되면 알려 주세요: 계약이 다르면 프런트는 `features/backend/consents-port.ts` 한 파일만 고치고, `VITE_ACCOUNT_CONSENTS_API=on`으로 켠다 |
 
 ## 8. 스키마 사전
 
