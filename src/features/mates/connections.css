@@ -970,22 +970,27 @@
   }
 }
 
+/* ≤ 720px: the bar is two rows, never three — row 1: the mate (left) and ? · 남은 크레딧 · 연결 시간 (right, one line, so
+   the call time never drops under the credit); row 2: 대화 모드 │ 말 걸기 across the width. */
 @media (max-width: 720px) {
-  .connection-titlebar-right {
-    flex-wrap: wrap;
-    row-gap: 4px;
+  .connection-titlebar.desktop-window-titlebar,
+  .app-surface .connection-titlebar.desktop-window-titlebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'left right' 'center center';
+    align-items: center;
+    row-gap: 8px;
+    column-gap: 8px;
   }
+  .connection-titlebar-left { grid-area: left; }
+  .connection-titlebar-center { grid-area: center; justify-content: center; }
+  .connection-titlebar-right { grid-area: right; flex-wrap: nowrap; gap: 4px; }
+  .connection-timer { font-size: 15px; padding-left: 8px; }
+  .connection-talk-note { max-width: min(320px, calc(100vw - 24px)); }
 }
-
-@media (max-width: 680px) {
-  .connection-stage-wrap { --connection-self-h: 96px; }
-  .connection-stage .connection-self.desktop-window {
-    width: 120px;
-  }
-  .connection-self.desktop-window .connection-avatar {
-    width: 44px;
-    height: 44px;
-  }
+@media (max-width: 380px) {
+  .connection-titlebar-divider { display: none; }
+  .connection-timer { font-size: 14px; padding-left: 6px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1234,7 +1239,8 @@
   .connection-stt > p { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 }
 
-/* A narrow stage (≈ 900px window with the chat open): a smaller tile, clear of 「말 걸기」 on the left. */
+/* A narrow stage (≈ 900px window with the chat open, or a phone): a smaller tile, clear of the 친밀도 card on the left. The
+   stage's own width decides (one query; the window's width says nothing about how much room the chat leaves). */
 @container connection-stage (max-width: 640px) {
   .connection-stage,
   .connection-floating-notices { --connection-self-h: 98px; }
@@ -1245,6 +1251,12 @@
     width: 44px;
     height: 44px;
   }
+}
+/* A phone's stage (≤ 400px): tile and card both narrower, so the two still fit side by side (card 164 + tile 112). */
+@container connection-stage (max-width: 400px) {
+  .connection-stage,
+  .connection-floating-notices { --connection-self-h: 92px; }
+  .connection-stage .connection-self.desktop-window { width: 112px; }
 }
 
 /* 「말 걸기 빈도」 in the titlebar's middle, after 「대화 모드」 (2026-12-01; it was on the stage's top left, where the
@@ -1396,6 +1408,9 @@
 @container connection-stage (max-width: 640px) {
   .connection-affinity-card { width: 188px; padding: 8px 10px 9px; }
   .connection-affinity-left { display: none; }
+}
+@container connection-stage (max-width: 400px) {
+  .connection-stage-corner .connection-affinity-card { width: 164px; }
 }
 
 /* A tap on the mate (mate-tap.ts): the pointer says so over her; the keyboard reaches the same through a button that
