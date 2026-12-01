@@ -92,11 +92,13 @@ function PipPrivacy({ onShown }: { onShown?: () => void }) {
  *
  * `host`: where it is drawn (default the PIP window's body); the UI review draws it into a box of a PIP window's size.
  */
-export function ConnectionPip({ target, host, mate, stage, speech, speaking = false, waiting = false, background, world = null, affinity = null, time, talk, onTapMate, onReturn }: {
+export function ConnectionPip({ target, host, mate, stage, still, speech, speaking = false, waiting = false, background, world = null, affinity = null, time, talk, onTapMate, onReturn }: {
   target: Window
   host?: Element | null
   mate: AvailableMate
   stage: SessionModelStage | null
+  /** The still shown without a model (the call screen's, wearing this connection's outfit); default: the card still. */
+  still?: string
   /** Her latest line (none: no box). */
   speech?: string
   /** Her mouth moves or her voice plays: 「말하는 중」. */
@@ -146,7 +148,7 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
         <div className="connection-pip-mate" onClick={onTapMate} data-tappable={onTapMate ? true : undefined}>
           {stage
             ? <Live2DFigure stage={stage} />
-            : <img className="connection-pip-still" src={matePortrait(mate.id, mate.image)} width={800} height={600} alt="" draggable={false} />}
+            : <img className="connection-pip-still" src={still ?? matePortrait(mate.id, mate.image)} width={800} height={600} alt="" draggable={false} />}
         </div>
         {/* The keyboard's way to tap the mate, like the call screen's (shows on focus only). */}
         {onTapMate && <button type="button" className="connection-mate-pet" onClick={onTapMate}>{mate.name} 쓰다듬기</button>}

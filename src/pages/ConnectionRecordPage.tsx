@@ -9,6 +9,7 @@ import { MateWorldDialog } from '@/features/mates/components/MateWorldTile'
 import { MatePreview } from '@/features/mates/components/MatePreview'
 import { recordStillImage } from '@/features/mates/record-stills'
 import { recallCallBackground } from '@/features/mates/call-scene-background'
+import { recordOutfitCode } from '@/features/mates/call-outfit'
 import { resolveCallTapCount } from '@/features/mates/call-tap-count'
 import { matePortrait } from '@/features/mates/artwork'
 import { focusDetectedSeconds } from '@/features/session/focus'
@@ -18,7 +19,7 @@ import { SiteHeader } from '@/app/components/SiteHeader'
 import { CapsuleRecordCard, CapsuleRecordLayout } from '@/features/reports/components/CapsuleRecordCard'
 import { ConnectionRecordCardSkeleton, ConnectionRecordLoadingActions, ConnectionRecordMateSkeleton } from '@/features/reports/components/ConnectionRecordSkeleton'
 import { recordModeLabel } from '@/features/reports/capsule-record'
-import { reportClosingLineAudioUrl, reportFirstMeet, reportSettlement, reportTapCount } from '@/features/backend/adapters'
+import { connectionOutfitCode, reportClosingLineAudioUrl, reportFirstMeet, reportSettlement, reportTapCount } from '@/features/backend/adapters'
 import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
 import { useClosingLineAudio } from '@/features/mates/use-closing-line-audio'
 import { formatNextStageCaption, resolveStageProgress } from '@/features/mates/affinity-progress'
@@ -198,6 +199,8 @@ export default function ConnectionRecordPage() {
   const recordFace = levelUp ? 'celebrate' : 'smile'
   // The room the call was in (kept per connection when it started; a stage-up's new world is not it), else the usual room.
   const sceneBackground = recallCallBackground(String(record.id))
+  // What she wore in the call: 22 · 23 `outfit` once sent, else this tab's memory of the call, else the default.
+  const outfit = recordOutfitCode(connectionOutfitCode(report), String(record.id))
   const tapCount = resolveCallTapCount(String(record.id), reportTapCount(report))
   const previewScope = `record:${state.profile.userId ?? 'guest'}:${profile.id}:${record.id}:${modelAttempt}`
 
@@ -221,8 +224,9 @@ export default function ConnectionRecordPage() {
               paused={false}
               stageClassName="connection-record-stage"
               initialExpression={recordFace}
-              stillImage={recordStillImage(profile.id, recordFace)}
+              stillImage={recordStillImage(profile.id, recordFace, outfit)}
               sceneBackground={sceneBackground}
+              outfit={outfit}
               onRetry={() => setModelAttempt((value) => value + 1)}
               talking={closingVoice.speaking}
               onSettled={closingVoice.onStageSettled}

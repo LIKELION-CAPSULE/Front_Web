@@ -1,6 +1,6 @@
 import type { ActiveSession, DemoState, StudyRecord } from '../demo/types.ts'
 import type { MateRoom } from '../mates/mate-rooms.ts'
-import type { IntimacyView, MateCard, MateRelation, MeResponse, ReportResponse, ResumeResponse, StartResponse, StudySettlement } from '../../shared/api/types.ts'
+import type { IntimacyView, MateCard, MateRelation, MeResponse, OutfitView, ReportResponse, ResumeResponse, StartResponse, StudySettlement } from '../../shared/api/types.ts'
 import { ApiError } from '../../shared/api/client.ts'
 import { mateProfileByName } from '../mates/catalog.ts'
 import { episodeFromCode } from '../mates/mate-worlds.ts'
@@ -187,11 +187,11 @@ export function connectionEpisode(dto: ConnectionVisuals): number | null {
 }
 
 /**
- * What the mate wears in this connection (16 · 17 `outfit.code`), for the v2 model's `setOutfit`: a code, `null` for the
- * model's default (`outfit: null`, or no usable code), or `undefined` when the response has no `outfit` at all (an
- * older server or the mock: leave the model as it is).
+ * What the mate wears in this connection (16 · 17 `outfit.code`; 22 · 23 once the backend sends it), for the v2 model's
+ * `setOutfit`: a code, `null` for the model's default (`outfit: null`, or no usable code), or `undefined` when the
+ * response has no `outfit` at all (an older server or the mock: leave the model as it is).
  */
-export function connectionOutfitCode(dto: ConnectionVisuals): string | null | undefined {
+export function connectionOutfitCode(dto: { outfit?: OutfitView | null } | null | undefined): string | null | undefined {
   if (!dto || !('outfit' in dto) || dto.outfit === undefined) return undefined
   const code = dto.outfit && typeof dto.outfit === 'object' ? dto.outfit.code : undefined
   return typeof code === 'string' && code.trim() ? code.trim() : null
