@@ -317,6 +317,19 @@ export function worldOpenedAt(
   return mateWorldsForStage(stage, { content: server.length ? server : content }).find((world) => world.unlockStage === stage) ?? null
 }
 
+/**
+ * The world a stage-up opened, from the best content there is — the same order as the screens that list the worlds
+ * (내 메이트, 메이트 상세): 50's episodes first; without them (loading, failed, an older server) 22 · 23 `unlocked` items,
+ * then the planning examples (development only), else the 「준비 중」 placeholder.
+ */
+export function openedWorldFrom(
+  stage: number,
+  { episodes, unlocked, samples }: { episodes?: readonly MateWorldContent[] | null; unlocked?: Parameters<typeof serverItemsFromUnlocked>[0]; samples?: readonly MateWorldContent[] | null },
+): MateWorld | null {
+  if (episodes?.length) return worldOpenedAt(stage, undefined, episodes)
+  return worldOpenedAt(stage, unlocked, samples ?? [])
+}
+
 /** 「새 세계관이 열렸어요 · EP.01 도서관에서」 (or 「… · EP.03 도서관」 without a name) */
 export function worldStageUpLine(world: Pick<MateWorld, 'episode' | 'place' | 'placeholder' | 'title'>): string {
   return `${WORLD_COPY.stageUp} · ${worldLabel(world, ' ')}`

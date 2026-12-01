@@ -18,6 +18,8 @@ import {
   serverItemsFromUnlocked,
   worldOpenedAt,
   worldStageUpLine,
+  openedWorldFrom,
+  type MateWorldContent,
   type ServerUnlockItem,
 } from '../src/features/mates/mate-worlds.ts'
 import { sampleMateWorlds } from '../src/features/mates/mate-world-samples.ts'
@@ -237,4 +239,33 @@ test('잠긴 세계관 창에 「친밀도가 오르면 새로운 장소와 모�
   const worlds = readFileSync(new URL('../src/features/mates/mate-worlds.ts', import.meta.url), 'utf8')
   for (const source of [tile, worlds]) assert.doesNotMatch(source, /새로운 장소와 모습/)
   assert.equal('lockedText' in WORLD_COPY, false)
+})
+
+// ── 연결 기록의 단계 상승 세계관 (openedWorldFrom, 2026-12-01 운영 버그: 50을 안 읽어 「준비 중」) ──
+
+const ep = (episode: number, place: string, backgroundUrl = `https://cdn.test/ep0${episode}.webp`): MateWorldContent =>
+  ({ episode, unlockStage: episode, place, title: `${place}에서`, backgroundUrl })
+const episodes50 = [ep(1, '교실'), ep(2, '단둘이 남은 야자실'), ep(3, '주말 오후의 카페')]
+const samples = [ep(2, '예시 도서관', 'https://sample.test/ep02.webp')]
+const unlocked = [{ type: 'WORLD', title: '서버가 말한 장소', unlockStage: 2, assetUrl: 'https://cdn.test/unlocked.webp', place: '옥상' }]
+
+test('a record\'s stage-up world: 50\'s episodes first, whatever else there is', () => {
+  for (const extra of [{}, { unlocked }, { samples }, { unlocked, samples }]) {
+    const world = openedWorldFrom(2, { episodes: episodes50, ...extra })!
+    assert.equal(world.placeholder, false, JSON.stringify(extra))
+    assert.deepEqual([world.episode, world.place, world.backgroundUrl], [2, '단둘이 남은 야자실', 'https://cdn.test/ep02.webp'])
+    assert.equal(world.unlocked, true)
+  }
+})
+
+test('without 50 (loading, failed, an older server): the examples, else 「준비 중」 — as before', () => {
+  for (const missing of [null, undefined, []]) {
+    assert.equal(openedWorldFrom(2, { episodes: missing, samples })!.place, '예시 도서관')
+    const placeholder = openedWorldFrom(2, { episodes: missing })!
+    assert.deepEqual([placeholder.episode, placeholder.placeholder, placeholder.backgroundUrl], [2, true, undefined])
+    // 22 · 23 `unlocked` stays as worldOpenedAt reads it (no world type is named yet: WORLD_UNLOCK_TYPES is empty).
+    assert.deepEqual(openedWorldFrom(2, { episodes: missing, unlocked, samples }), worldOpenedAt(2, unlocked, samples))
+    assert.deepEqual(openedWorldFrom(2, { episodes: missing, unlocked }), worldOpenedAt(2, unlocked, []))
+  }
+  assert.equal(openedWorldFrom(9, { episodes: episodes50 }), null, 'a stage past the table opens none')
 })

@@ -25,8 +25,9 @@ import { formatNextStageCaption, resolveStageProgress } from '@/features/mates/a
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { previewStagePair, recordAffinity, recordAffinityMotion, recordOpensStage } from '@/features/reports/record-affinity'
 import { resolveMateFeatures } from '@/features/mates/mate-features'
-import { episodeLabel, WORLD_COPY, worldName, worldOpenedAt } from '@/features/mates/mate-worlds'
+import { episodeLabel, openedWorldFrom, WORLD_COPY, worldName } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
+import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
 import { Button, ButtonLink } from '@/shared/ui/Button'
 import NotFoundPage from '@/pages/NotFoundPage'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
@@ -65,8 +66,10 @@ export default function ConnectionRecordPage() {
 
   const mateId = matchedMate?.id
   const detail = mateId ? backend.mateDetails[mateId] : undefined
-  // 세계관 examples for the stage-up line (development with the local mock; production: none).
+  // The stage-up's world: 50's episodes (as 내 메이트 · 메이트 상세); the examples only in development with the local
+  // mock (production: none).
   const worldsOn = resolveMateFeatures(import.meta.env.DEV, null).world
+  const worldEpisodes = useMateEpisodes({ enabled: worldsOn, mateId: matchedMate?.characterId })
   const worldSamples = useMateWorldContent({ enabled: worldsOn, mateId, mateName: profile?.name, mateImage: matchedMate?.image })
   const loadMateDetail = backend.loadMateDetail
 
@@ -170,8 +173,9 @@ export default function ConnectionRecordPage() {
   const creditExhausted = Boolean(
     backend.wallet && backend.wallet.attendance + backend.wallet.invitation <= 0,
   )
-  // A stage-up opens that stage's world (mate-worlds.ts): the new stage from the record, put on the stage table by its
-  // name; its place when 22 · 23 `relation.unlocked[]` names one (the type is not fixed yet) or from the examples. The
+  // A stage-up opens that stage's world (mate-worlds.ts `openedWorldFrom`): the new stage from the record, put on the stage
+  // table by its name; its content from 50's episodes, else 22 · 23 `relation.unlocked[]` (the type is not fixed yet) or
+  // the examples. The
   // first meeting (22 · 23 `firstMeet`, or the first stage reached) opens EP.01 without a stage-up: the regular card carries the
   // same line (`recordOpensStage`).
   const newStage = preview
@@ -180,7 +184,7 @@ export default function ConnectionRecordPage() {
       ? normalizeAffinityStage(affinity?.stage ?? relation?.stage, stage.current)?.stage
       : recordOpensStage(affinity, reportFirstMeet(report)) ?? undefined
   const openedWorld = worldsOn && newStage
-    ? worldOpenedAt(newStage, devPreview ? undefined : report?.relation?.unlocked, worldSamples ?? [])
+    ? openedWorldFrom(newStage, { episodes: worldEpisodes, unlocked: devPreview ? undefined : report?.relation?.unlocked, samples: worldSamples })
     : null
   // The bar: the server's progress, else the one the seconds left give; with a stage and nothing else it still shows, empty.
   const stageProgress = resolveStageProgress(relation) ?? affinity?.progress ?? (stage.current ? 0 : undefined)
