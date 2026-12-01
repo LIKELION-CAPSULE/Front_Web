@@ -153,10 +153,8 @@ export function GlassDock({
     onAction: () => {
       const next = moreButtonAction({ panelFolded, moreOpen })
       setMoreOpen(next.moreOpen)
-      if (next.dismissPanel) {
-        panelItem?.onDismiss?.()
-        root.current?.querySelector<HTMLButtonElement>('[data-action="more"]')?.focus()
-      }
+      // (The focus stays on the 「…」 button that was pressed.)
+      if (next.dismissPanel) panelItem?.onDismiss?.()
     },
   }
 
