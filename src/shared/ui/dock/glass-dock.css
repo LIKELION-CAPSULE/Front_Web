@@ -134,8 +134,10 @@
     background: #ffffff29;
   }
 
+  /* Centred on its button (the button is centred in its slot, so 50% of the slot is the button's middle). Only at the
+     stage's edge does it move inward: GlassDock sets --dock-tooltip-shift (px) when it would stick out. */
   .glass-dock-tooltip {
-    --dock-tooltip-x: -50%;
+    --dock-tooltip-x: calc(-50% + var(--dock-tooltip-shift, 0px));
     position: absolute;
     z-index: 30;
     bottom: calc(100% + 22px);
@@ -161,17 +163,6 @@
     visibility: visible;
     opacity: 1;
     transform: translate(var(--dock-tooltip-x), 0);
-  }
-
-  .glass-dock-item:first-child .glass-dock-tooltip {
-    --dock-tooltip-x: 0px;
-    left: 0;
-  }
-
-  .glass-dock-item:last-child .glass-dock-tooltip {
-    --dock-tooltip-x: 0px;
-    right: 0;
-    left: auto;
   }
 
   .glass-dock[data-tooltip-dismissed='true'] .glass-dock-item .glass-dock-tooltip {

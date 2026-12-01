@@ -179,6 +179,27 @@ export function GlassDock({
     })
   }
 
+  /**
+   * The tooltip is centred on its button; where that would stick out of the stage (or the window) it moves inward by
+   * just the overflow, so only an end button's tooltip is ever off-centre.
+   */
+  function fitTooltip(slot: HTMLElement) {
+    const tip = slot.querySelector<HTMLElement>(':scope > .glass-dock-tooltip')
+    if (!tip) return
+    const zoom = appZoom()
+    // The stage when the page names one, else the window the dock is in (the PIP window is another window).
+    const view = slot.ownerDocument.defaultView ?? window
+    const area = containerRef?.current?.getBoundingClientRect()
+    const rect = slot.getBoundingClientRect()
+    const center = rect.left + rect.width / 2
+    const half = (tip.offsetWidth * zoom) / 2
+    const edge = 8 * zoom
+    const left = Math.max(area?.left ?? 0, 0) + edge
+    const right = Math.min(area?.right ?? view.innerWidth, view.innerWidth) - edge
+    const shift = center - half < left ? left - (center - half) : center + half > right ? right - (center + half) : 0
+    tip.style.setProperty('--dock-tooltip-shift', `${Math.round((shift / zoom) * 10) / 10}px`)
+  }
+
   function reset() {
     root.current?.querySelectorAll<HTMLElement>('[data-dock-slot]').forEach((slot) => {
       slot.style.setProperty('--dock-weight', '0')
@@ -259,6 +280,12 @@ export function GlassDock({
             data-group={item.group}
             data-dock-popover-slot={item.key === 'more' || undefined}
             data-dock-panel-slot={item.key === panelKey || undefined}
+            onPointerEnter={(event) => {
+              const slot = event.currentTarget
+              fitTooltip(slot)
+              // The slot widens while the dock magnifies: once more when it has settled.
+              window.setTimeout(() => fitTooltip(slot), 200)
+            }}
             onBlur={
               item.key === 'more' || item.key === panelKey
                 ? (event) => {
@@ -315,6 +342,7 @@ export function GlassDock({
                 item.onPressEnd?.()
               } : undefined}
               onFocus={(event) => {
+                if (event.currentTarget.parentElement) fitTooltip(event.currentTarget.parentElement)
                 setFocusIndex(index)
                 setTooltipDismissed(false)
                 if (event.currentTarget.matches(':focus-visible')) {
