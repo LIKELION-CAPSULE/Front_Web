@@ -50,6 +50,10 @@
   width: 100%;
   height: 100%;
   min-height: 0;
+  /* Not the detail page's narrow-window cap (mates.css: 48dvh at 960px and under), which left it shorter than the
+     column (390 × 844: 405 of 490 px). The still and the model are both drawn "contain" at the bottom
+     (computePreviewView), so a taller stage scales them together, never stretched. */
+  max-height: none;
   aspect-ratio: auto;
   border: 0;
   background: transparent !important;
@@ -72,6 +76,19 @@
   z-index: 6;
   background: rgba(14, 14, 24, 0.92);
   color: var(--color-ink);
+}
+
+/* The scene the call was in (MatePreview `sceneBackground`, a landscape picture cropped "cover" into the column) behind
+   the mate, as drawn: no blur and no overall tint, so the place stays recognisable (2026-12-01, user choice V2). Only
+   toward the card (right) and under the closing line (bottom) does it darken, into the page. The usual room (no
+   scene, or it failed to load) has no shade. */
+.capsule-record-mate .mate-scene-bg-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 52%, color-mix(in srgb, var(--color-canvas) 55%, transparent) 100%),
+    linear-gradient(180deg, transparent 58%, color-mix(in srgb, var(--color-canvas) 72%, transparent) 100%);
 }
 
 /* The hero still keeps MatePreview's own framing (mates.css: contain, centre bottom) — the one the Live2D camera
@@ -300,10 +317,10 @@
   height: auto;
 }
 
-/* Purple like the rest of the stage-up (gold is kept for attendance rewards and credits, docs/DESIGN_SYSTEM.md). */
+/* The stage-up's sparkle is 친밀도 pink (the affection tokens; gold is kept for attendance rewards and credits, docs/DESIGN_SYSTEM.md). */
 .capsule-record-star {
-  color: var(--color-text-accent-hover);
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-primary) 85%, transparent));
+  color: var(--color-affection-strong);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-affection) 85%, transparent));
 }
 
 /* ① Header: the title on the left, the mate on the right. */
@@ -487,7 +504,7 @@
   width: var(--progress);
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--color-primary), var(--color-text-accent));
+  background: linear-gradient(90deg, var(--color-affection), var(--color-affection-strong));
 }
 
 .capsule-record-progress::after {
@@ -496,10 +513,10 @@
   left: clamp(6px, var(--progress), calc(100% - 6px));
   width: 12px;
   height: 12px;
-  border: 2px solid var(--color-text-accent);
+  border: 2px solid var(--color-affection-strong);
   border-radius: 50%;
   background: var(--color-ink);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--color-primary) 80%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-affection) 80%, transparent);
   translate: -50% -50%;
   content: '';
 }
@@ -510,7 +527,7 @@
 }
 
 .capsule-record-affinity--levelup .capsule-record-affinity-label {
-  color: var(--color-text-accent);
+  color: var(--color-affection-text);
 }
 
 .capsule-record-stage-change {
@@ -545,10 +562,17 @@
 .capsule-record-stage--current {
   padding: 10px 26px;
   background: var(--color-primary);
-  box-shadow: 0 0 26px color-mix(in srgb, var(--color-primary) 65%, transparent);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--color-affection) 70%, transparent),
+    0 0 28px color-mix(in srgb, var(--color-affection) 60%, transparent);
   font-size: 20px;
   font-weight: 700;
   color: var(--color-on-solid);
+}
+
+/* The new stage's chip stays violet (a selection); its heart is the lit 친밀도 pink. */
+.capsule-record-stage--current .app-icon {
+  color: var(--color-affection-strong);
 }
 
 .capsule-record-levelup-next {
@@ -707,6 +731,11 @@ button.capsule-record-unlock:hover {
 
 /* Under 1024px: the mate on top (about 55vh, closing line over it), the card below at full width. */
 @media (max-width: 1023px) {
+  /* The card is below the mate here: only the bottom, under the closing line, darkens. */
+  .capsule-record-mate .mate-scene-bg-shade {
+    background: linear-gradient(180deg, transparent 52%, color-mix(in srgb, var(--color-canvas) 72%, transparent) 100%);
+  }
+
   .capsule-record {
     grid-template-columns: 1fr;
     min-height: 0;

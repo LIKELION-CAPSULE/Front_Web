@@ -1,0 +1,20 @@
+[
+  {
+    "file": "Galmuri11-Bold-rest.woff2",
+    "bytes": 133900,
+    "sha256": "d613db9dc6125eea3bae61f5ed1a912de9836b3b31ae509d2ae028a815e086e4",
+    "glyphs": 10241
+  },
+  {
+    "file": "Galmuri11-Bold-ksx1001.woff2",
+    "bytes": 38332,
+    "sha256": "3987e2554f8b2aad2dc3315565bb14fe429c2e9c146c3e3a74ed45e890047bce",
+    "glyphs": 2324
+  },
+  {
+    "file": "Galmuri11-Bold-core.woff2",
+    "bytes": 3412,
+    "sha256": "fba6d66d5b69239cfafa5ec47d9f60393a5346f6142152daee12a8fceba1063c",
+    "glyphs": 130
+  }
+]

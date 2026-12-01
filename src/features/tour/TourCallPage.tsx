@@ -11,6 +11,9 @@ import { getDefaultLineForState } from '@/features/auth/login-backgrounds/deskto
 import { CREDIT_PRICING } from '@/features/credits/credit-utils'
 import { useCreditDisplay } from '@/features/attendance/use-credit-display'
 import { CallDialogueBox } from '@/features/mates/components/CallDialogueBox'
+import { CallAffinityCard } from '@/features/mates/components/CallAffinityCard'
+import type { LiveAffinity } from '@/features/mates/call-affinity-live'
+import { resolveMateFeatures } from '@/features/mates/mate-features'
 import { CallMateTitle } from '@/features/mates/components/CallMateTitle'
 import { callWorld } from '@/features/mates/call-world'
 import { ChatComposer } from '@/features/session/components/ChatComposer'
@@ -22,7 +25,7 @@ import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
 import { Icon } from '@/shared/ui/Icon'
 import { Brand } from '@/shared/ui/Brand'
 import { QUICK_REPLIES, TALK_OPTIONS } from '@/features/mates/connection-preferences'
-import { clock } from '@/shared/lib/format'
+import { clock, durationInMinutes } from '@/shared/lib/format'
 import { withParticle } from '@/shared/lib/korean'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
@@ -32,6 +35,8 @@ import './service-tour.css'
 const NOOP = () => {}
 /** A fixed, made-up call time for the practice screen. */
 const PRACTICE_SECONDS = 12 * 60 + 34
+/** The practice card's made-up value: 「1단계 · 처음 만남」 a third of the way to 「아는 사이」 (the table's first hour: 38 minutes left). */
+const PRACTICE_AFFINITY: LiveAffinity = { stage: 1, top: false, ratio: 0.37, leftSeconds: 0.63 * 3600, held: false }
 
 /**
  * Practice call screen for the service tour (`/tour/call/:mateId?tour=…`). Same look as the real call screen
@@ -51,6 +56,7 @@ export default function TourCallPage() {
   // 「말하는 중」 on the box's name tag while her greeting types (as on the call screen).
   const [greeting, setGreeting] = useState(false)
   const stageWrapRef = useRef<HTMLDivElement>(null)
+  const showAffinity = resolveMateFeatures(import.meta.env.DEV, null).affinity
   // The call screen's 「남은 크레딧」 chip, from the same balance (use-credit-display.ts); nothing is asked for here.
   const credits = useCreditDisplay().value
   const mate = availableMates(backend.home).find((value) => value.id === mateId)
@@ -90,12 +96,24 @@ export default function TourCallPage() {
             <span className="connection-titlebar-divider" aria-hidden="true" />
             <CallMateTitle name={mate.name} tag={mate.callTag} world={callWorld()} />
           </div>
-          {/* The call screen's info bar (ConnectionPage): 대화 모드 · 남은 크레딧 · 연결 시간, all open. */}
-          <div className="connection-titlebar-right">
+          {/* The middle of the bar (the call screen's): 대화 모드 │ 말 걸기. */}
+          <div className="connection-titlebar-center">
             <div className="connection-mode-segment" role="group" aria-label="대화 모드" data-tour="call-mode">
               <button type="button" className="connection-mode-option" data-active aria-pressed onClick={NOOP}><span>기본<span className="connection-mode-detail connection-mode-detail--free"> · 크레딧 없음</span></span></button>
               <button type="button" className="connection-mode-option" aria-pressed={false} onClick={NOOP}><span>고급<span className="connection-mode-detail"> · 1턴 {CREDIT_PRICING.advanced}</span></span></button>
             </div>
+            <span className="connection-titlebar-divider" aria-hidden="true" />
+            <div className="connection-talk" role="radiogroup" aria-label="말 걸기 빈도" data-tour="call-talk">
+              <span className="connection-talk-label" aria-hidden="true"><Icon name="chat" size={13} /><span className="connection-talk-label-text">말 걸기</span></span>
+              {TALK_OPTIONS.map((option) => (
+                <button key={option.value} type="button" role="radio" aria-checked={option.value === 'sometimes'} title={option.description} className="connection-talk-option" onClick={NOOP}>
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {/* The call screen's right end (ConnectionPage): ? · 남은 크레딧 · 연결 시간, all open. */}
+          <div className="connection-titlebar-right">
             {credits !== null && (
               <span className="connection-titlebar-chip connection-credit-chip">
                 <Icon name="coin" size={14} className="credit-coin" />
@@ -112,14 +130,8 @@ export default function TourCallPage() {
         <div className="connection-content" data-chat>
           <div ref={stageWrapRef} className="connection-stage-wrap">
             <div className="connection-stage" data-layout="mate">
-              <div className="connection-talk" role="radiogroup" aria-label="말 걸기 빈도" data-tour="call-talk">
-                <span className="connection-talk-label" aria-hidden="true"><Icon name="chat" size={13} />말 걸기</span>
-                {TALK_OPTIONS.map((option) => (
-                  <button key={option.value} type="button" role="radio" aria-checked={option.value === 'sometimes'} title={option.description} className="connection-talk-option" onClick={NOOP}>
-                    {option.label}
-                  </button>
-                ))}
-              </div>
+              {/* The 친밀도 card (the call screen's): a made-up, fixed value — the practice never reads or counts anything. */}
+              {showAffinity && <CallAffinityCard view={PRACTICE_AFFINITY} stageName="처음 만남" nextStageName="아는 사이" formatDuration={durationInMinutes} tour="call-affinity" />}
               <section className="connection-mate" aria-label={mate.name} style={{ background: CALL_STAGE_GRADIENT }} data-tour="call-mate">
                 {!bgFailed && (
                   <img src={mateCallBackground(mate.id).landscape} alt="" aria-hidden="true" className="connection-mate-bg-img" draggable={false} onError={() => setBgFailed(true)} />

@@ -13,6 +13,7 @@ import { sampleMates, sampleRange, tourSampleRecords, wantsTourSample } from '@/
 import { useConnectionList } from '@/features/backend/use-connection-list'
 import { DayListMore } from '@/features/records/DayListMore'
 import { mateAvatar } from '@/features/mates/artwork'
+import { mateHandwriting } from '@/features/mates/catalog'
 import { MateCommentBubble } from '@/features/records/MateCommentBubble'
 import { collectRecordsFacts, mateCommentFromFacts, voiceFor } from '@/features/records/mate-comment'
 import { CameraLabel, CapsuleDayDetail, DayRemainderRow, RecordConnectionRow } from '@/features/records/RecordConnectionRow'
@@ -382,6 +383,7 @@ export default function RecordsPage() {
       comment={mateComment}
       mateName={speaker.name}
       avatarSrc={speakerCatalog ? mateAvatar(speakerCatalog.id, speakerCatalog.image) : undefined}
+      handwriting={mateHandwriting(speakerCatalog?.id)}
       onProgress={onCommentProgress}
     />
   )

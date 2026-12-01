@@ -1,0 +1,15 @@
+{
+  "mateId": "chaerin",
+  "model": "https://belbmclzeenlntgpekww.supabase.co/storage/v1/object/public/live2d-model/chaerin/v6/model.json",
+  "engine": "https://belbmclzeenlntgpekww.supabase.co/storage/v1/object/public/live2d-model/aliving2d/v2/",
+  "size": [
+    1520,
+    1800
+  ],
+  "view": "CHAERIN_V2_RENDERS.hero (zoom 1.9718, cx 640, cy 384.6)",
+  "faces": {
+    "smile": "laugh",
+    "celebrate": "happy"
+  },
+  "renderedAt": "2026-12-01"
+}

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.24",
-  "updatedAt": "2026-11-27",
+  "version": "1.0.25",
+  "updatedAt": "2026-12-01",
   "status": "implemented-in-web-code",
   "cssCascade": {
     "layerOrder": ["properties", "theme", "base", "components", "utilities"],
@@ -29,15 +29,15 @@
     "blush": {
       "50": "#F8F4F5",
       "100": "#F3E5EB",
-      "200": "#F1CEDC",
-      "300": "#F4A9C9",
-      "400": "#F971B3",
+      "200": "#FFD0E3",
+      "300": "#F3B3CD",
+      "400": "#E88FB4",
       "500": "#E24C9A",
       "600": "#C62F82",
       "700": "#A12569",
       "800": "#772650",
       "900": "#53223A",
-      "950": "#341925"
+      "950": "#3A2030"
     },
     "neutral": {
       "50": "#FAFAFD",
@@ -226,17 +226,22 @@
     },
     "affection": {
       "ref": "blush.400",
-      "value": "#F971B3",
+      "value": "#E88FB4",
       "cssVariable": "--color-affection"
     },
     "affection-text": {
       "ref": "blush.300",
-      "value": "#F4A9C9",
+      "value": "#F3B3CD",
       "cssVariable": "--color-affection-text"
+    },
+    "affection-strong": {
+      "ref": "blush.200",
+      "value": "#FFD0E3",
+      "cssVariable": "--color-affection-strong"
     },
     "affection-soft": {
       "ref": "blush.950",
-      "value": "#341925",
+      "value": "#3A2030",
       "cssVariable": "--color-affection-soft"
     },
     "overlay": {
@@ -1311,10 +1316,65 @@
         "name": "affection feedback",
         "foreground": "affection-text",
         "background": "affection-soft",
-        "foregroundHex": "#F4A9C9",
-        "backgroundHex": "#341925",
-        "ratio": 8.663968020643157,
+        "foregroundHex": "#F3B3CD",
+        "backgroundHex": "#3A2030",
+        "ratio": 8.494677320545268,
         "minimum": 4.5,
+        "passes": true,
+        "expectedPass": true
+      },
+      {
+        "name": "affection gauge / panel",
+        "foreground": "affection",
+        "background": "panel",
+        "foregroundHex": "#E88FB4",
+        "backgroundHex": "#191823",
+        "ratio": 7.539512772162645,
+        "minimum": 3,
+        "passes": true,
+        "expectedPass": true
+      },
+      {
+        "name": "affection gauge / call card (canvas 62% over a mid-gray stage)",
+        "foreground": "affection",
+        "background": "#32313C",
+        "foregroundHex": "#E88FB4",
+        "backgroundHex": "#32313C",
+        "ratio": 5.498857013828545,
+        "minimum": 3,
+        "passes": true,
+        "expectedPass": true
+      },
+      {
+        "name": "affection percent / panel",
+        "foreground": "affection-text",
+        "background": "panel",
+        "foregroundHex": "#F3B3CD",
+        "backgroundHex": "#191823",
+        "ratio": 10.14875746128693,
+        "minimum": 4.5,
+        "passes": true,
+        "expectedPass": true
+      },
+      {
+        "name": "affection percent / call card (canvas 62% over a mid-gray stage)",
+        "foreground": "affection-text",
+        "background": "#32313C",
+        "foregroundHex": "#F3B3CD",
+        "backgroundHex": "#32313C",
+        "ratio": 7.4018796484689515,
+        "minimum": 4.5,
+        "passes": true,
+        "expectedPass": true
+      },
+      {
+        "name": "affection-strong heart / primary",
+        "foreground": "affection-strong",
+        "background": "primary",
+        "foregroundHex": "#FFD0E3",
+        "backgroundHex": "#7E54F6",
+        "ratio": 3.4292241888534525,
+        "minimum": 3,
         "passes": true,
         "expectedPass": true
       },

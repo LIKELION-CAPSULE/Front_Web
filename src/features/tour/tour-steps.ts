@@ -78,13 +78,14 @@ export type TourContext = {
 
 /**
  * The practice call: the mascot never covers the dock, the chat or the mate's face (the portrait fills the stage; her
- * face is the middle of it), nor the 「나」 tile and her line.
+ * face is the middle of it), nor the 「나」 tile, the 친밀도 card (top left) and her line.
  */
 const CALL_AVOID: readonly TourAvoid[] = [
   { selector: '[data-tour="call-dock"] .connection-controls' },
   { selector: '#tour-call-chat' },
   { selector: '[data-tour="call-mate"] .connection-mate-figure', area: { left: 0.29, top: 0.2, right: 0.73, bottom: 0.72 } },
   { selector: '[data-tour="call-self"]' },
+  { selector: '[data-tour="call-affinity"]' },
   { selector: '[data-tour="call-line"]' },
 ]
 

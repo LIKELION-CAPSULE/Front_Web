@@ -1,11 +1,25 @@
 import type { CSSProperties, RefObject } from 'react'
-import { WORLD_COPY, worldLabel, worldLockedCaption, type MateWorld } from '@/features/mates/mate-worlds'
+import { episodeLabel, WORLD_COPY, worldLabel, worldLockedCaption, worldName, type MateWorld } from '@/features/mates/mate-worlds'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Dialog } from '@/shared/ui/Dialog'
 import { Icon } from '@/shared/ui/Icon'
 import { SkeletonLine } from '@/shared/ui/SkeletonLine'
 import './mate-world.css'
+import '@/styles/pixel-font.css'
+
+/**
+ * 「EP.01 · 도서관에서」 with its episode mark in the pixel font (docs/DESIGN_SYSTEM.md 「폰트 예외」); the text is the same
+ * as `worldLabel`, so the `title` and the accessible name do not change.
+ */
+export function WorldLabelText({ world }: { world: Pick<MateWorld, 'episode' | 'place' | 'placeholder' | 'title'> }) {
+  return (
+    <>
+      <span className="world-episode">{episodeLabel(world.episode)}</span>
+      {!world.placeholder && ` · ${worldName(world)}`}
+    </>
+  )
+}
 
 /** The place's background, or a soft placeholder (a quiet gradient keyed by the episode). */
 function WorldBackdrop({ world, className }: { world: MateWorld; className?: string }) {
@@ -38,7 +52,7 @@ export function MateWorldTile({ world, layout, onOpen, onLocked }: {
     <>
       <WorldBackdrop world={world} className="mate-world-thumb" />
       <span className="mate-world-text">
-        <span className="mate-world-label" data-placeholder={world.placeholder || undefined} title={worldLabel(world)}>{worldLabel(world)}</span>
+        <span className="mate-world-label" data-placeholder={world.placeholder || undefined} title={worldLabel(world)}><WorldLabelText world={world} /></span>
         {world.unlocked ? (
           <span className="mate-world-line">
             {world.sampleLine ? `「${world.sampleLine}」` : WORLD_COPY.placeholderLine}

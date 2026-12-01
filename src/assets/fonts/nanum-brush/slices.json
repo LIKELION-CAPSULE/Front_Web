@@ -1,0 +1,560 @@
+[
+ {
+  "file": "nanum-brush-0.woff2",
+  "bytes": 12012,
+  "sha256": "4835620945628c931159a0b1ded6d17079fd94d8686fccccaecd9d1dff30172b",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.0.woff2"
+ },
+ {
+  "file": "nanum-brush-2.woff2",
+  "bytes": 14684,
+  "sha256": "dcf5842f13c0ee5146be44d026e557746b10c25f9328a431ac1a1ad088fb4a69",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.2.woff2"
+ },
+ {
+  "file": "nanum-brush-3.woff2",
+  "bytes": 16596,
+  "sha256": "36c588fbc698f4f2a43866fb87977faee9f975569c998ab4253f796ceb64f063",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.3.woff2"
+ },
+ {
+  "file": "nanum-brush-4.woff2",
+  "bytes": 17252,
+  "sha256": "4d6acb01a569de857bd29f33bd5df185568d6dfbdce0beb8ca9c812c2fc03071",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.4.woff2"
+ },
+ {
+  "file": "nanum-brush-5.woff2",
+  "bytes": 16408,
+  "sha256": "74c6a7ea953a3ec6cb9f2b51ffa4a4a0b87b9fc2431eb0e940727348576102b0",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.5.woff2"
+ },
+ {
+  "file": "nanum-brush-6.woff2",
+  "bytes": 15584,
+  "sha256": "ee5bc7c1528c4f42746c416c53b2f6598bd10fbabc092fe55442f669f9e2b786",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.6.woff2"
+ },
+ {
+  "file": "nanum-brush-7.woff2",
+  "bytes": 16832,
+  "sha256": "5163de74db8a75fd3f205eeabbcf566a992737fe8b93d1f164e75ea98d5a6a61",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.7.woff2"
+ },
+ {
+  "file": "nanum-brush-8.woff2",
+  "bytes": 13880,
+  "sha256": "b0ed1fa843c278c4407cd0426c93a26ed5c8db64bc812d74c509cfe20af168a3",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.8.woff2"
+ },
+ {
+  "file": "nanum-brush-9.woff2",
+  "bytes": 17392,
+  "sha256": "99614d3884f74722da6108a0afa59ee28246d94d20c22ed97578ae5696ef0dd7",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.9.woff2"
+ },
+ {
+  "file": "nanum-brush-10.woff2",
+  "bytes": 16196,
+  "sha256": "d4422024a78966c6426953e8bbfcca0dbebbc203fd3393c1bc4165f569f7afa9",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.10.woff2"
+ },
+ {
+  "file": "nanum-brush-11.woff2",
+  "bytes": 15592,
+  "sha256": "ea1307dc8ed75cdfb0a5589c05d3ebecc244c8dd6ce6d71e92af3b5cf7398396",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.11.woff2"
+ },
+ {
+  "file": "nanum-brush-12.woff2",
+  "bytes": 15524,
+  "sha256": "3753f6e16022f64d88bfc2311876d9efddba633f209d34842f0afb6d23a50b2c",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.12.woff2"
+ },
+ {
+  "file": "nanum-brush-13.woff2",
+  "bytes": 14424,
+  "sha256": "26264204e4615ca747d02f33f9dbe4c503967f09256417c2f3786bf77047aa12",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.13.woff2"
+ },
+ {
+  "file": "nanum-brush-14.woff2",
+  "bytes": 16920,
+  "sha256": "b97b7633d3bda2c3b748f79f1816425429e8c02549ff2d58e2e9632bf32eb09e",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.14.woff2"
+ },
+ {
+  "file": "nanum-brush-15.woff2",
+  "bytes": 16100,
+  "sha256": "106701cb3acb9a55bc02aed112ff7e58d760b661ef3658df2a5e44d7e6da678b",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.15.woff2"
+ },
+ {
+  "file": "nanum-brush-16.woff2",
+  "bytes": 14508,
+  "sha256": "98769c091c7600f87d218931b0fc372d988d098177e8a69fc81ee417ce025ad1",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.16.woff2"
+ },
+ {
+  "file": "nanum-brush-17.woff2",
+  "bytes": 16956,
+  "sha256": "0cd67f6ebc51b01a1065dc435ba0ff514e80788c59210aaed468d83b40f532ba",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.17.woff2"
+ },
+ {
+  "file": "nanum-brush-18.woff2",
+  "bytes": 16156,
+  "sha256": "67fe3b7c6974f28b2232ffe472f047c9bfb748e0ce3b8b6d9987eb3ba05dc38b",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.18.woff2"
+ },
+ {
+  "file": "nanum-brush-19.woff2",
+  "bytes": 16036,
+  "sha256": "892515c353452f27da235a33735c73ef28b618555f1e929b42eb9550ac1984bc",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.19.woff2"
+ },
+ {
+  "file": "nanum-brush-20.woff2",
+  "bytes": 17280,
+  "sha256": "e10a563f431c2e6c5f05b8900e21c5fce199ee1791eb6f01c732760d92e46fbc",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.20.woff2"
+ },
+ {
+  "file": "nanum-brush-21.woff2",
+  "bytes": 16876,
+  "sha256": "bd0c2f6867699073ce0b5f6f370aab5aae917ab8a92b6e470cf7927868c7e50a",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.21.woff2"
+ },
+ {
+  "file": "nanum-brush-22.woff2",
+  "bytes": 17884,
+  "sha256": "4664a8a497ddc8f26cd1e9550eecb46193f2e06a1b70e470581ce517d9864569",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.22.woff2"
+ },
+ {
+  "file": "nanum-brush-23.woff2",
+  "bytes": 13816,
+  "sha256": "8185471c3da89f1d013b07ff91a9b8ac2042c2e911ed865a85607784273e0b9d",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.23.woff2"
+ },
+ {
+  "file": "nanum-brush-24.woff2",
+  "bytes": 17756,
+  "sha256": "23664e029a5df0f8a7dc881c766ca47d2d3fafbafe6615335752984aa6a1984c",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.24.woff2"
+ },
+ {
+  "file": "nanum-brush-25.woff2",
+  "bytes": 15196,
+  "sha256": "512e7bc4c15707cbcc8f7d450a53538c993e6511ff4f5eeb64f99e85f2652974",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.25.woff2"
+ },
+ {
+  "file": "nanum-brush-26.woff2",
+  "bytes": 17332,
+  "sha256": "b88768734f9e32bed788433dccc584094ecae18eb39d54111dcfaf7a8585b8fd",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.26.woff2"
+ },
+ {
+  "file": "nanum-brush-27.woff2",
+  "bytes": 19440,
+  "sha256": "9824ddd8db6e46fe9141866e9c10c9f3282ca65cdb509b62ebd2e8292a543497",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.27.woff2"
+ },
+ {
+  "file": "nanum-brush-28.woff2",
+  "bytes": 16720,
+  "sha256": "5268f972380d3e585f9015b76834e235c6c6dfca0db8470b80390fc5f50581bd",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.28.woff2"
+ },
+ {
+  "file": "nanum-brush-29.woff2",
+  "bytes": 15072,
+  "sha256": "563f330aaed5acf014d5dd1e2e6d51621d43a66f5109c9136bef50faa94fbf51",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.29.woff2"
+ },
+ {
+  "file": "nanum-brush-30.woff2",
+  "bytes": 15448,
+  "sha256": "54973bf563b23a4ddc2ce0e74088729082dc3d64f853864921e74d76669d2066",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.30.woff2"
+ },
+ {
+  "file": "nanum-brush-31.woff2",
+  "bytes": 14828,
+  "sha256": "9667d2c1b3bd1dd2244b881ab5bdcf374d4b470ca86430c8dad1aa332dfd6af8",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.31.woff2"
+ },
+ {
+  "file": "nanum-brush-32.woff2",
+  "bytes": 18176,
+  "sha256": "5402bd1af6f4965775c4bc3f2a45d4f5882a44e6bfec748913763e1e6219be9f",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.32.woff2"
+ },
+ {
+  "file": "nanum-brush-33.woff2",
+  "bytes": 16776,
+  "sha256": "e73163322a1c2e069d5e1b057fc42fff082ea8792e22a039d83d01d5704de649",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.33.woff2"
+ },
+ {
+  "file": "nanum-brush-34.woff2",
+  "bytes": 17512,
+  "sha256": "c637c612f5a336bd056cb6e85f0356d364e7a9628ce73255ef95781c19b5323b",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.34.woff2"
+ },
+ {
+  "file": "nanum-brush-35.woff2",
+  "bytes": 18252,
+  "sha256": "5036e84c353af3c1e5ffee421bbbb753cc848eb2cc278e76b13e07b7e3ff00ee",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.35.woff2"
+ },
+ {
+  "file": "nanum-brush-36.woff2",
+  "bytes": 13432,
+  "sha256": "a26d9de1efacab575d2d389f66fa3a67259f0dc363282722ac8b5e7ff930470e",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.36.woff2"
+ },
+ {
+  "file": "nanum-brush-37.woff2",
+  "bytes": 17052,
+  "sha256": "00ab5ee5907b9b87f8087eb4fb6f1c3a25bf2378a206ed72a4e23ac42531e7bb",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.37.woff2"
+ },
+ {
+  "file": "nanum-brush-38.woff2",
+  "bytes": 14768,
+  "sha256": "5d021ce3f0fe3d58c1f1c428015f134ec169ff833672cd0f9658fd085aec7327",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.38.woff2"
+ },
+ {
+  "file": "nanum-brush-39.woff2",
+  "bytes": 17360,
+  "sha256": "86d546c688c7057abf4893546b5ea89d4c5e350191f0900eb68f0b7de1aa363d",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.39.woff2"
+ },
+ {
+  "file": "nanum-brush-40.woff2",
+  "bytes": 16352,
+  "sha256": "3f882ef0440cb71f5f7de3ee8c4b04d9fbe229f37b0603375ca11e6c6cab0b9f",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.40.woff2"
+ },
+ {
+  "file": "nanum-brush-41.woff2",
+  "bytes": 16424,
+  "sha256": "9c30f669f8ab1553e834096b521e9c0e16eca4f48e70f14cdf4d4eded6b492a0",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.41.woff2"
+ },
+ {
+  "file": "nanum-brush-42.woff2",
+  "bytes": 17128,
+  "sha256": "5ab8ef89310e1c8594b359bb6905e07f7883f5268d1fd67634ba5b5b437e3e3d",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.42.woff2"
+ },
+ {
+  "file": "nanum-brush-43.woff2",
+  "bytes": 16860,
+  "sha256": "69e5b502b35c6a895424c85df71f87bf052e9d8d1b0f2bdfed33371472c65449",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.43.woff2"
+ },
+ {
+  "file": "nanum-brush-44.woff2",
+  "bytes": 18796,
+  "sha256": "1e7355d100c5471617c2ff05bd4b349fc4d199a34c8d5c8caec28f26406ab20d",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.44.woff2"
+ },
+ {
+  "file": "nanum-brush-45.woff2",
+  "bytes": 17768,
+  "sha256": "ed166043b0cc2e92d67b6d7201f7dcf4772d81ce54b633352bc7de426566a5ac",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.45.woff2"
+ },
+ {
+  "file": "nanum-brush-46.woff2",
+  "bytes": 15148,
+  "sha256": "7dd005542e373e83de81df3d70be468fe9e7cec5b20715e9def21496f4ef9b4f",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.46.woff2"
+ },
+ {
+  "file": "nanum-brush-47.woff2",
+  "bytes": 17620,
+  "sha256": "4e0ad8ef95c90eb8f106aa1da152a2a4816dbab8b11cc515ee7c76eeff1f25a3",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.47.woff2"
+ },
+ {
+  "file": "nanum-brush-48.woff2",
+  "bytes": 16348,
+  "sha256": "d62f2195717fdafa8e234f98b8573ed8837987dded3912740e872850166d0351",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.48.woff2"
+ },
+ {
+  "file": "nanum-brush-49.woff2",
+  "bytes": 15020,
+  "sha256": "a8c6d86b211b2d9edc7cc2744b0f0e5eed3c976d06c1a648c1f6fff84aecdbdb",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.49.woff2"
+ },
+ {
+  "file": "nanum-brush-50.woff2",
+  "bytes": 13484,
+  "sha256": "6763b96467d51e326bf7b8b25e23fb5d76fe631d03514cacaf2ca87d39f19d01",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.50.woff2"
+ },
+ {
+  "file": "nanum-brush-51.woff2",
+  "bytes": 15988,
+  "sha256": "e979c751acf9d6f86ab13e4b293b526b032c1067355e5c54456728fa8d12db1e",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.51.woff2"
+ },
+ {
+  "file": "nanum-brush-52.woff2",
+  "bytes": 17524,
+  "sha256": "c6d7a0a6741a015565680a0d6a9d5a367d175d9924ddc5b737cfb84ca3a45c9e",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.52.woff2"
+ },
+ {
+  "file": "nanum-brush-53.woff2",
+  "bytes": 14264,
+  "sha256": "a85323bb7de580b92e8a3b8130e6d5616f893d73b72b1695d55012c16fcbfafc",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.53.woff2"
+ },
+ {
+  "file": "nanum-brush-54.woff2",
+  "bytes": 17240,
+  "sha256": "6f08aedb57e89b9d5fbc86efc49872da968bc198e9c726267bdca83374bfd9ac",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.54.woff2"
+ },
+ {
+  "file": "nanum-brush-55.woff2",
+  "bytes": 17740,
+  "sha256": "52d427d6374dac61de4d7e483940faedcf2d81d14ec0837448037b0fd831c364",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.55.woff2"
+ },
+ {
+  "file": "nanum-brush-56.woff2",
+  "bytes": 15552,
+  "sha256": "057d333e855cd016fd20c9879e54f02cdb94605fefb143a75f030b413652363e",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.56.woff2"
+ },
+ {
+  "file": "nanum-brush-57.woff2",
+  "bytes": 15800,
+  "sha256": "927c4639971fa44cf9f1413514aec2723051ba1d65eacf5420dacaee66e47556",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.57.woff2"
+ },
+ {
+  "file": "nanum-brush-58.woff2",
+  "bytes": 16324,
+  "sha256": "0d268e55d19a90a16ed87edf3f21e7575c566c92fde542fa44b97ec1f644c768",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.58.woff2"
+ },
+ {
+  "file": "nanum-brush-59.woff2",
+  "bytes": 14964,
+  "sha256": "f71d89fc62831b8ef891bb7a10ebc734985a76b78ba5eac28a382ea2e070dca5",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.59.woff2"
+ },
+ {
+  "file": "nanum-brush-60.woff2",
+  "bytes": 16536,
+  "sha256": "e8ef93efd1b8fd9f068c601db601b65aa2148d41f41c0743b65e52f1a502d30f",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.60.woff2"
+ },
+ {
+  "file": "nanum-brush-61.woff2",
+  "bytes": 14792,
+  "sha256": "29f059c605d36e4061f5171a2e15148a59058c6be1e463b640e3118d6876b8fb",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.61.woff2"
+ },
+ {
+  "file": "nanum-brush-62.woff2",
+  "bytes": 16136,
+  "sha256": "1f5919fd951329efd0863041f35923c1e4988d59c6d6aa5e39ae35f81dfb83b8",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.62.woff2"
+ },
+ {
+  "file": "nanum-brush-63.woff2",
+  "bytes": 18664,
+  "sha256": "b2833fc757eb18735fdedf8a8fee7fd48d21444aaa9f4399db8188ee678c22e6",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.63.woff2"
+ },
+ {
+  "file": "nanum-brush-64.woff2",
+  "bytes": 15360,
+  "sha256": "1fc1d012ae1cd40f893600bd9a2c6f00b30f633322fd101d32caf963b33ec1fa",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.64.woff2"
+ },
+ {
+  "file": "nanum-brush-65.woff2",
+  "bytes": 5236,
+  "sha256": "e15076a2bcfc5903155103334d777624dc67a78f45e0dd50996d0bb6300f5fb9",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.65.woff2"
+ },
+ {
+  "file": "nanum-brush-93.woff2",
+  "bytes": 9360,
+  "sha256": "4cd4bf2741b613d23f5cb745bbfc8b8482c4ebbe6384317972a27f6ee2c97a8b",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.93.woff2"
+ },
+ {
+  "file": "nanum-brush-94.woff2",
+  "bytes": 16400,
+  "sha256": "bb7ee289d2e19b52bf44614d22c753b5ea587d3d6224e21a56a0130448032b7d",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.94.woff2"
+ },
+ {
+  "file": "nanum-brush-95.woff2",
+  "bytes": 1548,
+  "sha256": "c87f3d5ddf2b66efffd2d19033a2183ca8eb6c30cd4e496068ca1c738d235566",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.95.woff2"
+ },
+ {
+  "file": "nanum-brush-96.woff2",
+  "bytes": 1264,
+  "sha256": "44f040f5f076dfdbf3e43d9e5b73ac543fa3ff896c02a54d927427a3a4b44549",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.96.woff2"
+ },
+ {
+  "file": "nanum-brush-97.woff2",
+  "bytes": 6856,
+  "sha256": "f4a94da7cb30c577723dfc51e530257b8575258218b726fd1319bbdc2ff07827",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.97.woff2"
+ },
+ {
+  "file": "nanum-brush-98.woff2",
+  "bytes": 3568,
+  "sha256": "79ae912c64de20a329b7c4ace75669ae262ca92801bb80e75bb2701a0c5c9796",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.98.woff2"
+ },
+ {
+  "file": "nanum-brush-99.woff2",
+  "bytes": 5536,
+  "sha256": "7d227cffcb0cb4b4a6a39f0d45781bc4dc892c14e054b68aa4ae3880400fff65",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.99.woff2"
+ },
+ {
+  "file": "nanum-brush-100.woff2",
+  "bytes": 13308,
+  "sha256": "1c843fdc6bff06839eba5a011c5a3c4b1fa3cfbaf52bbbe8af6b33384b67572f",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.100.woff2"
+ },
+ {
+  "file": "nanum-brush-101.woff2",
+  "bytes": 12436,
+  "sha256": "9a204b34c4bf15466bee9746c7dd734ea2d65d7ea226fc05dd24830b0ed8ddba",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.101.woff2"
+ },
+ {
+  "file": "nanum-brush-102.woff2",
+  "bytes": 16476,
+  "sha256": "0404e5d26fb53f3cfc717e1169392b9eb8808cdffeb1392509de50c42f3b07e1",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.102.woff2"
+ },
+ {
+  "file": "nanum-brush-103.woff2",
+  "bytes": 16456,
+  "sha256": "7e0a73bd4477508a7a028df85a14f98f4dd690ac7f6d4387f77cf3539fcb1d8a",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.103.woff2"
+ },
+ {
+  "file": "nanum-brush-104.woff2",
+  "bytes": 15876,
+  "sha256": "95b8208581a1dc52eea3d1729bf228525aa473e59046ce4859f9f242db8edfae",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.104.woff2"
+ },
+ {
+  "file": "nanum-brush-105.woff2",
+  "bytes": 18396,
+  "sha256": "e16351141893b8c9915813bfeaa7c85e8f00c2a89ab6ecb56397eb7d6e9963cf",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.105.woff2"
+ },
+ {
+  "file": "nanum-brush-106.woff2",
+  "bytes": 19888,
+  "sha256": "faec9db4113664facd500071cb2f8ccd6a5a6c071320a812453078c800c2262b",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.106.woff2"
+ },
+ {
+  "file": "nanum-brush-107.woff2",
+  "bytes": 24880,
+  "sha256": "e6c38f6e49f710390915091cdd0ec32126f471b5df0fbcd7bc1678649224e307",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.107.woff2"
+ },
+ {
+  "file": "nanum-brush-108.woff2",
+  "bytes": 23964,
+  "sha256": "5ef85b117e561817e879070cfbfd492854595b48954362cb5d27abf100a3873e",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.108.woff2"
+ },
+ {
+  "file": "nanum-brush-109.woff2",
+  "bytes": 24716,
+  "sha256": "76a2004f4342cce3453cd26a2bf39520b4e50812cce591226dc3994b6de8453e",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.109.woff2"
+ },
+ {
+  "file": "nanum-brush-110.woff2",
+  "bytes": 26392,
+  "sha256": "d46e1dd548455eec6042b60c8a1fe843a65ad0e250e15aff278e3fe87acb8a4c",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.110.woff2"
+ },
+ {
+  "file": "nanum-brush-111.woff2",
+  "bytes": 26088,
+  "sha256": "9524e49ef16799a266dfc25d14121523b5ca78ed65201eeb81dded7848fb16da",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.111.woff2"
+ },
+ {
+  "file": "nanum-brush-112.woff2",
+  "bytes": 25684,
+  "sha256": "0c213fb86175c37d9c7c86c097a6e06797b8334ebc204ef553254363ff3c12be",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.112.woff2"
+ },
+ {
+  "file": "nanum-brush-113.woff2",
+  "bytes": 27268,
+  "sha256": "5ce932b29d3a52fe43bf529e9082d76f5221bd8339850845366431f3c2cf502b",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.113.woff2"
+ },
+ {
+  "file": "nanum-brush-114.woff2",
+  "bytes": 26676,
+  "sha256": "37e61ab6fbf528233073db73c902bc9e7561d1a262de2e4970804a026b646696",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.114.woff2"
+ },
+ {
+  "file": "nanum-brush-115.woff2",
+  "bytes": 26756,
+  "sha256": "f5cfb28c70858a07b64f21df512d396a005f29fbc2988c5dd825d01799f2d525",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.115.woff2"
+ },
+ {
+  "file": "nanum-brush-116.woff2",
+  "bytes": 27492,
+  "sha256": "419277f7506716d962c9571454ee3ebb039d5c59bacb0a9d6a329034e46745a2",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.116.woff2"
+ },
+ {
+  "file": "nanum-brush-117.woff2",
+  "bytes": 26348,
+  "sha256": "2f5d71a4d49a5ece55c1f1173b698c45b2ae968336b0f47d33add3de850982d2",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.117.woff2"
+ },
+ {
+  "file": "nanum-brush-118.woff2",
+  "bytes": 23116,
+  "sha256": "c767b4577f388ef2479b34859e6f06b2a6a36afd8b0790d75f6fb5dec8241849",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.118.woff2"
+ },
+ {
+  "file": "nanum-brush-119.woff2",
+  "bytes": 12660,
+  "sha256": "74272d1a79b278eb7d31ea1de79b864205f92ae58be9b3ba2bc7bae46c1497c6",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazyi6Bt1lLn_nUC0FpI6ItbBVFvkW6rlB77aQ.119.woff2"
+ },
+ {
+  "file": "nanum-brush-plain92.woff2",
+  "bytes": 14692,
+  "sha256": "729c4a139c7541383eb6d54ca87214c2821a19e1430a3c205a5cf27a3856b434",
+  "source": "https://fonts.gstatic.com/s/nanumbrushscript/v26/wXK2E2wfpokopxzthSqPbcR5_gVaxazCiapq9FCt7A.woff2"
+ }
+]
