@@ -1,0 +1,29 @@
+/*
+ * A mate's own words in her handwriting font (src/features/mates/handwriting.ts; user decision 2026-12-01): the
+ * closing line on the connection record, the line over 내 기록 and the capsule card's line. The element around the line
+ * gets `data-hand="<id>"` once the font is ready (use-handwriting.ts), and `data-hand-pending` until then, so the line
+ * never shows in Pretendard first. The size stays the line's own: each handwriting font is scaled to the body text's
+ * ink height by `size-adjust` in its own @font-face (src/styles/fonts/hand-*.css), not per screen or per mate. Their only
+ * weight is 400, set here so a bold request is not faked.
+ */
+[data-hand='nanum-pen'] { --hand-family: 'Capsule Hand Nanum Pen'; }
+[data-hand='nanum-brush'] { --hand-family: 'Capsule Hand Nanum Brush'; }
+
+.call-dialogue[data-hand] .call-dialogue-text,
+.records-mate-comment[data-hand] .records-mate-comment-text,
+.record-holo-line[data-hand] p {
+  font-family: var(--hand-family), var(--font-sans);
+  font-weight: 400;
+}
+
+.call-dialogue[data-hand-pending] .call-dialogue-text,
+.records-mate-comment[data-hand-pending] .records-mate-comment-text,
+.record-holo-line[data-hand-pending] p { visibility: hidden; }
+
+/* A character the font lacks: the line keeps the real one (copy, screen readers); the stand-in is drawn from CSS. */
+.hand-sub-original { font-size: 0; }
+.hand-sub::after {
+  content: attr(data-sub);
+  /* No spoken text for the stand-in, where alt text in `content` is supported. */
+  content: attr(data-sub) / '';
+}

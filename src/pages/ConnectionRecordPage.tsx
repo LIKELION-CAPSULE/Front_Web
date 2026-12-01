@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { useServerReport } from '@/features/backend/use-server-report'
 import { useDemo } from '@/features/demo/demo-context'
-import { availableMates, launchMateId, mateProfile } from '@/features/mates/catalog'
+import { availableMates, launchMateId, mateHandwriting, mateProfile } from '@/features/mates/catalog'
 import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton'
 import { MateWorldDialog } from '@/features/mates/components/MateWorldTile'
 import { MatePreview } from '@/features/mates/components/MatePreview'
@@ -190,6 +190,7 @@ export default function ConnectionRecordPage() {
             />
           }
           quote={report?.closingLine?.trim() || undefined}
+          quoteHandwriting={mateHandwriting(profile.id)}
           modeLabel={recordModeLabel(undefined /* 22 · 23 have no `mode` yet (backend request) */)}
           endedAt={record.endedAt}
           floaterSeed={String(record.id)}

@@ -13,7 +13,21 @@ import { capsulesForConnection } from './capsule-floor-layout.ts'
 import { capsuleBandTheme, capsuleJarTheme } from './capsule-jar-theme.ts'
 import { capsuleBand, keepsakeTitle } from './capsule-moments.ts'
 import type { CapsuleRecord } from './capsule-jar-types.ts'
+import { mateHandwriting } from '../catalog.ts'
+import { HandText } from '../components/HandText.tsx'
+import { useHandwriting } from '../use-handwriting.ts'
+import type { HandwritingId } from '../handwriting.ts'
 import './capsule-record-card.css'
+
+/** The mate's line on the card, in her handwriting font when she has one (handwriting.ts). */
+function CardLine({ line, handwriting }: { line: string; handwriting?: HandwritingId }) {
+  const { hand, pending } = useHandwriting(handwriting, line)
+  return (
+    <blockquote className="record-holo-line" data-hand={hand} data-hand-pending={pending || undefined}>
+      <p><HandText text={line} hand={hand} /></p>
+    </blockquote>
+  )
+}
 
 export type CapsuleRecordPager = { index: number; count: number; onPrevious: () => void; onNext: () => void }
 
@@ -271,11 +285,7 @@ export function CapsuleRecordCard({
                   <dd>{`${capsulesForConnection(capsule.durationSeconds)}개`}</dd>
                 </div>
               </dl>
-              {capsule.line && (
-                <blockquote className="record-holo-line">
-                  <p>{capsule.line}</p>
-                </blockquote>
-              )}
+              {capsule.line && <CardLine line={capsule.line} handwriting={mateHandwriting(mateId)} />}
               <div className="record-holo-actions">
                 {capsule.connectionId && (
                   <Link to={`/connections/${capsule.connectionId}`} className="capsule-jar-card-link">

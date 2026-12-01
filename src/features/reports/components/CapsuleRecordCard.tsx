@@ -2,7 +2,7 @@ import { Fragment, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { capsuleLogo } from '@/shared/design/brand-logo'
 import { Icon } from '@/shared/ui/Icon'
-import { StageDialogueBox } from '@/features/mates/components/StageDialogueBox'
+import { RecordClosingLine } from './RecordClosingLine'
 import {
   CAPSULE_RECORD_COPY as COPY,
   recordEndedStamp,
@@ -15,6 +15,7 @@ import {
 } from '../capsule-record'
 import { RecordFloaters } from './RecordFloaters'
 import '../capsule-record-card.css'
+import '@/styles/pixel-font.css'
 
 /**
  * The connection record (SCR-21), and its stage-up state (SCR-22): the mate on the left, fading into the page with
@@ -34,9 +35,7 @@ export function CapsuleRecordCard(props: CapsuleRecordCardProps) {
           <MateDecor levelUp={levelUp} />
           {quote && (
             <figure className="capsule-record-quote" aria-label={`${mateName}의 마무리 한마디`} {...reveal(5)}>
-              <StageDialogueBox name={mateName} passive data-calm="true">
-                {quote}
-              </StageDialogueBox>
+              <RecordClosingLine name={mateName} line={quote} handwriting={props.quoteHandwriting} />
             </figure>
           )}
         </>

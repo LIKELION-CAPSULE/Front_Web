@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { HandwritingId } from '../mates/handwriting.ts'
 
 /** Every piece of connection-record copy in one place. */
 export const CAPSULE_RECORD_COPY = {
@@ -44,6 +45,8 @@ export type CapsuleRecordCardProps = {
   portrait: ReactNode
   /** The mate's closing line. */
   quote?: string
+  /** The mate's handwriting font (handwriting.ts): the closing line is drawn in it. */
+  quoteHandwriting?: HandwritingId
   /** "기본 모드" / "고급 모드". */
   modeLabel?: string
   endedAt: number

@@ -10,6 +10,7 @@ import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { Icon } from '@/shared/ui/Icon'
 import { ATTENDANCE_PATH_LINES, MILESTONE_DAYS } from '../attendance-config'
 import '../attendance-path.css'
+import '@/styles/pixel-font.css'
 
 type Point = { x: number; y: number }
 /** A spot on the road: its top face's centre and the pad's width, in % of the art; `via`: the road walked to it. */

@@ -80,6 +80,9 @@ export default defineConfig(({ mode }) => {
     css: { postcss: { plugins: [viewportZoomPostcss()] } },
     worker: { format: 'es' },
     build: {
+      // Font slices are many small files (src/assets/fonts): never inline them into the CSS as data: URIs, so a screen
+      // downloads only the slices its text needs.
+      assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
       // The lazily loaded `live2d` chunk (PixiJS + Live2D engine, ~1.1 MB, study page only) is the only one above 500 kB.
       chunkSizeWarningLimit: 1200,
       rolldownOptions: {
