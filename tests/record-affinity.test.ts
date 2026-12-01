@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { previewStagePair, recordAffinity, recordAffinityMotion } from '../src/features/reports/record-affinity.ts'
+import { previewStagePair, recordAffinity, recordAffinityMotion, recordOpensStage } from '../src/features/reports/record-affinity.ts'
+import { reportFirstMeet } from '../src/features/backend/adapters.ts'
+import { worldOpenedAt } from '../src/features/mates/mate-worlds.ts'
+import { readFileSync } from 'node:fs'
 
 // 2026-12-01 feedback: 서도현's 22 came without `stageName` and with `stageProgress: 0` ("친밀도 ●다음 단계까지 58분 남음").
 test('단계 이름이 없는 22: 표의 이름으로 채우고 진행률은 0으로 읽는다', () => {
@@ -119,4 +122,47 @@ test('DEV 「상승 카드 보기」 쌍: 거꾸로(아는 사이 → 처음 만
   // 서버가 표에 없는 이름을 보내도(2단계 「친한 사이」) 앞 단계는 표의 1단계.
   const named = recordAffinity({ stageBefore: 2, stageAfter: 2, stageName: '친한 사이', stageProgress: 20, nextStageSeconds: 3 * 3600 })
   assert.deepEqual(previewStagePair(named), { previous: '처음 만남', current: '친한 사이', stage: 2 })
+})
+
+// 2026-12-01 backend #363: 22 · 23 `firstMeet` (the first connection with this mate; false when cancelled).
+test('firstMeet × stageUp: 보이는 세계관(EP)과 단계 상승 카드', () => {
+  const episode = (stage: number | null) => (stage === null ? null : worldOpenedAt(stage)?.episode ?? null)
+  const first = { stageBefore: 1, stageAfter: 1, stageUp: false, nextStageSeconds: 3300, stageProgress: 8, creditedSeconds: 206 }
+  const rose = { stageBefore: 1, stageAfter: 2, stageUp: true, nextStageSeconds: 4 * 3600, stageProgress: 5, creditedSeconds: 3600 }
+  const zeroToOne = { stageBefore: 0, stageAfter: 1, stageUp: true, nextStageSeconds: 3300, stageProgress: 8 }
+  // The first meeting alone: EP.01, and still no stage-up card.
+  assert.equal(recordAffinity(first)?.levelUp, false)
+  assert.equal(episode(recordOpensStage(recordAffinity(first), reportFirstMeet({ firstMeet: true }))), 1)
+  // firstMeet false · missing (older server): as before, no world line.
+  assert.equal(recordOpensStage(recordAffinity(first), reportFirstMeet({ firstMeet: false })), null)
+  assert.equal(recordOpensStage(recordAffinity(first), reportFirstMeet({})), null)
+  // A plain stage-up: the new stage's world (EP.02), whatever firstMeet says; the first meeting never replaces it.
+  for (const firstMeet of [true, false, undefined]) {
+    const view = recordAffinity(rose)
+    assert.equal(view?.levelUp, true)
+    assert.equal(episode(recordOpensStage(view, reportFirstMeet({ firstMeet }))), 2)
+  }
+  // 0 → 1 (the first stage reached) is EP.01 with or without firstMeet, and never a stage-up.
+  for (const firstMeet of [true, false, undefined]) {
+    const view = recordAffinity(zeroToOne)
+    assert.equal(view?.levelUp, false)
+    assert.equal(episode(recordOpensStage(view, reportFirstMeet({ firstMeet }))), 1)
+  }
+  // The first meeting with no `relation` at all still opens EP.01.
+  assert.equal(episode(recordOpensStage(recordAffinity(null), true)), 1)
+  assert.equal(recordOpensStage(recordAffinity(null), false), null)
+  assert.equal(recordOpensStage(null, false), null)
+})
+
+test('reportFirstMeet: 정확히 true일 때만 첫 만남', () => {
+  assert.equal(reportFirstMeet({ firstMeet: true }), true)
+  for (const bad of [false, undefined, null, 'true', 1, {}]) assert.equal(reportFirstMeet({ firstMeet: bad as never }), false, String(bad))
+  assert.equal(reportFirstMeet(undefined), false)
+})
+
+test('기록 화면은 firstMeet으로 세계관을 정하고, mock 22 · 23이 첫 연결에 firstMeet을 준다', () => {
+  const page = readFileSync(new URL('../src/pages/ConnectionRecordPage.tsx', import.meta.url), 'utf8')
+  assert.match(page, /recordOpensStage\(affinity, reportFirstMeet\(report\)\)/)
+  const store = readFileSync(new URL('../src/features/local-demo/store.ts', import.meta.url), 'utf8')
+  assert.match(store, /const firstMeet = !cancelled && !this\.data\.records\.some\(record => record\.characterIds\[0\] === String\(mate\.characterId\)\)/)
 })
