@@ -30,13 +30,13 @@ function memoryStore() {
 
 test('미니 모드(보기 전용): ?safariPip=debug|force only in development, kept for the tab, ?safariPip=0 forgets', () => {
   const store = memoryStore()
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, false), { debug: false, force: false, buttons: null })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, false), { debug: false, force: false })
   assert.equal(store.map.size, 0)
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=debug', store, true), { debug: true, force: false, buttons: null })
-  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: true, force: false, buttons: null })
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, true), { debug: true, force: true, buttons: null })
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=0', store, true), { debug: false, force: false, buttons: null })
-  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: false, force: false, buttons: null })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=debug', store, true), { debug: true, force: false })
+  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: true, force: false })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=force,debug', store, true), { debug: true, force: true })
+  assert.deepEqual(readVideoPipDevFlags('?safariPip=0', store, true), { debug: false, force: false })
+  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: false, force: false })
 })
 
 test('미니 모드(보기 전용): ⏯ is 말하기 (press to listen, press again to send); 음성 only without speech recognition', () => {
@@ -47,10 +47,8 @@ test('미니 모드(보기 전용): ⏯ is 말하기 (press to listen, press aga
   const voice = videoPipActions({ setVoice: on => calls.push(`voice:${on}`) })
   voice.play(); voice.pause()
   assert.deepEqual(calls.slice(2), ['voice:true', 'voice:false'])
-  // ⟳10 / ⏭ = 쓰다듬기; ⟲10 / ⏮ = nothing.
-  const all = videoPipActions({ setVoice: () => {}, toggleTalk: () => {}, tap: () => calls.push('tap') })
-  all.seekforward(); all.nexttrack(); all.seekbackward(); all.previoustrack()
-  assert.deepEqual(calls.slice(4), ['tap', 'tap'])
+  // Nothing for ±10: Safari sends nothing for them on a live stream (real Safari, 2026-12-01).
+  assert.deepEqual(Object.keys(talk).sort(), ['pause', 'play'])
   assert.equal(videoPipPlayLabel(true), '말하기')
   assert.equal(videoPipPlayLabel(false), '음성')
 })
@@ -131,7 +129,7 @@ test('미니 모드(보기 전용): the live stream; opening claims ⏯ (말하�
     assert.deepEqual(statuses, ['open'])
     const [clock] = [...page.intervals.values()]
     assert.equal(clock?.every, Math.round(1000 / VIDEO_PIP_FPS))
-    assert.deepEqual([...page.handlers.keys()].sort(), ['nexttrack', 'pause', 'play', 'previoustrack', 'seekbackward', 'seekforward'])
+    assert.deepEqual([...page.handlers.keys()].sort(), ['pause', 'play'], 'only ⏯: nothing registered for ±10')
     page.handlers.get('pause')!()
     page.handlers.get('play')!()
     assert.deepEqual(calls, ['talk'], 'two calls at once are one press')
@@ -152,103 +150,6 @@ test('미니 모드(보기 전용): the live stream; opening claims ⏯ (말하�
     assert.equal(controller.open(), false)
     assert.equal(painted, before)
   })
-})
-
-test('미니 모드(보기 전용): ⟳10 reaches 쓰다듬기 by any path (Media Session, the video seeking or jumping), once per press, logged with its path', async () => {
-  const page = fakePage()
-  await withSession(page, async () => {
-    const calls: string[] = []
-    const controller = createVideoPipController({
-      host: page.host as unknown as HTMLElement,
-      paint: () => {},
-      actions: () => videoPipActions({ setVoice: () => calls.push('voice'), toggleTalk: () => calls.push('talk'), tap: () => calls.push('tap') }),
-    })
-    const video = controller.video as unknown as EventTarget & { currentTime: number }
-    controller.open()
-    await tick()
-    const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
-    page.handlers.get('seekforward')!()
-    // The same press arriving a second way at once (the video moved too): counted once.
-    video.currentTime = 10
-    video.dispatchEvent(new Event('seeking'))
-    assert.deepEqual(calls, ['tap'])
-    await sleep(450)
-    video.currentTime = 20
-    video.dispatchEvent(new Event('seeking'))
-    assert.deepEqual(calls, ['tap', 'tap'])
-    await sleep(450)
-    // A jump forward that playback does not explain.
-    video.currentTime = 40
-    video.dispatchEvent(new Event('timeupdate'))
-    assert.deepEqual(calls, ['tap', 'tap', 'tap'])
-    await sleep(450)
-    // ⟲10 / ⏮: nothing.
-    page.handlers.get('seekbackward')!()
-    await sleep(450)
-    page.handlers.get('previoustrack')!()
-    assert.deepEqual(calls, ['tap', 'tap', 'tap'])
-    const log = controller.getStats().log.join('\n')
-    assert.match(log, /쓰다듬기 ← mediaSession seekforward/)
-    assert.match(log, /쓰다듬기 ← video seeking seekforward/)
-    assert.match(log, /쓰다듬기 ← currentTime 점프 seekforward/)
-    assert.match(log, /무동작 ← mediaSession seekbackward/)
-    controller.destroy()
-    assert.equal(page.handlers.get('seekforward'), null)
-  })
-})
-
-test('미니 모드(보기 전용) diagnostics: button variants v1–v4 (?safariPip=debug,v2 …)', async () => {
-  const store = memoryStore()
-  assert.deepEqual(readVideoPipDevFlags('?safariPip=debug,v2', store, true), { debug: true, force: false, buttons: 'v2' })
-  assert.deepEqual(readVideoPipDevFlags('', store, true), { debug: true, force: false, buttons: 'v2' })
-  assert.equal(readVideoPipDevFlags('?safariPip=debug,v3', store, false).buttons, null)
-  const run = async (buttons: 'v1' | 'v2' | 'v3' | 'v4') => {
-    const page = fakePage()
-    let result = { handlers: [] as string[], cleared: [] as string[], metadata: false, remote: false, tapped: 0 }
-    await withSession(page, async () => {
-      let tapped = 0
-      const info = console.info
-      console.info = () => {}
-      try {
-        const controller = createVideoPipController({
-          host: page.host as unknown as HTMLElement,
-          paint: () => {},
-          debug: true,
-          buttons,
-          actions: () => videoPipActions({ setVoice: () => {}, toggleTalk: () => {}, tap: () => { tapped++ } }),
-          metadata: () => ({ title: '채린' }),
-        })
-        controller.open()
-        await tick()
-        page.handlers.get('nexttrack')?.()
-        result = {
-          handlers: [...page.handlers.entries()].filter(([, handler]) => handler).map(([action]) => action).sort(),
-          cleared: [...page.handlers.entries()].filter(([, handler]) => !handler).map(([action]) => action).sort(),
-          metadata: page.session.metadata !== null,
-          remote: Boolean((controller.video as unknown as { disableRemotePlayback?: boolean }).disableRemotePlayback),
-          tapped,
-        }
-        assert.ok(controller.getStats().log.some(line => line.includes(`버튼 변형 ${buttons}`)))
-        controller.destroy()
-      } finally { console.info = info }
-    })
-    return result
-  }
-  const v1 = await run('v1')
-  assert.deepEqual(v1.handlers, ['pause', 'play'])
-  assert.deepEqual(v1.cleared, ['seekbackward', 'seekforward', 'seekto'])
-  assert.equal(v1.metadata, false)
-  const v2 = await run('v2')
-  assert.deepEqual(v2.handlers, ['nexttrack', 'pause', 'play', 'previoustrack'])
-  assert.equal(v2.tapped, 1, '⏭ = 쓰다듬기')
-  assert.equal(v2.metadata, false)
-  const v3 = await run('v3')
-  assert.deepEqual(v3.handlers, ['nexttrack', 'pause', 'play', 'previoustrack'])
-  assert.equal(v3.metadata, true)
-  assert.equal(v3.remote, false)
-  const v4 = await run('v4')
-  assert.equal(v4.metadata, true)
-  assert.equal(v4.remote, true)
 })
 
 test('미니 모드(보기 전용) scene: lines wrap at spaces, long words by character, overflow ends with …', () => {

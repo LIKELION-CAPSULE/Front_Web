@@ -1,9 +1,9 @@
 /**
  * 미니 모드(보기 전용) — Safari (docs/SAFARI_MINI_MODE.md). Safari has no Document Picture-in-Picture, so the call is
  * drawn into a canvas, the canvas streams live into a muted <video>, and the video goes into Safari's ordinary video
- * PiP window. Nothing in it can be typed or tapped; the window's buttons are mapped by `videoPipActions` — ⏯ reaches
- * the page (real Safari, 2026-12-01); ⟳10 is mapped too in case it ever does (it did not for a live stream) — and the
- * picture says what they do.
+ * PiP window. Nothing in it can be typed or tapped; the window's ⏯ is the one button that reaches the page (real
+ * Safari, 2026-12-01: its ±10 buttons always show and send nothing for a live stream), mapped by `videoPipActions`, and
+ * the picture says what it does.
  *
  * Only where Document PiP is missing and WebKit's video PiP is there (desktop Safari); Chrome · Edge · Firefox 151+
  * keep the Document PiP 미니 모드 untouched.
@@ -29,26 +29,13 @@ export const VIDEO_PIP_TEXT = {
   failed: '미니 모드를 열지 못했어요. 한 번 더 눌러 주세요',
 } as const
 
-/**
- * Diagnostics only (`?safariPip=debug,v1` …): which buttons Safari's PiP window shows (real Safari, 2026-12-01: ⟳10 did
- * nothing for the live stream; the wish is no ±10 at all).
- * v1: ±10 and timeline handlers cleared (`seekbackward` · `seekforward` · `seekto` = null), only ⏯, no metadata.
- * v2: v1 + ⏮ ⏭ (`previoustrack` = nothing, `nexttrack` = 쓰다듬기) — Safari may show those in place of ±10.
- * v3: v2 + Media Session metadata (title = her name, artist 「CAPSULE」) and `playbackState`.
- * v4: v3 + the video's `disableRemotePlayback`, `controlsList` (`nodownload noplaybackrate noremoteplayback`),
- *     `x-webkit-airplay="deny"`.
- */
-export type VideoPipButtons = 'v1' | 'v2' | 'v3' | 'v4'
-const BUTTON_VARIANTS: readonly VideoPipButtons[] = ['v1', 'v2', 'v3', 'v4']
 export type VideoPipDevFlags = {
   /** Diagnostics panel, the frame line in the picture, every video event and button in the log (`?safariPip=debug`). */
   debug: boolean
   /** Also where Document PiP exists, e.g. Chrome (`?safariPip=force`), to try it without Safari. */
   force: boolean
-  /** A button variant to try (diagnostics), or null: as shipped. */
-  buttons: VideoPipButtons | null
 }
-const NO_FLAGS: VideoPipDevFlags = { debug: false, force: false, buttons: null }
+const NO_FLAGS: VideoPipDevFlags = { debug: false, force: false }
 const STORAGE_KEY = 'capsule:video-pip-dev'
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -66,11 +53,11 @@ export function readVideoPipDevFlags(search: string, store: Store | null, dev: b
   if (value === null) {
     try {
       const saved = JSON.parse(store?.getItem(STORAGE_KEY) ?? 'null') as Partial<VideoPipDevFlags> | null
-      return { debug: saved?.debug === true, force: saved?.force === true, buttons: BUTTON_VARIANTS.find(item => item === saved?.buttons) ?? null }
+      return { debug: saved?.debug === true, force: saved?.force === true }
     } catch { return NO_FLAGS }
   }
   const words = value.split(',')
-  const flags = { debug: words.includes('debug'), force: words.includes('force'), buttons: BUTTON_VARIANTS.find(item => words.includes(item)) ?? null }
+  const flags = { debug: words.includes('debug'), force: words.includes('force') }
   try { store?.setItem(STORAGE_KEY, JSON.stringify(flags)) } catch { /* This page only then. */ }
   return flags
 }
@@ -130,41 +117,28 @@ export function videoPipChosen(env: VideoPipEnvironment, force = false) {
   return !env.documentPip && env.webkit && env.finePointer
 }
 
-/** The call's actions the PiP window's buttons can reach. */
+/** The call's actions the PiP window's ⏯ can reach. */
 export type VideoPipHandlers = {
   /** 메이트 음성 on / off: ⏯ only where there is no speech recognition. */
   setVoice: (on: boolean) => void
   /** 말하기: start listening, or stop (and send). Absent: no speech recognition here (or the call is ending). */
   toggleTalk?: () => void
-  /** 쓰다듬기 (the tab's own tap, with its cooldown). */
-  tap?: () => void
 }
-export type VideoPipAction = 'play' | 'pause' | 'seekforward' | 'nexttrack' | 'seekbackward' | 'previoustrack'
+export type VideoPipAction = 'play' | 'pause'
 /** What ⏯ does: 말하기 where speech recognition is there, else 메이트 음성 (the picture's bottom line names it). */
 export const videoPipPlayLabel = (talk: boolean) => (talk ? '말하기' : '음성')
-/** What a button is in the log: 「쓰다듬기 ← mediaSession seekforward」. */
-export const VIDEO_PIP_ACTION_LABEL: Record<VideoPipAction, string> = {
-  play: '⏯', pause: '⏯', seekforward: '쓰다듬기', nexttrack: '쓰다듬기', seekbackward: '무동작', previoustrack: '무동작',
-}
 
 /**
- * The PiP window's buttons (user decisions, 2026-12-01):
- * - ⏯ = 말하기 — pressed once to listen, once more to send (Safari shows it as play/pause: both are the same press).
- *   Without speech recognition it stays 메이트 음성 켜기·끄기.
- * - ⟳10 / ⏭ = 쓰다듬기, in case Safari ever sends them for a live stream (real Safari, 2026-12-01: it did not).
- * - ⟲10 / ⏮ = nothing (taken, so Safari does nothing of its own; a live stream never shows the past anyway).
+ * The PiP window's ⏯ (user decision, 2026-12-01): 말하기 — pressed once to listen, once more to send (Safari shows it as
+ * play/pause: both are the same press). Without speech recognition it stays 메이트 음성 켜기·끄기.
+ * Safari's ±10 buttons always show for this live video and send nothing (no Media Session call, no seek: real Safari,
+ * 2026-12-01, also with their handlers cleared or track handlers set), so nothing is registered for them and 쓰다듬기
+ * is not offered here (docs/SAFARI_MINI_MODE.md).
  */
 export function videoPipActions(handlers: VideoPipHandlers): Record<VideoPipAction, () => void> {
   const talk = handlers.toggleTalk
-  const nothing = () => {}
-  const tap = handlers.tap ?? nothing
-  return {
-    ...(talk ? { play: talk, pause: talk } : { play: () => handlers.setVoice(true), pause: () => handlers.setVoice(false) }),
-    seekforward: tap,
-    nexttrack: tap,
-    seekbackward: nothing,
-    previoustrack: nothing,
-  }
+  if (talk) return { play: talk, pause: talk }
+  return { play: () => handlers.setVoice(true), pause: () => handlers.setVoice(false) }
 }
 
 export type VideoPipStatus = 'idle' | 'opening' | 'open'
@@ -198,7 +172,7 @@ const EMPTY_STATS: VideoPipStats = { status: 'idle', frames: 0, hiddenFrames: 0,
 
 export type VideoPipController = ReturnType<typeof createVideoPipController>
 
-const DEBUG_EVENTS = ['seeked', 'pause', 'play', 'playing', 'waiting', 'stalled', 'ratechange', 'loadedmetadata', 'emptied', 'error'] as const
+const DEBUG_EVENTS = ['seeking', 'seeked', 'pause', 'play', 'playing', 'waiting', 'stalled', 'ratechange', 'loadedmetadata', 'emptied', 'error'] as const
 
 /**
  * The canvas → live stream → <video> → PiP pipeline, made when it may be needed (warm-up) and destroyed whole when the
@@ -218,13 +192,8 @@ export function createVideoPipController(options: {
   live?: boolean
   /** Diagnostics (`?safariPip=debug`): every video event and button in the log (and the console). */
   debug?: boolean
-  /** Diagnostics: a button variant to try (`VideoPipButtons`). */
-  buttons?: VideoPipButtons | null
 }) {
   const debug = Boolean(options.debug)
-  const buttons = options.buttons ?? null
-  /** Metadata and ⏯'s state are set as shipped, and in v3 / v4 (v1 / v2 leave them out). */
-  const decorated = buttons !== 'v1' && buttons !== 'v2'
   const fps = VIDEO_PIP_FPS
   const doc = options.host.ownerDocument
   const view = doc.defaultView ?? window
@@ -239,11 +208,6 @@ export function createVideoPipController(options: {
   video.setAttribute('aria-hidden', 'true')
   video.tabIndex = -1
   video.className = 'video-pip-source'
-  if (buttons === 'v4') {
-    ;(video as WebkitVideo & { disableRemotePlayback?: boolean }).disableRemotePlayback = true
-    video.setAttribute('controlsList', 'nodownload noplaybackrate noremoteplayback')
-    video.setAttribute('x-webkit-airplay', 'deny')
-  }
   const manual = typeof CanvasCaptureMediaStreamTrack !== 'undefined' && 'requestFrame' in CanvasCaptureMediaStreamTrack.prototype
   const stream = canvas.captureStream(manual ? 0 : fps)
   const track = stream.getVideoTracks()[0] as (MediaStreamTrack & { requestFrame?: () => void }) | undefined
@@ -351,7 +315,7 @@ export function createVideoPipController(options: {
   const press = (action: VideoPipAction, how: string) => {
     if (destroyed || stats.status !== 'open' || performance.now() - handled < 400) return
     handled = performance.now()
-    note(`${VIDEO_PIP_ACTION_LABEL[action]} ← ${how} ${action}`)
+    note(`⏯ ← ${how} ${action}`)
     options.actions?.()[action]?.()
   }
   // The window's ⏯ may pause the video itself instead of calling Media Session: the same press, and the picture keeps
@@ -365,32 +329,12 @@ export function createVideoPipController(options: {
       press('pause', 'video pause')
     }, 200)
   }
-  // ⟳10 / ⟲10 might also move the video instead of calling Media Session (they did nothing for a live stream in real
-  // Safari, 2026-12-01; watched in case): a seek, or a jump of the time playback alone does not explain.
-  let lastTime = 0
-  let lastWall = performance.now()
   const media = () => `t=${video.currentTime.toFixed(2)} dur=${video.duration} rate=${video.playbackRate}`
-  const seeking = () => {
-    const delta = video.currentTime - lastTime
-    if (debug) note(`video seeking (${media()}, 이전 t=${lastTime.toFixed(2)})`)
-    if (Math.abs(delta) >= 1) press(delta > 0 ? 'seekforward' : 'seekbackward', 'video seeking')
-    lastTime = video.currentTime
-    lastWall = performance.now()
-  }
-  const timeupdate = () => {
-    const now = performance.now()
-    const jump = video.currentTime - (lastTime + (now - lastWall) / 1000)
-    if (Math.abs(jump) > 3) press(jump > 0 ? 'seekforward' : 'seekbackward', 'currentTime 점프')
-    lastTime = video.currentTime
-    lastWall = now
-  }
   const logEvent = (event: Event) => note(`video ${event.type} (${media()})`)
   video.addEventListener('enterpictureinpicture', entered)
   video.addEventListener('leavepictureinpicture', left)
   video.addEventListener('webkitpresentationmodechanged', presentation)
   video.addEventListener('pause', paused)
-  video.addEventListener('seeking', seeking)
-  video.addEventListener('timeupdate', timeupdate)
   if (debug) for (const type of DEBUG_EVENTS) video.addEventListener(type, logEvent)
 
   const session = typeof navigator !== 'undefined' ? navigator.mediaSession : undefined
@@ -398,39 +342,18 @@ export function createVideoPipController(options: {
   function claimMediaSession() {
     if (!session) return
     try {
-      const metadata = decorated ? options.metadata?.() : null
+      const metadata = options.metadata?.()
       session.metadata = metadata
-        ? new MediaMetadata({
-          title: metadata.title,
-          artist: buttons ? 'CAPSULE' : metadata.artist ?? '',
-          artwork: metadata.artwork && !buttons ? [{ src: metadata.artwork }] : [],
-        })
+        ? new MediaMetadata({ title: metadata.title, artist: metadata.artist ?? '', artwork: metadata.artwork ? [{ src: metadata.artwork }] : [] })
         : null
     } catch { /* Metadata is decoration. */ }
     claimed = []
-    // A button variant (diagnostics): only these, and the ±10 / timeline handlers cleared.
-    const allowed: readonly VideoPipAction[] | null = buttons === null ? null
-      : buttons === 'v1' ? ['play', 'pause'] : ['play', 'pause', 'previoustrack', 'nexttrack']
-    if (buttons) {
-      for (const action of ['seekbackward', 'seekforward', 'seekto'] as const) {
-        try { session.setActionHandler(action, null) } catch { /* Not supported. */ }
-      }
-      note(`버튼 변형 ${buttons}: ${allowed!.join('·')}${decorated ? ' + metadata·playbackState' : ''}${buttons === 'v4' ? ' + video 속성' : ''}`)
-    }
     for (const action of Object.keys(options.actions?.() ?? {}) as VideoPipAction[]) {
-      if (allowed && !allowed.includes(action)) continue
       try {
         // One press however it arrives (Media Session, the video paused or moved): not twice within 400 ms.
         session.setActionHandler(action, () => press(action, 'mediaSession'))
         claimed.push(action)
       } catch { if (debug) note(`mediaSession ${action} 없음`) }
-    }
-    // Diagnostics: would Safari send `seekto` (a timeline) for this video? Logged only.
-    if (debug && !buttons) {
-      try {
-        session.setActionHandler('seekto', details => note(`mediaSession: seekto ${details?.seekTime ?? ''} (동작 없음)`))
-        claimed.push('seekto')
-      } catch { note('mediaSession seekto 없음') }
     }
   }
   function releaseMediaSession() {
@@ -490,7 +413,7 @@ export function createVideoPipController(options: {
     close,
     /** Media Session's ⏯ icon: `paused` while listening (말하기), else `playing`; or her voice where ⏯ is 음성. */
     setPlaybackState(state: 'playing' | 'paused') {
-      if (session && stats.status === 'open' && decorated) try { session.playbackState = state } catch { /* Decoration. */ }
+      if (session && stats.status === 'open') try { session.playbackState = state } catch { /* Decoration. */ }
     },
     /** Everything off and released: clock, stream, video, Media Session. */
     destroy() {
@@ -505,8 +428,6 @@ export function createVideoPipController(options: {
       video.removeEventListener('leavepictureinpicture', left)
       video.removeEventListener('webkitpresentationmodechanged', presentation)
       video.removeEventListener('pause', paused)
-      video.removeEventListener('seeking', seeking)
-      video.removeEventListener('timeupdate', timeupdate)
       for (const type of DEBUG_EVENTS) video.removeEventListener(type, logEvent)
       releaseMediaSession()
       stream.getTracks().forEach(item => item.stop())

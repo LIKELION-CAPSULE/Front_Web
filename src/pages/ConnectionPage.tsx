@@ -920,8 +920,6 @@ export default function ConnectionPage() {
       toggleTalk: talkFromPip
         ? () => { if (talkStatus === 'listening') pushToTalk.release('videopip'); else pushToTalk.press('videopip', null) }
         : undefined,
-      // ⟳10 / ⏭ = 쓰다듬기 (the tab's tap, same cooldown), in case Safari sends them for this live video.
-      tap: tapMate,
     },
   })
   if (!mate) return <NotFoundPage />

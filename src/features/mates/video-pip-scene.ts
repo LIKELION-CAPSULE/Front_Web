@@ -25,8 +25,8 @@ export type VideoPipScene = {
   accent?: string
   /** 말하기 from the window (⟲10): its state label (「듣는 중」…) and what was heard; or a short notice. Takes her line's place. */
   talk?: { label: string; text: string; tone?: 'info' | 'error' } | null
-  /** The bottom line: what ⏯ does (「말하기」 or 「음성」), and ⏩ 「쓰다듬기」 once ⟳10 has really worked. Absent: no line. */
-  hints?: { play: string; forward?: string } | null
+  /** The bottom line naming what the window's ⏯ does (「말하기」 or 「음성」). Absent: no line. */
+  hints?: { play: string } | null
   /** Diagnostics: a short line in the corner (frame count), so the PiP window itself shows whether it keeps moving. */
   debug?: string
 }
@@ -179,26 +179,18 @@ export function paintVideoPipScene(
   const pad = 12
   let bottom = h - pad
   if (scene.hints) {
-    // ⏯ always; ⏩ 쓰다듬기 only once Safari has really sent ⟳10 (it did not for a live stream, 2026-12-01).
-    const items: { icon: 'play' | 'forward'; label: string }[] = [{ icon: 'play', label: scene.hints.play }]
-    if (scene.hints.forward) items.push({ icon: 'forward', label: scene.hints.forward })
+    // Safari also shows ±10, which do nothing for a live stream: the line names ⏯ alone.
+    const label = scene.hints.play
     ctx.font = `600 11px ${font}`
-    const gap = 12
-    const widths = items.map(item => 16 + ctx.measureText(item.label).width)
-    const total = widths.reduce((sum, value) => sum + value, 0) + gap * (items.length - 1) + 20
+    const total = 16 + ctx.measureText(label).width + 20
     const barH = 22
     const barY = h - 8 - barH
-    let x = (w - total) / 2
+    const x = (w - total) / 2
     ctx.fillStyle = 'rgba(14,10,30,.6)'; roundRect(ctx, x, barY, total, barH, 11); ctx.fill()
-    x += 10
     const cy = barY + barH / 2
-    items.forEach((item, index) => {
-      if (item.icon === 'play') drawPlayIcon(ctx, x + 6, cy)
-      else drawForwardIcon(ctx, x + 6, cy)
-      ctx.fillStyle = '#fff'; ctx.font = `600 11px ${font}`; ctx.textBaseline = 'middle'
-      ctx.fillText(item.label, x + 15, cy + 0.5)
-      x += widths[index]! + gap
-    })
+    drawPlayIcon(ctx, x + 16, cy)
+    ctx.fillStyle = '#fff'; ctx.font = `600 11px ${font}`; ctx.textBaseline = 'middle'
+    ctx.fillText(label, x + 25, cy + 0.5)
     bottom = barY - 8
   }
 
@@ -283,12 +275,3 @@ function drawPlayIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
   ctx.restore()
 }
 
-/** ⏩, drawn small, centered on (cx, cy). */
-function drawForwardIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
-  ctx.save()
-  ctx.fillStyle = '#fff'
-  for (const dx of [-5.5, -0.5]) {
-    ctx.beginPath(); ctx.moveTo(cx + dx, cy - 4.5); ctx.lineTo(cx + dx + 5, cy); ctx.lineTo(cx + dx, cy + 4.5); ctx.closePath(); ctx.fill()
-  }
-  ctx.restore()
-}
