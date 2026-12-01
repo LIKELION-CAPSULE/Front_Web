@@ -52,7 +52,7 @@ export function HomeHero({ mate }: { mate: AvailableMate | null }) {
       <div className="home-hero-backdrop" aria-hidden="true">
         <img className="home-hero-room" src={mateCallBackground(mate?.id ?? launchMates[0]!.id).landscape} alt="" decoding="async" draggable={false} />
       </div>
-      <div className="home-hero-figure" data-tour="home-attendance">
+      <div className="home-hero-figure">
         {/* Placed once attendance has loaded, so the first load is not mistaken for a check-in and walked. */}
         {!isLoading && <AttendancePath streak={state.cycleDay} checkedInToday={state.checkedToday} />}
         {import.meta.env.DEV && <AttendanceDevPanel disabled={busy} cycleDay={state.cycleDay} checkedToday={state.checkedToday} onSet={devSet} />}

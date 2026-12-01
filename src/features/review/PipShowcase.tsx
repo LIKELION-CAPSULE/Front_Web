@@ -81,8 +81,8 @@ export function PipShowcase() {
   return (
     <main className="review-showcase review-pip">
       <header>
-        <h1 className="type-page-title">PIP 창 미리보기</h1>
-        <p className="type-body text-muted">실제 <code>ConnectionPip</code>을 PIP 창 크기({width}×{height}) 상자에 그렸어요. 메이트는 정지 그림(모델을 못 불러온 경우와 같음)이에요.</p>
+        <h1 className="type-page-title">미니 모드 창 미리보기</h1>
+        <p className="type-body text-muted">실제 <code>ConnectionPip</code>을 미니 모드 창 크기({width}×{height}) 상자에 그렸어요. 메이트는 정지 그림(모델을 못 불러온 경우와 같음)이에요.</p>
       </header>
       <div className="review-pip-grid">
         {states.map(state => <PipFrame key={state.key} state={state} width={width} height={height} />)}

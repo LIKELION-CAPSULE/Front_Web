@@ -81,3 +81,14 @@ test('the lit area stays inside the screen sides so its ring shows (home hero pa
   const inside = { left: 100, top: 100, width: 300, height: 80 }
   assert.deepEqual(insideScreen(inside, 1440), inside)
 })
+
+test('a narrow window (390 px): the row would not fit, so the guide is the stack, wholly on screen (never a cut-off bubble)', () => {
+  // The practice call at 390×844 with a title and a four-line body: bubble 256×230, the row needs 256 + 4 + 143 > 358.
+  const input: GuideInput = { bubble: { width: 256, height: 230 }, gap: 4, mascots: SIZES }
+  const dock: Box = { left: 30, top: 430, right: 360, bottom: 490 }
+  const chat: Box = { left: 10, top: 500, right: 380, bottom: 840 }
+  const face: Box = { left: 110, top: 150, right: 280, bottom: 330 }
+  const spot: Box = { left: 240, top: 430, right: 300, bottom: 490 }
+  const place = chooseGuidePlace(spot, input, room([dock, chat, face], 390, 844))
+  assert.ok(inside(boxOf(place, input), 390, 844), JSON.stringify(place))
+})
