@@ -9,6 +9,7 @@ import { MateWorldDialog } from '@/features/mates/components/MateWorldTile'
 import { MatePreview } from '@/features/mates/components/MatePreview'
 import { recordStillImage } from '@/features/mates/record-stills'
 import { recallCallBackground } from '@/features/mates/call-scene-background'
+import { recallCallTapCount } from '@/features/mates/call-tap-count'
 import { matePortrait } from '@/features/mates/artwork'
 import { focusDetectedSeconds } from '@/features/session/focus'
 import { AppNavigation } from '@/app/components/AppNavigation'
@@ -20,9 +21,9 @@ import { recordModeLabel } from '@/features/reports/capsule-record'
 import { reportSettlement } from '@/features/backend/adapters'
 import { formatNextStageCaption, resolveStageProgress } from '@/features/mates/affinity-progress'
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
-import { recordAffinity, recordAffinityMotion } from '@/features/reports/record-affinity'
+import { previewStagePair, recordAffinity, recordAffinityMotion } from '@/features/reports/record-affinity'
 import { resolveMateFeatures } from '@/features/mates/mate-features'
-import { worldOpenedAt, worldStageUpLine } from '@/features/mates/mate-worlds'
+import { episodeLabel, WORLD_COPY, worldName, worldOpenedAt } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { Button, ButtonLink } from '@/shared/ui/Button'
 import NotFoundPage from '@/pages/NotFoundPage'
@@ -146,18 +147,27 @@ export default function ConnectionRecordPage() {
   const affinity = recordAffinity(report?.relation)
   const recordLevelUp = Boolean(affinity?.levelUp)
   const levelUp = devLevelUp ?? recordLevelUp
-  // A forced stage-up (dev only) borrows the wireframe's stages when the record has none.
+  // A forced stage-up (dev only) on a record that did not rise shows a consistent pair (previewStagePair), never the record's
+  // first stage after a borrowed later one (「아는 사이 → 처음 만남」).
   const devPreview = devLevelUp === true && !recordLevelUp
-  const stage = {
-    previous: affinity?.previousStageName || relation?.previousStageName?.trim() || (devPreview ? '아는 사이' : undefined),
-    current: affinity?.stageName || relation?.stageName?.trim() || (devPreview ? '친구' : undefined),
-  }
+  const preview = devPreview ? previewStagePair(affinity) : null
+  const stage = preview
+    ? { previous: preview.previous, current: preview.current }
+    : {
+        previous: affinity?.previousStageName || relation?.previousStageName?.trim() || undefined,
+        current: affinity?.stageName || relation?.stageName?.trim() || undefined,
+      }
   const creditExhausted = Boolean(
     backend.wallet && backend.wallet.attendance + backend.wallet.invitation <= 0,
   )
   // A stage-up opens that stage's world (mate-worlds.ts): the new stage from the record, put on the stage table by its
-  // name; its place when 22 · 23 `relation.unlocked[]` names one (the type is not fixed yet) or from the examples.
-  const newStage = levelUp ? normalizeAffinityStage(affinity?.stage ?? relation?.stage, stage.current)?.stage : undefined
+  // name; its place when 22 · 23 `relation.unlocked[]` names one (the type is not fixed yet) or from the examples. The
+  // first meeting opens EP.01 without a stage-up: the regular card carries the same line (`opensStage`).
+  const newStage = preview
+    ? preview.stage
+    : levelUp
+      ? normalizeAffinityStage(affinity?.stage ?? relation?.stage, stage.current)?.stage
+      : affinity?.opensStage ?? undefined
   const openedWorld = worldsOn && newStage
     ? worldOpenedAt(newStage, devPreview ? undefined : report?.relation?.unlocked, worldSamples ?? [])
     : null
@@ -171,6 +181,7 @@ export default function ConnectionRecordPage() {
   const recordFace = levelUp ? 'celebrate' : 'smile'
   // The room the call was in (kept per connection when it started; a stage-up's new world is not it), else the usual room.
   const sceneBackground = recallCallBackground(String(record.id))
+  const tapCount = recallCallTapCount(String(record.id))
   const previewScope = `record:${state.profile.userId ?? 'guest'}:${profile.id}:${record.id}:${modelAttempt}`
 
   return (
@@ -209,6 +220,8 @@ export default function ConnectionRecordPage() {
             togetherSeconds: record.cameraFocus ? focusDetectedSeconds(record) : null,
             connectionSeconds: record.studySeconds,
             dialogueCount: typeof report?.messageCount === 'number' ? report.messageCount : undefined,
+            // This tab's own count of strokes (the server has none): nothing when this tab did not see the call.
+            tapCount: tapCount || undefined,
           }}
           nextStageCaption={formatNextStageCaption(relation) ?? undefined}
           stageProgress={stageProgress ?? undefined}
@@ -216,7 +229,14 @@ export default function ConnectionRecordPage() {
           revealBaseMs={entrance === 'hangup' ? 900 : 120}
           unlock={
             openedWorld
-              ? { line: worldStageUpLine(openedWorld), imageUrl: openedWorld.backgroundUrl, onOpen: () => setWorldOpen(true) }
+              ? {
+                  caption: WORLD_COPY.stageUp,
+                  episode: episodeLabel(openedWorld.episode),
+                  place: openedWorld.placeholder ? undefined : worldName(openedWorld),
+                  imageUrl: openedWorld.backgroundUrl,
+                  hue: 250 + openedWorld.episode * 14,
+                  onOpen: () => setWorldOpen(true),
+                }
               : undefined
           }
           homeTo="/"
