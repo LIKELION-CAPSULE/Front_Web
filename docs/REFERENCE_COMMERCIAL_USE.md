@@ -1,6 +1,6 @@
 # 사용 중인 외부 코드·라이브러리의 상업 이용
 
-확인일: **2026-11-05, 한국 시간**. 현재 서비스에 포함된 외부 소스·라이브러리·폰트만 기록합니다.
+확인일: **2026-12-01, 한국 시간**(폰트 3종과 Selfie Segmenter 추가, 나머지는 2026-11-05 확인 그대로). 현재 서비스에 포함된 외부 소스·라이브러리·폰트만 기록합니다.
 
 | 사용 대상 | 공식 조건 | 현재 적용 |
 | --- | --- | --- |
@@ -15,6 +15,8 @@
 | Live2D 샘플 모델 5종(히요리 PRO·하루(안내)·치토세 PRO·엡실론 PRO·완코, 로컬 개발용) | [무상 제공 마테리얼 사용 허락 계약](https://www.live2d.com/ko/learn/sample/model-terms/), 라이선스 유형 「Live2D 오리지널 캐릭터」. 일반 사용자·소규모 사업자(직전 연 매출 1,000만 엔 미만)는 상업 이용 가능, 중·대규모 사업자는 비공개 테스트 용도만. **표기 의무**: 「본 작품의 캐릭터에는 주식회사 Live2D의 저작물이 이용되었습니다.」 취지의 문구를 사용자가 볼 수 있는 곳에 둔다. 개별 조건: 히요리는 디자인 변형 금지(색 변경·필터·마스크로 모양 변경 금지), 완코는 「떡」 설정 존중. 공통으로 모델 자체의 색 보정·변형 금지 | 사용자 아바타(가입 1단계, 계정 설정 프로필 탭)에서 고르기만 한다(색·모양 커스터마이즈 없음). 연출은 모델 뒤의 빛과 무대 하단(허리)의 페이드만 쓴다. 표기 문구 「본 서비스의 아바타 캐릭터에는 주식회사 Live2D의 저작물이 이용되었습니다.」를 아바타 선택 UI 아래에 둔다(`LIVE2D_CREDIT`, [AvatarDial.tsx](../src/features/profile/components/AvatarDial.tsx)). **모델 파일은 저장소에 없다**(공개 저장소). 모델을 불러오는 동안 보이는 포스터(모델 시작 프레임을 앱 무대에서 렌더한 출력 그림, 모델 데이터 아님)는 저장소의 `src/assets/avatars/posters/`에 있다(2026-12-01, 운영 아바타 모델인 하루 일반 버전·히요리 2종). 운영 아바타는 2종(기본 아바타 = 하루 일반 버전, 히요리)이고 위 5종은 로컬 개발용 샘플이다. **나토리(Jin Natori)는 Live2D 「콜라보레이션 캐릭터」(상업 이용·변형·배포 불가)라 사용할 수 없어 2026-12-01 운영·로컬 아바타에서 제거했다.** 로컬은 `local-assets/avatars/`(Git 제외), 운영은 서버가 `GET /api/avatars`로 제공한다(2026-11-25). |
 | React·React DOM·React Router·scheduler·Tailwind CSS·tailwind-merge | 설치 패키지의 MIT | 해당 라이브러리를 실제 사용하며 원문 고지를 배포 폴더에 포함합니다. |
 | Pretendard·Hahmlet | SIL OFL 1.1 | 공식 원본 폰트를 자체 호스팅하고 원문 고지를 배포 폴더에 포함합니다. Hahmlet은 [공식 Google Fonts 배포본](https://github.com/google/fonts/tree/main/ofl/hahmlet)을 글리프·글자 범위 변경 없이 WOFF2로 압축만 해 사용하며 [OFL 고지](../public/licenses/Hahmlet-OFL.txt)를 포함합니다. JetBrains Mono는 현재 앱에서 사용하지 않으며 과거 고지만 보존합니다. |
+| Galmuri 2.40.3 (Galmuri11 Bold) | SIL OFL 1.1, Copyright (c) 2019–2025 Lee Minseo. 상업 이용 가능, **Reserved Font Name 없음**이라 서브셋·재압축 가능. 폰트 자체를 단독 판매하지 않고 저작권·라이선스 고지를 보존 | 작은 게임 UI 라벨(대사창 이름표·「N일차」·「EP.0N」·친밀도 상승 라벨)에만 씁니다. 원본 TTF를 글자 범위별 woff2 3조각으로 나눠 자체 호스팅하고, [OFL 고지](../public/licenses/Galmuri-OFL.txt)를 배포합니다. 출처·해시·슬라이스: [폰트 배포 기록](../src/assets/fonts/README.md). |
+| Nanum Pen Script·Nanum Brush Script (Google Fonts 배포본) | SIL OFL 1.1, Copyright (c) 2010 NHN Corporation(Sandoll Communications 디자인). 상업 이용 가능. **Reserved Font Name(Nanum, NanumPen, NanumBrush 등)이 있어 수정본에 그 이름을 쓸 수 없음** | 메이트가 남기는 말(연결 기록 마무리 한마디·내 기록 한마디·기록 카드 한마디)에만 씁니다(채린 펜, 서도현 붓). 서브셋·재인코딩을 하지 않고 **Google Fonts가 배포하는 woff2 조각을 바이트 변경 없이** 자체 호스팅합니다(CSS의 `size-adjust`·메트릭 보정만 추가). [Nanum Pen Script](../public/licenses/NanumPenScript-OFL.txt)·[Nanum Brush Script](../public/licenses/NanumBrushScript-OFL.txt) 고지를 배포합니다. 조각별 출처·해시: [폰트 배포 기록](../src/assets/fonts/README.md). |
 
 GSAP는 외부 라이브러리가 맞습니다. 라이브러리 사용에도 그 라이선스가 적용되므로 원본의 저작권·라이선스 표시는 보존합니다. 공식 약관에는 별도의 서비스 화면에 사용 문구나 로고를 추가하라는 요구가 없습니다. 프로젝트의 고지 문서와 `public/licenses` 파일은 배포물의 출처·이용 조건을 관리하기 위해 유지합니다.
 
@@ -25,5 +27,6 @@ GSAP는 외부 라이브러리가 맞습니다. 라이브러리 사용에도 그
 | 사용 대상 | 공식 조건 | 현재 적용 |
 | --- | --- | --- |
 | MediaPipe Tasks Vision 1.2.0 및 Face Landmarker float16 v1 | Apache-2.0. 상업 이용 가능, 원문 라이선스·권리 표시 유지 | 공식 `.task`와 패키지 JS/WASM을 자체 호스팅합니다. 구성 모델 3개의 공식 모델 카드·원본 URL·해시는 [모델 문서](../public/models/README.md)에 기록합니다. |
+| MediaPipe Selfie Segmenter float16 v1 (`selfie_segmenter.tflite`, 249 KB) | Apache-2.0(같은 [MediaPipe 라이선스](../public/licenses/vision/MediaPipe-LICENSE.txt)). 상업 이용 가능, 원문 라이선스·권리 표시 유지 | 통화 화면 「나」 타일의 가상 배경(흐림·그림)에만 씁니다. 공식 모델을 **변경 없이 자체 호스팅**하고(앱과 같은 출처에서 제공), 브라우저 안에서만 돌며 마스크는 밖으로 나가지 않습니다. 원본 URL·SHA-256 고정은 [모델 목록](../public/models/manifest.json)·[모델 문서](../public/models/README.md)에 있습니다. |
 
 MVP는 MediaPipe만 사용합니다. YOLO 기반 휴대폰 감지는 MVP 이후로 미뤘으며, 관련 가중치·런타임·의존성과 사용 고지를 배포물에서 제거했습니다. 사용 중인 MediaPipe의 Apache-2.0 원문 고지는 유지합니다.
