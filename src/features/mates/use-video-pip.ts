@@ -20,12 +20,10 @@ export type VideoPipFeed = {
   artist: string
   handlers: VideoPipHandlers
   voiceOn: boolean
-  listening: boolean
-  cameraOn: boolean
 }
 type Pictures = { room: HTMLImageElement | null; still: HTMLImageElement | null }
 
-const IDLE_STATS: VideoPipStats = { status: 'idle', frames: 0, hiddenFrames: 0, videoFrames: 0, drawMs: 0, lastHidden: null, log: [], error: '' }
+const IDLE_STATS: VideoPipStats = { status: 'idle', source: 'starting', frames: 0, hiddenFrames: 0, videoFrames: 0, drawMs: 0, lastHidden: null, buffer: null, log: [], error: '' }
 const noStats = () => () => {}
 const idleStats = () => IDLE_STATS
 /** A warmed-up stream nobody opened is released this long after the pointer and focus left the dock. */
@@ -94,7 +92,7 @@ export function useVideoPip({ documentPip, stage, enabled }: { documentPip: bool
     const made = createVideoPipController({
       host,
       live: flags.debug,
-      debug: flags.debug ? { variant: flags.variant } : null,
+      debug: flags.debug,
       paint(ctx, now, open, stats) {
         const current = feedRef.current
         if (!current) return
@@ -107,7 +105,9 @@ export function useVideoPip({ documentPip, stage, enabled }: { documentPip: bool
         paintVideoPipScene(ctx, { ...VIDEO_PIP_SIZE, scale: VIDEO_PIP_SCALE }, {
           ...current.scene,
           time: current.time?.(Date.now()) ?? current.scene.time,
-          debug: flags.debug ? `${canvas ? 'live' : 'still'} · #${stats.frames}${document.hidden ? ' · hidden' : ''}` : undefined,
+          // The ±10 buttons work only for the finite video: on the live stream the line names ⏯ alone.
+          hints: current.scene.hints && (stats.source === 'mse' ? current.scene.hints : { talk: false, tap: false }),
+          debug: flags.debug ? `${canvas ? 'live' : 'still'} · ${stats.source} · #${stats.frames}${document.hidden ? ' · hidden' : ''}` : undefined,
         }, { room: picturesRef.current.room, mate, font }, now)
       },
       onStatus(status, failure) {
@@ -129,14 +129,14 @@ export function useVideoPip({ documentPip, stage, enabled }: { documentPip: bool
           setTimeout(() => { if (controllerRef.current === made) release() }, 0)
         }
       },
-      actions: () => videoPipActions(feedRef.current?.handlers ?? { setVoice: () => {} }),
+      actions: seekButtons => videoPipActions(feedRef.current?.handlers ?? { setVoice: () => {} }, seekButtons),
       metadata: () => ({ title: feedRef.current?.title ?? 'CAPSULE', artist: feedRef.current?.artist, artwork: feedRef.current?.still }),
     })
     if (flags.debug) stageRef.current?.setExternalFrames?.(true)
     controllerRef.current = made
     setController(made)
     return made
-  }, [available, enabled, host, flags.debug, flags.variant, release])
+  }, [available, enabled, host, flags.debug, release])
 
   /** The pointer or focus is near the dock: make the stream ready (a video needs frames before PiP can open). */
   const warm = useCallback(() => {
@@ -189,7 +189,6 @@ export function useVideoPip({ documentPip, stage, enabled }: { documentPip: bool
   return {
     available,
     debug: flags.debug,
-    variant: flags.variant,
     status: stats.status,
     stats,
     stream: controller?.stream ?? null,
@@ -217,10 +216,9 @@ export function useVideoPipFeed(videoPip: Pick<ReturnType<typeof useVideoPip>, '
   const { setFeed, controller } = videoPip
   useLayoutEffect(() => { setFeed(next, { room, still }) })
   const open = videoPip.status === 'open'
-  const { voiceOn, listening, cameraOn } = next
+  const { voiceOn } = next
   useEffect(() => {
     if (!open || !controller) return
     controller.setPlaybackState(voiceOn ? 'playing' : 'paused')
-    controller.setDevices({ microphone: listening, camera: cameraOn })
-  }, [controller, open, voiceOn, listening, cameraOn])
+  }, [controller, open, voiceOn])
 }

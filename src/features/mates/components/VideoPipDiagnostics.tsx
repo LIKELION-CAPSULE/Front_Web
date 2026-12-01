@@ -5,7 +5,7 @@ import type { VideoPipStats } from '../video-pip'
  * 미니 모드(보기 전용) diagnostics — development only, `?safariPip=debug`: a preview of the stream going into the PiP
  * window, frames drawn (and while the tab was hidden), and the window's buttons as they arrive.
  */
-export function VideoPipDiagnostics({ stats, stream, variant }: { stats: VideoPipStats; stream: MediaStream | null; variant: string }) {
+export function VideoPipDiagnostics({ stats, stream }: { stats: VideoPipStats; stream: MediaStream | null }) {
   const preview = useRef<HTMLVideoElement>(null)
   useLayoutEffect(() => {
     const video = preview.current
@@ -24,10 +24,11 @@ export function VideoPipDiagnostics({ stats, stream, variant }: { stats: VideoPi
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
         <video ref={preview} muted playsInline aria-hidden="true" style={{ width: 64, height: 80, flex: 'none', borderRadius: 6, background: '#000' }} />
         <div>
-          <strong style={{ fontSize: 12 }}>미니 모드 진단 · 변형 {variant}</strong>
+          <strong style={{ fontSize: 12 }}>미니 모드 진단 · {stats.source}</strong>
           <div>상태 {stats.status}{stream ? '' : ' · 스트림 없음'}</div>
           <div>그림 {stats.frames} (숨김 {stats.hiddenFrames})</div>
           <div>영상 {stats.videoFrames} · {stats.drawMs}ms</div>
+          {stats.buffer && <div>버퍼 {stats.buffer.buffered}s · 지연 {stats.buffer.lag}s</div>}
         </div>
       </div>
       {stats.lastHidden && (

@@ -4,56 +4,63 @@
 > 통화 장면을 캔버스에 그려 **일반 영상 PiP 창**으로 띄우는 「미니 모드(보기 전용)」를 Safari에만 켠다.
 > 스파이크: draft PR #281 (`spike/safari-video-pip`, 참고용으로 그대로 둠). 기능: `feat/safari-mini-mode`.
 
-## 1. 실제 Safari 확인 결과 (사용자, 2026-12-01, 스파이크)
+## 1. 실제 Safari 확인 결과 (사용자, 2026-12-01)
 
 | 항목 | 결과 |
 |---|---|
-| 캔버스 스트림 영상이 PiP로 열리는가 | **열림** |
+| 캔버스 스트림 영상이 PiP로 열리는가 | **열림** (스파이크) |
 | 다른 앱이 앞에 있어도 계속 움직이는가 | **움직임** (프레임 #2112, 약 22fps, Worker 시계) |
-| PiP 창 버튼 | ⏯ (눌러서 메이트 음성 켜기·끄기 동작), **±10초 이동(⟲10 · ⟳10)**. ⏭은 안 보임 |
+| PiP 창 버튼 | ⏯ (메이트 음성 켜기·끄기 동작), **±10초 이동(⟲10 · ⟳10)**. ⏭은 안 보임 |
+| ±10초 버튼 (실시간 스트림 `srcObject`) | **아무 반응 없음** — Safari가 라이브 스트림에서는 버튼을 페이지에 넘기지 않음(자동 확인: currentTime을 바꿔도 `seeking` 이벤트조차 없음) |
+| ±10초 버튼 (**MediaRecorder → MSE 유한 영상**, 진단 변형 d) | **동작** — 다만 영상이 실제로 10초 전 장면으로 돌아감 → 지금 코드는 판정 즉시 라이브 끝으로 되돌림 |
 | 메이트 음성 | mock은 신호음(정상). **실제 TTS는 머지 뒤 실서버에서 확인 필요** |
 
-→ 사용자 결정: 정식 기능으로 낸다.
+→ 결정: Safari 기본 경로 = **MSE 유한 영상**(d). 진단 변형 a·b·c는 지웠다.
 
 ## 2. 무엇을 하나
 
 ```
-메이트 WebGL 캔버스 ──stepFrame(now)──▶ 2D 캔버스(320×400 CSS ×2 = 640×800, 15fps) ──captureStream──▶ <video muted playsinline>
-          (같은 태스크에서 drawImage)        + 이름·EP·통화 시간·친밀도·대사/말하기 상태·말하는 중·음성 꺼짐                    └─▶ requestPictureInPicture()
-                                             + 맨 아래 「⟲10 말하기 · ⏯ 음성 · ⟳10 쓰다듬기」 안내 줄
+메이트 WebGL 캔버스 ─stepFrame(now)─▶ 2D 캔버스(320×400 CSS ×2 = 640×800, 15fps) ─captureStream─▶ MediaRecorder(H.264 MP4, 100ms 조각, 1.5Mbps)
+     (같은 태스크에서 drawImage)        + 이름·EP·시간·친밀도·대사/말하기·말하는 중·음성 꺼짐                     └─▶ MediaSource(SourceBuffer, sequence, duration 86400초)
+                                         + 맨 아래 「⟲10 말하기 · ⏯ 음성 · ⟳10 쓰다듬기」                                   └─▶ <video muted playsinline> ─▶ requestPictureInPicture()
 프레임 시계: Worker 타이머 (숨긴 탭의 rAF 정지·타이머 지연을 피함)
+MSE를 못 쓰면(MediaRecorder·MediaSource 없음, 둘 다 받는 형식 없음, 녹화·붙이기 오류, 4초 안에 첫 조각 없음): 실시간 스트림(srcObject)으로 내려가고
+⟲10·⟳10 매핑과 안내 줄의 해당 항목을 숨긴다(⏯ 음성만).
 ```
 
 - **켜지는 곳**: `documentPictureInPicture`가 없고, 캔버스 스트림·영상 PiP가 있고, WebKit(`webkitSetPresentationMode`)이며
   마우스·트랙패드 환경(`(hover: hover) and (pointer: fine)`)일 때 = 데스크톱 Safari. Chrome·Edge·Firefox 151+는 Document PiP
-  그대로. Android Chrome(영상 PiP는 있으나 시험 안 함)·아이폰 Safari는 제외. 판별: `video-pip.ts` `videoPipChosen`,
-  화면들 공통: `mini-mode.ts` `miniModeKind()` → `document | video | none`.
-- **언제 만들고 언제 버리나** (자원):
-  - 포인터나 포커스가 **독 근처에 오면** 스트림을 준비(영상에 프레임이 있어야 PiP가 열림, 2fps·정지 이미지).
-  - 버튼을 누르면 **클릭 안에서 바로** PiP 요청(사용자 활성화 유지). 준비 전이면 첫 프레임이 오자마자 요청하고, Safari가
-    거절하면 「미니 모드를 열지 못했어요. 한 번 더 눌러 주세요」.
-  - 열린 동안: 15fps, 모델은 외부 구동(자기 루프 멈춤), 연결은 「보는 중」(음성 유지·PiP 시간 집계).
-  - **닫히면 전부 해제**: Worker 시계, 스트림 트랙, `<video>`(페이지에서 제거), Media Session 핸들러, 모델 외부 구동.
-    통화가 끝나거나 화면을 떠나도 같음. 준비만 하고 안 연 스트림은 독을 떠난 지 15초 뒤 해제.
-  - 원본 `<video>`는 통화 무대 안, 방 그림 **뒤**에 둔다(160×200). Safari는 페이지에 있는 영상만 재생·PiP하는 것으로 보고
-    숨기지 않았다(스파이크에서는 진단 패널에 보이게 두고 확인함 → **아래 재확인 1번**).
+  그대로. Android Chrome·아이폰 Safari는 제외. 판별: `video-pip.ts` `videoPipChosen`, 화면 공통: `mini-mode.ts` `miniModeKind()`.
+- **지연과 버퍼** (`video-pip-mse.ts`):
+  - 조각 100ms(`MSE_PIECE_MS`), 250ms마다 확인해 최신 프레임보다 0.6초 넘게 뒤처지면 끝에서 0.12초 앞으로 이동 → 화면 지연은
+    대략 조각 길이 + 붙이기 시간 + 0.12초 ≈ 0.2~0.5초(스파이크 약 0.5초에서 줄임).
+  - 최신 끝에서 12초보다 오래된 부분은 `SourceBuffer.remove`로 지운다(버퍼는 12~14초로 유지) → 오래 켜 둬도 버퍼가 늘지 않는다.
+- **언제 만들고 언제 버리나**:
+  - 포인터나 포커스가 **독 근처에 오면** 준비(녹화 시작, 2fps·정지 이미지). 첫 조각이 붙어야 PiP를 열 수 있다(WebKit 약 0.3~1초).
+  - 버튼을 누르면 **클릭 안에서 바로** PiP 요청. 준비 전이면 첫 프레임이 오자마자 요청하고, Safari가 거절하면
+    「미니 모드를 열지 못했어요. 한 번 더 눌러 주세요」.
+  - 열린 동안: 15fps, 모델은 외부 구동, 연결은 「보는 중」(음성 유지·PiP 시간 집계).
+  - **닫히면 전부 해제**: Worker 시계, **MediaRecorder(정지·핸들러 제거), MediaSource(endOfStream), 객체 URL(revoke)**, 캔버스
+    스트림 트랙, `<video>`(src 제거·load·페이지에서 제거), Media Session 핸들러, 모델 외부 구동. 통화가 끝나거나 화면을 떠나도 같음.
+    준비만 하고 안 연 것은 독을 떠난 지 15초 뒤 해제.
+  - 원본 `<video>`는 통화 무대 안, 방 그림 **뒤**(160×200). 사용자 Safari에서 이 상태로 열림 확인.
 
 ## 3. PiP 창 버튼
 
-Safari가 그리는 버튼은 미디어 버튼이라 모양을 바꿀 수 없다. 그래서 창 그림 맨 아래 줄에 뜻을 적는다.
-
-| Safari 버튼 | Media Session 동작 | 여기서 하는 일 |
+| Safari 버튼 | 들어오는 길 | 여기서 하는 일 |
 |---|---|---|
-| ⏯ | `play` / `pause` (영상을 직접 멈추면 그것도 같은 버튼으로 봄) | 메이트 음성 켜기 / 끄기 (그림의 「음성 꺼짐」 배지가 바뀜) |
-| ⟲10 | `seekbackward` (영상을 직접 되감으면 `seeking`으로 봄) | **말하기**: 한 번 = 듣기 시작, 한 번 더 = 멈추고 보내기. 듣는 동안 그림의 대사 자리에 「듣는 중 · 들린 말」 |
-| ⟳10 | `seekforward` | 쓰다듬기 (탭과 같은 짧은 반응) |
-| (마이크·카메라·끊기 버튼이 보이는 Safari라면) | `togglemicrophone` / `togglecamera` / `hangup` | 말하기 / 카메라 켜기·끄기 / 탭의 「연결을 끊을까요?」 열기(조용히 끊지 않음) |
+| ⏯ | Media Session `play`/`pause` (영상을 직접 멈추면 그것도 같은 버튼) | 메이트 음성 켜기 / 끄기 (그림의 「음성 꺼짐」 배지) |
+| ⟲10 | MSE 영상이 약 10초 **뒤로** 이동(`seeking`), 또는 Media Session `seekbackward` | **말하기**: 한 번 = 듣기 시작, 한 번 더 = 멈추고 보내기 |
+| ⟳10 | 약 10초 **앞으로** 이동, 또는 `seekforward` | 쓰다듬기 (탭과 같은 짧은 반응) |
 
-- 화상회의 버튼(`togglemicrophone` 등)은 Chrome의 PiP용 API다. Safari가 이 영상에 보여 주는지는 **재확인 2번**.
-  보이지 않으면 ±10초 버튼 매핑만 쓴다(지금 그림의 안내 줄도 이것 기준).
-- **말하기는 페이지 클릭 없이** PiP 버튼에서 음성 인식을 시작한다. Safari가 이를 허용하는지는 자동으로 확인할 수 없다
-  → **재확인 3번**. 막히면 그림에 「말하기」 알림(권한 오류 문구)이 뜬다. 그 경우 이 매핑은 빼고(⟲10 안내도 뺌) 다시 낸다.
-- 음성 인식이 없는 브라우저면 ⟲10에 아무것도 걸지 않고 안내 줄에서도 「말하기」를 뺀다.
+- 판정: 이동 폭이 5~15초면 ±10 버튼(`seekButton`), 그 밖(재생 막대를 끈 경우 등)은 버튼 아님. **어느 쪽이든 같은 이벤트 안에서
+  곧바로 라이브 끝(버퍼 끝 − 0.12초)으로 되돌린다** — 화면이 과거로 가지 않게. 이 되돌림은 자기 이동 표시(0.4초)로 다시 버튼으로
+  읽히지 않고, `seeked` 때 또 떨어져 있으면 한 번 더 되돌린다(Safari가 자기 이동을 늦게 끝내는 경우). 멈춰 있으면 `play()`(await 안 함).
+- 진단(`?safariPip=debug`)에 「되돌리기 뒤 첫 프레임: 프레임 간격 Nms (되돌리기부터 Nms)」가 남는다 — 화면이 멈춰 보인 시간.
+- **재생 막대(타임라인)**: Safari PiP 창의 컨트롤은 페이지가 숨길 수 없다(AVKit이 그림). 막대가 보이더라도 끌면 아무 동작 없이
+  최신 화면으로 돌아온다(위 판정). 사용자 확인에서 막대가 실제로 보이면 열려 있는 동안의 안내 문구에 「재생 막대는 쓰지 않아요」를
+  붙인다(**재확인 2번**).
+- 음성 인식이 없는 브라우저면 ⟲10에 아무것도 걸지 않고 안내 줄에서 「말하기」를 뺀다.
 
 ## 4. 화면과 문구
 
@@ -70,26 +77,35 @@ PiP 그림 안: 이름·EP·통화 시간, 친밀도 단계·막대, 최신 대�
 
 ## 5. 개발용 스위치 (개발 서버에서만, 운영 빌드에는 없음)
 
-- `?safariPip=debug` — 진단 패널(미리보기·그린 프레임·숨김 동안 프레임·버튼 로그)과 그림 안 `live · #N` 줄. 준비 중에도 실모델을 그림.
-- `?safariPip=force` — Chrome 등 Document PiP 브라우저에서도 이 모드를 씀(시험용). 함께: `?safariPip=force,debug`.
-- `?safariPip=0` — 끄기(탭에 기억된 값 지움).
+- `?safariPip=debug` — 진단 패널(미리보기, 소스 `mse`/`stream`, 그린·숨김 프레임, 버퍼·지연, 최근 16줄)과 그림 안 `live · mse · #N`.
+  준비 중에도 실모델을 15fps로 그림. 로그 전부는 Web Inspector 콘솔 `[미니 모드]`: video 이벤트(seeking·seeked·ratechange·pause·
+  play·playing·waiting·durationchange…와 currentTime/duration/rate), Media Session 호출, MSE 시작·실패·첫 조각, 되돌리기 프레임 간격.
+- `?safariPip=force` — Chrome 등에서도 이 모드(시험용, `force,debug` 가능). Chrome은 MediaRecorder 첫 조각이 7초쯤 걸려 4초 뒤
+  실시간 스트림으로 내려간다(대체 경로 확인용으로 쓸 수 있음).
+- `?safariPip=0` — 끄기.
 
-### 5-1. ±10초 버튼 진단 변형 (2026-12-01, 실제 Safari에서 ⟲10·⟳10을 눌러도 반응 없음)
+### 5-1. 장시간 측정 (2026-12-01, Playwright WebKit 26.6 헤드리스, 진단 모드로 MSE를 15fps 계속 돌림, 10분)
 
-`?safariPip=debug,<변형>` — 진단 패널(최근 16줄)과 Web Inspector 콘솔(`[미니 모드 <변형>]`, 전부)에 video 이벤트
-(seeking·seeked·ratechange·pause·play·playing·waiting·durationchange…와 currentTime/duration/rate), 설명 안 되는
-currentTime 점프, 모든 Media Session 호출(`mediaSession: …`)이 남는다.
+| 시점 | 소스 | 버퍼 | 지연(표본) | WebKit 프로세스 RSS 합 | CPU(코어 1개 대비) |
+|---|---|---|---|---|---|
+| 통화 화면만 (기준) | — | — | — | 1015MB | 60.5% |
+| 0.5분 | mse | 11.9s | 0s | 1156MB | 63.8% |
+| 3분 | mse | 12.9s | 0s | 994MB | 60.3% |
+| 6분 | mse | 13.0s | 1.01s | 1451MB | 58.3% |
+| 6.5분 | mse | 13.0s | 0s | 1682MB | 58.6% |
+| 7분 | mse | 13.0s | 0s | 1072MB | 59.1% |
+| 9.5분 | mse | 13.0s | 0s | 1073MB | 58.1% |
 
-| 변형 | 무엇을 바꾸나 | 동작하면 보이는 줄 |
-|---|---|---|
-| `a` | 지금 그대로 (seekbackward/seekforward 핸들러 + video `seeking`) | `mediaSession: seekbackward` 또는 `video seeking → …` |
-| `b` | + `mediaSession.setPositionState({ duration: 86400, position, playbackRate: 1 })`, `seekto` 핸들러 | `b: setPositionState 켬`, `mediaSession: seekto …` 또는 `mediaSession: seek…` |
-| `c` | + 재생으로 설명 안 되는 currentTime 점프(3초 이상)를 버튼으로 처리 | `currentTime 점프 …` → `currentTime 점프 → seek…` |
-| `d` | 라이브 스트림 대신 MediaRecorder → Media Source Extensions(길이 86400초, 탐색 가능). 화면이 0.5초쯤 늦음 | `d: MSE 시작 …`, `d: 첫 조각 붙임, duration=86400`, 버튼에 `seeking (…)` → `video seeking → seek…` |
-
-자동 확인(Chrome·Playwright WebKit, PiP 버튼은 못 누르므로 `currentTime`을 바꿔 흉내): 라이브 스트림(a·b·c)은 currentTime을
-바꿔도 **seeking 이벤트조차 없음** — Safari 버튼이 반응 없던 것과 맞는다. `d`는 WebKit에서 1초 안에 재생되고 currentTime
-변경이 `seeking`으로 잡힌다(PiP가 열린 Chrome에서는 `video seeking → seekforward`로 매핑까지 확인).
+- **버퍼**: 12~14초에서 고정(`SourceBuffer.remove(0, 끝−12초)`). 1.5Mbps면 약 2.3~2.6MB → **1시간이어도 같은 크기**. 첫 측정에서 앞쪽 틈
+  때문에 지워지지 않는 조각이 남아 버퍼가 35초까지 늘던 것을 고침(0초부터 지움).
+- **메모리**: 984~1682MB 사이를 오르내리는 GC 톱니. 10분 동안 증가 추세 없음(마지막 1073MB, 기준 1015MB) → 1시간 추정도 같은 범위.
+- **CPU**: 헤드리스 WebKit은 모델을 소프트웨어로 그려서 통화 화면만으로 60%라 MSE 몫(인코딩·붙이기)은 측정 잡음(±3%p) 안에 묻힘.
+  실제 Safari는 하드웨어 H.264 인코더를 쓰므로 스파이크의 실시간 스트림 측정(15fps에서 코어의 몇 %)에 조금 더하는 수준으로 추정.
+  **실제 값은 활동 상태 보기로 확인 필요.**
+- **지연**: 표본의 대부분 0초, 가끔 약 1초(버퍼 틈에서 잠깐 멈춘 순간) → 250ms 안에 라이브 끝으로 되돌림.
+- 헤드리스 WebKit은 화면 합성이 없어 MSE 영상의 「표시 프레임」이 초당 약 4장으로 잡힌다(그린 프레임은 13.5장). 입력을 고정 fps
+  (`captureStream(15)`)로 바꿔도 같아 측정 환경 탓으로 봄 — **실제 Safari에서 부드러운지 확인(재확인 2번)**.
+- 10분이 지나면 mock이 「10분 무입력 자동 종료」로 통화를 끝냈고, 그때 미니 모드 자원도 함께 해제된다.
 
 ## 6. 근거 — 스파이크 자동 측정 (2026-12-01, macOS 27.2, Playwright WebKit 26.6 / Chrome 158, headless)
 
@@ -139,34 +155,33 @@ currentTime 점프, 모든 Media Session 호출(`mediaSession: …`)이 남는�
 - 결론: 비용은 **fps에 거의 비례**하고 크기 차이는 작다. 출시한다면 **15fps, 320×400 ×2(640×800)** 가 기본값으로 적당하다(모델만 그릴 때보다 코어의 몇 % 더).
 - 실제 Safari 값은 활동 상태 보기(「Safari 웹 콘텐츠」 + 「GPU」)로 확인해야 한다.
 
-## 7. 실제 Safari 재확인 (사용자)
+## 7. 실제 Safari 최종 확인 (사용자)
 
 mock 서버: `VITE_DATA_SOURCE=mock npx vite --host 127.0.0.1 --port 5253 --strictPort` (Orca 터미널에 떠 있음)
+실제 모습: `http://127.0.0.1:5253/?safariPip=0` → 채린 「연결」 → 독 「미니 모드(보기 전용)로 띄우기」
 
-1. Safari에서 `http://127.0.0.1:5253/?safariPip=debug` → 채린 「연결」. **진단 없이 실제 모습**은 `?safariPip=0`으로 연 뒤 같은 순서.
-2. 독 「미니 모드(보기 전용)로 띄우기」 → **PiP가 열리는가**(원본 영상을 방 그림 뒤로 숨긴 뒤에도). 안 열리면 패널 로그의 `열기 실패: …`를 알려 주세요.
-3. PiP 위에 마우스를 올려 **보이는 버튼**을 적어 주세요: ⏯, ⟲10/⟳10 말고 마이크·카메라·끊기 버튼이 있는가.
-4. **⟲10 (말하기)**: 다른 앱을 앞에 둔 채 누르고 말한 뒤 한 번 더 → 그림에 「듣는 중 · …」이 뜨고 채린이 답하는가. 마이크 권한
-   창이 뜨거나 「말하기」 오류가 뜨면 그대로 알려 주세요(그러면 이 매핑은 뺍니다).
-5. **⟳10 (쓰다듬기)**: 채린이 짧게 반응하는가(대사·표정).
-6. **⏯**: 「음성 꺼짐」 배지가 바뀌는가. (mock 음성은 신호음. 실제 TTS는 머지 뒤 실서버에서 한 번 더.)
-7. **닫기**: PiP를 닫은 뒤 진단 패널이 「스트림 없음」으로 바뀌는가(자원 해제). 활동 상태 보기에서 Safari CPU가 내려가는가.
-8. 다른 앱을 앞에 두고 1분 → 계속 움직이는가(패널 「마지막 숨김」의 fps가 15 안팎).
+1. **⟲10 / ⟳10**: 누르면 말하기(그림에 「듣는 중」, 한 번 더 누르면 보냄) / 쓰다듬기(채린 반응)가 되고, **화면이 10초 전으로 가지
+   않는가**(잠깐 멈칫하는 정도는 진단 `?safariPip=debug`의 「프레임 간격」으로 잼).
+2. **부드러움·지연·재생 막대**: PiP의 채린이 끊기지 않고 움직이는가, 탭과 나란히 볼 때 늦음이 거슬리지 않는가, PiP에 재생 막대·시간 표시가 보이는가.
+3. **닫기·종료 해제**: PiP를 닫거나 통화를 끝낸 뒤 활동 상태 보기에서 Safari CPU가 내려가는가(`?safariPip=debug`면 패널이
+   「스트림 없음」).
 
 ## 8. 남은 위험
 
-1. 원본 영상을 방 그림 뒤로 숨긴 것 — 스파이크와 다르다. 재확인 2번에서 안 열리면 보이는 작은 미리보기로 되돌린다.
-2. 말하기를 PiP 버튼에서 시작하는 것(페이지 클릭 없음) — Safari 허용 여부 미확인(재확인 4번).
-3. 열려 있는 동안 메인 화면 모델도 15fps로 그려진다(외부 구동). 탭을 보면서 PiP도 열어 두면 메인 화면이 덜 부드럽다.
-4. 숨긴 탭에서 세션 동기화·카메라 판정 타이머는 느려진다(Document PiP처럼 창으로 옮길 수 없음). PiP 시간은 집계된다.
+1. 화면이 약 0.2~0.5초 늦다(녹화·붙이기). 대사·말하는 중 표시도 같은 만큼 늦다.
+2. H.264 인코딩이 더해져 CPU가 실시간 스트림보다 조금 더 든다(위 측정). 하드웨어 인코더를 쓰는 실제 Safari는 더 낮을 수 있다.
+3. 열려 있는 동안 메인 화면 모델도 15fps로 그려진다(외부 구동).
+4. 숨긴 탭에서 세션 동기화·카메라 판정 타이머는 느려진다. PiP 시간은 집계된다.
 5. 서버 에피소드 배경이 CORS 없이 다른 도메인에서 오면 배경을 빼고 그린다 — 운영 이미지 호스트 CORS 확인 필요.
 6. 실제 TTS 음성·⏯와 Safari 「지금 재생 중」의 관계는 실서버에서 확인.
+7. 통화가 24시간(86400초)을 넘으면 영상 길이 끝에 닿는다 — 현실적으로 없음.
 
 ## 9. 파일
 
 | 파일 | 내용 |
 |---|---|
-| `src/features/mates/video-pip.ts` | 판별, 문구, 버튼 매핑(`videoPipActions`), 캔버스→스트림→영상→PiP 컨트롤러와 해제, 개발 스위치 |
+| `src/features/mates/video-pip.ts` | 판별, 문구, 버튼 매핑(`videoPipActions`·`seekButton`), 캔버스→(MSE|스트림)→영상→PiP 컨트롤러와 해제, 개발 스위치 |
+| `src/features/mates/video-pip-mse.ts` | MediaRecorder → MediaSource 유한 영상, 라이브 끝 유지·버퍼 정리·실패 보고·해제 |
 | `src/features/mates/video-pip-scene.ts` | PiP 한 프레임(장면·말하기 상자·버튼 안내 줄) |
 | `src/features/mates/use-video-pip.ts` | 통화 화면 훅: 독 근처 준비·닫히면 해제·알림·피드 |
 | `src/features/mates/mini-mode.ts` | `miniModeKind()` — 설정·투어가 쓰는 공통 판별 |

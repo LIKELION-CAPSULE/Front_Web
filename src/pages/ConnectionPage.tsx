@@ -868,7 +868,8 @@ export default function ConnectionPage() {
     }
   }
   // What 미니 모드(보기 전용) draws — the Document PiP's parts (her line as it shows it, 친밀도 when the call shows it,
-  // what the user is saying) — and what its buttons do: ⏯ her voice, ⟲10 말하기, ⟳10 쓰다듬기 (video-pip.ts).
+  // what the user is saying) — and what its buttons do: ⏯ her voice, ⟲10 말하기, ⟳10 쓰다듬기 (video-pip.ts; the ±10
+  // ones only while the picture plays as the finite MSE video).
   const talkStatus = pushToTalk.snapshot.status
   // Near the dock (pointer or focus): 미니 모드(보기 전용) gets its stream ready, since a video needs frames before PiP can
   // open; leaving it lets an unused warm-up go after a while.
@@ -911,18 +912,13 @@ export default function ConnectionPage() {
     title: mate?.name ?? 'CAPSULE',
     artist: '연결 중 · CAPSULE',
     voiceOn,
-    listening: talkStatus === 'listening',
-    cameraOn: Boolean(camera),
     handlers: {
       setVoice: on => { if (on !== voiceOn) toggleVoice() },
-      // From the window's button: no page gesture (Safari, 2026-12-01: to be checked in real Safari, docs).
+      // ⟲10 (the finite video only): press once to listen, once more to send — from the window, no page gesture.
       toggleTalk: pushToTalk.supported && !finishing
         ? () => { if (talkStatus === 'listening') pushToTalk.release('videopip'); else pushToTalk.press('videopip', null) }
         : undefined,
       tap: tapMate,
-      toggleCamera,
-      // Never hangs up from the small window: the tab's 「연결을 끊을까요?」.
-      hangup: () => { window.focus(); setLeaveOpen(true) },
     },
   })
   if (!mate) return <NotFoundPage />
@@ -1678,7 +1674,7 @@ export default function ConnectionPage() {
         />
       )}
       {videoPip.available && <p className="sr-only" role="status" aria-live="polite">{videoPip.announcement}</p>}
-      {videoPip.debug && videoPip.available && <VideoPipDiagnostics stats={videoPip.stats} stream={videoPip.stream} variant={videoPip.variant} />}
+      {videoPip.debug && videoPip.available && <VideoPipDiagnostics stats={videoPip.stats} stream={videoPip.stream} />}
       {settingsOpen && <AccountSettingsDialog initialView="settings" onClose={() => setSettingsOpen(false)} />}
 
       {/* 「카메라 없이 하기」 is the way back (Esc and the backdrop do the same), so no X in the header (2026-11-26). */}
