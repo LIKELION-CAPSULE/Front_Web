@@ -43,7 +43,7 @@ import { AnimatedClock } from '@/shared/ui/AnimatedClock'
 import { clock } from '@/shared/lib/format'
 import { api, ApiError } from '@/shared/api/client'
 import { deleteChatMessage } from '@/features/backend/server-api'
-import { CREDIT_PRICING, callCreditsShort } from '@/features/credits/credit-utils'
+import { CREDIT_PRICING, callCreditsShortage } from '@/features/credits/credit-utils'
 import NotFoundPage from './NotFoundPage'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
@@ -91,7 +91,7 @@ import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
 import { LineActions, MESSAGE_DELETE_COPY, MessageDeleteDialog, ReplyActions, ReportedReply } from '@/features/mates/components/ReplyActions'
 import { CreditShortNotice } from '@/features/mates/components/CreditShortNotice'
-import { CREDIT_NOTICE_COPY, DAILY_LIMIT_COPY, creditShortage, dailyChatLimit, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
+import { CALL_SHORT_COPY, CREDIT_NOTICE_COPY, DAILY_LIMIT_COPY, creditShortage, dailyChatLimit, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
 import { DailyLimitNotice } from '@/features/mates/components/DailyLimitNotice'
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
 import { mateVoiceSpeech, useMateTalking, VOICE_TALK_RENEW_MS } from '@/features/mate-render/mate-talking'
@@ -1007,13 +1007,12 @@ export default function ConnectionPage() {
   const isAdvanced = backend.connectionMode === 'advanced'
   const canSwitchMode = !finishing
   const credits = creditDisplay.value
-  const creditInsufficient = callCreditsShort({
-    voiceOn,
-    advanced: isAdvanced,
-    balance: backend.wallet ? backend.wallet.attendance + backend.wallet.invitation : null,
-  })
-  // The stage's short-credits warning, unless the chat's own card (CreditShortNotice) is up and already says it.
-  const stageCreditWarning = creditInsufficient && !(creditShort && chatOpen)
+  // The balance is the server's summary (the chip's, `credits`): it follows attendance, invitations, refunds and each reply,
+  // so the notice goes away by itself once the balance is enough again. (`backend.wallet` is a local preview's, null in production.)
+  const callShortage = callCreditsShortage({ voiceOn, advanced: isAdvanced, balance: credits })
+  // The stage's short-credits warning, unless the chat says it already: the card for 고급 (CreditShortNotice), or the note
+  // under a reply that came as text (voiceFallbackNote, below) — with the chat open those would repeat or pull apart.
+  const stageCreditWarning = callShortage !== null && !(chatOpen && (creditShort || voiceNote === 'shown'))
   const floatingErrors = [sync.error, devices.camera.error, pip.error].filter(Boolean)
   // Her reply came as text because the credits ran short for 메이트 음성: over the composer, or among the stage's
   // notices while the chat is closed (the voice is used most with the chat closed).
@@ -1065,7 +1064,7 @@ export default function ConnectionPage() {
       group: '대화',
       key: 'voice',
       label: voiceOn ? '메이트 음성 끄기' : '메이트 음성 켜기',
-      tooltip: voiceUnavailable ? VOICE_UNAVAILABLE : voiceOn ? `메이트 음성 끄기 · 답장마다 ${CREDIT_PRICING.voice} 크레딧` : '메이트 음성 켜기',
+      tooltip: voiceUnavailable ? VOICE_UNAVAILABLE : voiceOn ? (callShortage === 'voice' || callShortage === 'both' ? CALL_SHORT_COPY.voiceTooltip : `메이트 음성 끄기 · 답장마다 ${CREDIT_PRICING.voice} 크레딧`) : '메이트 음성 켜기',
       icon: voiceOn ? 'volume' : 'volumeOff',
       pressed: voiceOn,
       disabled: voiceUnavailable || finishing,
@@ -1455,7 +1454,8 @@ export default function ConnectionPage() {
                   <FeedbackMessage tone="error">{videoPip.error}</FeedbackMessage>
                 </div>
               )}
-              {voiceIntro && (
+              {/* Not while the voice cannot be paid for: the short-credits warning says it will not come (the two would contradict). */}
+              {voiceIntro && callShortage !== 'voice' && callShortage !== 'both' && (
                 <div className="connection-notice-card connection-voice-intro" role="status">
                   <Icon name="volume" size={16} />
                   메이트 목소리로 답해요 · 답장마다 {CREDIT_PRICING.voice} 크레딧
@@ -1477,7 +1477,7 @@ export default function ConnectionPage() {
               )}
               {stageCreditWarning && (
                 <div className="connection-notice-card">
-                  <FeedbackMessage tone="warning">크레딧이 부족해요. 기본 대화로 계속할 수 있어요.</FeedbackMessage>
+                  <FeedbackMessage tone="warning">{callShortage && CALL_SHORT_COPY[callShortage]}</FeedbackMessage>
                 </div>
               )}
               {floatingErrors.map((message, index) => (
