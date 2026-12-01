@@ -275,19 +275,23 @@ export type DeleteOutcome = 'deleted' | 'gone' | 'failed'
  * 55: deletes one line. It is out of the list first (optimistic); `send` is the request. Done (204, which an already deleted
  * line also answers) or already gone (404 `MESSAGE_NOT_FOUND`: another mate's, someone else's or deleted elsewhere): it stays out.
  * Any other failure brings the line back, and the caller says so. `send` is a parameter so the state can be tested without a server.
+ * `forget` runs once the line is known to be gone (done or already gone): it takes this browser's own copy out of the app's
+ * messages (and so of the connection cache), which would otherwise bring it back when the same connection is resumed.
  */
 export async function deleteChatLine(
   userId: number,
   characterId: string,
   line: { id: string; messageId: string },
   send: (messageId: string) => Promise<unknown>,
+  forget?: (id: string) => void,
 ): Promise<DeleteOutcome> {
   markChatLineRemoved(userId, characterId, line.id)
   try {
     await send(line.messageId)
+    forget?.(line.id)
     return 'deleted'
   } catch (reason) {
-    if (reason instanceof ApiError && (reason.status === 404 || reason.code === 'MESSAGE_NOT_FOUND')) return 'gone'
+    if (reason instanceof ApiError && (reason.status === 404 || reason.code === 'MESSAGE_NOT_FOUND')) { forget?.(line.id); return 'gone' }
     restoreChatLine(userId, characterId, line.id)
     return 'failed'
   }

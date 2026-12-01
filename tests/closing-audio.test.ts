@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { existsSync, readFileSync } from 'node:fs'
-import { claimClosingAudio, closingAudioUrl, CLOSING_AUDIO_PREFIX, shouldPlayClosingAudio } from '../src/features/mates/closing-audio.ts'
+import { claimClosingAudio, closingAudioUrl, createClosingAutoplay, CLOSING_AUDIO_PREFIX, shouldPlayClosingAudio } from '../src/features/mates/closing-audio.ts'
 import { reportClosingLineAudioUrl } from '../src/features/backend/adapters.ts'
 import { ENGINE_SOURCES } from '../src/features/mate-render/mate-source.ts'
 import { SampleAudioPlayer } from '../src/features/mates/sample-audio.ts'
@@ -116,4 +116,38 @@ test('화면 연결: 통화 직후(hangup 진입)에서만 재생 · 입 · 「�
   assert.match(hook, /mateVoiceOn\(settings\)/)
   const preview = readFileSync(new URL('../src/features/mates/components/MatePreview.tsx', import.meta.url), 'utf8')
   assert.match(preview, /setTalking\?\.\(false\)/, 'the mouth closes when the voice ends')
+})
+
+test('auto-play: once per connection — a settings change (off → on, volume 0 → above 0) does not play it again', () => {
+  const storage = memory()
+  const gate = createClosingAutoplay(id => claimClosingAudio(id, storage))
+  assert.equal(gate.start('41'), true, 'the first go plays')
+  // 메이트 음성 off → on, volume 0 → positive: `go` goes false and true again on the same screen.
+  assert.equal(gate.start('41'), false)
+  assert.equal(gate.start('41'), false)
+  // Another connection on the same screen is its own play.
+  assert.equal(gate.start('42'), true)
+  assert.equal(gate.start('42'), false)
+})
+
+test('auto-play: StrictMode (effect, release, effect again) plays once; a reload (new gate, mark kept) stays silent', () => {
+  const storage = memory()
+  const strict = createClosingAutoplay(id => claimClosingAudio(id, storage))
+  assert.equal(strict.start('41'), true, 'first run')
+  strict.release() // the rehearsal's cleanup stops the sound and releases the gate …
+  assert.equal(strict.start('41'), true, '… so the second run plays (it is still the tab\'s claim, not a taken one)')
+  assert.equal(strict.start('41'), false, 'and a later settings change does not')
+  // After a real leave and a new screen of the same tab, the mark is taken: silent.
+  assert.equal(createClosingAutoplay(id => claimClosingAudio(id, storage)).start('41'), false)
+  // A claim that is refused (storage unusable) never plays, and is asked again next time.
+  const refused = createClosingAutoplay(() => false)
+  assert.equal(refused.start('9'), false)
+  assert.equal(refused.start('9'), false)
+})
+
+test('auto-play: the hook plays through the gate (and the manual button is separate)', () => {
+  const hook = readFileSync(new URL('../src/features/mates/use-closing-line-audio.ts', import.meta.url), 'utf8')
+  assert.match(hook, /autoplay\.start\(connectionId\)/)
+  assert.match(hook, /autoplay\.release\(\)/)
+  assert.doesNotMatch(hook, /claimedFor/)
 })

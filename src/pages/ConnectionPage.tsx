@@ -172,7 +172,7 @@ export default function ConnectionPage() {
     const rect = button?.getBoundingClientRect()
     setTalkNote(text ? { text, anchor: rect ? rect.left + rect.width / 2 : window.innerWidth / 2 } : null)
   }
-  const { state } = useDemo()
+  const { state, dispatch } = useDemo()
   const { devices, controller, observation, flushFocus } = useMedia()
   // The connection belongs here when it was matched to this launch mate (DemoProvider: by id, else by server name).
   const active = state.activeSession?.mateId === mateId ? state.activeSession : null
@@ -598,7 +598,8 @@ export default function ConnectionPage() {
       const taken = new Set(takenOverNotes(eventNotes, target.note))
       if (taken.size) setEventNotes(previous => previous.filter(note => !taken.has(note.id)))
     }
-    const outcome = deleteChatLine(state.profile.userId, characterId, target, messageId => deleteChatMessage(api, Number(characterId), messageId))
+    const outcome = deleteChatLine(state.profile.userId, characterId, target, messageId => deleteChatMessage(api, Number(characterId), messageId),
+      id => dispatch({ type: 'MESSAGE_REMOVE', id }))
     // The line is out already (the first thing it does): the focus goes to the log, where the delete button was.
     requestAnimationFrame(() => {
       const log = messageList.current
