@@ -18,7 +18,8 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "preview": "vite preview",
     "tokens:sync": "node scripts/sync-design-tokens.mjs",
-    "tokens:check": "node scripts/sync-design-tokens.mjs --check"
+    "tokens:check": "node scripts/sync-design-tokens.mjs --check",
+    "check:skeleton-layout": "node scripts/check-skeleton-layout.mjs"
   },
   "dependencies": {
     "@gsap/react": "2.1.2",
