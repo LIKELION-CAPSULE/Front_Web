@@ -7,6 +7,8 @@ import { availableMates, launchMateId, mateProfile } from '@/features/mates/cata
 import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton'
 import { MateWorldDialog } from '@/features/mates/components/MateWorldTile'
 import { MatePreview } from '@/features/mates/components/MatePreview'
+import { recordStillImage } from '@/features/mates/record-stills'
+import { recallCallBackground } from '@/features/mates/call-scene-background'
 import { matePortrait } from '@/features/mates/artwork'
 import { focusDetectedSeconds } from '@/features/session/focus'
 import { AppNavigation } from '@/app/components/AppNavigation'
@@ -156,6 +158,10 @@ export default function ConnectionRecordPage() {
     : null
   const stageProgress = resolveStageProgress(relation)
 
+  // The model's record face; the still before it wears the same one (record-stills.ts).
+  const recordFace = levelUp ? 'celebrate' : 'smile'
+  // The room the call was in (kept per connection when it started; a stage-up's new world is not it), else the usual room.
+  const sceneBackground = recallCallBackground(String(record.id))
   const previewScope = `record:${state.profile.userId ?? 'guest'}:${profile.id}:${record.id}:${modelAttempt}`
 
   return (
@@ -177,7 +183,9 @@ export default function ConnectionRecordPage() {
               name={name}
               paused={false}
               stageClassName="connection-record-stage"
-              initialExpression={levelUp ? 'celebrate' : 'smile'}
+              initialExpression={recordFace}
+              stillImage={recordStillImage(profile.id, recordFace)}
+              sceneBackground={sceneBackground}
               onRetry={() => setModelAttempt((value) => value + 1)}
             />
           }
