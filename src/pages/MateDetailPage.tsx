@@ -181,13 +181,13 @@ export default function MateDetailPage() {
 
             <div className="mate-hero-actions" data-tour="mate-detail-connect">
               {comingSoon ? <MateAlertButton mate={mate} /> : <ConnectMateButton mate={withComingSoon(mate, comingSoon)} pickup />}
+              {/* Under the button but out of the flow (mate-detail.css): it goes when 31 arrives and must not pull the page up. */}
+              {loadMateDetail && !detail && !error && (
+                <p role="status" className="mate-hero-status mate-hero-status--loading">
+                  메이트를 불러오고 있어요.
+                </p>
+              )}
             </div>
-
-            {loadMateDetail && !detail && !error && (
-              <p role="status" className="mate-hero-status">
-                메이트를 불러오고 있어요.
-              </p>
-            )}
             {error && (
               <div className="mate-hero-status">
                 <FeedbackMessage tone="error">{error}</FeedbackMessage>

@@ -391,6 +391,15 @@
   font-size: 14px;
   color: var(--color-muted);
 }
+/* 「불러오고 있어요」 under the button, out of the flow: when 31 arrives it goes and the page does not move. */
+.mate-hero-actions { position: relative; }
+.mate-hero-status--loading {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: max-content;
+  max-width: 100%;
+}
 
 /* ─── Opening ─── */
 @media (prefers-reduced-motion: no-preference) {
