@@ -40,3 +40,40 @@ export function withConnectionCharacter(mate: AvailableMate | undefined, connect
   if (!mate || !characterId || characterId === mate.characterId) return mate
   return { ...mate, characterId, roomId: connection.roomId ?? characterId }
 }
+
+type RunningConnection = {
+  /** This tab's connection (DemoProvider `activeSession`; `mateId` once matched to a launch mate). */
+  session: { mateId?: string; characterIds: readonly string[] } | null | undefined
+  /** The account's connection to continue (8 · 11 `activeConnection`). */
+  summary: { mateId?: number; mateName?: string } | null | undefined
+}
+
+/**
+ * The launch mate a running connection is with: this tab's (by its matched mate, else its server id), else the account's
+ * one to continue — by id or by server name (`frontMateOf`), so either server entry of a persona listed twice is that mate.
+ * Undefined: no connection, or none of the launch mates.
+ */
+export function runningMateOf({ session, summary }: RunningConnection, mates: readonly AvailableMate[]): AvailableMate | undefined {
+  if (session) return session.mateId ? mates.find(value => value.id === session.mateId) : frontMateOf(session.characterIds[0], undefined, mates)
+  if (!summary) return undefined
+  return frontMateOf(summary.mateId === undefined ? undefined : String(summary.mateId), summary.mateName, mates)
+}
+
+export type EntryConnection =
+  | { kind: 'none' }
+  | { kind: 'resume' }
+  /** `mate`: the launch mate the running connection is with (undefined: none of them); `name`: its name when known. */
+  | { kind: 'other'; mate: AvailableMate | undefined; name: string | undefined }
+
+/**
+ * What /connect/:mateId says before a call about a connection already running (`runningMateOf`). `resume` only when that
+ * connection is this mate's; a connection with another mate is `other`, so the page names that mate and links to its
+ * call instead of offering to 「다시 연결」 this one.
+ */
+export function entryConnection(mate: AvailableMate, running: RunningConnection, mates: readonly AvailableMate[]): EntryConnection {
+  if (!running.session && !running.summary) return { kind: 'none' }
+  const other = runningMateOf(running, mates)
+  if (other?.id === mate.id) return { kind: 'resume' }
+  const name = other?.name ?? (running.session ? undefined : running.summary?.mateName?.trim() || undefined)
+  return { kind: 'other', mate: other, name }
+}

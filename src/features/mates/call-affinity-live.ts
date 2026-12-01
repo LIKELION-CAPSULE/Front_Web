@@ -133,3 +133,20 @@ export function affinityStart({ settled, callStartStage, loaded }: {
     stageProgress: finite(settled.stageProgress) ? unit(settled.stageProgress) : null,
   }
 }
+
+/**
+ * The call's 친밀도 card, or null for none: counted from `base` (`affinityStart`) with the stage the call confirmed
+ * (`relation`). A first connection resumed in a new tab (17 has no `relation`, 37 lists no relation yet, nothing
+ * remembered) has no confirmed stage, but `affinityStart` still gives the start of stage 1: the card shows from it
+ * instead of vanishing for the whole call. Neither: no card.
+ */
+export function callAffinityView({ connected, relation, base, earnedSeconds }: {
+  connected: boolean
+  relation: { stage: number } | null
+  base: LiveAffinityStart | null
+  earnedSeconds: number
+}): LiveAffinity | null {
+  if (!connected) return null
+  const start = base ?? (relation ? { stage: relation.stage } : null)
+  return start ? liveAffinity({ start, earnedSeconds, confirmedStage: relation?.stage }) : null
+}

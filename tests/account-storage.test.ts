@@ -58,7 +58,7 @@ test('signing out removes only the plain-text conversations and records; setting
 })
 
 test('withdrawal clears this tab’s sign-in, signup, tour and call leftovers but keeps the device id', () => {
-  const removed = ['capsule-login-provider', 'capsule-kakao', 'capsule-kakao-signup', 'capsule-onboarding-draft:v1', 'capsule-tour-origin', 'capsule-tour-next', 'capsule-call-intimacy:31', 'capsule-call-background:31', 'capsule-call-taps:31']
+  const removed = ['capsule-login-provider', 'capsule-kakao', 'capsule-kakao-signup', 'capsule-onboarding-draft:v1', 'capsule-tour-origin', 'capsule-tour-next', 'capsule-call-intimacy:31', 'capsule-call-background:31', 'capsule-call-taps:31', 'capsule-call-outfit:31']
   const kept = ['capsule-device:v1', 'capsule-referral-link:v1', 'unrelated']
   const storage = memory([...removed, ...kept].map(key => [key, 'x']))
   removeTabAccountState(storage)

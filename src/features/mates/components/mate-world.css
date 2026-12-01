@@ -133,8 +133,9 @@ button.mate-world-tile:focus-visible { outline: 2px solid var(--color-focus-ring
 }
 /* The outfit still ends above the knees (its hem and hands are the picture's last ~12%): drawn larger and set below the
    frame so that edge never shows — she stands in the scene, cut by the frame, instead of floating over its floor —
-   and the frame's foot fades softly (::after). */
-.mate-world-outfit { position: absolute; right: 6%; bottom: -14%; height: 112%; width: auto; object-fit: contain; object-position: bottom; }
+   and the frame's foot fades softly (::after). A mate whose images end higher sets another size and offset in the registry
+   (`worldFigure`, passed as --figure-height / -bottom / -right). */
+.mate-world-outfit { position: absolute; right: var(--figure-right, 6%); bottom: var(--figure-bottom, -14%); height: var(--figure-height, 112%); width: auto; object-fit: contain; object-position: bottom; }
 .mate-world-scene::after {
   content: '';
   position: absolute;

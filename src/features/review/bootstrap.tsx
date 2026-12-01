@@ -103,8 +103,8 @@ export async function mountReview(root: HTMLElement, id: string | null) {
   ])
   const accountPort = scenario.accountContract ? (await import('./account-port')).createReviewAccountPort(scenario) : undefined
   const matePort = scenario.mateContract ? (await import('./mate-port')).createReviewMatePort(scenario) : undefined
-  // Call screen / connection record previews only: their credit pre-checks still read the injected wallet
-  // (backend-context.ts `wallet`). 내 크레딧 · 친구 초대 · 출석 read the review server (fixtures.ts) instead.
+  // The injected wallet (backend-context.ts `wallet`) of these previews. Credit numbers and notices — 내 크레딧 · 친구 초대 ·
+  // 출석 · the call screen · the connection record's 「친구 초대」 — read the review server (fixtures.ts) instead.
   const featurePort = (() => {
     const expiresAt = Date.now() + (3 * 3600 + 12 * 60 + 40) * 1000
     const port = (wallet: { attendance: number; invitation: number; usedToday: number }) => ({

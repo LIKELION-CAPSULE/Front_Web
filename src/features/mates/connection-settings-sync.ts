@@ -25,6 +25,17 @@ export function toServerSettings(patch: Partial<ConnectionSettings>, pipBubble?:
   return body
 }
 
+/**
+ * What a local change sends (30): the keys whose value changed, and every key the caller set even when the browser copy
+ * already had that value. The browser copy may not be the server's yet (29 not read, or failed): 메이트 음성 on sets
+ * `voice: true`, the local default, while the server may hold `voiceEnabled: false` — a diff alone would send nothing
+ * and the server would keep voice off. Values are the browser copy's after the change (normalised).
+ */
+export function settingsChangeBody(before: ConnectionSettings, after: ConnectionSettings, patch: Partial<ConnectionSettings>): UserSettingsPatch {
+  const keys = (Object.keys(after) as (keyof ConnectionSettings)[]).filter(key => after[key] !== before[key] || key in patch)
+  return toServerSettings(Object.fromEntries(keys.map(key => [key, after[key]])) as Partial<ConnectionSettings>)
+}
+
 /** 29 · 30 · 16 `settings` → the local fields they own; unknown values are skipped (the local value stays). */
 export function fromServerSettings(value: UserSettings | null | undefined): { settings: Partial<ConnectionSettings>; pipBubble?: boolean } {
   const settings: Partial<ConnectionSettings> = {}

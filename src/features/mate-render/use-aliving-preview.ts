@@ -38,6 +38,7 @@ export function useAlivingPreview({
   tracking,
   framing,
   pixelScale,
+  outfit,
 }: {
   source: PreviewMateSource
   hostRef: RefObject<HTMLDivElement | null>
@@ -48,8 +49,18 @@ export function useAlivingPreview({
   framing?: (width: number, height: number) => AlivingView
   /** Supersampling factor for small stages (see AlivingRenderer). */
   pixelScale?: number
+  /**
+   * What the model wears (a server outfit code, AlivingRenderer `setOutfit`; null or undefined: the default). Only the
+   * connection record passes one (the call's outfit). A warm renderer that wore another outfit on an earlier screen
+   * changes at once, so a preview never shows the last screen's outfit.
+   */
+  outfit?: string | null
 }) {
   const framingRef = useRef(framing ?? computePreviewView)
+  const outfitRef = useRef(outfit)
+  useEffect(() => {
+    outfitRef.current = outfit
+  }, [outfit])
   useEffect(() => {
     framingRef.current = framing ?? computePreviewView
   }, [framing])
@@ -82,6 +93,8 @@ export function useAlivingPreview({
       maxPixelRatio: pixelScale && pixelScale > 1 ? 3 : 2,
     })
     if (warm) renderer.setView(initialView.zoom, initialView.cx, initialView.cy)
+    const wear = outfitRef.current ?? null
+    if (wear !== null || (renderer.outfitCode() ?? null) !== null) renderer.setOutfit(wear, warm ? 0 : undefined)
     rendererRef.current = renderer
     const unmarkActive = mateWarmPool.markActive(poolKey)
     const unregister = registerPreviewRenderer(renderer)
@@ -115,6 +128,12 @@ export function useAlivingPreview({
     // `source` fields are all part of `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, hostRef, pixelScale])
+
+  // A new outfit for the same model (the record learning it late): cross-faded like the call's.
+  useEffect(() => {
+    const renderer = rendererRef.current
+    if (renderer instanceof AlivingRenderer && (renderer.outfitCode() ?? null) !== (outfit ?? null)) renderer.setOutfit(outfit ?? null)
+  }, [outfit])
 
   // Off screen (scrolled away, inside a hidden view such as a list view, display: none) the model stops drawing.
   const [onScreen, setOnScreen] = useState(true)

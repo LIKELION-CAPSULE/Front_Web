@@ -13,7 +13,7 @@ import {
   mergeConnections,
   readConnectionPages,
 } from '../src/features/backend/connection-list.ts'
-import { connectionRecord, dayListRecords, isDayRecord, type RecordsMate } from '../src/features/records/records-source.ts'
+import { connectionRecord, dayCardOutcome, dayListRecords, isDayRecord, type RecordsMate } from '../src/features/records/records-source.ts'
 import { capsulesFromConnections, listCapsules } from '../src/features/mates/my-mates-source.ts'
 import { LocalBetaStore, LOCAL_CHARACTER_ID } from '../src/features/local-demo/store.ts'
 import { businessDay } from '../src/shared/lib/format.ts'
@@ -163,6 +163,25 @@ test('day list: a 38 connection not in the pages read yet stays only while more 
   const listed = [view(300, 4, '2026-11-30T21:30:00', 40)]
   assert.deepEqual(dayListRecords(day, listed, mateOf, false).map(record => record.id), ['300', '250'])
   assert.deepEqual(dayListRecords(day, listed, mateOf, true).map(record => record.id), ['300'])
+})
+
+// Production bug (review 2026-12-02): selecting a board day opened its record card only when 38's newest five held one of
+// its connections, so an older day (only 「이날 연결 합계」 from 38) never opened, though 54 lists that day's connections.
+test('day card: a day outside 38\'s newest five opens once 54 lists its connections', () => {
+  const day = { key: '2026-11-30', records: [dayRecord(110)] }
+  // The old decision: 38's records of that day hold no real connection.
+  assert.equal(day.records.some(record => !isDayRecord(record)), false)
+  assert.equal(dayCardOutcome({ cardKey: day.key, selected: day, listLoading: true }), 'wait')
+  const rows = dayListRecords(day, [view(280, 4, '2026-11-30T16:00:00', 50), view(270, 4, '2026-11-30T10:00:00', 30)], mateOf, true)
+  assert.equal(dayCardOutcome({ cardKey: day.key, selected: { key: day.key, records: rows }, listLoading: false }), 'show')
+  // 54 failed or listed none (38's day record stays): nothing to open.
+  assert.equal(dayCardOutcome({ cardKey: day.key, selected: day, listLoading: false }), 'drop')
+  // 38's newest five hold one: open at once, as before.
+  const recent = { key: day.key, records: [connectionRecord(view(300, 4, '2026-11-30T21:30:00', 40), chaerin), dayRecord(110)] }
+  assert.equal(dayCardOutcome({ cardKey: day.key, selected: recent, listLoading: true }), 'show')
+  // Another day selected now, or none.
+  assert.equal(dayCardOutcome({ cardKey: '2026-11-29', selected: recent, listLoading: true }), 'drop')
+  assert.equal(dayCardOutcome({ cardKey: day.key, selected: null, listLoading: true }), 'drop')
 })
 
 // ── 내 메이트: 「전체 보기」 ──

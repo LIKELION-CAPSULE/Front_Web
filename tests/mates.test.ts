@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { availableMates, mateByName, mateProfileByName } from '../src/features/mates/catalog.ts'
+import { availableMates, mateByName, mateProfileByName, type AvailableMate } from '../src/features/mates/catalog.ts'
 import { CONNECTION_IDLE_MS, ConnectionIdleClock } from '../src/features/mates/connection-idle.ts'
 import { isSessionSurface } from '../src/features/mates/session-surface.ts'
 
@@ -115,4 +115,29 @@ test('a 409 resume with the other entry of a persona listed twice opens as that 
   // A mate none of the launch mates maps to: no mate (the caller must not open the one asked for).
   assert.equal(frontMateOf('9', '수아', mates), undefined)
   assert.equal(connectedMate(chaerin!, '9', mates, undefined).mate, undefined)
+})
+
+// Production bug (review 2026-12-02): /connect/:mateId said 「○○과 다시 연결할까요?」 whenever 8 · 11 had a connection to
+// continue, even another mate's; 내 메이트 matched the running mate by id only (not the other entry of a persona).
+test('/connect entry: 「다시 연결」 only for this mate\'s connection; another mate\'s is named with its call', async () => {
+  const { entryConnection, runningMateOf } = await import('../src/features/mates/connected-mate.ts')
+  const mates = availableMates({ mates: [{ id: 1, name: '채린' }, { id: 2, name: '서진' }, { id: 3, name: '서진' }] })
+  const [chaerin, dohyun] = mates as [AvailableMate, AvailableMate]
+  const summary = { connectionId: 41, mateId: 2, mateName: '서진' }
+  // The old check: any summary → 「채린과 다시 연결할까요?」.
+  assert.equal(Boolean(summary), true)
+  assert.deepEqual(entryConnection(chaerin, { session: null, summary }, mates), { kind: 'other', mate: dohyun, name: '서도현' })
+  assert.deepEqual(entryConnection(dohyun, { session: null, summary }, mates), { kind: 'resume' })
+  // The other server entry of the same persona (id 3) is still 서도현's.
+  assert.deepEqual(entryConnection(dohyun, { session: null, summary: { mateId: 3, mateName: '서진' } }, mates), { kind: 'resume' })
+  // A mate none of the launch mates maps to: named by the server, no link.
+  assert.deepEqual(entryConnection(chaerin, { session: null, summary: { mateId: 9, mateName: '수아' } }, mates), { kind: 'other', mate: undefined, name: '수아' })
+  // This tab's connection with another mate; none at all.
+  assert.deepEqual(entryConnection(chaerin, { session: { mateId: 'dohyun', characterIds: ['3'] }, summary: null }, mates), { kind: 'other', mate: dohyun, name: '서도현' })
+  assert.deepEqual(entryConnection(chaerin, { session: null, summary: null }, mates), { kind: 'none' })
+  // 내 메이트: the running mate by id or server name.
+  assert.equal(runningMateOf({ session: null, summary: { mateId: 3, mateName: '서진' } }, mates), dohyun)
+  assert.equal(runningMateOf({ session: { mateId: 'dohyun', characterIds: ['3'] }, summary: null }, mates), dohyun)
+  assert.equal(runningMateOf({ session: { characterIds: ['2'] }, summary: null }, mates), dohyun)
+  assert.equal(runningMateOf({ session: null, summary: null }, mates), undefined)
 })

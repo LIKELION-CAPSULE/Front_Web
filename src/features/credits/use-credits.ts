@@ -5,7 +5,7 @@ import { serverCreditsWriter } from '@/features/backend/server-credits'
 import { cachedServerData, serverDataWriter } from '@/features/backend/server-data-cache'
 import { api } from '@/shared/api/client'
 import type { CreditTransactionFilter } from '@/shared/api/types'
-import { appendCreditPage, creditPage, creditSummary, referralView, type CreditEntry, type CreditSummary, type ReferralView } from './credits-data'
+import { creditFirstPageLanded, creditMoreFailed, creditMoreLanded, creditMoreLoading, creditPage, creditSummary, referralView, type CreditActivityState, type CreditSummary, type ReferralView } from './credits-data'
 
 /**
  * 내 크레딧 and 친구 초대 read the server: 33 (summary), 34 (activity, a cursor page at a time) and 35 (invitation).
@@ -58,9 +58,13 @@ export function useCreditSummary() {
   return { ...value, retry } as Loadable<CreditSummary> & { retry: () => void }
 }
 
-type ActivityState = { key: string; entries: CreditEntry[]; nextCursor: string | null; error: string | null; more: 'idle' | 'loading' | 'error' }
+type ActivityState = CreditActivityState
 
-/** [34] The activity list for one filter: the first page, then 「더 보기」 for the next cursor. */
+/**
+ * [34] The activity list for one filter: the first page, then 「더 보기」 for the next cursor. The kept first page shows
+ * while it is read again; 「더 보기」 pressed on it goes on from it, and the refreshed first page joins the pages after it
+ * (credits-data.ts `creditFirstPageLanded`).
+ */
 export function useCreditActivity(filter: CreditTransactionFilter) {
   const { ready, userId, version } = useAccount()
   const cache = `credits-activity:${version}:${filter}`
@@ -77,27 +81,28 @@ export function useCreditActivity(filter: CreditTransactionFilter) {
         const page = creditPage(dto)
         // The first page only (「더 보기」 pages are read again on the next visit).
         if (userId !== undefined) store(page)
-        setList({ key, entries: page.entries, nextCursor: page.nextCursor, error: null, more: 'idle' })
+        setList(previous => creditFirstPageLanded(previous, key, page))
       })
-      .catch(error => { if (alive) setList({ key, entries: [], nextCursor: null, error: message(error, '크레딧 내역을 불러오지 못했어요.'), more: 'idle' }) })
+      .catch(error => { if (alive) setList({ key, entries: [], nextCursor: null, error: message(error, '크레딧 내역을 불러오지 못했어요.'), more: 'idle', pages: 0 }) })
     return () => { alive = false }
   }, [ready, key, filter, userId, cache])
   const current = useMemo<ActivityState | null>(() => {
     if (list?.key === key) return list
     const kept = attempt === 0 && userId !== undefined ? cachedServerData<ReturnType<typeof creditPage>>(String(userId), cache) : null
-    return kept ? { key, entries: kept.data.entries, nextCursor: kept.data.nextCursor, error: null, more: 'idle' } : null
+    return kept ? { key, entries: kept.data.entries, nextCursor: kept.data.nextCursor, error: null, more: 'idle', pages: 1 } : null
   }, [list, key, attempt, userId, cache])
   const retry = useCallback(() => setAttempt(value => value + 1), [])
   const loadMore = useCallback(async () => {
     if (!current?.nextCursor || current.more === 'loading') return
     const cursor = current.nextCursor
-    const update = (change: (previous: ActivityState) => ActivityState) => setList(previous => previous && previous.key === key ? change(previous) : previous)
-    update(previous => ({ ...previous, more: 'loading' }))
+    // From what shows: the kept first page too, while its read is on its way (it then joins, not replaces, these pages).
+    const shown = current
+    setList(previous => creditMoreLoading(previous, shown))
     try {
       const page = creditPage(await getCreditTransactions(api, { filter, cursor, size: PAGE_SIZE }))
-      update(previous => ({ ...previous, entries: appendCreditPage(previous.entries, page), nextCursor: page.nextCursor, more: 'idle' }))
+      setList(previous => creditMoreLanded(previous, key, cursor, page))
     } catch {
-      update(previous => ({ ...previous, more: 'error' }))
+      setList(previous => creditMoreFailed(previous, key, cursor))
     }
   }, [current, key, filter])
   return {

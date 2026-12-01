@@ -82,6 +82,14 @@ export function serverCreditsFor(userId: number | undefined): Credits | null {
   return entry && userId !== undefined && entry.userId === userId ? entry.credits : null
 }
 
+/**
+ * Nothing left to spend (「크레딧 소진」): the server summary's `todayRemaining` (attendance part + invitation part) is 0.
+ * Unknown (no summary yet) is not exhausted. The one source for it: a local preview's `wallet` is null in production.
+ */
+export function creditsExhausted(credits: Credits | null | undefined): boolean {
+  return usable(credits) && credits.todayRemaining <= 0
+}
+
 /** Today's grant for this account that the home path has not played yet (null: none, another account's, or a past day's). */
 export function attendanceGrantFor(userId: number | undefined, now = Date.now()): AttendanceGrant | null {
   return grant && userId !== undefined && grant.userId === userId && grant.day === businessDay(now) ? grant : null

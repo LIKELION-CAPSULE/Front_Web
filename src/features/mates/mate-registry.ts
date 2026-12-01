@@ -33,6 +33,12 @@ export type MateLineKey =
 /** Local mock reactions (API 18 types; `PRESENT` has none) → the v2 model's Korean expression label. */
 export type LocalReactionType = 'AWAY' | 'RETURN' | 'IDLE_TALK'
 
+/**
+ * Where a still stands in the world window's picture box (MateWorldDialog), in percent of the box: `height` of the still,
+ * `bottom` (negative: below the frame's foot) and `right`. The box is 16:10 on every screen, so the numbers hold at any width.
+ */
+export type WorldFigurePlacement = { height: number; bottom: number; right: number }
+
 export type MateConfig = {
   /** Front-end key (routes `/mates/<id>`, `public/voice/tap/<id>/`, `src/assets/worlds/<id>/`). Never a server id. */
   id: string
@@ -44,14 +50,23 @@ export type MateConfig = {
    */
   serverNames: readonly string[]
   /**
-   * Folder of the bundled stills under src/assets/characters/: `<stills>-{card,hero,avatar,full}.webp` and
-   * `record/{laugh,happy}.webp` (scripts/render-mate-stills.mjs, render-record-stills.mjs).
+   * Folder of the bundled stills under src/assets/characters/: `<stills>-{card,hero,avatar,full}.webp`,
+   * `record/{laugh,happy}.webp` (+ `record/<outfit name>/…` per other episode outfit) and `call/<outfit name>.webp`
+   * (scripts/render-mate-stills.mjs, render-record-stills.mjs; looked up by record-stills.ts and call-stills.ts
+   * `callStillFor`).
    */
   stills: string
   /** Capsule and accent colour: the brand capsule (only the brand mate) or a hue inside `MATE_HUE_RANGE` (225–320). */
   color: 'brand' | { hue: number }
   /** Fixed lines in the mate's own voice (mate-lines.ts). */
   lines: Readonly<Record<MateLineKey, string>>
+  /**
+   * Optional placement of this mate's figure in the world window (default: `DEFAULT_WORLD_FIGURE`, 채린's). `outfit`: the
+   * server's outfit image of a world; `still`: the bundled full still shown when a world has none. Set it for a mate
+   * whose images end higher than 채린's (a waist-up cut): size and sink it so the cut edge falls below the frame's foot
+   * and the picture reads as a bust shot framed by the box, not as a body with nothing under it.
+   */
+  worldFigure?: Partial<Record<'outfit' | 'still', WorldFigurePlacement>>
   /** The local mock (development only): how it plays this mate as the server would. */
   local: {
     /** Server mate id (= character id) the mock gives this mate. */
@@ -69,6 +84,11 @@ export type MateConfig = {
     modelFolder: string
   }
 }
+
+/** 채린's placement (the default): her stills end above the knees, so a still this size, set a little low, is cut by the frame's foot. */
+export const DEFAULT_WORLD_FIGURE: WorldFigurePlacement = { height: 112, bottom: -14, right: 6 }
+
+const DOHYUN_WORLD_FIGURE: WorldFigurePlacement = { height: 122, bottom: -30, right: 6 }
 
 /**
  * The launch mates in catalogue order (home cards, 내 메이트). Only approved characters belong here (user decisions:
@@ -151,6 +171,10 @@ export const MATES = [
     serverNames: ['서도현', '도현', '서진'],
     // Temporary stills rendered from the model (scripts/render-mate-stills.mjs) until the illustrated ones arrive.
     stills: 'seojin',
+    // His images (the server's outfit stills and the bundled one) are waist-up cuts: the jacket hem ends ~80% down the
+    // picture. A little larger than 채린's and sunk so that hem (and the sweater's, ~85%) falls below the frame's foot
+    // (2026-12-01: the cut must not show); same face height and right anchor as 채린's, in front of the scene's props.
+    worldFigure: { outfit: DOHYUN_WORLD_FIGURE, still: DOHYUN_WORLD_FIGURE },
     // 2026-11-25: the blue-violet kept for the 남학생 placeholder until he launched.
     color: { hue: 230 },
     /** Persona 2026-11-25. */
@@ -203,4 +227,9 @@ export function mateConfig(id: string | undefined | null): MateConfig | undefine
 /** A table with one value per registered mate, in catalogue order (for derived lookups). */
 export function byMate<T>(value: (mate: (typeof MATES)[number]) => T): Readonly<Record<MateId, T>> {
   return Object.fromEntries(MATES.map(mate => [mate.id, value(mate)])) as Record<MateId, T>
+}
+
+/** Where a mate's figure stands in the world window; unknown mates and mates without a setting get `DEFAULT_WORLD_FIGURE`. */
+export function worldFigurePlacement(mateId: string | undefined | null, kind: 'outfit' | 'still'): WorldFigurePlacement {
+  return mateConfig(mateId)?.worldFigure?.[kind] ?? DEFAULT_WORLD_FIGURE
 }
