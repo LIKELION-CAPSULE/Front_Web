@@ -463,6 +463,30 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-canvas) 60%, transparent), 0 8px 24px color-mix(in srgb, var(--color-canvas) 45%, transparent);
 }
 
+/* The tile can be dragged (use-draggable-self-tile.ts): a grab cursor and no touch scrolling; while it is held it lifts a
+   little and follows the pointer with no easing. After a drop or a key step it eases into its place (not under reduced
+   motion). Its place is `left` / `top` set from script once it was moved; the corner above is the default. */
+.connection-stage .connection-self.desktop-window[data-movable] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.connection-stage .connection-self.desktop-window[data-movable][data-dragging] {
+  cursor: grabbing;
+  z-index: 18;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-canvas) 60%, transparent), 0 14px 32px color-mix(in srgb, var(--color-canvas) 55%, transparent);
+}
+.connection-stage .connection-self.desktop-window[data-movable]:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .connection-stage .connection-self.desktop-window[data-movable][data-settling] {
+    transition: left 180ms cubic-bezier(.2, .8, .2, 1), top 180ms cubic-bezier(.2, .8, .2, 1);
+  }
+}
+
 .connection-avatar {
   position: relative;
   display: grid;

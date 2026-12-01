@@ -1,5 +1,5 @@
 import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
-import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { useSessionSync } from '@/features/backend/use-session-sync'
@@ -52,6 +52,7 @@ import { AFFINITY_STAGE_COUNT, resolveMateFeatures } from '@/features/mates/mate
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { DevicePrivacyInfo } from '@/features/media/components/DevicePrivacyInfo'
 import { SelfTileBody } from '@/features/mates/components/SelfTileBody'
+import { useDraggableSelfTile } from '@/features/mates/use-draggable-self-tile'
 import { CAMERA_BACKGROUND_FALLBACK_NOTICE, virtualBackgroundSupported } from '@/features/media/camera-backgrounds'
 import { cameraBackgroundMenu, cameraBackgroundTooltip } from '@/features/media/camera-background-menu'
 import { CameraBackgroundMenu } from '@/features/media/components/CameraBackgroundMenu'
@@ -260,6 +261,16 @@ export default function ConnectionPage() {
   const [backgroundOpen, setBackgroundOpen] = useState(false)
   const [backgroundReady] = useState(() => virtualBackgroundSupported())
   const closeBackground = useCallback(() => setBackgroundOpen(false), [])
+  // The 「나」 tile can be taken and put anywhere on the stage (pointer drag, or arrow keys on the focused tile); it rests
+  // clear of the dock and the 「말 걸기」 control, and its place is remembered in this browser (self-tile-position.ts).
+  const selfTileRef = useRef<HTMLElement>(null)
+  const selfTileHintId = useId()
+  const selfTileDrag = useDraggableSelfTile({
+    stageRef,
+    tileRef: selfTileRef,
+    active: callShown && Boolean(mate),
+    obstacles: () => [stageRef.current?.querySelector('.connection-talk'), stageWrapRef.current?.querySelector('.connection-controls')],
+  })
   const selfViewFallback = useCallback(() => {
     updateSettings({ cameraBackground: 'none' })
     setSelfViewNote(true)
@@ -1092,7 +1103,16 @@ export default function ConnectionPage() {
               </div>
             </section>
 
-            <section className="connection-self desktop-window" aria-label="내 화면">
+            <section
+              ref={selfTileRef}
+              className="connection-self desktop-window"
+              aria-label="내 화면"
+              aria-roledescription="옮길 수 있는 창"
+              data-movable=""
+              aria-describedby={selfTileHintId}
+              {...selfTileDrag}
+            >
+              <span id={selfTileHintId} className="sr-only">끌어서 옮길 수 있어요. 키보드로는 방향키로 옮기고, Shift와 함께 누르면 더 크게 움직여요.</span>
               <div className="connection-self-titlebar">
                 <span className="connection-self-title">나</span>
                 <span
