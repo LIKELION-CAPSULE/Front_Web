@@ -271,9 +271,11 @@ export default function ConnectionPage() {
   // clear of the dock and the 친밀도 card, and its place is remembered in this browser (self-tile-position.ts).
   const selfTileRef = useRef<HTMLElement>(null)
   const selfTileHintId = useId()
+  const selfTileLiveRef = useRef<HTMLSpanElement>(null)
   const selfTileDrag = useDraggableSelfTile({
     stageRef,
     tileRef: selfTileRef,
+    liveRef: selfTileLiveRef,
     active: callShown && Boolean(mate),
     obstacles: () => [stageRef.current?.querySelector('.connection-affinity-card'), stageWrapRef.current?.querySelector('.connection-controls')],
   })
@@ -1146,7 +1148,7 @@ export default function ConnectionPage() {
               aria-describedby={selfTileHintId}
               {...selfTileDrag}
             >
-              <span id={selfTileHintId} className="sr-only">끌어서 옮길 수 있어요. 키보드로는 방향키로 옮기고, Shift와 함께 누르면 더 크게 움직여요.</span>
+              <span id={selfTileHintId} className="sr-only">끌어서 옮길 수 있어요. 키보드로는 방향키로 옮기고, Shift와 함께 누르면 더 크게 움직여요. Home 키를 누르면 기본 위치로 돌아와요.</span>
               <div className="connection-self-titlebar">
                 <span className="connection-self-title">나</span>
                 <span
@@ -1180,6 +1182,8 @@ export default function ConnectionPage() {
                 />
               </div>
             </section>
+            {/* The tile's place after a key step (and why it did not move): read out politely. */}
+            <span ref={selfTileLiveRef} className="sr-only" role="status" aria-live="polite" aria-atomic="true" />
             {/* The dialogue box (C1 「대사창」) over the dock, chat open or closed; 「누르고 말하기」's heard text,
                 the sentence before it goes out and its notices stack over it. */}
             <CallDialogueBox
