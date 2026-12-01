@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { roadmapCardLine, takeStageUp, type AffinityRoadmap as Roadmap, type RoadmapStage } from '@/features/mates/affinity-roadmap'
 import { affinityPercent } from '@/features/mates/affinity-progress'
+import { preloadWorldImage, worldImageReady } from '@/features/mates/world-image-cache'
 import { useSideScroll } from '@/features/mates/use-side-scroll'
 import { episodeLabel, mateWorldsForStage, WORLD_COPY, type MateWorld } from '@/features/mates/mate-worlds'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
@@ -44,20 +45,41 @@ function useStageUp(user: string | number | null | undefined, mate: string, stag
 }
 
 /**
+ * The picture a card shows: `url` once it is decoded (world-image-cache.ts). While the next one is on its way — the
+ * mate just changed — the card keeps the picture it had (never an empty gradient that fills in later), and the new one
+ * replaces it the moment it is ready. `failed` is the url that could not load (the placeholder then).
+ */
+function useHeldPicture(url: string | undefined): { picture: string | null; fail: (url: string) => void } {
+  const [held, setHeld] = useState<string | null>(() => (worldImageReady(url) ? url! : null))
+  const [failed, setFailed] = useState<string | null>(null)
+  useEffect(() => {
+    if (!url) return
+    let live = true
+    void preloadWorldImage(url).then((ok) => {
+      if (!live) return
+      if (ok) setHeld(url)
+      else setFailed(url)
+    })
+    return () => { live = false }
+  }, [url])
+  // No picture sent (or it failed): the placeholder at once. A new one still loading: the held one stays.
+  const picture = !url || failed === url ? null : worldImageReady(url) ? url : held
+  return { picture, fail: setFailed }
+}
+
+/**
  * The world's picture on a card, or — no picture (50 sent no `background.imageUrl`) or it failed to load (2026-11-29
  * production showed only the gradient) — a placeholder that names the place (a faint picture icon and 「교실」) instead
  * of an empty gradient. A locked one keeps its lock over either.
  */
 function RoadmapThumb({ world, stage, locked }: { world: MateWorld | null; stage: number; locked: boolean }) {
-  const url = world?.backgroundUrl
-  const [failed, setFailed] = useState<string | null>(null)
-  const picture = url && failed !== url ? url : null
+  const { picture, fail } = useHeldPicture(world?.backgroundUrl)
   // The place (「교실」); the card's text below already names the world.
   const place = world && !world.placeholder ? world.place : null
   return (
     <span className="affinity-roadmap-thumb" aria-hidden="true" style={{ '--world-hue': 250 + stage * 14 } as CSSProperties}>
       {picture ? (
-        <img src={picture} alt="" decoding="async" draggable={false} onError={() => setFailed(picture)} />
+        <img src={picture} alt="" decoding="async" draggable={false} onError={() => fail(picture)} />
       ) : (
         <span className="affinity-roadmap-thumb-empty">
           {!locked && <Icon name="image" size={18} />}

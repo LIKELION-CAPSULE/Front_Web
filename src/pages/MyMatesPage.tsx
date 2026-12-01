@@ -26,7 +26,7 @@ import { normalizeAffinityStage, notMetAffinity } from '@/features/mates/affinit
 import { mateWorldsForStage, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { affinityRoadmap } from '@/features/mates/affinity-roadmap'
 import { useMateWorldContent, WORLD_SAMPLES_ON } from '@/features/mates/use-mate-worlds'
-import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
+import { useMateEpisodes, usePrefetchOtherMateWorlds } from '@/features/mates/use-mate-episodes'
 import type { StudySettlement } from '@/shared/api/types'
 import { capsuleVisitKey } from '@/features/mates/capsule-jar/capsule-jar-visit'
 import { useCapsuleVisit } from '@/features/mates/capsule-jar/use-capsule-visit'
@@ -142,6 +142,8 @@ export default function MyMatesPage() {
   })
   // 50 (2026-11-29): the server's episodes for the selected mate (none for preview mates).
   const episodes = useMateEpisodes({ enabled: features.world && !previewMate, mateId: selectedMate?.characterId })
+  // The other mates' worlds (episodes and pictures) are read while this one shows, so switching never shows empty cards.
+  usePrefetchOtherMateWorlds({ enabled: features.world && !previewMate, mates, selectedId: selectedMate?.id })
 
   // The big Live2D mate: the hero still shows first; the model is fetched only after the entry pour is over (the
   // scene reports it, so it is on screen too) and the browser is idle, then MatePreview crossfades to it.
