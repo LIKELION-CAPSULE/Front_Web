@@ -6,7 +6,7 @@ import { Avatar } from '@/shared/ui/Avatar'
 import { CloseButton } from '@/shared/ui/CloseButton'
 import { Dialog } from '@/shared/ui/Dialog'
 import { Icon } from '@/shared/ui/Icon'
-import { QuarterRingSpinner } from '@/shared/ui/QuarterRingSpinner'
+import { AccountSettingsSkeleton } from '@/features/profile/components/AccountSettingsSkeleton'
 import { number } from '@/shared/lib/format'
 import { useCreditDisplay, useServerCreditsRefresh } from '@/features/attendance/use-credit-display'
 import { useBackend } from '@/features/backend/backend-context'
@@ -17,14 +17,13 @@ import '@/features/profile/components/account-settings.css'
 
 const AccountSettingsDialog = lazy(() => import('@/features/profile/components/AccountSettingsDialog'))
 
-function AccountSettingsLoading({ onClose, locked, returnFocus }: { onClose: () => void; locked: boolean; returnFocus: RefObject<HTMLElement | null> }) {
+function AccountSettingsLoading({ view, onClose, locked, returnFocus }: { view: 'profile' | 'settings'; onClose: () => void; locked: boolean; returnFocus: RefObject<HTMLElement | null> }) {
   return <Dialog open title="계정 설정" onClose={onClose} showHeader={false} showCloseButton={false} dismissible={!locked} returnFocus={returnFocus} className="account-settings-dialog">
-    <div className="account-settings-layout" aria-hidden="true" inert>
-      <aside className="account-settings-sidebar"><div className="account-settings-identity"><div className="account-settings-avatar skeleton-line rounded-full" /><div className="skeleton-line h-6 w-28 rounded-control" /></div><hr className="account-settings-divider" /><div className="account-settings-menu">{['profile', 'settings', 'security', 'terms'].map(view => <div key={view} data-account-view={view} className="account-settings-tab skeleton-line" />)}</div><div className="account-settings-footer"><div className="account-settings-tab skeleton-line" /></div></aside>
-      <div className="account-settings-loading"><QuarterRingSpinner /></div>
+    <div className="account-settings-window">
+      <AccountSettingsSkeleton view={view} />
+      <CloseButton disabled={locked} className="account-settings-close" label="계정 설정 닫기" onClick={() => { if (!locked) onClose() }} />
     </div>
     <span role="status" data-account-loading className="sr-only">계정 설정을 불러오고 있어요.</span>
-    <CloseButton disabled={locked} className="account-settings-close" label="계정 설정 닫기" onClick={() => { if (!locked) onClose() }} />
   </Dialog>
 }
 
@@ -119,6 +118,6 @@ export function HeaderAccount() {
       <NotificationBell />
       <button ref={trigger} type="button" data-tour="profile" aria-label="계정 설정 열기" title="계정 설정" aria-haspopup="dialog" aria-expanded={open} className="header-avatar-btn flex items-center justify-center rounded-full" onClick={() => setOpen(true)} onPointerEnter={warm} onPointerDown={warm} onFocus={warm}><Avatar size="sm" /></button>
     </div>
-    {open && <Suspense fallback={<AccountSettingsLoading onClose={close} locked={tourOwned} returnFocus={trigger} />}><AccountSettingsDialog key={requested?.view ?? 'local'} initialView={requested?.view} locked={tourOwned} returnFocus={trigger} onClose={close} /></Suspense>}
+    {open && <Suspense fallback={<AccountSettingsLoading view={requested?.view ?? 'profile'} onClose={close} locked={tourOwned} returnFocus={trigger} />}><AccountSettingsDialog key={requested?.view ?? 'local'} initialView={requested?.view} locked={tourOwned} returnFocus={trigger} onClose={close} /></Suspense>}
   </>
 }
