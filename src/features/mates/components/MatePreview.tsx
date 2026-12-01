@@ -30,7 +30,14 @@ import { Button } from '@/shared/ui/Button'
 import { QuarterRingSpinner } from '@/shared/ui/QuarterRingSpinner'
 import type { VoiceSampleStatus } from './VoiceSampleButton'
 import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
+import { recordExpressionFile } from '@/features/mates/record-stills'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
+
+/**
+ * How long the record face takes to settle on the model: expression 300 ms and its pose 500 ms (the v2 player), then the
+ * hair's swing. The record still (scripts/render-record-stills.mjs) is the face after the same wait.
+ */
+const RECORD_FACE_SETTLE_MS = 1_000
 
 export function MatePreview({
   mateId,
@@ -211,8 +218,7 @@ export function MatePreview({
   // Expression scheduling (smile during CTA hover/focus or voice playback; overrideExpression takes top priority)
   const smiling = ctaActive || audioStatus === 'playing'
   const trimmedOverride = overrideExpression?.trim() || ''
-  const defaultRecordExpression =
-    initialExpression === 'celebrate' ? DEFAULT_EXPRESSION_MAPPING.shinyFound : DEFAULT_EXPRESSION_MAPPING.greet
+  const defaultRecordExpression = recordExpressionFile(initialExpression)
   const activeExpression = trimmedOverride || (isRecord ? defaultRecordExpression : smiling ? DEFAULT_EXPRESSION_MAPPING.greet : '')
 
   useEffect(() => {
@@ -265,8 +271,21 @@ export function MatePreview({
     return () => clearTimeout(deadlineTimerRef.current)
   }, [stage, source.kind, setAlivingExpression, status, isRecord, defaultRecordExpression, trimmedOverride, smiling, reactionState, speechBubble])
 
+  // Record mode: the model is set to the record face when it is ready, and that face eases in (expression, its pose, the
+  // hair). The still already wears the settled face (record-stills.ts), so the model stays hidden until it has settled
+  // and the swap changes nothing.
+  const [recordFaceSettled, setRecordFaceSettled] = useState(false)
+  useEffect(() => {
+    if (!isRecord || status !== 'ready') return
+    const timer = setTimeout(() => setRecordFaceSettled(true), RECORD_FACE_SETTLE_MS)
+    return () => {
+      clearTimeout(timer)
+      setRecordFaceSettled(false)
+    }
+  }, [isRecord, status])
+
   const isAliving = source.kind === 'aliving'
-  const showLive2D = (Boolean(stage) || isAliving) && status === 'ready'
+  const showLive2D = (Boolean(stage) || isAliving) && status === 'ready' && (!isRecord || recordFaceSettled)
   const fallbackSrc = stillImage ?? mateHeroPortrait(mateId, image)
 
   return (

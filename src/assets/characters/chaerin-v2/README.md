@@ -65,3 +65,17 @@ PLAYWRIGHT_CHROMIUM=<설치된 Chromium 실행 파일 경로, 선택> \
   `ParamMouthOpenY 0.05` — 코드의 `DOZE_STILL_POSE`(`src/features/auth/login-variants/doze/doze-motion.ts`)와 같아야 해요
   (Live2D가 준비되면 이 포즈에서 졸기 동작을 이어 받아 크로스페이드해요).
 - 다시 만들기: 위 표정 렌더와 같은 준비(로컬 mock dev 서버)에서, 플레이어를 hero 뷰로 만들고 매 프레임 위 포즈를 `track`한 뒤 1.6초 뒤 캔버스를 저장해요.
+
+## 연결 기록 표정 정지 그림 (`record/`)
+
+연결 기록 페이지(`/connections/:id`)가 모델을 불러오는 동안·움직임 줄이기에서 보여 주는 그림이에요. 모델이 기록 페이지에서 짓는 표정
+(`MatePreview mode="record"`: 보통 `smile` → `laugh`, 친밀도 상승 `celebrate` → `contempt`)이 **다 바뀐 뒤**의 모습이라, 모델로
+넘어갈 때 표정·크기·위치가 그대로예요(코드 `src/features/mates/record-stills.ts`).
+
+- 파일: `laugh.webp`, `contempt.webp`(v2 표정 이름), `record.json`(모델 주소·엔진·표정·렌더 날짜)
+- 크기: 1520×1800(표시 760×900, 2배), 투명 배경, `chaerin-v2-hero.webp`와 같은 엔진 뷰
+- 모델: **운영 모델**(`GET /api/login-mates`의 `chaerin/v6`, 엔진 `aliving2d/v2`)을 공개 주소에서 읽어 렌더만 해요(모델 파일은 저장하지 않음).
+  로컬 `chaerin-v3`와 입 변형 값이 달라요.
+- 다시 만들기(운영 모델·엔진이 바뀌거나 기록 표정이 바뀌면): dev 서버를 띄우고
+  `PLAYWRIGHT_MODULE=… PLAYWRIGHT_CHROMIUM=… node scripts/render-record-stills.mjs http://127.0.0.1:5241`
+  (서도현 `../seojin/record/`도 함께 만들어요).
