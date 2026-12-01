@@ -230,3 +230,11 @@ test('50 episodes become world content: code → episode, the looks → pictures
   assert.deepEqual(worldContentFromEpisodes(null), [])
   assert.deepEqual(worldContentFromEpisodes({ episodes: 'nope' }), [])
 })
+
+test('잠긴 세계관 창에 「친밀도가 오르면 새로운 장소와 모습이 열려요」 문구가 없다', async () => {
+  const { readFileSync } = await import('node:fs')
+  const tile = readFileSync(new URL('../src/features/mates/components/MateWorldTile.tsx', import.meta.url), 'utf8')
+  const worlds = readFileSync(new URL('../src/features/mates/mate-worlds.ts', import.meta.url), 'utf8')
+  for (const source of [tile, worlds]) assert.doesNotMatch(source, /새로운 장소와 모습/)
+  assert.equal('lockedText' in WORLD_COPY, false)
+})

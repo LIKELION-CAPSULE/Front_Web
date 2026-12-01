@@ -160,6 +160,7 @@ button.mate-world-tile:focus-visible { outline: 2px solid var(--color-focus-ring
   color: var(--color-text-accent);
 }
 .mate-world-locked-title { margin: 0 0 8px; color: var(--color-ink); word-break: keep-all; }
+.mate-world-locked-title + .mate-world-locked-stages { margin-top: 12px; }
 .mate-world-locked-text { margin: 0 0 20px; color: var(--color-muted); font-size: 15px; line-height: 24px; word-break: keep-all; }
 .mate-world-locked-stages {
   display: flex;

@@ -182,7 +182,7 @@ export function MateWorldLockedDialog({ world, stage, onClose, returnFocus }: {
           <Icon name="lock" size={30} />
         </span>
         <p className="mate-world-locked-title type-dialog-title" aria-hidden="true">{WORLD_COPY.lockedTitle}</p>
-        <p className="mate-world-locked-text">{first ? WORLD_COPY.lockedFirst : WORLD_COPY.lockedText}</p>
+        {first && <p className="mate-world-locked-text">{WORLD_COPY.lockedFirst}</p>}
         <p className="mate-world-locked-stages">
           <span>현재 친밀도 {stage}단계</span>
           <Icon name="arrow" size={16} />
