@@ -6,7 +6,7 @@ import { api } from '@/shared/api/client'
 import { businessDay } from '@/shared/lib/format'
 import { CYCLE_DAYS } from './attendance-config'
 import { defaultRewards, type AttendanceState } from './attendance-model'
-import { currentAttendance, msUntilNextBusinessDay, type DatedAttendance } from './attendance-day'
+import { CheckedStates, checkInResponse, currentAttendance, msUntilNextBusinessDay, type DatedAttendance } from './attendance-day'
 import { fetchAttendance, postCheckIn, setMockAttendance } from './attendance-service'
 
 const EMPTY: AttendanceState = { cycleDay: 0, checkedToday: false, cycleLength: CYCLE_DAYS, completed: false, totalDays: 0, rewards: defaultRewards(), pendingCredit: 0 }
@@ -16,18 +16,7 @@ const EMPTY: AttendanceState = { cycleDay: 0, checkedToday: false, cycleLength: 
  * is checked in it stays so until midnight, so it can be shown at once while the page reads again (no 「출석하고 크레딧
  * 받기」 first). A state not checked in is never kept: the read may still say today was received meanwhile.
  */
-const checkedStates = new Map<number, { day: string; state: AttendanceState }>()
-
-function rememberChecked(userId: number, state: AttendanceState) {
-  if (state.checkedToday) checkedStates.set(userId, { day: businessDay(), state })
-  else checkedStates.delete(userId)
-}
-
-function cachedChecked(userId: number | undefined): AttendanceState | null {
-  if (userId === undefined) return null
-  const entry = checkedStates.get(userId)
-  return entry && entry.day === businessDay() ? entry.state : null
-}
+const checkedStates = new CheckedStates<AttendanceState>()
 
 /**
  * Attendance for the signed-in account, from the server (attendance-service.ts; the source is attendance-source.ts).
@@ -79,7 +68,7 @@ export function useAttendance() {
     fetchAttendance(api, userId)
       .then(state => {
         if (!alive) return
-        rememberChecked(userId, state)
+        checkedStates.remember(userId, today, state)
         setResult({ key, day: today, state })
       })
       // Unreadable: the empty line, so the button still offers today's check-in (it reads again).
@@ -88,7 +77,7 @@ export function useAttendance() {
   }, [ready, userId, key, today])
 
   const current = currentAttendance(result, userId, today)
-  const remembered = ready && !current ? cachedChecked(userId) : null
+  const remembered = ready && !current ? checkedStates.recall(userId, today) : null
   const state = current?.state ?? remembered ?? EMPTY
   // The first read only: later reads keep showing the last state.
   const isLoading = ready && !current && !remembered
@@ -97,10 +86,20 @@ export function useAttendance() {
     if (pending.current) throw new Error('출석을 처리하고 있어요.')
     if (userId === undefined) throw new Error('로그인 상태를 확인해 주세요.')
     pending.current = true
+    // The day this check-in is for: its answer is that day's, whenever it arrives.
+    const requestDay = today
     try {
       const next = await postCheckIn(api, userId, state)
-      rememberChecked(userId, next.state)
-      setResult(previous => ({ key: previous?.key ?? key, day: today, state: next.state }))
+      checkedStates.remember(userId, requestDay, next.state)
+      const nowDay = businessDay()
+      // Answered after midnight (attendance-day.ts `checkInResponse`): yesterday's check-in. The shown read stays and
+      // the new day is read again instead of shown as checked in.
+      if (checkInResponse(null, { key, requestDay, nowDay, state: next.state }).reread) {
+        setToday(nowDay)
+        setAttempt(value => value + 1)
+      } else {
+        setResult(previous => checkInResponse(previous, { key, requestDay, nowDay, state: next.state }).result)
+      }
       return { credit: next.credit }
     } catch (error) {
       setAttempt(value => value + 1)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { currentAttendance, msUntilNextBusinessDay } from '../src/features/attendance/attendance-day.ts'
+import { CheckedStates, checkInResponse, currentAttendance, msUntilNextBusinessDay } from '../src/features/attendance/attendance-day.ts'
 import { businessDay } from '../src/shared/lib/format.ts'
 
 const seoul = (text: string) => Date.parse(`${text}+09:00`)
@@ -29,4 +29,38 @@ test('the next read is due at the next 00:00 Seoul', () => {
   const now = seoul('2026-12-02T18:12:34')
   assert.notEqual(businessDay(now + msUntilNextBusinessDay(now)), businessDay(now))
   assert.equal(businessDay(now + msUntilNextBusinessDay(now) - 1), businessDay(now))
+})
+
+// Codex review (2026-12-03): a check-in sent at 23:59:59 and answered after the new day's read was cached under the day it
+// arrived and written over the new day's read: the new day showed 「받음」 with no read again (the button hidden all day).
+test('a check-in answered after midnight never marks the new day: it stays yesterday\'s and the new day is read again', () => {
+  const requestDay = businessDay(seoul('2026-12-01T23:59:59'))
+  const nowDay = businessDay(seoul('2026-12-02T00:00:02'))
+  const checked = new CheckedStates<{ checkedToday: boolean }>()
+  // 1. The new day's read lands first (not checked in yet).
+  const newDayRead = { key: '7:0:0:2026-12-02', day: nowDay, state: { checkedToday: false } }
+  checked.remember(7, nowDay, newDayRead.state)
+  // 2. Then the late check-in answer (yesterday's): kept under its request day.
+  checked.remember(7, requestDay, { checkedToday: true })
+  assert.equal(checked.recall(7, nowDay), null)
+  assert.deepEqual(checked.recall(7, requestDay), { checkedToday: true })
+  const answered = checkInResponse(newDayRead, { key: '7:0:0:2026-12-01', requestDay, nowDay, state: { checkedToday: true } })
+  assert.equal(answered.reread, true)
+  assert.equal(answered.result, newDayRead)
+  assert.equal(currentAttendance(answered.result, 7, nowDay)?.state.checkedToday, false)
+})
+
+test('a check-in answered the same day replaces the shown read, kept under that day', () => {
+  const day = '2026-12-02'
+  const shown = { key: '7:0:0:2026-12-02', day, state: { checkedToday: false } }
+  const answered = checkInResponse(shown, { key: '7:0:0:2026-12-02', requestDay: day, nowDay: day, state: { checkedToday: true } })
+  assert.equal(answered.reread, false)
+  assert.deepEqual(answered.result, { key: shown.key, day, state: { checkedToday: true } })
+  const checked = new CheckedStates<{ checkedToday: boolean }>()
+  checked.remember(7, day, { checkedToday: true })
+  assert.deepEqual(checked.recall(7, day), { checkedToday: true })
+  assert.equal(checked.recall(8, day), null)
+  assert.equal(checked.recall(undefined, day), null)
+  checked.remember(7, day, { checkedToday: false })
+  assert.equal(checked.recall(7, day), null)
 })

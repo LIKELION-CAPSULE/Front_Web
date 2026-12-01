@@ -16,3 +16,35 @@ export function currentAttendance<T>(result: DatedAttendance<T> | null, userId: 
 export function msUntilNextBusinessDay(now = Date.now()): number {
   return nextSeoulMidnight(now - DAY_START_MS) + DAY_START_MS - now
 }
+
+/**
+ * The last 「checked in」 state per account, kept with the business day it is for (the day the read or the check-in was
+ * sent on, never the day its answer arrived): shown at once coming back home that same day, never on another.
+ */
+export class CheckedStates<T extends { checkedToday: boolean }> {
+  private readonly entries = new Map<number, { day: string; state: T }>()
+  remember(userId: number, day: string, state: T) {
+    if (state.checkedToday) this.entries.set(userId, { day, state })
+    else this.entries.delete(userId)
+  }
+  recall(userId: number | undefined, today: string): T | null {
+    if (userId === undefined) return null
+    const entry = this.entries.get(userId)
+    return entry && entry.day === today ? entry.state : null
+  }
+}
+
+/**
+ * A check-in's answer. Sent on `requestDay`; `nowDay` is the business day when it arrived. Arriving on another day (sent
+ * just before midnight, answered after the new day's read), it is that earlier day's check-in: the read shown stays and
+ * the new day is read again (`reread`), so its `checkedToday: false` is never replaced by yesterday's true.
+ */
+export function checkInResponse<T>(previous: DatedAttendance<T> | null, { key, requestDay, nowDay, state }: {
+  key: string
+  requestDay: string
+  nowDay: string
+  state: T
+}): { result: DatedAttendance<T> | null; reread: boolean } {
+  if (requestDay !== nowDay) return { result: previous, reread: true }
+  return { result: { key: previous?.key ?? key, day: requestDay, state }, reread: false }
+}
