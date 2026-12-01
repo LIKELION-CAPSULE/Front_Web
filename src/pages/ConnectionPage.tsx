@@ -369,7 +369,7 @@ export default function ConnectionPage() {
   // A tap's pre-made voice counts like a reply voice (sound, not the typing letters, decides the mouth).
   const tapStatus = useSyncExternalStore(tapVoice.subscribe, tapVoice.getSnapshot)
   // (Volume 0 is silence: nothing is heard, so the typing line decides, as with a muted reply voice.)
-  const mouthVoice = mateVoiceSpeech(voice.speech, settings.volume > 0 ? tapStatus : 'idle')
+  const mouthVoice = mateVoiceSpeech(voice.speech, tapStatus, settings.volume <= 0)
   const mouthTalking = useMateTalking(mouthVoice, talking)
   // The stage's green frame, the name tag's 「말하는 중」 (also in the PIP window) and her mouth are this one value: they
   // come on and go off in the same moment (no frame while the voice is only on its way or after it ended mid-line).
