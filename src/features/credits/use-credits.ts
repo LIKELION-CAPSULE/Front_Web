@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBackend } from '@/features/backend/backend-context'
 import { getCreditTransactions, getCredits, getMyReferral } from '@/features/backend/server-api'
 import { serverCreditsWriter } from '@/features/backend/server-credits'
@@ -66,7 +66,13 @@ export function useCreditActivity(filter: CreditTransactionFilter) {
   const cache = `credits-activity:${version}:${filter}`
   const [attempt, setAttempt] = useState(0)
   const [list, setList] = useState<ActivityState | null>(null)
-  const key = `${filter}:${attempt}`
+  const key = `${userId}:${version}:${filter}:${attempt}`
+  const keyRef = useRef(key)
+  const loadingMoreRef = useRef(false)
+  useEffect(() => {
+    keyRef.current = key
+    loadingMoreRef.current = false
+  }, [key])
   useEffect(() => {
     if (!ready) return
     let alive = true
@@ -77,7 +83,9 @@ export function useCreditActivity(filter: CreditTransactionFilter) {
         const page = creditPage(dto)
         // The first page only (「더 보기」 pages are read again on the next visit).
         if (userId !== undefined) store(page)
-        setList({ key, entries: page.entries, nextCursor: page.nextCursor, error: null, more: 'idle' })
+        setList(previous => previous && previous.key === key && previous.entries.length > page.entries.length
+          ? previous
+          : { key, entries: page.entries, nextCursor: page.nextCursor, error: null, more: 'idle' })
       })
       .catch(error => { if (alive) setList({ key, entries: [], nextCursor: null, error: message(error, '크레딧 내역을 불러오지 못했어요.'), more: 'idle' }) })
     return () => { alive = false }
@@ -89,15 +97,24 @@ export function useCreditActivity(filter: CreditTransactionFilter) {
   }, [list, key, attempt, userId, cache])
   const retry = useCallback(() => setAttempt(value => value + 1), [])
   const loadMore = useCallback(async () => {
-    if (!current?.nextCursor || current.more === 'loading') return
+    if (!current?.nextCursor || current.more === 'loading' || loadingMoreRef.current) return
     const cursor = current.nextCursor
-    const update = (change: (previous: ActivityState) => ActivityState) => setList(previous => previous && previous.key === key ? change(previous) : previous)
+    const seed = current
+    loadingMoreRef.current = true
+    const update = (change: (previous: ActivityState) => ActivityState) =>
+      setList(previous => {
+        if (keyRef.current !== key) return previous
+        const base = previous && previous.key === key ? previous : seed
+        return change(base)
+      })
     update(previous => ({ ...previous, more: 'loading' }))
     try {
       const page = creditPage(await getCreditTransactions(api, { filter, cursor, size: PAGE_SIZE }))
       update(previous => ({ ...previous, entries: appendCreditPage(previous.entries, page), nextCursor: page.nextCursor, more: 'idle' }))
     } catch {
       update(previous => ({ ...previous, more: 'error' }))
+    } finally {
+      if (keyRef.current === key) loadingMoreRef.current = false
     }
   }, [current, key, filter])
   return {

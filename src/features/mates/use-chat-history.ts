@@ -21,7 +21,7 @@ export function useChatHistory({ userId, characterId, open, hasConversation, loc
 }) {
   const room = useSyncExternalStore(subscribeChatRooms, () => chatRoomSnapshot(userId, characterId), () => chatRoomSnapshot(userId, characterId))
   const read = useCallback((cursor: string | null) => getChatRoom(api, Number(characterId), { cursor, size: 20 }), [characterId])
-  const wanted = open && userId !== undefined && Boolean(characterId) && hasConversation !== false
+  const wanted = open && userId !== undefined && Boolean(characterId) && (hasConversation !== false || local.length > 0)
   // Opening, a new or ended connection, another mate or account (and a room forgotten by 47): the latest page again.
   // (The store notifies on a forget, so this render sees the new generation.)
   const generation = chatRoomGeneration(userId, characterId)

@@ -13,6 +13,7 @@ export class ApiError extends Error {
 
 import { createSseParser, type SseEvent } from './sse.ts'
 import type { ApiResponse } from './types.ts'
+import { publishAuthSync, withCrossTabRefreshLock } from './auth-sync.ts'
 
 type Options = { method?: string; body?: unknown; auth?: boolean; signal?: AbortSignal }
 /** `events`: the reply was an event stream and every event was delivered. `json`: the server answered with plain JSON. */
@@ -43,19 +44,30 @@ export class ApiClient {
     this.base = base
   }
   setToken(token: string | null) { this.session++; this.replaceToken(token) }
+  /** Apply a refreshed access token broadcast by a sibling tab without bumping the account session counter. */
+  adoptRefreshedToken(token: string) { this.replaceToken(token) }
   private replaceToken(token: string | null) { this.token = token; this.generation++; this.reads.clear() }
   onExpired(callback: (() => void) | null) { this.expired = callback }
   async waitForRefresh() { await this.refreshTask?.catch(() => false) }
   async refresh(): Promise<boolean> {
     if (this.refreshTask) return this.refreshTask
     const generation = this.generation
+    const session = this.session
+    const tokenBefore = this.token
     const task = (async () => {
       try {
-        const data = await this.request<{ accessToken?: string }>('/auth/refresh', { method: 'POST', auth: false })
-        if (generation !== this.generation) return false
-        if (!data?.accessToken) throw new ApiError('로그인 응답을 확인하지 못했어요.', 502)
-        this.replaceToken(data.accessToken)
-        return true
+        return await withCrossTabRefreshLock(async () => {
+          // A sibling tab may have rotated the token while we waited for the cross-tab lock.
+          if (session !== this.session) return false
+          if (this.token && this.token !== tokenBefore) return true
+          if (generation !== this.generation) return false
+          const data = await this.request<{ accessToken?: string }>('/auth/refresh', { method: 'POST', auth: false })
+          if (session !== this.session || generation !== this.generation) return false
+          if (!data?.accessToken) throw new ApiError('로그인 응답을 확인하지 못했어요.', 502)
+          this.replaceToken(data.accessToken)
+          publishAuthSync({ type: 'token', accessToken: data.accessToken, at: Date.now() })
+          return true
+        })
       } catch (error) {
         if (error instanceof ApiError && [401, 403].includes(error.status)) return false
         throw error
@@ -141,7 +153,13 @@ export class ApiClient {
   }
   /** Parses the JSON envelope, throwing `ApiError` for HTTP or application failures. */
   private async read<T>(response: Response, options: Options): Promise<T> {
-    const raw = await response.text()
+    let raw: string
+    try {
+      raw = await response.text()
+    } catch (error) {
+      if (options.signal?.aborted) throw error
+      throw new ApiError('서버에 연결하지 못했어요. 다시 시도해 주세요.', 0)
+    }
     let data: unknown = null
     try { data = raw ? JSON.parse(raw) : null } catch { /* Error pages can be HTML. */ }
     if (!response.ok) throw toApiError(response.status, data)
@@ -158,11 +176,12 @@ export function toApiError(status: number, data: unknown, fallbackMessage?: stri
   const body = data && typeof data === 'object' ? data as Record<string, unknown> : {}
   const fallback = fallbackMessage ?? (status === 401 ? '로그인이 필요해요.' : status === 403 ? '접근할 수 없어요.' :
     status === 429 ? '요청이 많아요. 잠시 후 다시 시도해 주세요.' : `요청을 처리하지 못했어요. (${status})`)
-  const message = typeof body.message === 'string' ? body.message : typeof body.error === 'string' ? body.error : fallback
   const code = typeof body.code === 'string' ? body.code : undefined
   const detail = body.detail && typeof body.detail === 'object' ? body.detail as Record<string, unknown> : {}
   const translated = code && Object.hasOwn(errorMessages, code) ? errorMessages[code] : undefined
-  return new ApiError(translated ?? (message === code ? fallback : message), status, code, detail)
+  const rawMessage = typeof body.message === 'string' ? body.message.trim() : ''
+  const localizedMessage = rawMessage && rawMessage !== code && /[가-힣]/.test(rawMessage) ? rawMessage : undefined
+  return new ApiError(translated ?? localizedMessage ?? fallback, status, code, detail)
 }
 
 const errorMessages: Record<string, string> = {
@@ -198,8 +217,14 @@ const errorMessages: Record<string, string> = {
   REFERRAL_CODE_NOT_FOUND: '확인할 수 없는 초대 코드예요.', REFERRAL_SELF: '내 초대 코드는 입력할 수 없어요.',
   REFERRAL_EXPIRED: '초대 코드는 가입 후 7일 안에만 입력할 수 있어요.', REFERRAL_SAME_DEVICE: '같은 기기에서 가입한 계정의 코드는 입력할 수 없어요.',
   REFERRAL_ALREADY_ENTERED: '이미 초대 코드를 입력했어요.',
-  // Attendance (proposed 2026-11-27)
+  // Attendance & misc backend codes
   ALREADY_CHECKED_IN: '오늘은 이미 출석했어요.',
+  ATTENDANCE_COMPLETED: '오늘은 이미 출석했어요.',
+  EPISODE_LOCKED: '아직 열리지 않은 이야기예요.',
+  KAKAO_SIGNUP_REQUIRED: '약관에 동의한 뒤 가입을 완료해 주세요.',
+  SIGNUP_TOKEN_EXPIRED: '가입 유효 시간이 지났어요. 카카오 로그인을 다시 시도해 주세요.',
+  SIGNUP_TOKEN_INVALID: '가입 정보를 확인하지 못했어요. 카카오 로그인을 다시 시도해 주세요.',
+  TERMS_NOT_AGREED: '필수 약관에 동의해 주세요.',
 }
 
 export const api = new ApiClient()

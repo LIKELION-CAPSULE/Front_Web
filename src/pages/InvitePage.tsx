@@ -55,6 +55,8 @@ export default function InvitePage() {
   const [redeemed, setRedeemed] = useState(0)
   const [linkCode, setLinkCode] = useState<string | null>(null)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const redeemBusyRef = useRef(false)
+  const validationSeqRef = useRef(0)
   const GOAL = invitation?.maxRewards ?? CREDIT_PRICING.inviteMaxCount
 
   // Follow the rewarded count as it changes (render-time update, so the new capsules animate on the same paint).
@@ -155,6 +157,7 @@ export default function InvitePage() {
   }
 
   async function validateCode(raw: string): Promise<boolean> {
+    const seq = ++validationSeqRef.current
     const norm = normalizeReferralCode(raw)
     if (!norm) {
       setValidation({ status: 'idle' })
@@ -164,6 +167,7 @@ export default function InvitePage() {
     setValidation({ status: 'checking' })
     try {
       const res = await validateReferralCode(norm)
+      if (seq !== validationSeqRef.current) return false
       if (res.valid) {
         setValidation({
           status: 'valid',
@@ -175,6 +179,7 @@ export default function InvitePage() {
       setValidation({ status: 'invalid', code: norm, message: res.message })
       return false
     } catch {
+      if (seq !== validationSeqRef.current) return false
       setValidation({ status: 'invalid', code: norm, message: '초대 코드를 확인하지 못했어요.' })
       return false
     }
@@ -183,14 +188,15 @@ export default function InvitePage() {
   /** 36. A refusal (REFERRAL_*) goes on the field; the form closes when the code can no longer be entered at all. */
   async function redeem() {
     const norm = normalizeReferralCode(code)
-    if (alreadyRegistered || busy || !norm) return
-    if (validateReferralCode) {
-      const ok = await validateCode(norm)
-      if (!ok) return
-    }
+    if (alreadyRegistered || busy || redeemBusyRef.current || !norm) return
+    redeemBusyRef.current = true
     setBusy(true)
     setError('')
     try {
+      if (validateReferralCode) {
+        const ok = await validateCode(norm)
+        if (!ok) return
+      }
       await enterReferral(api, { code: norm, deviceHash: await deviceHash() })
       clearStoredReferralCode()
       setCode('')
@@ -204,6 +210,7 @@ export default function InvitePage() {
         if (refusal.closesForm) referral.reload()
       } else setError(reason instanceof Error ? reason.message : '요청을 처리하지 못했어요.')
     } finally {
+      redeemBusyRef.current = false
       setBusy(false)
     }
   }

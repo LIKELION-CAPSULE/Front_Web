@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { connectionInterval, documentPipApi, isConnectionVisible } from '@/features/mates/document-pip'
-import { api } from '@/shared/api/client'
+import { api, ApiError } from '@/shared/api/client'
 import type { ConnectionTotals, EventRequest, EventResponse, HeartbeatRequest, HeartbeatResponse, ReactionRequest, ReactionResponse, StageUp, TapCountField } from '@/shared/api/types'
 import type { ActiveSession } from '../demo/types'
 import type { Observation } from '../media/types'
@@ -40,7 +40,7 @@ const connectionPath = (id: string) => `/connections/${id}`
 const pipOpen = () => { const window_ = documentPipApi(window)?.window; return Boolean(window_ && !window_.closed) }
 
 type Input = {
-  active: ActiveSession | null; userId?: number; observation: Observation | null; camera: boolean
+  active: ActiveSession | null; userId?: number; observation?: Observation | null; getObservation?: () => Observation | null; camera: boolean
   /** Legacy local studies only: gestures are no longer sent to the server (11-25 API 18 takes state events only). */
   behavior?: BehaviorMonitor
   /** `event` is the API 18 type the line answers; `voiceTicket` is `voiceTicket()` as it was when the line was asked for. */
@@ -206,7 +206,8 @@ export function useSessionSync(input: Input) {
     return { connectedSeconds, presentSeconds, cameraOnSeconds, pipSeconds, ...(tapCount > 0 ? { tapCount } : {}) }
   }, [])
   const tick = useCallback((current: Runtime) => {
-    const { active, observation, camera } = latest.current
+    const { active, observation: inputObservation, getObservation, camera } = latest.current
+    const observation = getObservation ? getObservation() : (inputObservation ?? null)
     if (!active || active.id !== current.sessionId) return
     const now = Date.now()
     const connected = sessionStudySeconds(active, now)
@@ -234,7 +235,12 @@ export function useSessionSync(input: Input) {
     current.heartbeat = true
     try {
       tick(current)
-      await drain(current)
+      try {
+        await drain(current)
+      } catch (reason) {
+        // An event error must not halt 60s heartbeats unless the connection ended or authentication failed.
+        if (isConnectionEnded(reason) || (reason instanceof ApiError && reason.status === 401)) throw reason
+      }
       if (!current.alive) return
       const body: HeartbeatRequest = totals(current)
       const result = await api.request<HeartbeatResponse | null>(`${connectionPath(current.sessionId)}/heartbeat`, { method: 'POST', body })

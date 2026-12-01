@@ -1,5 +1,5 @@
 import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
-import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { lazy, startTransition, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
@@ -18,7 +18,7 @@ import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton
 import { ConnectionPip } from '@/features/mates/components/ConnectionPip'
 import { useDocumentPip } from '@/features/mates/use-document-pip'
 import { PIP_UNSUPPORTED } from '@/features/mates/document-pip'
-import AccountSettingsDialog from '@/features/profile/components/AccountSettingsDialog'
+const AccountSettingsDialog = lazy(() => import('@/features/profile/components/AccountSettingsDialog'))
 import { withParticle } from '@/shared/lib/korean'
 import { appZoom, toCss } from '@/shared/lib/app-zoom'
 import { talkNoteCenter } from '@/features/mates/talk-note-position'
@@ -147,7 +147,7 @@ export default function ConnectionPage() {
   const location = useLocation()
   const backend = useBackend()
   const creditDisplay = useCreditDisplay()
-  const { showPipSpeech, settings, updateSettings, modeConfirmed = true } = useConnectionPreferences()
+  const { showPipSpeech, settings, updateSettings, saveStatus, flushSettings, modeConfirmed = true } = useConnectionPreferences()
   // 「말 걸기 빈도」 on the stage: a short note of what the choice means, for a moment after choosing. It sits under the
   // button that was pressed (talk-note-position.ts: that button's centre, pulled inside the window), not the group's middle.
   const [talkNote, setTalkNote] = useState<{ text: string; anchor: number } | null>(null)
@@ -173,7 +173,7 @@ export default function ConnectionPage() {
     setTalkNote(text ? { text, anchor: rect ? rect.left + rect.width / 2 : window.innerWidth / 2 } : null)
   }
   const { state, dispatch } = useDemo()
-  const { devices, controller, observation, flushFocus } = useMedia()
+  const { devices, controller, getObservation, flushFocus } = useMedia()
   // The connection belongs here when it was matched to this launch mate (DemoProvider: by id, else by server name).
   const active = state.activeSession?.mateId === mateId ? state.activeSession : null
   // While the hang-up plays, the ended session keeps the call on screen: /end clears `activeSession` on success.
@@ -210,7 +210,18 @@ export default function ConnectionPage() {
   const [stillBounce, setStillBounce] = useState(0)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
+  const sendingRef = useRef(false)
   const [finishing, setFinishing] = useState(false)
+  // Guard against accidental refresh/tab-close during an active call.
+  useEffect(() => {
+    if (!active || ending || finishing) return
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [active, ending, finishing])
   const [finishError, setFinishError] = useState('')
   const [error, setError] = useState('')
   const [speech, setSpeech] = useState({ id: 0, at: 0, text: '' })
@@ -533,7 +544,7 @@ export default function ConnectionPage() {
   }, [active, state.profile.userId, flushFocus, backend, controller, pip, navigateToRecord])
   const sync = useSessionSync({
     // Her voice still playing counts as talking: a reaction line waits for it instead of cutting it off.
-    active, userId: state.profile.userId, observation, camera: !!camera, busy: sending || speaking || voicePlaying, talk: settings.talk, tts: ttsWanted,
+    active, userId: state.profile.userId, getObservation, camera: !!camera, busy: sending || speaking || voicePlaying, talk: settings.talk, tts: ttsWanted,
     voiceTicket: () => voice.player.ticket(),
     // 「먼저 말 걸기」 (idle-talk.ts): quiet counts from the end of the last talk; the event line typing, the user's voice
     // and the hang-up also hold it.
@@ -779,18 +790,26 @@ export default function ConnectionPage() {
   }, [active, backend, controller, flushFocus, navigateToRecord, setLeaveOpen, serverEnded])
   useEffect(() => {
     if (!active || finishing) return
+    const observation = getObservation()
     const presence = observation && performance.now() - observation.at <= 1500 ? observation.faceCount > 0 ? 'present' : 'absent' : 'unknown'
     const remaining = idle.current.remaining(now, !!camera, presence)
     if (remaining <= 0 && !attemptedIdleEnd.current) {
       attemptedIdleEnd.current = true
       void finish(false, 'AUTO_AWAY')
     }
-  }, [now, camera, observation, active, finishing, finish])
+  }, [now, camera, getObservation, active, finishing, finish])
   useMinorLimit({ connectionId: active?.id ?? null, deadline: sync.minorDeadline, now, busy: finishing || Boolean(ending), endConnection: () => void finish(false, 'MINOR_LIMIT') })
   async function send(text: string, inputType: 'TEXT' | 'QUICK' = 'TEXT') {
-    if (!mate || sending || speaking || finishing || !text.trim()) return false
+    const trimmed = text.trim()
+    if (!mate || sending || sendingRef.current || speaking || finishing || !trimmed) return false
+    if (trimmed.length > 300) {
+      setError('메시지는 1~300자로 입력해 주세요.')
+      return false
+    }
+    sendingRef.current = true
     followMessages.current = true
     setUnread(0)
+    sync.cancelReaction()
     // Her line on the stage gives way to 「답장 준비 중」 (the dialogue box's waiting state).
     if (stageLine) setLineDone(stageLine.key)
     setSending(true)
@@ -811,6 +830,8 @@ export default function ConnectionPage() {
       setVoiceMissingNote(current => (current === 'none' ? 'shown' : current))
     }
     try {
+      // Ensure server-side voiceEnabled/voiceSpeed (PATCH /me/settings) is persisted before requesting TTS.
+      if (tts && flushSettings) await flushSettings()
       const result = await backend.sendMessage(mate.characterId, text, inputType, {
         tts,
         onAudio: audio => { if (audio?.data) pieces++; turn?.push(audio) },
@@ -821,14 +842,19 @@ export default function ConnectionPage() {
       setCreditShort(null)
       doneVoice = result.voice
       noteMissingVoice()
-      // Asked for voice but it came as text (credits short): said once.
-      if (shouldNoteVoiceFallback({ requestedVoice: tts, voice: result.voice, noted: voiceNote !== 'none' })) setVoiceNote('shown')
+      // Asked for voice but it came as text (credits short): said once (only when settings save didn't fail).
+      if (saveStatus !== 'error' && shouldNoteVoiceFallback({ requestedVoice: tts, voice: result.voice, noted: voiceNote !== 'none' })) setVoiceNote('shown')
       if (result.characterId) faces.done(result)
       // The box empties when a typed line goes (sendTyped); a line sent another way (누르고 말하기, a quick reply, the
       // credit notice's retry) clears it only if the box still holds that very line.
       setDraft(current => (current === text ? '' : current))
       return true
     } catch (reason) {
+      if (voiceEnd === undefined) {
+        voiceEnd = null
+        turn?.end(null)
+        faces.voiceEnded(pieces)
+      }
       if (mounted.current) {
         const short = creditShortage(reason)
         if (reason instanceof ApiError && reason.code === 'CONNECTION_ENDED') serverEnded()
@@ -837,7 +863,10 @@ export default function ConnectionPage() {
       }
       return false
     }
-    finally { if (mounted.current) setSending(false) }
+    finally {
+      sendingRef.current = false
+      if (mounted.current) setSending(false)
+    }
   }
   /** The chat box's send: the box empties at once (typing goes on while her reply is on its way) and gets the line back if it did not go. */
   async function sendTyped(text: string) {
@@ -931,7 +960,7 @@ export default function ConnectionPage() {
   const creditInsufficient = callCreditsShort({
     voiceOn,
     advanced: isAdvanced,
-    balance: backend.wallet ? backend.wallet.attendance + backend.wallet.invitation : null,
+    balance: credits,
   })
   // The stage's short-credits warning, unless the chat's own card (CreditShortNotice) is up and already says it.
   const stageCreditWarning = creditInsufficient && !(creditShort && chatOpen)
@@ -1584,14 +1613,18 @@ export default function ConnectionPage() {
           onReturn={() => { window.focus(); pip.close() }}
         />
       )}
-      {settingsOpen && <AccountSettingsDialog initialView="settings" onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <AccountSettingsDialog initialView="settings" onClose={() => setSettingsOpen(false)} />
+        </Suspense>
+      )}
 
       {/* 「카메라 없이 하기」 is the way back (Esc and the backdrop do the same), so no X in the header (2026-11-26). */}
       <Dialog open={privacyOpen} onClose={() => setPrivacyOpen(false)} title="카메라 사용 안내" tone="info" showCloseButton={false}>
         <p className="text-muted">카메라를 켜면 자리 비움·복귀에 메이트가 반응해요. 영상은 이 기기 안에서만 확인하고 저장하거나 보내지 않아요.</p>
-        <div className="mt-6 flex gap-3">
-          <Button onClick={() => { setPrivacySeen(true); setPrivacyOpen(false); void controller.request('camera') }}>카메라 켜기</Button>
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
           <Button variant="secondary" onClick={() => setPrivacyOpen(false)} data-dialog-initial-focus>카메라 없이 하기</Button>
+          <Button onClick={() => { setPrivacySeen(true); setPrivacyOpen(false); void controller.request('camera') }}>카메라 켜기</Button>
         </div>
       </Dialog>
 

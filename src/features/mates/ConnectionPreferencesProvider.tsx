@@ -57,6 +57,7 @@ export function ConnectionPreferencesProvider({ children }: { children: ReactNod
     const after = store.getSnapshot()
     const changed = Object.fromEntries((Object.keys(after) as (keyof ConnectionSettings)[]).filter(key => after[key] !== before[key]).map(key => [key, after[key]])) as Partial<ConnectionSettings>
     queue?.change(toServerSettings(changed))
+    if (changed.voice !== undefined || changed.speed !== undefined) void queue?.flushNow()
   }, [store, queue])
   const setShowPipSpeech = useCallback((visible: boolean) => {
     if (preference.getSnapshot() === visible) return
@@ -64,11 +65,16 @@ export function ConnectionPreferencesProvider({ children }: { children: ReactNod
     queue?.change(toServerSettings({}, visible))
   }, [preference, queue])
   const retrySave = useCallback(() => { void queue?.retry() }, [queue])
+  const flushSettings = useCallback(() => queue ? queue.flushNow() : Promise.resolve(), [queue])
   const status = saveStatus.queue === queue ? saveStatus.status : 'idle'
   // Without a server copy (no signed-in account) the browser copy is all there is.
   const modeConfirmed = queue ? queue.confirmed('defaultMode') : !synced
+  const value = useMemo(
+    () => ({ showPipSpeech, setShowPipSpeech, settings, updateSettings, saveStatus: status, retrySave, flushSettings, modeConfirmed }),
+    [showPipSpeech, setShowPipSpeech, settings, updateSettings, status, retrySave, flushSettings, modeConfirmed],
+  )
   return (
-    <ConnectionPreferencesContext value={{ showPipSpeech, setShowPipSpeech, settings, updateSettings, saveStatus: status, retrySave, modeConfirmed }}>
+    <ConnectionPreferencesContext value={value}>
       {children}
     </ConnectionPreferencesContext>
   )
