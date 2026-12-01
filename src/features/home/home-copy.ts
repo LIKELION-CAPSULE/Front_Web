@@ -1,4 +1,5 @@
 import { CYCLE_DAYS } from '@/features/attendance/attendance-config'
+import { number } from '@/shared/lib/format'
 import { withParticle } from '@/shared/lib/korean'
 
 /** Every piece of home copy in one place. */
@@ -8,7 +9,14 @@ export const HOME_COPY = {
   heroSubDone: '오늘 출석 완료! 친구를 초대하면 크레딧을 더 받아요.',
   /** Every day of the line filled, on a later day: nothing more to check in. */
   heroSubCompleted: `${CYCLE_DAYS}일 출석을 모두 채웠어요! 친구를 초대하면 크레딧을 더 받아요.`,
-  ctaCheckIn: '출석하고 크레딧 받기',
+  /**
+   * 「출석하고 [🪙 1,500] 받기」: the amount pill (coin + today's credit) stands where the word 「크레딧」 would, so the
+   * button reads as one sentence. The pill has no 「+」 (the verb 「받기」 already says it). The button's name keeps the unit
+   * and the real amount for screen readers.
+   */
+  ctaCheckInBefore: '출석하고',
+  ctaCheckInAfter: '받기',
+  ctaCheckInLabel: (credit: number) => `출석하고 ${number(credit)} 크레딧 받기`,
   ctaInvite: '친구 초대하고 크레딧 받기',
   /** Read while the hero's line and button wait for today's attendance. */
   attendanceLoading: '오늘 출석 정보를 불러오고 있어요.',
