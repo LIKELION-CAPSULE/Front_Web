@@ -8,6 +8,11 @@ export const FACE_INTERVAL_MS = 100
 export const GESTURE_INTERVAL_MS = 1000 / 15
 export const PHONE_INTERVAL_MS = 1000
 export const PREPARE_FACE_INTERVAL_MS = 200
+/**
+ * While the 「나」 avatar follows the face (camera on, 「아바타」 chosen; media/face-tracking.ts): about 30 a second, the
+ * scheduler's own rate (a frame still waits for the one before it), so the avatar is drawn from fresh samples.
+ */
+export const TRACK_FACE_INTERVAL_MS = 1000 / 30
 /** Face results reach React at most this often; the detector still sees every face sample. */
 export const OBSERVATION_PUBLISH_MS = 200
 
