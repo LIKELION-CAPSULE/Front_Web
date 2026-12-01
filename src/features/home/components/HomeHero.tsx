@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { mateCallBackground } from '@/features/mates/artwork'
 import { launchMates, type AvailableMate } from '@/features/mates/catalog'
 import { DAILY_ATTENDANCE_CREDIT } from '@/features/attendance/attendance-config'
 import { useAttendanceController } from '@/features/attendance/attendance-controller'
 import { AttendanceDevPanel } from '@/features/attendance/components/AttendanceDevPanel'
 import { AttendancePath } from '@/features/attendance/components/AttendancePath'
+import '@/features/attendance/credit-fly.css'
 import { Button, ButtonLink } from '@/shared/ui/Button'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { number } from '@/shared/lib/format'
@@ -27,6 +28,7 @@ const CTA_SIZE = 'min-h-16 px-8 type-section-title'
 export function HomeHero({ mate }: { mate: AvailableMate | null }) {
   const { state, busy, isLoading, start, devSet } = useAttendanceController()
   const [error, setError] = useState<string | null>(null)
+  const coinRef = useRef<HTMLSpanElement>(null)
   const title = HOME_COPY.heroTitle
   // Checked in today, or every day of the line filled (nothing more to check in): the CTA invites instead.
   const done = (state.checkedToday || state.completed) && !busy
@@ -37,7 +39,9 @@ export function HomeHero({ mate }: { mate: AvailableMate | null }) {
   async function checkIn() {
     setError(null)
     try {
-      await start()
+      // The coins start from the button's own coin; its place is read now, before the check-in turns the button over.
+      const art = coinRef.current?.querySelector('svg') ?? null
+      await start({ origin: art?.getBoundingClientRect(), source: art })
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '출석을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.')
     }
@@ -85,7 +89,7 @@ export function HomeHero({ mate }: { mate: AvailableMate | null }) {
             <Button className={`home-hero-cta ${CTA_SIZE}`} onClick={() => void checkIn()} loading={busy} aria-label={HOME_COPY.ctaCheckInLabel(todayCredit)}>
               <span className="home-hero-cta-line" aria-hidden="true">
                 {HOME_COPY.ctaCheckInBefore}
-                <span className="home-hero-cta-amount">
+                <span ref={coinRef} className="home-hero-cta-amount">
                   <Icon name="coin" size={20} className="credit-coin" />
                   {number(todayCredit)}
                 </span>
