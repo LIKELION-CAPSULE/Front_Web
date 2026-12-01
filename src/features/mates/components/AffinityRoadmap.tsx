@@ -8,6 +8,7 @@ import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { cn } from '@/shared/lib/cn'
 import { Icon } from '@/shared/ui/Icon'
 import { BlockLabel } from './BlockLabel'
+import { warmWorldScene } from '@/features/mates/warm-world-scene'
 import { MateWorldDialog, MateWorldLockedDialog, WorldLabelText } from './MateWorldTile'
 import './affinity-roadmap.css'
 
@@ -157,6 +158,14 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
     node.scrollLeft = Math.max(0, card.offsetLeft - 56)
   }, [current, mateId, stages.length])
 
+  // The current stage's world is the one most likely opened next: its window's pictures (background and mate) are
+  // fetched once the cards' own pictures have had their turn, so the window shows both at once.
+  const currentWorld = stages.find((item) => item.stage === current)?.world
+  useEffect(() => {
+    const timer = window.setTimeout(() => warmWorldScene(currentWorld, mateId), 800)
+    return () => window.clearTimeout(timer)
+  }, [currentWorld, mateId])
+
   // A stage with no world of its own (the worlds feature off): its 「준비 중」 placeholder, open or locked by the stage.
   const fallbackWorlds = useMemo(() => mateWorldsForStage(current), [current])
   const openStage = (item: RoadmapStage, card: HTMLButtonElement) => {
@@ -209,6 +218,9 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
                 className="affinity-roadmap-node"
                 data-stage={item.stage}
                 aria-haspopup="dialog"
+                onPointerEnter={() => warmWorldScene(world, mateId)}
+                onPointerDown={() => warmWorldScene(world, mateId)}
+                onFocus={() => warmWorldScene(world, mateId)}
                 onClick={(event) => openStage(item, event.currentTarget)}
               >
                 <RoadmapThumb world={world} stage={item.stage} locked={worldLocked} />

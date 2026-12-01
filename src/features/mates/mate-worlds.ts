@@ -105,7 +105,6 @@ export const WORLD_COPY = {
   stageUp: '새 세계관이 열렸어요',
   lockedOpen: '해금 조건 보기',
   lockedTitle: '아직 해금되지 않은 세계관이에요!',
-  lockedText: '친밀도가 오르면 새로운 장소와 모습이 열려요.',
   lockedFirst: '처음 연결하면 첫 세계관이 열려요.',
 } as const
 
