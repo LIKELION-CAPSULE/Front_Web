@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
-import type { KeyboardEvent, RefObject } from 'react'
+import type { KeyboardEvent, ReactNode, RefObject } from 'react'
 import { Icon, type IconName } from '@/shared/ui/Icon'
 import { cn } from '@/shared/lib/cn'
 import { appZoom } from '@/shared/lib/app-zoom'
@@ -31,6 +31,14 @@ export interface GlassDockItem {
   secondary?: boolean
   controls?: string
   hasPopup?: 'menu' | 'dialog' | 'true'
+  /**
+   * A small panel that rises from this item while `expanded` (e.g. the call's 「배경」 choices). It opens over the
+   * button, or over the 「…」 button when the item is folded into it. Esc, a press outside and Tab leaving it call
+   * `onDismiss` (the owner turns `expanded` off); Esc also puts the focus back on the button.
+   */
+  popover?: ReactNode
+  popoverLabel?: string
+  onDismiss?: () => void
   onAction: () => void
   /**
    * Press-and-hold (「누르고 말하기」): called when the button is pressed (pointer, Space/Enter) and released
@@ -89,7 +97,13 @@ export function GlassDock({
   }, [containerRef, compactThreshold])
 
   const secondaryItems = items.filter((item) => item.secondary)
-  const moreVisible = compact && moreOpen && secondaryItems.length > 0
+  // The 「…」 stands where the last folded tool was (its group), so tools folded from elsewhere keep their own place.
+  const lastSecondary = secondaryItems.at(-1)
+  // The item whose panel is open (one at a time). Folded into 「…」, it rises from the 「…」 button.
+  const panelItem = items.find((item) => item.expanded && item.popover)
+  const panelFolded = Boolean(compact && panelItem?.secondary)
+  const panelKey = panelItem ? (panelFolded ? 'more' : panelItem.key) : null
+  const moreVisible = compact && moreOpen && secondaryItems.length > 0 && !panelFolded
 
   useEffect(() => {
     if (!moreVisible) return
@@ -103,29 +117,46 @@ export function GlassDock({
     return () => document.removeEventListener('pointerdown', outside)
   }, [moreVisible])
 
+  const dismissPanel = panelItem?.onDismiss
+  useEffect(() => {
+    if (!panelKey) return
+    const outside = (event: PointerEvent) => {
+      const slot = root.current?.querySelector('[data-dock-panel-slot]')
+      if (event.target instanceof Node && !slot?.contains(event.target)) dismissPanel?.()
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [panelKey, dismissPanel])
+
+  // The panel takes the focus when it opens (the chosen option, else the first), so arrow keys work at once.
+  useEffect(() => {
+    if (!panelKey) return
+    const frame = requestAnimationFrame(() => {
+      const panel = root.current?.querySelector<HTMLElement>('[data-dock-panel]')
+      panel?.querySelector<HTMLElement>('input:checked, input, button')?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [panelKey])
+
   const moreItem: GlassDockItem = {
     key: 'more',
     label: moreLabel,
     tooltip: moreLabel,
     icon: 'more',
-    expanded: moreVisible,
+    expanded: moreVisible || panelFolded,
     hasPopup: 'true',
     controls: moreVisible ? `${id}-more-tools` : undefined,
-    dividerBefore: secondaryItems[0]?.dividerBefore,
-    group: secondaryItems[0]?.group,
+    dividerBefore: lastSecondary?.dividerBefore,
+    group: lastSecondary?.group,
     onAction: () => setMoreOpen((open) => !open),
   }
 
   const visibleItems: GlassDockItem[] = (() => {
     if (!compact || secondaryItems.length === 0) return [...items]
     const result: GlassDockItem[] = []
-    let insertedMore = false
     for (const item of items) {
       if (item.secondary) {
-        if (!insertedMore) {
-          result.push(moreItem)
-          insertedMore = true
-        }
+        if (item === lastSecondary) result.push(moreItem)
       } else {
         result.push(item)
       }
@@ -148,6 +179,27 @@ export function GlassDock({
     })
   }
 
+  /**
+   * The tooltip is centred on its button; where that would stick out of the stage (or the window) it moves inward by
+   * just the overflow, so only an end button's tooltip is ever off-centre.
+   */
+  function fitTooltip(slot: HTMLElement) {
+    const tip = slot.querySelector<HTMLElement>(':scope > .glass-dock-tooltip')
+    if (!tip) return
+    const zoom = appZoom()
+    // The stage when the page names one, else the window the dock is in (the PIP window is another window).
+    const view = slot.ownerDocument.defaultView ?? window
+    const area = containerRef?.current?.getBoundingClientRect()
+    const rect = slot.getBoundingClientRect()
+    const center = rect.left + rect.width / 2
+    const half = (tip.offsetWidth * zoom) / 2
+    const edge = 8 * zoom
+    const left = Math.max(area?.left ?? 0, 0) + edge
+    const right = Math.min(area?.right ?? view.innerWidth, view.innerWidth) - edge
+    const shift = center - half < left ? left - (center - half) : center + half > right ? right - (center + half) : 0
+    tip.style.setProperty('--dock-tooltip-shift', `${Math.round((shift / zoom) * 10) / 10}px`)
+  }
+
   function reset() {
     root.current?.querySelectorAll<HTMLElement>('[data-dock-slot]').forEach((slot) => {
       slot.style.setProperty('--dock-weight', '0')
@@ -158,6 +210,13 @@ export function GlassDock({
     if (event.key === 'Escape' && moreVisible) {
       setMoreOpen(false)
       root.current?.querySelector<HTMLButtonElement>('[data-action="more"]')?.focus()
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+    if (event.key === 'Escape' && panelItem?.onDismiss) {
+      panelItem.onDismiss()
+      root.current?.querySelector<HTMLButtonElement>(`:scope > .glass-dock-item > button[data-action="${panelKey}"]`)?.focus()
       event.preventDefault()
       event.stopPropagation()
       return
@@ -220,11 +279,19 @@ export function GlassDock({
             data-dock-slot
             data-group={item.group}
             data-dock-popover-slot={item.key === 'more' || undefined}
+            data-dock-panel-slot={item.key === panelKey || undefined}
+            onPointerEnter={(event) => {
+              const slot = event.currentTarget
+              fitTooltip(slot)
+              // The slot widens while the dock magnifies: once more when it has settled.
+              window.setTimeout(() => fitTooltip(slot), 200)
+            }}
             onBlur={
-              item.key === 'more'
+              item.key === 'more' || item.key === panelKey
                 ? (event) => {
                     if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
-                      setMoreOpen(false)
+                      if (item.key === 'more') setMoreOpen(false)
+                      if (item.key === panelKey) panelItem?.onDismiss?.()
                     }
                   }
                 : undefined
@@ -275,6 +342,7 @@ export function GlassDock({
                 item.onPressEnd?.()
               } : undefined}
               onFocus={(event) => {
+                if (event.currentTarget.parentElement) fitTooltip(event.currentTarget.parentElement)
                 setFocusIndex(index)
                 setTooltipDismissed(false)
                 if (event.currentTarget.matches(':focus-visible')) {
@@ -288,6 +356,17 @@ export function GlassDock({
             <span id={`${id}-${item.key}`} role="tooltip" className="glass-dock-tooltip">
               {item.tooltip ?? item.label}
             </span>
+            {item.key === panelKey && panelItem?.popover && (
+              <div
+                data-dock-panel
+                role="dialog"
+                aria-label={panelItem.popoverLabel ?? panelItem.label}
+                className="glass-dock-popover glass-dock-panel"
+                onPointerMove={(event) => event.stopPropagation()}
+              >
+                {panelItem.popover}
+              </div>
+            )}
             {item.key === 'more' && moreVisible && (
               <div
                 id={`${id}-more-tools`}

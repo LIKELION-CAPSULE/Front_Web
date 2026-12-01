@@ -112,6 +112,25 @@
   }
 
   .home-hero-cta { margin-top: calc(var(--hero-path-height) * 0.08); }
+  /*
+   * 「출석하고 [🪙 1,500] 받기」: the amount pill stands in the sentence where 「크레딧」 would. A dark pill (the canvas
+   * over the purple) carries the credit coin and the amount in credit gold (DESIGN_SYSTEM.md exceptions 1 and 2: the
+   * home attendance reward and the credit display; `#FFE3B0` is the coin's highlight). The pill's middle is the text's.
+   */
+  .home-hero-cta-line { display: inline-flex; align-items: center; gap: 10px; }
+  .home-hero-cta-amount {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-canvas) 55%, transparent);
+    padding: 0 14px 0 10px;
+    color: #FFE3B0;
+    font-variant-numeric: tabular-nums;
+  }
+  /* A soft purple glow lifts the button off the room; only the check-in button (not the invite link) carries it. */
+  button.home-hero-cta { box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--color-primary) 70%, transparent); }
 
   /* Two stacked texts that cross-fade when today's check-in is done. */
   .home-hero-sub { display: grid; }
@@ -124,8 +143,8 @@
   /* Until today's attendance is read: one bar where the line goes (the hidden lines keep the box's height). */
   .home-hero-sub-pending { pointer-events: none; }
   .home-hero-sub-pending > .skeleton-line { display: block; width: min(100%, 19em); height: 0.9em; margin-top: 0.35em; border-radius: 6px; }
-  /* The CTA's place while attendance is read: the 「출석하고 크레딧 받기」 button's size, nothing to press. */
-  .home-hero-cta-pending { display: block; width: 222px; }
+  /* The CTA's place while attendance is read: the 「출석하고 [1,500] 받기」 button's size (64px tall, 294px wide), nothing to press. */
+  .home-hero-cta-pending { display: block; width: 294px; }
   .home-hero-sub {
     max-width: 30em;
     margin: calc(var(--hero-path-height) * 0.05) 0 0;

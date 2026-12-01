@@ -14,7 +14,9 @@
 
 /* 메이트 상세: the portrait's place, the two chips beside the name. */
 .page-skeleton-portrait { position: absolute; inset: 10% 8% 0 14%; border-radius: 48px 48px 0 0; opacity: 0.6; }
-.page-skeleton-chip { width: 96px; height: 36px; border-radius: 999px; }
+.page-skeleton-chip { width: 96px; height: var(--mate-hero-chip-height, 44px); border-radius: 999px; }
+/* A text row of the page (its own class: font size, line height, margins) drawn as a bar: the row is as tall as the text. */
+.page-skeleton-text { display: block; border-radius: 0.18em; color: transparent; -webkit-user-select: none; user-select: none; }
 
 /* 통화: the stage with the dock over its foot, the chat column. */
 .page-skeleton-stage { flex: 1; min-height: 0; border-radius: 20px; }

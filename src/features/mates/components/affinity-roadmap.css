@@ -46,6 +46,21 @@
   transition: width 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* The current stretch's progress, centred over it, just above the line (the fill under it is the same value). */
+.affinity-roadmap-seg-percent {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  translate: -50% 0;
+  color: var(--color-text-accent);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* The stage's mark: ✓ reached, its number now (violet, a soft ring), 🔒 still locked. */
 .affinity-roadmap-dot {
   position: relative;
@@ -93,7 +108,7 @@
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 8;
+  aspect-ratio: var(--world-thumb-ratio, 16 / 8); /* shared with 메이트 상세 (mate-world.css) */
   overflow: hidden;
   border-radius: 10px;
   background:
@@ -174,18 +189,18 @@
   from { opacity: 0; translate: 0 4px; }
 }
 
-/* Short windows (1280×720 and the like): smaller pictures, so 최근 캡슐 keeps a row (the column never scrolls). */
+/* Short windows (1280×720 and the like): smaller pictures (the shared ratio, mate-world.css), so 최근 캡슐 keeps a row (the column never scrolls). */
 @media (min-width: 960px) and (max-height: 800px) {
   .affinity-roadmap-list.mate-world-strip-list { margin-top: 0; padding-bottom: 6px; }
   .affinity-roadmap-list > li { gap: 6px; }
   .affinity-roadmap-node { gap: 6px; }
-  .affinity-roadmap-thumb { aspect-ratio: 16 / 7; }
 }
 @media (min-width: 960px) and (max-height: 760px) {
+  /* The one place the ratio differs from 메이트 상세 (which keeps 16:7): the column has no room for more than a strip. */
+  .affinity-roadmap-list.mate-world-strip-list { --world-thumb-ratio: 16 / 3.5; }
   .affinity-roadmap-list.mate-world-strip-list { margin-top: -2px; padding-bottom: 4px; }
   .affinity-roadmap-list > li,
   .affinity-roadmap-node { gap: 4px; }
-  .affinity-roadmap-thumb { aspect-ratio: 16 / 3.5; }
   .affinity-roadmap-card-ep { display: none; }
   /* The picture is a strip here: the placeholder keeps only the place's name (a locked one only its lock). */
   .affinity-roadmap-thumb-empty > :not(.affinity-roadmap-thumb-place),

@@ -1,21 +1,28 @@
 import { useState } from 'react'
 import { mateCallBackground } from '@/features/mates/artwork'
 import { launchMates, type AvailableMate } from '@/features/mates/catalog'
+import { DAILY_ATTENDANCE_CREDIT } from '@/features/attendance/attendance-config'
 import { useAttendanceController } from '@/features/attendance/attendance-controller'
 import { AttendanceDevPanel } from '@/features/attendance/components/AttendanceDevPanel'
 import { AttendancePath } from '@/features/attendance/components/AttendancePath'
 import { Button, ButtonLink } from '@/shared/ui/Button'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
+import { number } from '@/shared/lib/format'
 import { Icon } from '@/shared/ui/Icon'
 import { HOME_COPY } from '../home-copy'
 
 /** 친구 초대 (SCR-31). */
 const INVITE_PATH = '/credits/invite'
+/**
+ * The hero CTA's size, shared by the check-in button, the invite button and the loading placeholder so the three swap
+ * without the layout moving: 64px tall, 20px bold (the section-title role).
+ */
+const CTA_SIZE = 'min-h-16 px-8 type-section-title'
 
 /**
  * The home hero: copy and the attendance CTA on the left, the attendance path (채린 walking the 14 days' pads) on the
  * right, over the room. Once today's check-in is done, or every day is filled, the CTA turns into 친구 초대. Until the attendance is read the
- * line and the CTA are placeholders, so the page never shows 「출석하고 크레딧 받기」 to an account already checked in.
+ * line and the CTA are placeholders, so the page never shows 「출석하고 1,500 받기」 to an account already checked in.
  */
 export function HomeHero({ mate }: { mate: AvailableMate | null }) {
   const { state, busy, isLoading, start, devSet } = useAttendanceController()
@@ -23,6 +30,8 @@ export function HomeHero({ mate }: { mate: AvailableMate | null }) {
   const title = HOME_COPY.heroTitle
   // Checked in today, or every day of the line filled (nothing more to check in): the CTA invites instead.
   const done = (state.checkedToday || state.completed) && !busy
+  // Today's reward: the next day on the line (the same 1,500 each day for now), shown in the button.
+  const todayCredit = state.rewards.find((reward) => reward.day === state.cycleDay + 1)?.credit ?? DAILY_ATTENDANCE_CREDIT
   const finished = done && !state.checkedToday
 
   async function checkIn() {
@@ -64,17 +73,24 @@ export function HomeHero({ mate }: { mate: AvailableMate | null }) {
           </p>
           {isLoading ? (
             // Neither 「출석하고」 nor 「친구 초대하고」 yet: a placeholder of the button's size, not a button.
-            <span className="home-hero-cta home-hero-cta-pending skeleton-line rounded-control min-h-14" data-attendance-pending>
+            <span className="home-hero-cta home-hero-cta-pending skeleton-line rounded-control min-h-16" data-attendance-pending>
               <span className="sr-only" role="status">{HOME_COPY.attendanceLoading}</span>
             </span>
           ) : done ? (
-            <ButtonLink to={INVITE_PATH} className="home-hero-cta min-h-14 px-8">
+            <ButtonLink to={INVITE_PATH} className={`home-hero-cta ${CTA_SIZE}`}>
               {HOME_COPY.ctaInvite}
               <Icon name="chevron" size={18} />
             </ButtonLink>
           ) : (
-            <Button className="home-hero-cta min-h-14 px-8" onClick={() => void checkIn()} loading={busy}>
-              {HOME_COPY.ctaCheckIn}
+            <Button className={`home-hero-cta ${CTA_SIZE}`} onClick={() => void checkIn()} loading={busy} aria-label={HOME_COPY.ctaCheckInLabel(todayCredit)}>
+              <span className="home-hero-cta-line" aria-hidden="true">
+                {HOME_COPY.ctaCheckInBefore}
+                <span className="home-hero-cta-amount">
+                  <Icon name="coin" size={20} className="credit-coin" />
+                  {number(todayCredit)}
+                </span>
+                {HOME_COPY.ctaCheckInAfter}
+              </span>
             </Button>
           )}
           {error && <FeedbackMessage tone="error" className="mt-3">{error}</FeedbackMessage>}

@@ -1,5 +1,5 @@
 import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
-import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { useSessionSync } from '@/features/backend/use-session-sync'
@@ -52,7 +52,10 @@ import { AFFINITY_STAGE_COUNT, resolveMateFeatures } from '@/features/mates/mate
 import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { DevicePrivacyInfo } from '@/features/media/components/DevicePrivacyInfo'
 import { SelfTileBody } from '@/features/mates/components/SelfTileBody'
-import { CAMERA_BACKGROUND_FALLBACK_NOTICE } from '@/features/media/camera-backgrounds'
+import { useDraggableSelfTile } from '@/features/mates/use-draggable-self-tile'
+import { CAMERA_BACKGROUND_FALLBACK_NOTICE, virtualBackgroundSupported } from '@/features/media/camera-backgrounds'
+import { cameraBackgroundMenu, cameraBackgroundTooltip } from '@/features/media/camera-background-menu'
+import { CameraBackgroundMenu } from '@/features/media/components/CameraBackgroundMenu'
 import { Brand } from '@/shared/ui/Brand'
 import { CloseButton } from '@/shared/ui/CloseButton'
 import { MateTap, onMate } from '@/features/mates/mate-tap'
@@ -254,6 +257,20 @@ export default function ConnectionPage() {
     const timer = setTimeout(() => setSelfViewNote(false), 5000)
     return () => clearTimeout(timer)
   }, [selfViewNote])
+  // The dock's 「배경」 panel (the same value as the settings' 「내 화면 배경」). No button where a virtual background cannot run.
+  const [backgroundOpen, setBackgroundOpen] = useState(false)
+  const [backgroundReady] = useState(() => virtualBackgroundSupported())
+  const closeBackground = useCallback(() => setBackgroundOpen(false), [])
+  // The 「나」 tile can be taken and put anywhere on the stage (pointer drag, or arrow keys on the focused tile); it rests
+  // clear of the dock and the 「말 걸기」 control, and its place is remembered in this browser (self-tile-position.ts).
+  const selfTileRef = useRef<HTMLElement>(null)
+  const selfTileHintId = useId()
+  const selfTileDrag = useDraggableSelfTile({
+    stageRef,
+    tileRef: selfTileRef,
+    active: callShown && Boolean(mate),
+    obstacles: () => [stageRef.current?.querySelector('.connection-talk'), stageWrapRef.current?.querySelector('.connection-controls')],
+  })
   const selfViewFallback = useCallback(() => {
     updateSettings({ cameraBackground: 'none' })
     setSelfViewNote(true)
@@ -348,6 +365,8 @@ export default function ConnectionPage() {
   // (Volume 0 is silence: nothing is heard, so the typing line decides, as with a muted reply voice.)
   const mouthVoice = mateVoiceSpeech(voice.speech, settings.volume > 0 ? tapStatus : 'idle')
   const mouthTalking = useMateTalking(mouthVoice, talking)
+  // The stage's green frame, the name tag's 「말하는 중」 (also in the PIP window) and her mouth are this one value: they
+  // come on and go off in the same moment (no frame while the voice is only on its way or after it ended mid-line).
   const voiceSpeaking = mouthVoice === 'speaking'
   useEffect(() => {
     const stage = backend.live2dStage
@@ -812,7 +831,8 @@ export default function ConnectionPage() {
   )
   const leaveQuote = selectLeaveQuote(backend.mateDetails[mate.id], mate)
   const cameraBusy = devices.camera.status === 'requesting'
-  // Grouped (GlassDock `group`): 대화 (누르고 말하기 · 채팅 · 메이트 음성) | 기기 (카메라) | 화면 (PIP · 전체화면 · 설정) | 끊기.
+  const backgroundMenu = cameraBackgroundMenu({ cameraOn: !!camera, supported: backgroundReady })
+  // Grouped (GlassDock `group`): 대화 (누르고 말하기 · 채팅 · 메이트 음성) | 기기 (카메라 · 배경) | 화면 (PIP · 전체화면 · 설정) | 끊기.
   // The dock's 누르고 말하기 stays next to the composer's: with the chat closed it is the only one on screen.
   const dockItems: GlassDockItem[] = [
     {
@@ -862,6 +882,22 @@ export default function ConnectionPage() {
       busy: cameraBusy,
       onAction: toggleCamera,
     },
+    // 「배경」 next to the camera (folds into 「…」 first when the dock narrows; the camera, the microphone and 끊기 never do).
+    // Also open with the camera off: the choice is kept and the panel says it shows once the camera is on.
+    ...(backgroundMenu.visible ? [{
+      group: '기기',
+      key: 'background',
+      label: '배경',
+      tooltip: cameraBackgroundTooltip({ value: settings.cameraBackground, cameraOn: !!camera }),
+      icon: 'image',
+      expanded: backgroundOpen,
+      hasPopup: 'dialog',
+      secondary: true,
+      popoverLabel: '내 화면 배경',
+      popover: <CameraBackgroundMenu value={settings.cameraBackground} cameraOn={!!camera} onChange={updateSettings} />,
+      onDismiss: closeBackground,
+      onAction: () => setBackgroundOpen((open) => !open),
+    } satisfies GlassDockItem] : []),
     {
       // Picture-in-picture artwork (a small window over a large one), not 「minimize」, which reads as 「exit full screen」.
       // While the window is open the button brings it forward (DocumentPip.open focuses it).
@@ -1042,7 +1078,7 @@ export default function ConnectionPage() {
             <section
               className="connection-mate"
               aria-label={mate.name}
-              data-speaking={talking || voicePlaying || undefined}
+              data-speaking={mouthTalking || undefined}
               style={{ background: CALL_STAGE_GRADIENT }}
             >
               {callBackground && (
@@ -1069,7 +1105,16 @@ export default function ConnectionPage() {
               </div>
             </section>
 
-            <section className="connection-self desktop-window" aria-label="내 화면">
+            <section
+              ref={selfTileRef}
+              className="connection-self desktop-window"
+              aria-label="내 화면"
+              aria-roledescription="옮길 수 있는 창"
+              data-movable=""
+              aria-describedby={selfTileHintId}
+              {...selfTileDrag}
+            >
+              <span id={selfTileHintId} className="sr-only">끌어서 옮길 수 있어요. 키보드로는 방향키로 옮기고, Shift와 함께 누르면 더 크게 움직여요.</span>
               <div className="connection-self-titlebar">
                 <span className="connection-self-title">나</span>
                 <span
@@ -1109,7 +1154,7 @@ export default function ConnectionPage() {
               name={mate.name}
               line={stageLine}
               waiting={sending && !ending}
-              speaking={talking || voicePlaying}
+              speaking={mouthTalking}
               linger={voicePlaying}
               announce={stageLineRead}
               onTypingChange={setLineTyping}
@@ -1377,7 +1422,7 @@ export default function ConnectionPage() {
           }}
           speech={showPipSpeech ? (latestReply && (latestReply.createdAt ?? 0) >= speech.at ? latestReply.text : speech.text) : undefined}
           // The call stage's own parts, small: the same background and world, the call time, 말하는 중 / her reply on its way.
-          speaking={talking || voicePlaying}
+          speaking={mouthTalking}
           waiting={showPipSpeech && sending && !ending}
           background={callBackground}
           world={headerWorld}

@@ -74,10 +74,9 @@
   color: var(--color-ink);
 }
 
-.capsule-record-mate .mate-detail-fallback-img {
-  object-fit: cover;
-  object-position: center top;
-}
+/* The hero still keeps MatePreview's own framing (mates.css: contain, centre bottom) — the one the Live2D camera
+   reproduces (computePreviewView). Drawing it any other way here (it was cover + top) made her jump in size and place
+   when the model replaced the still (2026-12-01). */
 
 .capsule-record-mate-skeleton {
   position: absolute;
@@ -723,11 +722,6 @@ button.capsule-record-unlock:hover {
   .capsule-record-mate .mate-detail-portrait > :not(.mate-preview-status) {
     -webkit-mask-image: linear-gradient(180deg, #000 74%, transparent 100%);
     mask-image: linear-gradient(180deg, #000 74%, transparent 100%);
-  }
-
-  .capsule-record-mate .mate-detail-fallback-img {
-    object-fit: contain;
-    object-position: center top;
   }
 
   .capsule-record-quote {

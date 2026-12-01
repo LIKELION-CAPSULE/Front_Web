@@ -95,7 +95,6 @@ li:not([data-unread]) .notification-item-title { color: var(--color-muted); font
 .notification-empty { display: grid; justify-items: center; gap: 6px; padding: 28px 12px; text-align: center; }
 .notification-empty p { margin: 0; }
 .notification-empty-title { color: var(--color-ink); font-size: var(--text-body-compact); }
-.notification-empty-sub { color: var(--color-subtle); font-size: var(--text-caption); word-break: keep-all; }
 .notification-skeleton { display: grid; gap: 10px; padding: 8px 10px 14px; }
 .notification-skeleton .skeleton-line { height: 40px; border-radius: var(--radius-control); }
 .notification-more { margin: 6px 0 0; color: var(--color-subtle); font-size: var(--text-caption); text-align: center; }

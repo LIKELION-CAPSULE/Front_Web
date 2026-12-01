@@ -128,7 +128,7 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
       </header>
 
       <div className="connection-pip-body">
-      <section className="connection-pip-stage" aria-label={mate.name} style={{ background: CALL_STAGE_GRADIENT }}>
+      <section className="connection-pip-stage" aria-label={mate.name} data-speaking={speaking || undefined} style={{ background: CALL_STAGE_GRADIENT }}>
         {room !== failed && <img className="connection-pip-bg" src={room} alt="" aria-hidden="true" draggable={false} onError={() => setFailed(room)} />}
         <div className="connection-pip-mate" onClick={onTapMate} data-tappable={onTapMate ? true : undefined}>
           {stage

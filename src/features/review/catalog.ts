@@ -232,10 +232,10 @@ export const reviewScenarios: ReviewScenario[] = [
   { id: 'invite-code-same-device', group: '크레딧·초대', title: '친구 초대 · 같은 기기', path: '/credits/invite', fault: 'referral-same-device', steps: [fill('.invite-redeem-form input', 'FRIEND1000'), click('받기')], note: '36 REFERRAL_SAME_DEVICE' },
   { id: 'invite-code-already', group: '크레딧·초대', title: '친구 초대 · 이미 입력함', path: '/credits/invite', fault: 'referral-already', steps: [fill('.invite-redeem-form input', 'FRIEND1000'), click('받기')], note: '36 409 REFERRAL_ALREADY_ENTERED: 문구 후 35를 다시 읽음' },
   { id: 'invite-code-entered', group: '크레딧·초대', title: '친구 초대 · 코드 등록 완료', path: '/credits/invite', steps: [fill('.invite-redeem-form input', 'FRIEND1000'), click('받기')], note: '36 201 → 35 다시 읽기: 입력 닫힘·마스코트 응원' },
-  { id: 'home-attendance', group: '크레딧·초대', title: '출석 · 받기 전', path: '/', note: '52 GET /api/attendance {checkedToday:false, cycleDay:4, cycleLength:14} → 4일차에 서서 「출석하고 크레딧 받기」' },
-  { id: 'home-attendance-done', group: '크레딧·초대', title: '출석 · 받은 뒤', path: '/', steps: [click('출석하고 크레딧 받기')], note: '53 POST 201 {granted:1500, cycleDay:5, credits} → 5일차로 걷기·칩이 응답 credits로 바로 갱신(+1,500 카운트업)·내 크레딧은 다음 방문에 다시 읽음' },
+  { id: 'home-attendance', group: '크레딧·초대', title: '출석 · 받기 전', path: '/', note: '52 GET /api/attendance {checkedToday:false, cycleDay:4, cycleLength:14} → 4일차에 서서 「출석하고 [1,500] 받기」' },
+  { id: 'home-attendance-done', group: '크레딧·초대', title: '출석 · 받은 뒤', path: '/', steps: [click('출석하고 1,500 크레딧 받기')], note: '53 POST 201 {granted:1500, cycleDay:5, credits} → 5일차로 걷기·칩이 응답 credits로 바로 갱신(+1,500 카운트업)·내 크레딧은 다음 방문에 다시 읽음' },
   { id: 'home-attendance-credits', group: '크레딧·초대', title: '출석 · 받기 전(이전 서버, credits)', path: '/', fault: 'credits', note: '출석 API 전 방식(되돌릴 때 대비): 서버가 /me에서 오늘 1,500을 이미 지급(attendanceGrantedNow). 34 ATTENDANCE 최근 6일 중 4일 → 4일째 발판, 칩은 1,500을 잠시 빼고 표시' },
-  { id: 'home-attendance-credits-received', group: '크레딧·초대', title: '출석 · 받기 누름(이전 서버, credits)', path: '/', fault: 'credits', steps: [click('출석하고 크레딧 받기')], note: '버튼 → 5일차로 걷기·+1,500 칩 카운트업(서버 값 다시 읽지 않음)' },
+  { id: 'home-attendance-credits-received', group: '크레딧·초대', title: '출석 · 받기 누름(이전 서버, credits)', path: '/', fault: 'credits', steps: [click('출석하고 1,500 크레딧 받기')], note: '버튼 → 5일차로 걷기·+1,500 칩 카운트업(서버 값 다시 읽지 않음)' },
   { id: 'app-loading', group: '온보딩·홈', title: '앱 로딩', path: '/', fault: 'bootstrap-pending', loading: 'auth', note: '로그인 상태 확인 전: 로고·공통 로딩' },
   { id: 'home-loading', group: '온보딩·홈', title: '홈 데이터 로딩', path: '/', fault: 'home-pending', loading: 'home', note: '홈으로 이동할 계정임을 확인한 뒤의 데이터 대기' },
   // Route skeletons (PageSkeleton.tsx), held: start-up waits for /home, so RouteLoading draws the address's screen.

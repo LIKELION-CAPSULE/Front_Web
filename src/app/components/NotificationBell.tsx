@@ -220,7 +220,6 @@ export function NotificationBell() {
             {list.status === 'ready' && list.items.length === 0 && (
               <div className="notification-empty">
                 <p className="notification-empty-title">{NOTIFICATION_COPY.empty}</p>
-                <p className="notification-empty-sub">{NOTIFICATION_COPY.emptySub}</p>
               </div>
             )}
             {list.status === 'ready' && list.items.length > 0 && (

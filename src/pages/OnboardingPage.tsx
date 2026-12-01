@@ -24,6 +24,7 @@ import {
   shouldApplyIncomingReferral,
   subscribeStoredReferralCode,
 } from '@/features/auth/referral-code'
+import { canStartWithReferral } from '@/features/auth/referral-field-state'
 import { nicknameError } from '@/features/profile/profile-input'
 import { createFinishGate } from '@/features/profile/onboarding-submit'
 import { mateAvatar } from '@/features/mates/artwork'
@@ -581,7 +582,8 @@ export default function OnboardingPage() {
             {...panelSwap}
             onSubmit={(event) => {
               event.preventDefault()
-              void finish(false)
+              // Enter in the field must not act as 건너뛰기 when there is nothing to start with.
+              if (canStartWithReferral(referralValidation, referralCode)) void finish(false)
             }}
           >
             <div className="onboarding-invite-top">
@@ -632,7 +634,12 @@ export default function OnboardingPage() {
               }}
             />
             <div className="onboarding-invite-actions">
-              <Button type="submit" loading={busy === 'start'} disabled={!!busy} className="onboarding-primary">
+              <Button
+                type="submit"
+                loading={busy === 'start'}
+                disabled={!!busy || !canStartWithReferral(referralValidation, referralCode)}
+                className="onboarding-primary"
+              >
                 {fromInviteLink ? '확인하고 시작하기' : '시작하기'}
               </Button>
               <Button variant="ghost" loading={busy === 'skip'} disabled={!!busy} onClick={() => void finish(true)}>

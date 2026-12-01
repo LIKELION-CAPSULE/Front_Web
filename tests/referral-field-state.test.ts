@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   REFERRAL_UNKNOWN_CODE_MESSAGE,
   REFERRAL_UNKNOWN_LINK_CODE_MESSAGE,
+  canStartWithReferral,
   referralFieldView,
 } from '../src/features/auth/referral-field-state.ts'
 
@@ -47,4 +48,23 @@ test('after the code is edited, an answer for the old code disappears (chip and 
 test('an emptied field shows nothing', () => {
   assert.deepEqual(referralFieldView(valid, '', true), { chip: false, confirmed: false, error: undefined })
   assert.deepEqual(referralFieldView(invalid, '  ', true), { chip: false, confirmed: false, error: undefined })
+})
+
+test('the invite step may start only with a code in the field that the server has not refused', () => {
+  // empty or blank: nothing to start with (the same as 건너뛰기)
+  assert.equal(canStartWithReferral({ status: 'idle' }, ''), false)
+  assert.equal(canStartWithReferral({ status: 'idle' }, '   '), false)
+  // typed but not asked yet, being checked, or confirmed
+  assert.equal(canStartWithReferral({ status: 'idle' }, 'cap-7k2q'), true)
+  assert.equal(canStartWithReferral({ status: 'checking' }, 'CAP-7K2Q'), true)
+  assert.equal(canStartWithReferral({ ...invalid, status: 'checking' }, 'CAP-7K2Q'), true)
+  assert.equal(canStartWithReferral(valid, 'CAP-7K2Q'), true)
+  // the server refused this code
+  assert.equal(canStartWithReferral(invalid, 'CAP-7K2Q'), false)
+  assert.equal(canStartWithReferral(invalid, ' cap-7k2q '), false)
+})
+
+test('an answer for another code does not block the code now in the field, and an emptied link code blocks', () => {
+  assert.equal(canStartWithReferral(invalid, 'CAP-7K2'), true)
+  assert.equal(canStartWithReferral(valid, ''), false)
 })

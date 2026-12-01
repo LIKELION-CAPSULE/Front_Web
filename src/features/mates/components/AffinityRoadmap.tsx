@@ -147,6 +147,8 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
   const figures = !top && progress && progress.spanSeconds !== null && progress.doneSeconds !== null
     ? `${formatDuration(progress.doneSeconds)} / ${formatDuration(progress.spanSeconds)} · ${Math.round(ratio * 100)}%`
     : !top && progress ? `${Math.round(ratio * 100)}%` : null
+  // The same value and rounding as `figures` (screen readers get it there: the number on the road is aria-hidden with the road).
+  const percent = !top && progress ? Math.round(ratio * 100) : null
   const currentName = stages.find((item) => item.stage === current)?.name ?? ''
 
   return (
@@ -174,6 +176,8 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
                 {item.stage < stages.length && (
                   <span className="affinity-roadmap-seg">
                     <span className="affinity-roadmap-seg-fill" style={{ '--fill': segment(item.stage) } as CSSProperties} />
+                    {/* The progress to the next stage, in the middle of this stretch of the road, just above it. */}
+                    {percent !== null && item.stage === current && <span className="affinity-roadmap-seg-percent">{percent}%</span>}
                   </span>
                 )}
               </span>

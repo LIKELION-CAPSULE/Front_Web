@@ -363,8 +363,8 @@
     color-mix(in srgb, var(--color-primary-soft) 90%, transparent)
   );
 }
-/* About 1.7 cards across (mate-world.css): a wide picture, the words a step larger than the small cards had. */
-.mate-hero-world .mate-world-tile--card .mate-world-thumb { aspect-ratio: 16 / 9; }
+/* About 1.7 cards across (mate-world.css): the words a step larger than the small cards had. The picture's shape is
+   the shared `--world-thumb-ratio` (mate-world.css), the same as 내 메이트's roadmap. */
 .mate-hero-world .mate-world-tile--card .mate-world-text { gap: 4px; padding: 12px 14px 14px; }
 .mate-hero-world .mate-world-label { font-size: 15px; line-height: 21px; }
 .mate-hero-world .mate-world-line {
@@ -378,11 +378,10 @@
   -webkit-line-clamp: 2;
 }
 
-/* Short desktop windows (1280×720): a wider picture and tighter gaps, so the connect button stays on the first screen. */
+/* Short desktop windows (1280×720): tighter gaps (and the picture's shorter shape, mate-world.css), so the connect button stays on the first screen. */
 @media (min-width: 821px) and (max-height: 800px) {
   .mate-hero-world { margin-top: 20px; }
   .mate-hero-world .mate-world-strip-head { margin-bottom: 8px; }
-  .mate-hero-world .mate-world-tile--card .mate-world-thumb { aspect-ratio: 16 / 7; }
   .mate-hero-world .mate-world-tile--card .mate-world-text { padding: 10px 12px 12px; }
   .mate-hero-world + .mate-hero-actions { margin-top: 16px; }
 }
@@ -391,6 +390,15 @@
   margin: 16px 0 0;
   font-size: 14px;
   color: var(--color-muted);
+}
+/* 「불러오고 있어요」 under the button, out of the flow: when 31 arrives it goes and the page does not move. */
+.mate-hero-actions { position: relative; }
+.mate-hero-status--loading {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: max-content;
+  max-width: 100%;
 }
 
 /* ─── Opening ─── */
