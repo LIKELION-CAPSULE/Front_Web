@@ -415,6 +415,11 @@ export default function ConnectionPage() {
     const renew = setInterval(() => stage?.setTalking?.(true), VOICE_TALK_RENEW_MS)
     return () => clearInterval(renew)
   }, [backend.live2dStage, mouthTalking, voiceSpeaking])
+  // A reply's face lasts while she talks — the mouth's signal, plus her voice still on its way or in a long gap (no
+  // mouth then, but the line is not over) — and a moment after (expression-scheduler.ts `followTalk`). Call screen,
+  // PiP window (same stage) and the practice call alike.
+  const faceTalking = mouthTalking || mouthVoice === 'waiting'
+  useEffect(() => { expressions.setTalking(faceTalking) }, [expressions, faceTalking])
   useEffect(() => {
     const stage = backend.live2dStage
     // Cubism stages only (a v2 stage has no `setMouthSource`): the mouth follows the voice's level. Reduced motion: none.

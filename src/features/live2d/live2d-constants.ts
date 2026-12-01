@@ -16,6 +16,11 @@ export const SPEECH_HOLD_BASE_MS = 2500
 export const SPEECH_HOLD_PER_LETTER_MS = 80
 export const SPEECH_HOLD_MIN_MS = 4000
 export const SPEECH_HOLD_MAX_MS = 10_000
+/**
+ * A reply's face follows her talking (voice, else the typing line) and stays this long after she stops; the letter
+ * count above is only the fallback for a reply she never voices or types out.
+ */
+export const SPEECH_AFTER_TALK_MS = 1500
 
 // Natural movement.
 /** Scales the library's breathing sway (head and body angles). 1 is the Cubism sample amplitude. */
