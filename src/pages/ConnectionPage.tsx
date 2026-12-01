@@ -66,6 +66,7 @@ import { useChatHistory } from '@/features/mates/use-chat-history'
 import { ChatHistoryStatus } from '@/features/mates/components/ChatHistoryStatus'
 import { ChatLogGroups } from '@/features/mates/components/ChatLogGroups'
 import { EventLineNote } from '@/features/mates/components/EventLineNote'
+import { rememberCallTap } from '@/features/mates/call-tap-count'
 import { addEventNote, eventLineKind, visibleEventNotes, type EventNote } from '@/features/mates/call-event-notes'
 import { CallDialogueBox } from '@/features/mates/components/CallDialogueBox'
 import { CallAffinityCard } from '@/features/mates/components/CallAffinityCard'
@@ -490,6 +491,8 @@ export default function ConnectionPage() {
     }
     setSpeech((previous) => ({ id: previous.id + 1, at: Date.now(), text: reaction.line }))
     logEventLine(active?.id, 'TAP', reaction.line)
+    // The record after the hang-up says how many times (call-tap-count.ts: this tab's own count).
+    rememberCallTap(active?.id)
     if (reaction.audio) void tapVoice.play(reaction.audio)
   }
   // The stage no longer changes its layout on a click (user decision): a click on the mate herself is a tap.

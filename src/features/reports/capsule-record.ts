@@ -13,6 +13,8 @@ export const CAPSULE_RECORD_COPY = {
   togetherRing: '카메라로 함께한 비율',
   dialogue: (count: number) => `대화 ${count.toLocaleString('ko-KR')}번`,
   dialogueNone: '조용히 함께',
+  /** Beside the dialogue chip: how many times the user stroked the mate in this call. */
+  tap: (count: number) => `쓰다듬기 ${count.toLocaleString('ko-KR')}번`,
   affinityLabel: '친밀도',
   affinity: (name: string) => `${name} · 친밀도`,
   /** The stage-up's label in place of 「친밀도」: the card's one stage-up accent. */
@@ -27,6 +29,8 @@ export type CapsuleRecordStats = {
   connectionSeconds: number
   /** Absent when the server did not report it. */
   dialogueCount?: number
+  /** Strokes in this call (this tab's own count: the server has none); absent or 0: no chip. */
+  tapCount?: number
 }
 
 /**

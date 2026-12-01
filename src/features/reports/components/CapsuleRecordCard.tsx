@@ -143,6 +143,12 @@ function RecordTime({ stats }: { stats: CapsuleRecordStats }) {
             {stats.dialogueCount > 0 ? COPY.dialogue(stats.dialogueCount) : COPY.dialogueNone}
           </li>
         )}
+        {stats.tapCount !== undefined && stats.tapCount > 0 && (
+          <li className="capsule-record-chip">
+            <Icon name="heart" size={16} />
+            {COPY.tap(stats.tapCount)}
+          </li>
+        )}
       </ul>
     </div>
   )

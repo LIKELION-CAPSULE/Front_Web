@@ -9,6 +9,7 @@ import { MateWorldDialog } from '@/features/mates/components/MateWorldTile'
 import { MatePreview } from '@/features/mates/components/MatePreview'
 import { recordStillImage } from '@/features/mates/record-stills'
 import { recallCallBackground } from '@/features/mates/call-scene-background'
+import { recallCallTapCount } from '@/features/mates/call-tap-count'
 import { matePortrait } from '@/features/mates/artwork'
 import { focusDetectedSeconds } from '@/features/session/focus'
 import { AppNavigation } from '@/app/components/AppNavigation'
@@ -180,6 +181,7 @@ export default function ConnectionRecordPage() {
   const recordFace = levelUp ? 'celebrate' : 'smile'
   // The room the call was in (kept per connection when it started; a stage-up's new world is not it), else the usual room.
   const sceneBackground = recallCallBackground(String(record.id))
+  const tapCount = recallCallTapCount(String(record.id))
   const previewScope = `record:${state.profile.userId ?? 'guest'}:${profile.id}:${record.id}:${modelAttempt}`
 
   return (
@@ -218,6 +220,8 @@ export default function ConnectionRecordPage() {
             togetherSeconds: record.cameraFocus ? focusDetectedSeconds(record) : null,
             connectionSeconds: record.studySeconds,
             dialogueCount: typeof report?.messageCount === 'number' ? report.messageCount : undefined,
+            // This tab's own count of strokes (the server has none): nothing when this tab did not see the call.
+            tapCount: tapCount || undefined,
           }}
           nextStageCaption={formatNextStageCaption(relation) ?? undefined}
           stageProgress={stageProgress ?? undefined}
