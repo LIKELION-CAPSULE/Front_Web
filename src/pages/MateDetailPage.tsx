@@ -163,7 +163,6 @@ export default function MateDetailPage() {
                     className="mate-hero-voice"
                     url={detail?.voiceSampleUrl}
                     disabled={false}
-                    idleLabel="목소리 듣기"
                     iconSize={16}
                   />
                 </div>

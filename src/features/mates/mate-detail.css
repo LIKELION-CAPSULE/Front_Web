@@ -290,7 +290,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-ink) 8%, transparent);
   color: var(--color-ink);
-  font-size: 15px;
+  font-size: var(--text-body-compact);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -302,9 +302,15 @@
 .mate-hero-voice .mate-voice-sample-btn.ui-button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-ink) 14%, transparent);
 }
+.mate-hero-voice .mate-voice-sample-btn.ui-button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--color-ink) 4%, transparent);
+}
 .mate-hero-voice .mate-voice-sample-btn.ui-button[aria-pressed='true'] {
   border-color: color-mix(in srgb, var(--color-text-accent) 70%, transparent);
   background: color-mix(in srgb, var(--color-ink) 16%, transparent);
+}
+.mate-hero-voice .mate-voice-sample-btn.ui-button[aria-pressed='true']:active:not(:disabled) {
+  background: color-mix(in srgb, var(--color-ink) 10%, transparent);
 }
 .mate-hero-voice .mate-voice-sample-btn.ui-button:disabled {
   border-color: transparent;
