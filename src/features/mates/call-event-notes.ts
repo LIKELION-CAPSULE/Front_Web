@@ -12,7 +12,7 @@
  * the server (a fixed line of the front end): it stays this browser's, and a reload drops it.
  */
 
-export type EventLineKind = 'greeting' | 'idle' | 'away' | 'return' | 'tap' | 'reaction'
+export type EventLineKind = 'greeting' | 'idle' | 'away' | 'return' | 'tap' | 'distraction' | 'reaction'
 
 /** 32 `trigger` values of a line she said first. Any other string is a plain line (not here). */
 export const MATE_TRIGGERS = ['GREETING', 'IDLE', 'AWAY', 'AWAY_2', 'RETURN'] as const
@@ -52,6 +52,7 @@ export function eventLineKind(event: string): EventLineKind {
     case 'AWAY': return 'away'
     case 'RETURN': return 'return'
     case 'TAP': return 'tap'
+    case 'HEAD_TURN': case 'DROWSY': case 'PHONE': case 'YAWN': case 'DISTRACTION_AWAY': return 'distraction'
     default: return 'reaction'
   }
 }
@@ -63,6 +64,7 @@ export function eventNoteLabel(kind: EventLineKind): string {
     case 'away': return '자리 비움 반응'
     case 'return': return '돌아왔을 때 반응'
     case 'tap': return '쓰다듬기 반응'
+    case 'distraction': return '집중 알림'
     case 'reaction': return '반응'
   }
 }
