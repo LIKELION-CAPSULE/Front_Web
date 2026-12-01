@@ -129,6 +129,19 @@ test('computeStillMatchedView reproduces the still render at its own size and st
   }
 })
 
+test('preview stills keep the contained, bottom-aligned framing the default v2 camera reproduces', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
+  // The shared rule (mates.css) is the box computePreviewView matches (computeContainedImageBox, alignY 1).
+  const base = /\.mate-detail-fallback-img \{([^}]*)\}/.exec(read('../src/features/mates/mates.css'))?.[1] ?? ''
+  assert.match(base, /object-fit: contain/)
+  assert.match(base, /object-position: center bottom/)
+  // Stages without their own `framing` (connection record, mate detail) must not draw the still another way: the
+  // record page's cover + top still made her jump when the model replaced it (2026-12-01).
+  for (const path of ['../src/features/reports/capsule-record-card.css', '../src/features/mates/mate-detail.css']) {
+    assert.doesNotMatch(read(path), /\.mate-detail-fallback-img/, path)
+  }
+})
+
 test('expression table: every legacy Cubism file maps to an existing v2 expression', () => {
   const v2Names = new Set<string>(V2_EXPRESSIONS.map((item) => item.name))
   const files = Object.keys(CUBISM_TO_V2_EXPRESSION)
