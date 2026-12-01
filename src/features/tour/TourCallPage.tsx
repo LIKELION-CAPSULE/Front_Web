@@ -60,7 +60,7 @@ export default function TourCallPage() {
   // 「말하는 중」 on the box's name tag while her greeting types (as on the call screen).
   const [greeting, setGreeting] = useState(false)
   const stageWrapRef = useRef<HTMLDivElement>(null)
-  const showAffinity = resolveMateFeatures(import.meta.env.DEV, null).affinity
+  const showAffinity = resolveMateFeatures(import.meta.env.DEV, new URLSearchParams(location.search).get('features')).affinity
   // The call screen's 「남은 크레딧」 chip, from the same balance (use-credit-display.ts); nothing is asked for here.
   const credits = useCreditDisplay().value
   const mate = availableMates(backend.home).find((value) => value.id === mateId)
