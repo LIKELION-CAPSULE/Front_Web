@@ -34,7 +34,7 @@ import { AvatarImage } from '@/shared/ui/AvatarImage'
 import { AvatarIllustration } from '@/shared/ui/AvatarIllustration'
 import { Icon } from '@/shared/ui/Icon'
 import { AnimatedClock } from '@/shared/ui/AnimatedClock'
-import { clock, durationInMinutes } from '@/shared/lib/format'
+import { clock } from '@/shared/lib/format'
 import { ApiError } from '@/shared/api/client'
 import { CREDIT_PRICING, callCreditsShort } from '@/features/credits/credit-utils'
 import NotFoundPage from './NotFoundPage'
@@ -1106,7 +1106,6 @@ export default function ConnectionPage() {
                   view={affinityView}
                   stageName={affinityStage.stageName}
                   nextStageName={affinityStage.nextStageName}
-                  formatDuration={durationInMinutes}
                   leveled={stageLeveled}
                 />
               )}

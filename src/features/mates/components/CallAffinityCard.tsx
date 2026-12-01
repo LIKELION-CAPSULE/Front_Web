@@ -17,8 +17,6 @@ export function CallAffinityCard({ view, stageName, nextStageName, leveled = fal
   view: LiveAffinity
   stageName: string
   nextStageName: string | null
-  /** Unused since the time left has one wording (nextStageLeftCaption); kept so the call screens need no edit — drop it with them. */
-  formatDuration?: (seconds: number) => string
   leveled?: boolean
   tour?: string
 }) {
