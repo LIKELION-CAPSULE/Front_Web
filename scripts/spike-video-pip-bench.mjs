@@ -1,4 +1,4 @@
-// Safari 미니 모드 스파이크 (docs/SAFARI_MINI_MODE_SPIKE.md): video PiP 대체안이 기대는 브라우저 기능을
+// Safari 미니 모드 스파이크 (docs/SAFARI_MINI_MODE.md §근거): video PiP 대체안이 기대는 브라우저 기능을
 // Playwright WebKit·Chrome에서 실제로 재 본다. 진짜 PiP 창(띄우기, 백그라운드에서 계속 갱신되는지, 창의 버튼)은
 // 자동화로 확인할 수 없어 사용자의 Safari에서 본다 (프로토타입 `?safariPip=1`의 진단 패널).
 //

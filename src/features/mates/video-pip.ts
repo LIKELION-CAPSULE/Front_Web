@@ -1,170 +1,212 @@
 /**
- * Safari 미니 모드 스파이크 (docs/SAFARI_MINI_MODE_SPIKE.md): a "watch only" mini mode for browsers without Document
- * Picture-in-Picture. The call is drawn into a canvas, the canvas streams into a muted <video>, and the video goes into
- * the browser's ordinary video PiP window. Nothing in it can be typed or tapped; the window's own media buttons are
- * mapped through the Media Session API.
+ * 미니 모드(보기 전용) — Safari (docs/SAFARI_MINI_MODE.md). Safari has no Document Picture-in-Picture, so the call is
+ * drawn into a canvas, the canvas streams into a muted <video>, and the video goes into Safari's ordinary video PiP
+ * window. Nothing in it can be typed or tapped; the window's own media buttons are mapped through the Media Session
+ * API (`videoPipActions`), and the picture says what each button does.
  *
- * Off for real users: only behind `?safariPip=1` (or `force`), and only in dev / mock builds (use-video-pip.ts).
+ * Only where Document PiP is missing and WebKit's video PiP is there (desktop Safari); Chrome · Edge · Firefox 151+
+ * keep the Document PiP 미니 모드 untouched.
  */
 
-export type VideoPipMode = 'off' | 'fallback' | 'force'
-export type VideoPipCapture = 'manual' | 'auto'
-export type VideoPipOptions = {
-  /** `fallback`: only where Document PiP is missing (Safari). `force`: always (to try it in Chrome). */
-  mode: VideoPipMode
-  /** Frames per second while the PiP window is open. */
-  fps: number
-  /** `manual`: captureStream(0) + requestFrame() after each drawn frame. `auto`: captureStream(fps). */
-  capture: VideoPipCapture
-  /** Canvas pixels per CSS pixel of the 320×400 scene. */
-  scale: number
-  /** Diagnostics: draw her live model at full rate even while the window is closed (the preview moves; WebKit checks). */
-  live: boolean
-}
-
-const STORAGE_KEY = 'capsule:spike-video-pip'
-export const VIDEO_PIP_DEFAULTS: Omit<VideoPipOptions, 'mode'> = { fps: 24, capture: 'manual', scale: 2, live: false }
-/** The scene's size in CSS pixels (portrait, like the Document PiP window's default 360×520 shape). */
+/** Frames per second while the PiP window is open (spike: 15 fps costs a few % of one core; docs). */
+export const VIDEO_PIP_FPS = 15
+/** The scene's size in CSS pixels (portrait, like the Document PiP window's default shape) and its pixel density. */
 export const VIDEO_PIP_SIZE = { width: 320, height: 400 } as const
-/** While the PiP window is closed the stream is kept warm (a video must have frames before PiP can open) at this rate. */
-export const VIDEO_PIP_IDLE_FPS = 2
+export const VIDEO_PIP_SCALE = 2
+/** While warming up (before the window opens) the stream draws at this rate: a video needs frames before PiP opens. */
+export const VIDEO_PIP_WARM_FPS = 2
 
+/** 미니 모드(보기 전용)'s words (dock, notes, settings, screen readers). */
+export const VIDEO_PIP_TEXT = {
+  label: '미니 모드(보기 전용)',
+  open: '미니 모드(보기 전용)로 띄우기',
+  close: '미니 모드(보기 전용) 닫기',
+  /** The one-line hint (tooltip, the note when it opens, settings). */
+  hint: '작은 창에서는 보기만 할 수 있어요. 창 버튼의 뜻은 창 아래에 적혀 있어요',
+  opened: '미니 모드(보기 전용)를 열었어요',
+  closed: '미니 모드(보기 전용)를 닫았어요',
+  failed: '미니 모드를 열지 못했어요. 한 번 더 눌러 주세요',
+} as const
+
+export type VideoPipDevFlags = {
+  /** Diagnostics panel and the frame line in the picture (`?safariPip=debug`). */
+  debug: boolean
+  /** Also where Document PiP exists, e.g. Chrome (`?safariPip=force`), to try it without Safari. */
+  force: boolean
+}
+const NO_FLAGS: VideoPipDevFlags = { debug: false, force: false }
+const STORAGE_KEY = 'capsule:video-pip-dev'
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
-const clampNumber = (value: number, min: number, max: number, fallback: number) => Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback
 
 /**
- * Reads the spike's switches from the address (`?safariPip=1|force|0`, `pipFps`, `pipCapture`, `pipScale`, `pipLive`) and keeps
- * them for this tab, so they survive the way into a call (the address loses its query on navigation). `allowed`: dev
- * or mock build — otherwise always off, whatever the address says.
+ * Development only: `?safariPip=debug`, `force` or `force,debug` (kept for the tab, since the router drops the query
+ * on the way into a call), `?safariPip=0` forgets it. `dev` false (production): always none.
  */
-export function readVideoPipOptions(search: string, store: Store | null, allowed: boolean): VideoPipOptions {
-  const off: VideoPipOptions = { mode: 'off', ...VIDEO_PIP_DEFAULTS }
-  if (!allowed) return off
-  const params = new URLSearchParams(search)
-  const flag = params.get('safariPip')
-  let saved: Partial<VideoPipOptions> | null
-  try { saved = JSON.parse(store?.getItem(STORAGE_KEY) ?? 'null') as Partial<VideoPipOptions> | null } catch { saved = null }
-  if (flag === '0' || flag === 'off') {
+export function readVideoPipDevFlags(search: string, store: Store | null, dev: boolean): VideoPipDevFlags {
+  if (!dev) return NO_FLAGS
+  const value = new URLSearchParams(search).get('safariPip')
+  if (value === '0' || value === 'off') {
     try { store?.removeItem(STORAGE_KEY) } catch { /* Nothing kept. */ }
-    return off
+    return NO_FLAGS
   }
-  const mode: VideoPipMode = flag === 'force' ? 'force' : flag === '1' || flag === 'true' ? 'fallback' : saved?.mode === 'force' || saved?.mode === 'fallback' ? saved.mode : 'off'
-  if (mode === 'off') return off
-  const number = (key: string, fallback: number) => params.has(key) ? Number(params.get(key)) : fallback
-  const captureParam = params.get('pipCapture')
-  const options: VideoPipOptions = {
-    mode,
-    fps: Math.round(clampNumber(number('pipFps', saved?.fps ?? VIDEO_PIP_DEFAULTS.fps), 5, 30, VIDEO_PIP_DEFAULTS.fps)),
-    capture: captureParam === 'auto' || captureParam === 'manual' ? captureParam : saved?.capture === 'auto' ? 'auto' : VIDEO_PIP_DEFAULTS.capture,
-    scale: clampNumber(number('pipScale', saved?.scale ?? VIDEO_PIP_DEFAULTS.scale), 1, 2, VIDEO_PIP_DEFAULTS.scale),
-    live: params.has('pipLive') ? params.get('pipLive') === '1' : saved?.live === true,
+  if (value === null) {
+    try {
+      const saved = JSON.parse(store?.getItem(STORAGE_KEY) ?? 'null') as Partial<VideoPipDevFlags> | null
+      return { debug: saved?.debug === true, force: saved?.force === true }
+    } catch { return NO_FLAGS }
   }
-  try { store?.setItem(STORAGE_KEY, JSON.stringify(options)) } catch { /* This page only then. */ }
-  return options
+  const words = value.split(',')
+  const flags = { debug: words.includes('debug'), force: words.includes('force') }
+  try { store?.setItem(STORAGE_KEY, JSON.stringify(flags)) } catch { /* This page only then. */ }
+  return flags
 }
 
 /** The tab's own sessionStorage as it was at start-up (the local mock swaps in a scoped one later). */
 let startStore: Store | null = null
-/**
- * At start-up (main.tsx), before the router drops the query and before the local mock scopes sessionStorage: keeps
- * the spike's switches for this tab.
- */
-export function rememberVideoPipOptions(search: string) {
+/** At start-up (main.tsx, development only), before the router drops the query and the local mock scopes storage. */
+export function rememberVideoPipDevFlags(search: string) {
   try { startStore = window.sessionStorage } catch { startStore = null }
-  if (/[?&](safariPip|pip(Fps|Capture|Scale|Live))=/.test(search)) readVideoPipOptions(search, startStore, true)
+  if (/[?&]safariPip=/.test(search)) readVideoPipDevFlags(search, startStore, true)
 }
-/** Where the switches are kept (see `rememberVideoPipOptions`). */
-export function videoPipStore(): Store | null {
+export function videoPipDevStore(): Store | null {
   if (startStore) return startStore
   try { return window.sessionStorage } catch { return null }
-}
-
-/** Whether this browser can put a canvas stream into a video PiP window at all (Safari also via its webkit API). */
-export function videoPipSupported(doc: Document | undefined = typeof document === 'undefined' ? undefined : document): boolean {
-  if (!doc) return false
-  const canvas = doc.createElement('canvas')
-  const video = doc.createElement('video') as WebkitVideo
-  if (typeof canvas.captureStream !== 'function') return false
-  return (typeof video.requestPictureInPicture === 'function' && doc.pictureInPictureEnabled !== false) || typeof video.webkitSetPresentationMode === 'function'
-}
-
-/** Whether this call screen uses the video PiP: `force` always, `fallback` only without Document PiP. */
-export function videoPipActive(mode: VideoPipMode, documentPip: boolean, supported: boolean) {
-  return supported && (mode === 'force' || (mode === 'fallback' && !documentPip))
 }
 
 type WebkitVideo = HTMLVideoElement & {
   webkitSetPresentationMode?: (mode: 'inline' | 'picture-in-picture' | 'fullscreen') => void
   webkitPresentationMode?: string
-  webkitSupportsPresentationMode?: (mode: string) => boolean
+}
+
+export type VideoPipEnvironment = {
+  /** `documentPictureInPicture` exists (Chrome · Edge · Firefox 151+). */
+  documentPip: boolean
+  /** `HTMLCanvasElement.prototype.captureStream` */
+  captureStream: boolean
+  /** `HTMLVideoElement.prototype.requestPictureInPicture` and `document.pictureInPictureEnabled !== false` */
+  videoPip: boolean
+  /** WebKit's own `webkitSetPresentationMode` (Safari: macOS, iPadOS, iOS). */
+  webkit: boolean
+  /** A mouse or trackpad (`(hover: hover) and (pointer: fine)`): desktop Safari, not the phone's. */
+  finePointer: boolean
+}
+
+/** What this browser has, read once. */
+export function videoPipEnvironment(source: Window | undefined = typeof window === 'undefined' ? undefined : window): VideoPipEnvironment {
+  const win = source as (Window & Partial<Pick<typeof globalThis, 'HTMLVideoElement' | 'HTMLCanvasElement'>>) | undefined
+  if (!win) return { documentPip: false, captureStream: false, videoPip: false, webkit: false, finePointer: false }
+  const video = win.HTMLVideoElement?.prototype as WebkitVideo | undefined
+  return {
+    documentPip: 'documentPictureInPicture' in win,
+    captureStream: typeof win.HTMLCanvasElement?.prototype.captureStream === 'function',
+    videoPip: typeof video?.requestPictureInPicture === 'function' && win.document.pictureInPictureEnabled !== false,
+    webkit: typeof video?.webkitSetPresentationMode === 'function',
+    finePointer: typeof win.matchMedia === 'function' && win.matchMedia('(hover: hover) and (pointer: fine)').matches,
+  }
+}
+
+/**
+ * Whether the call's 미니 모드 is the video PiP: no Document PiP, and desktop WebKit's video PiP (Safari). Chrome on
+ * Android also has video PiP but no Document PiP; it is left out (untested), like Safari on phones. `force` (dev): any
+ * browser with video PiP.
+ */
+export function videoPipChosen(env: VideoPipEnvironment, force = false) {
+  if (!env.captureStream || !env.videoPip) return false
+  if (force) return true
+  return !env.documentPip && env.webkit && env.finePointer
+}
+
+/** The call's actions the PiP window's buttons can reach. */
+export type VideoPipHandlers = {
+  /** 메이트 음성 on / off. */
+  setVoice: (on: boolean) => void
+  /** 말하기: start listening, or stop (and send). Absent: no speech recognition here. */
+  toggleTalk?: () => void
+  /** 쓰다듬기 (the short reaction of a tap on her). */
+  tap?: () => void
+  toggleCamera?: () => void
+  /** Ask to end the call (the tab's confirm; never ends it silently). */
+  hangup?: () => void
+}
+export type VideoPipAction = 'play' | 'pause' | 'seekbackward' | 'seekforward' | 'togglemicrophone' | 'togglecamera' | 'hangup'
+
+/**
+ * The PiP window's buttons (real Safari, 2026-12-01: ⏯ and ⟲10 / ⟳10 show; ⏭ does not). Safari draws them as media
+ * buttons, so the picture's bottom line says what they do here:
+ * ⏯ = 메이트 음성 켜기·끄기, ⟲10 = 말하기 (start / stop and send), ⟳10 = 쓰다듬기.
+ * The video-call buttons (`togglemicrophone` · `togglecamera` · `hangup`) are offered too, for a Safari that shows them.
+ */
+export function videoPipActions(handlers: VideoPipHandlers): Partial<Record<VideoPipAction, () => void>> {
+  const actions: Partial<Record<VideoPipAction, () => void>> = {
+    play: () => handlers.setVoice(true),
+    pause: () => handlers.setVoice(false),
+  }
+  if (handlers.toggleTalk) { actions.seekbackward = handlers.toggleTalk; actions.togglemicrophone = handlers.toggleTalk }
+  if (handlers.tap) actions.seekforward = handlers.tap
+  if (handlers.toggleCamera) actions.togglecamera = handlers.toggleCamera
+  if (handlers.hangup) actions.hangup = handlers.hangup
+  return actions
 }
 
 export type VideoPipStatus = 'idle' | 'opening' | 'open'
-/** What the diagnostics panel shows (and what the spike asks the user's Safari to confirm). */
+/** Diagnostics (`?safariPip=debug`). */
 export type VideoPipStats = {
   status: VideoPipStatus
   /** Frames drawn in total / while the page was hidden (another tab or app in front). */
   frames: number
   hiddenFrames: number
-  /** Frames the <video> presented (requestVideoFrameCallback) — in total / while hidden. */
+  /** Frames the <video> presented (requestVideoFrameCallback). */
   videoFrames: number
-  hiddenVideoFrames: number
-  /** Mean time to draw one frame (ms; WebKit's clock is 1 ms coarse, so this is a running mean). */
+  /** Mean time to draw one frame (ms). */
   drawMs: number
-  /** Frames per second drawn over the last ~2 s. */
-  fps: number
-  /** The last hidden stretch: how long, how many frames drawn, how many the video presented. */
-  lastHidden: { seconds: number; frames: number; videoFrames: number } | null
-  /** Timer driving the frames: a Worker's interval (not throttled with the page) or the page's own. */
-  clock: 'worker' | 'page'
-  /** Media Session actions received and video events (newest last, short). */
+  /** The last hidden stretch: how long, how many frames drawn. */
+  lastHidden: { seconds: number; frames: number } | null
+  /** Media Session actions and video events (newest last). */
   log: string[]
   error: string
 }
+const EMPTY_STATS: VideoPipStats = { status: 'idle', frames: 0, hiddenFrames: 0, videoFrames: 0, drawMs: 0, lastHidden: null, log: [], error: '' }
 
 export type VideoPipController = ReturnType<typeof createVideoPipController>
 
 /**
- * The canvas → stream → <video> → PiP pipeline. `paint` draws one frame into the 2D context (scaled to CSS pixels);
- * `open` must run inside the click (user activation): it calls the PiP request before anything awaits.
+ * The canvas → stream → <video> → PiP pipeline, made when it may be needed (warm-up) and destroyed whole when the
+ * window closes or the call ends (`destroy`: frame clock, stream track, video, Media Session handlers).
+ * `paint` draws one frame (scaled to CSS pixels). `open` must run inside the click (user activation).
  */
 export function createVideoPipController(options: {
-  fps: number
-  /** Full rate also while closed (diagnostics: `pipLive`). */
-  live?: boolean
-  capture: VideoPipCapture
-  scale: number
+  /** Where the <video> lives while inline (Safari may not play or present a video that is not in the page). */
+  host: HTMLElement
   paint: (ctx: CanvasRenderingContext2D, now: number, open: boolean, stats: VideoPipStats) => void
-  /** Status changes (open / closed) — the caller turns the model's own frames off while open, on again after. */
-  onStatus?: (status: VideoPipStatus) => void
-  /** Media Session buttons of the PiP window (read when the window opens). */
-  actions?: Partial<Record<'play' | 'pause' | 'nexttrack' | 'previoustrack' | 'seekforward' | 'seekbackward', () => void>>
-  /** The window's ⏯ paused the video itself (no Media Session call): the same button, as a toggle. */
-  onVideoPaused?: () => void
+  /** Status changes (open / closed / failed). */
+  onStatus?: (status: VideoPipStatus, error?: string) => void
+  /** The PiP window's buttons (read when it opens). */
+  actions?: () => Partial<Record<VideoPipAction, () => void>>
   metadata?: () => { title: string; artist?: string; artwork?: string }
+  /** Keep the warm-up rate at full rate (diagnostics). */
+  live?: boolean
 }) {
-  const { width, height } = VIDEO_PIP_SIZE
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(width * options.scale)
-  canvas.height = Math.round(height * options.scale)
+  const fps = VIDEO_PIP_FPS
+  const doc = options.host.ownerDocument
+  const canvas = doc.createElement('canvas')
+  canvas.width = VIDEO_PIP_SIZE.width * VIDEO_PIP_SCALE
+  canvas.height = VIDEO_PIP_SIZE.height * VIDEO_PIP_SCALE
   const ctx = canvas.getContext('2d', { alpha: false })
-  const video = document.createElement('video') as WebkitVideo
+  const video = doc.createElement('video') as WebkitVideo
   video.muted = true
   video.playsInline = true
-  video.autoplay = true
   video.setAttribute('playsinline', '')
   video.setAttribute('aria-hidden', 'true')
-  video.disablePictureInPicture = false
-  const manual = options.capture === 'manual' && typeof CanvasCaptureMediaStreamTrack !== 'undefined' && 'requestFrame' in CanvasCaptureMediaStreamTrack.prototype
-  const stream = canvas.captureStream(manual ? 0 : options.fps)
+  video.tabIndex = -1
+  video.className = 'video-pip-source'
+  const manual = typeof CanvasCaptureMediaStreamTrack !== 'undefined' && 'requestFrame' in CanvasCaptureMediaStreamTrack.prototype
+  const stream = canvas.captureStream(manual ? 0 : fps)
   const track = stream.getVideoTracks()[0] as (MediaStreamTrack & { requestFrame?: () => void }) | undefined
   video.srcObject = stream
+  options.host.append(video)
 
   const listeners = new Set<() => void>()
-  let stats: VideoPipStats = {
-    status: 'idle', frames: 0, hiddenFrames: 0, videoFrames: 0, hiddenVideoFrames: 0, drawMs: 0, fps: 0,
-    lastHidden: null, clock: 'page', log: [], error: '',
-  }
+  let stats: VideoPipStats = { ...EMPTY_STATS, log: [] }
   let destroyed = false
   const set = (patch: Partial<VideoPipStats>) => { stats = { ...stats, ...patch }; listeners.forEach(listener => listener()) }
   const note = (line: string) => {
@@ -172,37 +214,29 @@ export function createVideoPipController(options: {
     set({ log: [...stats.log, `${time} ${line}`].slice(-8) })
   }
 
-  // The frame clock. A Worker's timer keeps its pace while the page is hidden (a page's timers are throttled and its
-  // animation frames stop); its messages still reach the page. Falls back to the page's own interval.
+  // The frame clock: a Worker's timer keeps its pace while the page is hidden (the page's animation frames stop and
+  // its timers slow down); its messages still reach the page (real Safari, 2026-12-01: 22 fps with other apps in front).
   let worker: Worker | null = null
   let pageTimer = 0
-  const recent: number[] = []
   let drawTotal = 0
   let drawCount = 0
-  let hiddenSince: { at: number; frames: number; videoFrames: number } | null = null
+  let hiddenSince: { at: number; frames: number } | null = null
   const tick = () => {
     if (destroyed || !ctx) return
     const now = performance.now()
     try { options.paint(ctx, now, stats.status === 'open', stats) } catch (error) { set({ error: String(error) }); return }
     if (manual) track?.requestFrame?.()
-    const spent = performance.now() - now
-    drawTotal += spent; drawCount++
-    recent.push(now)
-    while (recent.length && (recent[0] ?? now) < now - 2000) recent.shift()
-    const hidden = document.hidden
-    // Batched into the store every ~0.5 s (a re-render per frame would cost more than the frame).
+    drawTotal += performance.now() - now; drawCount++
     stats.frames++
-    if (hidden) stats.hiddenFrames++
-    if (drawCount >= 12) {
-      set({ drawMs: +(drawTotal / Math.max(1, drawCount)).toFixed(2), fps: +(recent.length / 2).toFixed(1) })
-      drawTotal = 0; drawCount = 0
-    }
+    if (doc.hidden) stats.hiddenFrames++
+    if (drawCount >= 15) { set({ drawMs: +(drawTotal / drawCount).toFixed(2) }); drawTotal = 0; drawCount = 0 }
   }
-  const setRate = (fps: number) => {
-    const interval = Math.round(1000 / fps)
+  const view = doc.defaultView ?? window
+  const setRate = (rate: number) => {
+    const interval = Math.round(1000 / rate)
     if (worker) { worker.postMessage(interval); return }
-    window.clearInterval(pageTimer)
-    pageTimer = window.setInterval(tick, interval)
+    view.clearInterval(pageTimer)
+    pageTimer = view.setInterval(tick, interval)
   }
   try {
     const source = 'let t=0;onmessage=e=>{clearInterval(t);if(e.data>0)t=setInterval(()=>postMessage(0),e.data)}'
@@ -210,42 +244,34 @@ export function createVideoPipController(options: {
     worker = new Worker(url)
     URL.revokeObjectURL(url)
     worker.onmessage = tick
-    stats.clock = 'worker'
   } catch {
     worker = null
   }
 
-  // Frames the video really presented (a second, independent count: drawn ≠ shown if the capture stalls).
   const countVideoFrame = () => {
     if (destroyed) return
     stats.videoFrames++
-    if (document.hidden) stats.hiddenVideoFrames++
     video.requestVideoFrameCallback?.(countVideoFrame)
   }
   video.requestVideoFrameCallback?.(countVideoFrame)
 
   const onVisibility = () => {
-    if (document.hidden) hiddenSince = { at: performance.now(), frames: stats.frames, videoFrames: stats.videoFrames }
-    else if (hiddenSince) {
-      const lastHidden = {
-        seconds: +((performance.now() - hiddenSince.at) / 1000).toFixed(1),
-        frames: stats.frames - hiddenSince.frames,
-        videoFrames: stats.videoFrames - hiddenSince.videoFrames,
-      }
-      hiddenSince = null
-      set({ lastHidden })
-      note(`숨김 ${lastHidden.seconds}s: 그림 ${lastHidden.frames} · 영상 ${lastHidden.videoFrames}`)
-    }
+    if (doc.hidden) { hiddenSince = { at: performance.now(), frames: stats.frames }; return }
+    if (!hiddenSince) return
+    const lastHidden = { seconds: +((performance.now() - hiddenSince.at) / 1000).toFixed(1), frames: stats.frames - hiddenSince.frames }
+    hiddenSince = null
+    set({ lastHidden })
   }
-  document.addEventListener('visibilitychange', onVisibility)
+  doc.addEventListener('visibilitychange', onVisibility)
 
-  const setStatus = (status: VideoPipStatus) => {
+  const inPip = () => doc.pictureInPictureElement === video || video.webkitPresentationMode === 'picture-in-picture'
+  const setStatus = (status: VideoPipStatus, error?: string) => {
     if (stats.status === status) return
-    set({ status })
-    setRate(status === 'open' || options.live ? options.fps : VIDEO_PIP_IDLE_FPS)
+    set({ status, ...(error ? { error } : {}) })
+    setRate(status === 'open' || options.live ? fps : VIDEO_PIP_WARM_FPS)
     if (status === 'open') claimMediaSession()
-    else if (status === 'idle') releaseMediaSession()
-    options.onStatus?.(status)
+    if (status === 'idle') releaseMediaSession()
+    options.onStatus?.(status, error)
   }
   const entered = () => { note('PiP 열림'); setStatus('open') }
   const left = () => { note('PiP 닫힘'); setStatus('idle') }
@@ -253,27 +279,40 @@ export function createVideoPipController(options: {
     const mode = video.webkitPresentationMode
     note(`presentation: ${mode}`)
     if (mode === 'picture-in-picture') setStatus('open')
-    else if (mode === 'inline' && stats.status !== 'idle') setStatus('idle')
+    else if (mode === 'inline' && stats.status === 'open') setStatus('idle')
   }
-  const inPip = () => document.pictureInPictureElement === video || video.webkitPresentationMode === 'picture-in-picture'
-  // The PiP window's ⏯ may pause the video directly instead of calling the Media Session handler: count that as the
-  // same button (the caller's `pause`) and keep the picture moving. Closing the window can pause it too, just before
-  // it leaves PiP, so this waits a moment and only counts a pause while the video is still in the window.
+  // The window's ⏯ may pause the video itself instead of calling the Media Session handler: the same button (her
+  // voice off), and the picture keeps moving. Closing the window can pause it just before it leaves PiP, so only a
+  // pause while the video is still in the window counts.
+  let handled = 0
   const paused = () => {
     if (destroyed || stats.status !== 'open') return
-    window.setTimeout(() => {
+    view.setTimeout(() => {
       if (destroyed || stats.status !== 'open' || !inPip() || !video.paused) return
-      note('video pause 이벤트')
-      options.onVideoPaused?.()
       void video.play().catch(() => {})
+      if (performance.now() - handled < 400) return
+      note('video pause 이벤트')
+      options.actions?.().pause?.()
     }, 200)
+  }
+  // Likewise the ⟲10 / ⟳10 buttons may seek the video instead of calling the handlers (a live stream cannot move).
+  let lastTime = 0
+  const timeupdate = () => { lastTime = video.currentTime }
+  const seeking = () => {
+    if (destroyed || stats.status !== 'open' || performance.now() - handled < 400) return
+    const action: VideoPipAction = video.currentTime < lastTime ? 'seekbackward' : 'seekforward'
+    note(`video seeking → ${action}`)
+    options.actions?.()[action]?.()
   }
   video.addEventListener('enterpictureinpicture', entered)
   video.addEventListener('leavepictureinpicture', left)
   video.addEventListener('webkitpresentationmodechanged', presentation)
   video.addEventListener('pause', paused)
+  video.addEventListener('timeupdate', timeupdate)
+  video.addEventListener('seeking', seeking)
 
   const session = typeof navigator !== 'undefined' ? navigator.mediaSession : undefined
+  let claimed: VideoPipAction[] = []
   function claimMediaSession() {
     if (!session) return
     try {
@@ -282,83 +321,102 @@ export function createVideoPipController(options: {
         ? new MediaMetadata({ title: metadata.title, artist: metadata.artist ?? '', artwork: metadata.artwork ? [{ src: metadata.artwork }] : [] })
         : null
     } catch { /* Metadata is decoration. */ }
-    for (const [action, handler] of Object.entries(options.actions ?? {}) as [MediaSessionAction, () => void][]) {
+    claimed = []
+    for (const [action, handler] of Object.entries(options.actions?.() ?? {}) as [VideoPipAction, () => void][]) {
       try {
-        session.setActionHandler(action, () => { note(`mediaSession: ${action}`); handler() })
-      } catch { note(`mediaSession ${action} 미지원`) }
+        session.setActionHandler(action as MediaSessionAction, () => {
+          handled = performance.now()
+          note(`mediaSession: ${action}`)
+          handler()
+        })
+        claimed.push(action)
+      } catch { note(`mediaSession ${action} 없음`) }
     }
   }
   function releaseMediaSession() {
     if (!session) return
-    for (const action of Object.keys(options.actions ?? {}) as MediaSessionAction[]) {
-      try { session.setActionHandler(action, null) } catch { /* Not supported: nothing set. */ }
+    for (const action of claimed) {
+      try { session.setActionHandler(action as MediaSessionAction, null) } catch { /* Not set. */ }
     }
+    claimed = []
     try { session.metadata = null } catch { /* Nothing to clear. */ }
   }
 
+  setRate(options.live ? fps : VIDEO_PIP_WARM_FPS)
+  tick()
+  // Never awaited: a stream video's play() may never settle (seen in WebKit and Chrome, spike).
+  void video.play().catch(() => {})
+
   function close() {
     if (stats.status === 'idle') return
-    if (document.pictureInPictureElement === video) void document.exitPictureInPicture().catch(() => {})
+    if (doc.pictureInPictureElement === video) void doc.exitPictureInPicture().catch(() => {})
     else if (video.webkitPresentationMode === 'picture-in-picture') video.webkitSetPresentationMode?.('inline')
     setStatus('idle')
   }
 
-  setRate(options.live ? options.fps : VIDEO_PIP_IDLE_FPS)
-  tick()
-  // Not awaited anywhere: a stream video's play() may never settle (seen in WebKit and Chrome, spike bench).
-  void video.play().catch(() => {})
-
   return {
     video,
-    canvas,
+    stream,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
     getStats: () => stats,
-    /** Inside the click: no await before the request (user activation). */
+    /** The video has a frame: PiP can open. */
+    get ready() { return video.readyState >= 1 },
+    get destroyed() { return destroyed },
+    /** Inside the click: nothing is awaited before the request (user activation). */
     open(): boolean {
       if (destroyed) return false
       if (stats.status === 'open') return true
-      // Draw at full rate already (the window's first frames), and make sure the video plays.
-      setRate(options.fps)
+      setRate(fps)
       tick()
       void video.play().catch(() => {})
       set({ status: 'opening', error: '' })
-      if (typeof video.requestPictureInPicture === 'function' && document.pictureInPictureEnabled !== false) {
+      if (typeof video.requestPictureInPicture === 'function' && doc.pictureInPictureEnabled !== false) {
         video.requestPictureInPicture().then(
           () => { if (stats.status !== 'open') setStatus('open') },
           (error: unknown) => {
             const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
             note(`열기 실패: ${message}`)
-            set({ error: message })
-            setStatus('idle')
-            setRate(options.live ? options.fps : VIDEO_PIP_IDLE_FPS)
+            setStatus('idle', message)
           },
         )
         return true
       }
       if (typeof video.webkitSetPresentationMode === 'function') {
-        try { video.webkitSetPresentationMode('picture-in-picture'); return true } catch (error) { set({ error: String(error) }) }
+        try { video.webkitSetPresentationMode('picture-in-picture'); return true } catch (error) { setStatus('idle', String(error)); return false }
       }
-      setStatus('idle')
+      setStatus('idle', 'unsupported')
       return false
     },
     close,
-    /** Media Session's ⏯ icon: `playing` while her voice is on. */
+    /** Media Session's ⏯ icon follows her voice (`playing`: on). */
     setPlaybackState(state: 'playing' | 'paused') {
       if (session && stats.status === 'open') try { session.playbackState = state } catch { /* Decoration. */ }
     },
+    /** Video-call buttons' state, where Safari shows them. */
+    setDevices(state: { microphone?: boolean; camera?: boolean }) {
+      if (!session || stats.status !== 'open') return
+      const s = session as MediaSession & { setMicrophoneActive?: (on: boolean) => void; setCameraActive?: (on: boolean) => void }
+      try { if (state.microphone !== undefined) s.setMicrophoneActive?.(state.microphone) } catch { /* Not supported. */ }
+      try { if (state.camera !== undefined) s.setCameraActive?.(state.camera) } catch { /* Not supported. */ }
+    },
+    /** Everything off and released: clock, stream, video, Media Session. */
     destroy() {
       if (destroyed) return
       close()
       destroyed = true
       worker?.terminate()
-      window.clearInterval(pageTimer)
-      document.removeEventListener('visibilitychange', onVisibility)
+      worker = null
+      view.clearInterval(pageTimer)
+      doc.removeEventListener('visibilitychange', onVisibility)
       video.removeEventListener('enterpictureinpicture', entered)
       video.removeEventListener('leavepictureinpicture', left)
       video.removeEventListener('webkitpresentationmodechanged', presentation)
       video.removeEventListener('pause', paused)
+      video.removeEventListener('timeupdate', timeupdate)
+      video.removeEventListener('seeking', seeking)
       releaseMediaSession()
-      track?.stop()
+      stream.getTracks().forEach(item => item.stop())
+      video.pause()
       video.srcObject = null
       video.remove()
       listeners.clear()

@@ -6,7 +6,7 @@ import { installChunkRecovery } from '@/app/chunk-recovery'
 import { installAppZoomGuard } from '@/shared/lib/app-zoom'
 import { bootApp } from '@/app/boot-failure'
 import { devEntry, storesReferralForReal, type DevEntry } from '@/app/dev-entry'
-import { rememberVideoPipOptions } from '@/features/mates/video-pip'
+import { rememberVideoPipDevFlags } from '@/features/mates/video-pip'
 
 // CSS is loaded; verify zoom coordinates before any app UI is mounted.
 installAppZoomGuard()
@@ -26,9 +26,9 @@ const entry: DevEntry | 'production' = import.meta.env.DEV
 // mock keep it in memory only (their own scoped storage), never in the browser's real localStorage (referral-code.ts).
 captureReferralFromLocation(undefined, undefined, storesReferralForReal(entry) ? undefined : REFERRAL_MEMORY_ONLY)
 
-// Safari 미니 모드 스파이크 (docs/SAFARI_MINI_MODE_SPIKE.md): `?safariPip=1` is kept for this tab before the router drops
-// the query. Dev / mock builds only (a production build drops this branch).
-if (import.meta.env.DEV || import.meta.env.VITE_DATA_SOURCE === 'mock') rememberVideoPipOptions(location.search)
+// 미니 모드(보기 전용) diagnostics (`?safariPip=debug|force`): kept for this tab before the router drops the query.
+// Development only (a production build drops this branch).
+if (import.meta.env.DEV) rememberVideoPipDevFlags(location.search)
 
 // Review code and fixtures are excluded from production, including direct review URLs (the DEV branch is dropped there).
 if (import.meta.env.DEV) {

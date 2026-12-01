@@ -358,7 +358,7 @@ export class AlivingSessionStage implements SessionModelStage {
     return this.renderer.react(trigger, intensity)
   }
 
-  /** Video PiP spike: the caller steps her frames (see AlivingRenderer `setExternalFrames`). */
+  /** 미니 모드(보기 전용): the caller steps her frames (see AlivingRenderer `setExternalFrames`). */
   setExternalFrames(on: boolean) {
     this.renderer.setExternalFrames(on)
   }

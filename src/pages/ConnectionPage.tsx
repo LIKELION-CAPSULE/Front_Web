@@ -18,6 +18,7 @@ import { ConnectMateButton } from '@/features/mates/components/ConnectMateButton
 import { ConnectionPip } from '@/features/mates/components/ConnectionPip'
 import { useDocumentPip } from '@/features/mates/use-document-pip'
 import { useVideoPip, useVideoPipFeed } from '@/features/mates/use-video-pip'
+import { VIDEO_PIP_TEXT } from '@/features/mates/video-pip'
 import { VideoPipDiagnostics } from '@/features/mates/components/VideoPipDiagnostics'
 import { PIP_UNSUPPORTED } from '@/features/mates/document-pip'
 import AccountSettingsDialog from '@/features/profile/components/AccountSettingsDialog'
@@ -243,9 +244,10 @@ export default function ConnectionPage() {
     typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false,
   )
   const pip = useDocumentPip()
-  // Safari 미니 모드 스파이크 (docs/SAFARI_MINI_MODE_SPIKE.md): a watch-only video PiP where Document PiP is missing,
-  // behind `?safariPip=1` in dev / mock builds only. While it is open the call counts as in sight (voice, presence).
-  const videoPip = useVideoPip(pip.supported, backend.live2dStage)
+  // 미니 모드(보기 전용) — Safari (no Document PiP): the call drawn into a video PiP window (docs/SAFARI_MINI_MODE.md).
+  // While it is open the call counts as in sight (voice, presence), like the Document PiP window.
+  // (`attachHost` apart: it is a ref callback, and the rest is read while rendering.)
+  const { attachHost: videoPipHost, ...videoPip } = useVideoPip({ documentPip: pip.supported, stage: backend.live2dStage, enabled: Boolean(active) && !finishing && !ending })
   const videoPipOpen = videoPip.status === 'open'
   // The mate's voice (T-2…T-4): replies and reaction lines ask for it while 「메이트 음성」 is on — only once the user
   // turned it on (settings or the dock's button, one value: `mateVoiceOn`); never from the service tour (no credits
@@ -865,7 +867,27 @@ export default function ConnectionPage() {
       void document.documentElement.requestFullscreen?.().catch(() => {})
     }
   }
-  // Spike: what the video PiP draws — the Document PiP's parts (her line as it shows it, 친밀도 when the call shows it).
+  // What 미니 모드(보기 전용) draws — the Document PiP's parts (her line as it shows it, 친밀도 when the call shows it,
+  // what the user is saying) — and what its buttons do: ⏯ her voice, ⟲10 말하기, ⟳10 쓰다듬기 (video-pip.ts).
+  const talkStatus = pushToTalk.snapshot.status
+  // Near the dock (pointer or focus): 미니 모드(보기 전용) gets its stream ready, since a video needs frames before PiP can
+  // open; leaving it lets an unused warm-up go after a while.
+  const { available: videoPipAvailable, warm: warmVideoPip, cool: coolVideoPip } = videoPip
+  const dockShown = Boolean(shown)
+  useEffect(() => {
+    const dock = stageWrapRef.current?.querySelector<HTMLElement>('.connection-controls')
+    if (!videoPipAvailable || !dock) return
+    dock.addEventListener('pointermove', warmVideoPip, { passive: true })
+    dock.addEventListener('focusin', warmVideoPip)
+    dock.addEventListener('pointerleave', coolVideoPip)
+    dock.addEventListener('focusout', coolVideoPip)
+    return () => {
+      dock.removeEventListener('pointermove', warmVideoPip)
+      dock.removeEventListener('focusin', warmVideoPip)
+      dock.removeEventListener('pointerleave', coolVideoPip)
+      dock.removeEventListener('focusout', coolVideoPip)
+    }
+  }, [videoPipAvailable, warmVideoPip, coolVideoPip, dockShown])
   useVideoPipFeed(videoPip, {
     scene: {
       mateName: mate?.name ?? '',
@@ -878,6 +900,10 @@ export default function ConnectionPage() {
       speaking: mouthTalking,
       voiceOn,
       accent: mate ? capsuleJarTheme(mate.id, mate.name).tintHalfShade : undefined,
+      talk: talkStatus !== 'idle'
+        ? { label: PUSH_TO_TALK_STATUS_LABEL[talkStatus], text: pushToTalk.snapshot.text || (talkStatus === 'listening' ? '말해 보세요…' : ''), tone: talkStatus === 'unsent' ? 'error' : 'info' }
+        : pushToTalk.snapshot.notice ? { label: '말하기', text: pushToTalk.snapshot.notice, tone: pushToTalk.snapshot.noticeTone } : null,
+      hints: { talk: pushToTalk.supported, tap: true },
     },
     time: at => clock(sessionStudySeconds(shown, ending?.at ?? at)),
     background: background(scene?.background, mate ? mateCallBackground(mate.id).landscape : undefined),
@@ -885,8 +911,19 @@ export default function ConnectionPage() {
     title: mate?.name ?? 'CAPSULE',
     artist: '연결 중 · CAPSULE',
     voiceOn,
-    onToggleVoice: toggleVoice,
-    onTapMate: tapMate,
+    listening: talkStatus === 'listening',
+    cameraOn: Boolean(camera),
+    handlers: {
+      setVoice: on => { if (on !== voiceOn) toggleVoice() },
+      // From the window's button: no page gesture (Safari, 2026-12-01: to be checked in real Safari, docs).
+      toggleTalk: pushToTalk.supported && !finishing
+        ? () => { if (talkStatus === 'listening') pushToTalk.release('videopip'); else pushToTalk.press('videopip', null) }
+        : undefined,
+      tap: tapMate,
+      toggleCamera,
+      // Never hangs up from the small window: the tab's 「연결을 끊을까요?」.
+      hangup: () => { window.focus(); setLeaveOpen(true) },
+    },
   })
   if (!mate) return <NotFoundPage />
   // Before the call: the usual room. In the call: the server's episode background, else the usual room.
@@ -1057,10 +1094,10 @@ export default function ConnectionPage() {
       group: '화면',
       key: 'pip',
       // Without Document PiP (Safari, Firefox) it stays in place, dimmed, and says where 미니 모드 works (no error).
-      ...(videoPip.active ? {
-        // Spike: the watch-only video PiP (open: the button closes it; the window's own ⤶ also comes back here).
-        label: videoPipOpen ? '미니 모드(보기 전용) 닫기' : '미니 모드(보기 전용)로 띄우기',
-        tooltip: '미니 모드(보기 전용)',
+      ...(videoPip.available ? {
+        // Safari: 미니 모드(보기 전용) (open: the button closes it; the window's own ⤶ also comes back here).
+        label: videoPipOpen ? VIDEO_PIP_TEXT.close : VIDEO_PIP_TEXT.open,
+        tooltip: `${VIDEO_PIP_TEXT.label} · ${VIDEO_PIP_TEXT.hint}`,
         icon: 'pip' as const,
         pressed: videoPipOpen,
         disabled: videoPip.status === 'opening',
@@ -1255,6 +1292,8 @@ export default function ConnectionPage() {
               data-speaking={mouthTalking || undefined}
               style={{ background: CALL_STAGE_GRADIENT }}
             >
+              {/* 미니 모드(보기 전용)'s video while inline: in the page (Safari plays and presents only such), behind the room. */}
+              {videoPip.available && <div ref={videoPipHost} className="video-pip-host" aria-hidden="true" />}
               {callBackground && (
                 <img
                   key={callBackground}
@@ -1369,7 +1408,7 @@ export default function ConnectionPage() {
             />
           </div>
 
-          {(stageCreditWarning || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen) || pipNote || selfViewNote) && (
+          {(stageCreditWarning || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen) || pipNote || selfViewNote || videoPipOpen || videoPip.error) && (
             <div className="connection-floating-notices" aria-live="polite">
               {!chatOpen && voiceFallbackNote}
               {/* 메이트 음성 is on but this browser could not prepare the audio: no voice is asked for (or paid). */}
@@ -1389,6 +1428,18 @@ export default function ConnectionPage() {
                 <div className="connection-notice-card connection-pip-unsupported" role="status">
                   <Icon name="pip" size={16} />
                   {PIP_UNSUPPORTED}
+                </div>
+              )}
+              {/* 미니 모드(보기 전용): what it can do, while it is open; or that it did not open. */}
+              {videoPipOpen && (
+                <div className="connection-notice-card connection-pip-unsupported">
+                  <Icon name="pip" size={16} />
+                  {VIDEO_PIP_TEXT.hint}
+                </div>
+              )}
+              {videoPip.error && (
+                <div className="connection-notice-card">
+                  <FeedbackMessage tone="error">{videoPip.error}</FeedbackMessage>
                 </div>
               )}
               {voiceIntro && (
@@ -1626,7 +1677,8 @@ export default function ConnectionPage() {
           onReturn={() => { window.focus(); pip.close() }}
         />
       )}
-      {videoPip.active && <VideoPipDiagnostics stats={videoPip.stats} options={videoPip.options} attachPreview={videoPip.attachPreview} />}
+      {videoPip.available && <p className="sr-only" role="status" aria-live="polite">{videoPip.announcement}</p>}
+      {videoPip.debug && videoPip.available && <VideoPipDiagnostics stats={videoPip.stats} stream={videoPip.stream} />}
       {settingsOpen && <AccountSettingsDialog initialView="settings" onClose={() => setSettingsOpen(false)} />}
 
       {/* 「카메라 없이 하기」 is the way back (Esc and the backdrop do the same), so no X in the header (2026-11-26). */}

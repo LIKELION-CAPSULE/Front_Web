@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { connectionInterval, documentPipApi, isConnectionVisible } from '@/features/mates/document-pip'
+import { connectionInterval, isConnectionVisible, miniWindowOpen } from '@/features/mates/document-pip'
 import { api } from '@/shared/api/client'
 import type { ConnectionTotals, EventRequest, EventResponse, HeartbeatRequest, HeartbeatResponse, ReactionRequest, ReactionResponse, StageUp, TapCountField } from '@/shared/api/types'
 import type { ActiveSession } from '../demo/types'
@@ -37,7 +37,6 @@ export function readSessionStorageItem(key: string) {
 
 const connectionPath = (id: string) => `/connections/${id}`
 
-const pipOpen = () => { const window_ = documentPipApi(window)?.window; return Boolean(window_ && !window_.closed) }
 
 type Input = {
   active: ActiveSession | null; userId?: number; observation: Observation | null; camera: boolean
@@ -213,7 +212,7 @@ export function useSessionSync(input: Input) {
     const fresh = observation && now - (performance.timeOrigin + observation.at) < 1500
     const presence = !camera ? 'off' : isConnectionVisible() && fresh ? observation.faceCount > 0 ? 'present' : 'absent' : 'unknown'
     const running = active.runningSince !== null && active.phase === 'study'
-    for (const event of current.clock.sample(connected, now, presence, running, pipOpen())) {
+    for (const event of current.clock.sample(connected, now, presence, running, miniWindowOpen())) {
       enqueue(current, { ...event, occurredAt: new Date(Date.parse(event.occurredAt) + (active.serverOffsetMs ?? 0)).toISOString() })
     }
     // Camera off ends an absence without an event (API 18 never sends AWAY with the camera off): stop escalating it.

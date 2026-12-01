@@ -1,9 +1,10 @@
-// Safari 미니 모드 스파이크 (docs/SAFARI_MINI_MODE_SPIKE.md): the call screen's video PiP on the local mock.
-// - Chrome (`?safariPip=force`): the dock button opens a real video PiP window from the composed canvas, frames keep
-//   coming at the chosen rate, her live model is in the picture, and the button closes it again.
-// - WebKit (`?safariPip=1&pipLive=1`): Playwright's WebKit has no PiP at all (even for a file video), so this only
-//   checks the drawing half — the live v2/Cubism canvas copied into the scene and streamed into the <video>.
-// The PiP window itself in Safari (opening, staying live in the background, its buttons) is for a person to check.
+// 미니 모드(보기 전용) (docs/SAFARI_MINI_MODE.md) on the call screen of the local mock.
+// - Chrome (`?safariPip=force,debug`): nothing is made until the pointer comes to the dock; then the dock button opens a
+//   real video PiP window, frames come at 15 fps with her live model, and closing releases the video and its stream.
+// - WebKit (`?safariPip=debug`): Playwright's WebKit is chosen like Safari but has no PiP at all (even for a file
+//   video), so this checks the drawing half — her live model in the picture, frames reaching the video — and that a
+//   refused window says so.
+// The window itself in Safari (its buttons, 말하기, staying live behind other apps) is for a person to check.
 //
 //   VITE_DATA_SOURCE=mock npx vite --host 127.0.0.1 --port 5253 --strictPort &
 //   PLAYWRIGHT_MODULE=<…/playwright/index.mjs> node scripts/check-video-pip.mjs http://127.0.0.1:5253 [chrome|webkit] [shots dir]
@@ -19,23 +20,21 @@ const check = (name, ok, detail = '') => {
   if (!ok) failures.push(name)
 }
 const browser = which === 'webkit' ? await webkit.launch() : await chromium.launch({ channel: 'chrome' })
-const flag = which === 'webkit' ? 'safariPip=1&pipLive=1' : 'safariPip=force'
+const flag = which === 'webkit' ? 'safariPip=debug' : 'safariPip=force,debug'
 
-/** The picture going into the PiP window right now (the preview <video>), as PNG bytes, plus a few numbers. */
-async function grab(page) {
-  const data = await page.evaluate(() => {
-    const video = document.querySelector('aside[aria-label*="진단"] video')
-    if (!video || !video.videoWidth) return null
-    const canvas = document.createElement('canvas')
-    canvas.width = video.videoWidth; canvas.height = video.videoHeight
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(video, 0, 0)
-    return { url: canvas.toDataURL('image/png'), width: canvas.width, height: canvas.height }
-  })
-  return data
-}
+/** The picture going into the PiP window (the diagnostics preview of the same stream), as PNG. */
+const grab = page => page.evaluate(() => {
+  const video = document.querySelector('aside[aria-label*="진단"] video')
+  if (!video || !video.videoWidth) return null
+  const canvas = document.createElement('canvas')
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight
+  canvas.getContext('2d').drawImage(video, 0, 0)
+  return canvas.toDataURL('image/png')
+})
+const save = (data, name) => { if (data && shots) { mkdirSync(shots, { recursive: true }); writeFileSync(join(shots, name), Buffer.from(data.split(',')[1], 'base64')) } }
 const stats = page => page.evaluate(() => document.querySelector('aside[aria-label*="진단"]')?.textContent ?? '')
 const number = (text, label) => Number(new RegExp(`${label} (\\d+)`).exec(text)?.[1] ?? NaN)
+const sources = page => page.locator('.video-pip-host video').count()
 
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
@@ -47,45 +46,56 @@ try {
   await page.waitForTimeout(2500)
   await page.locator('.home-mate-card--active').first().locator('.home-mate-card-enter').click()
   await page.waitForURL(/\/connect\/chaerin/)
-  await page.waitForTimeout(6000)
-  const panel = await stats(page)
-  check('the diagnostics panel shows on the call screen (flag kept across navigation)', panel.includes('video PiP 스파이크'), panel.slice(0, 120))
-  const first = await grab(page)
-  check('the preview <video> gets frames from the canvas stream', Boolean(first), first ? `${first.width}x${first.height}` : 'no frames')
-  if (first && shots) { mkdirSync(shots, { recursive: true }); writeFileSync(join(shots, `${which}-closed.png`), Buffer.from(first.url.split(',')[1], 'base64')) }
+  await page.mouse.move(700, 200)
+  await page.waitForTimeout(5000)
+  check('chosen here: the dock offers 미니 모드(보기 전용)', await page.getByRole('button', { name: '미니 모드(보기 전용)로 띄우기' }).count() > 0)
+  check('nothing is made before the pointer comes near the dock', await sources(page) === 0 && (await stats(page)).includes('스트림 없음'))
+  const dock = page.locator('.connection-controls')
+  const box = await dock.boundingBox()
+  await page.mouse.move(box.x + 20, box.y + box.height / 2)
+  await page.mouse.move(box.x + 40, box.y + box.height / 2)
+  await page.waitForTimeout(1500)
+  check('near the dock: one source video in the page, behind the room', await sources(page) === 1)
+  const a = number(await stats(page), '그림')
+  await page.waitForTimeout(2000)
+  const text = await stats(page)
+  check('debug: her live model drawn while warming (diagnostics)', number(text, '그림') - a >= 20, `${number(text, '그림') - a} frames in 2 s`)
+  check('frames reach the video', number(text, '영상') > 10, text.match(/영상 \d+/)?.[0])
+  save(await grab(page), `${which}-scene.png`)
 
+  const button = page.getByRole('button', { name: '미니 모드(보기 전용)로 띄우기' })
+  await button.click()
+  await page.waitForTimeout(1500)
   if (which === 'webkit') {
-    const a = number(await stats(page), '그림')
-    await page.waitForTimeout(2000)
-    const b = number(await stats(page), '그림')
-    check('pipLive: frames drawn at the chosen rate', b - a >= 30, `${b - a} frames in 2 s`)
-    const button = page.getByRole('button', { name: '미니 모드(보기 전용)로 띄우기' })
-    await button.click()
-    await page.waitForTimeout(800)
-    const after = await stats(page)
-    check('PiP request in Playwright WebKit (expected to be refused: this build has no PiP)', /열기 실패|NotSupported/.test(after), after.match(/열기 실패[^\n]*/)?.[0] ?? after.slice(0, 160))
+    const notice = await page.locator('.connection-floating-notices').textContent().catch(() => '')
+    check('a refused window says so (Playwright WebKit has no PiP)', /열지 못했어요/.test(notice ?? ''), notice ?? '')
   } else {
-    const button = page.getByRole('button', { name: '미니 모드(보기 전용)로 띄우기' })
-    check('the dock offers 미니 모드(보기 전용)', await button.count() > 0)
-    await button.click()
-    await page.waitForTimeout(1500)
-    const inPip = await page.evaluate(() => document.pictureInPictureElement?.tagName ?? null)
-    check('a video PiP window opened from the button', inPip === 'VIDEO', String(inPip))
-    const a = number(await stats(page), '그림')
+    check('a video PiP window opened from the button', await page.evaluate(() => document.pictureInPictureElement?.tagName ?? null) === 'VIDEO')
+    const announced = await page.locator('p.sr-only[role="status"]').allTextContents()
+    check('opening is announced', announced.some(line => line.includes('열었어요')), announced.join(' | '))
+    const notice = await page.locator('.connection-floating-notices').textContent().catch(() => '')
+    check('the one-line hint shows while open', /보기만 할 수 있어요/.test(notice ?? ''), notice ?? '')
+    const b = number(await stats(page), '그림')
     await page.waitForTimeout(3000)
-    const text = await stats(page)
-    const b = number(text, '그림')
-    check('frames keep coming while open (24 fps target)', b - a >= 60, `${b - a} frames in 3 s`)
-    check('status open', text.includes('상태 open'), text.match(/상태 \w+/)?.[0])
-    const open = await grab(page)
-    if (open && shots) writeFileSync(join(shots, `${which}-open.png`), Buffer.from(open.url.split(',')[1], 'base64'))
-    // The visible page while PiP is open: her model on the call screen is driven by the PiP frames.
-    if (shots) await page.screenshot({ path: join(shots, `${which}-page-open.png`) })
+    const c = number(await stats(page), '그림')
+    check('15 fps while open', c - b >= 38 && c - b <= 52, `${c - b} frames in 3 s`)
+    save(await grab(page), `${which}-open.png`)
     await page.getByRole('button', { name: '미니 모드(보기 전용) 닫기' }).click()
     await page.waitForTimeout(800)
-    const closed = await page.evaluate(() => document.pictureInPictureElement?.tagName ?? null)
-    check('the button closes the PiP window', closed === null, String(closed))
-    check('status back to idle', (await stats(page)).includes('상태 idle'))
+    check('the button closes the window', await page.evaluate(() => document.pictureInPictureElement) === null)
+    check('closed: the source video and its stream are released', await sources(page) === 0 && (await stats(page)).includes('스트림 없음'))
+    const closed = await page.locator('p.sr-only[role="status"]').allTextContents()
+    check('closing is announced', closed.some(line => line.includes('닫았어요')), closed.join(' | '))
+    // Opened again from the dock (the pointer is still on it).
+    await page.mouse.move(box.x + 60, box.y + box.height / 2)
+    await page.waitForTimeout(600)
+    await button.click()
+    await page.waitForTimeout(1200)
+    check('opens again after a close', await page.evaluate(() => document.pictureInPictureElement?.tagName ?? null) === 'VIDEO')
+    // The call ends while open: everything goes.
+    await page.goto(`${origin}/`, { waitUntil: 'networkidle' })
+    await page.waitForTimeout(800)
+    check('leaving the call closes the window', await page.evaluate(() => document.pictureInPictureElement) === null)
   }
   await context.close()
 } finally {

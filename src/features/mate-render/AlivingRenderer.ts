@@ -103,7 +103,7 @@ export class AlivingRenderer implements MateRenderer {
   private player: CapsuleV2PlayerLike | null = null
   private view: AlivingView | null = null
   private paused = false
-  /** Video PiP spike (docs/SAFARI_MINI_MODE_SPIKE.md): the caller steps the frames (`stepFrame`); no loop of our own. */
+  /** 미니 모드(보기 전용) (docs/SAFARI_MINI_MODE.md): the caller steps the frames (`stepFrame`); no loop of our own. */
   private external = false
   private destroyed = false
   private booting = false
@@ -267,7 +267,7 @@ export class AlivingRenderer implements MateRenderer {
   }
 
   /**
-   * Video PiP spike: while on, the caller draws every frame with `stepFrame` — also while the tab is hidden, where the
+   * 미니 모드(보기 전용) (Safari video PiP): while on, the caller draws every frame with `stepFrame` — also while the tab is hidden, where the
    * window has no animation frames — and copies the canvas in the same task (the WebGL buffer is not preserved, so a
    * later copy can be blank). Off: the host window's own loop again.
    */

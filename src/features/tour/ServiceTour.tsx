@@ -15,7 +15,7 @@ import { reachProgress } from './tour-motion'
 import { mascotArt } from './tour-mascot'
 import { TourGuide } from './TourGuide'
 import { TourMateTap } from './TourMateTap'
-import { pipSupported } from '@/features/mates/document-pip'
+import { miniModeKind } from '@/features/mates/mini-mode'
 import './service-tour.css'
 
 /**
@@ -188,7 +188,8 @@ export default function ServiceTour() {
   const featureOverride = search.get('features')
   const context = useMemo(() => {
     const features = resolveMateFeatures(import.meta.env.DEV, featureOverride)
-    return { mateId, features: { affinity: features.affinity }, pip: pipSupported() }
+    const pip = miniModeKind()
+    return { mateId, features: { affinity: features.affinity }, pip: pip !== 'none', pipViewOnly: pip === 'video' }
   }, [mateId, featureOverride])
   const steps = useMemo(() => tourSteps(context), [context])
   const stepId = search.get('tour')

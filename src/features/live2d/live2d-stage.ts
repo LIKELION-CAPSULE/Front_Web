@@ -216,7 +216,7 @@ export class Live2DStage {
   private destroyed = false
   private tracking = false
   private paused = false
-  /** Video PiP spike (docs/SAFARI_MINI_MODE_SPIKE.md): the caller steps the frames (`stepFrame`); the ticker stays off. */
+  /** 미니 모드(보기 전용) (docs/SAFARI_MINI_MODE.md): the caller steps the frames (`stepFrame`); the ticker stays off. */
   private external = false
   private lookOverride: { x: number; y: number; headScale: number; eyeScale: number; tiltDeg: number } | null = null
   private lookAnim = { extraEyeX: 0, extraEyeY: 0, tiltDeg: 0 }
@@ -549,7 +549,7 @@ export class Live2DStage {
   }
 
   /**
-   * Video PiP spike: while on, the caller draws every frame with `stepFrame` (a hidden tab has no animation frames, so
+   * 미니 모드(보기 전용) (Safari video PiP): while on, the caller draws every frame with `stepFrame` (a hidden tab has no animation frames, so
    * the ticker would stand still) and copies the canvas in the same task: the WebGL buffer is not preserved
    * (`preserveDrawingBuffer: false`), so a later copy can be blank. Off: the ticker (or the PiP window's frames) again.
    */

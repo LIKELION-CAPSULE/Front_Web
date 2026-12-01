@@ -1,39 +1,38 @@
-import type { VideoPipOptions, VideoPipStats } from '../video-pip'
+import { useLayoutEffect, useRef } from 'react'
+import type { VideoPipStats } from '../video-pip'
 
 /**
- * Safari 미니 모드 스파이크: a small fixed panel (dev / mock, `?safariPip=1` only) with the live preview — the very
- * <video> that goes into the PiP window — and the numbers the spike asks the user's Safari to confirm: frames drawn
- * and frames the video showed while the tab was hidden, draw time, the Media Session buttons that arrived.
+ * 미니 모드(보기 전용) diagnostics — development only, `?safariPip=debug`: a preview of the stream going into the PiP
+ * window, frames drawn (and while the tab was hidden), and the window's buttons as they arrive.
  */
-export function VideoPipDiagnostics({ stats, options, attachPreview }: {
-  stats: VideoPipStats
-  options: VideoPipOptions
-  /** Puts the PiP's <video> into the preview box. */
-  attachPreview: (host: HTMLElement | null) => void
-}) {
+export function VideoPipDiagnostics({ stats, stream }: { stats: VideoPipStats; stream: MediaStream | null }) {
+  const preview = useRef<HTMLVideoElement>(null)
+  useLayoutEffect(() => {
+    const video = preview.current
+    if (!video) return
+    video.srcObject = stream
+    if (stream) void video.play().catch(() => {})
+  }, [stream])
   return (
     <aside
       aria-label="미니 모드(보기 전용) 진단"
       style={{
         position: 'fixed', left: 12, bottom: 76, zIndex: 80, width: 236, padding: 10, borderRadius: 12,
         background: 'rgba(16, 12, 32, .82)', color: '#fff', font: '500 11px/1.45 ui-monospace, SFMono-Regular, monospace',
-        boxShadow: '0 6px 24px rgba(0,0,0,.25)',
       }}
     >
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-        <div ref={attachPreview} style={{ width: 64, height: 80, flex: 'none', borderRadius: 6, overflow: 'hidden', background: '#000' }} />
+        <video ref={preview} muted playsInline aria-hidden="true" style={{ width: 64, height: 80, flex: 'none', borderRadius: 6, background: '#000' }} />
         <div>
-          <strong style={{ fontSize: 12 }}>video PiP 스파이크</strong>
-          <div>{options.mode} · {options.fps}fps · {options.capture} · ×{options.scale}{options.live ? ' · live' : ''}</div>
-          <div>상태 {stats.status} · 시계 {stats.clock}</div>
+          <strong style={{ fontSize: 12 }}>미니 모드 진단</strong>
+          <div>상태 {stats.status}{stream ? '' : ' · 스트림 없음'}</div>
           <div>그림 {stats.frames} (숨김 {stats.hiddenFrames})</div>
-          <div>영상 {stats.videoFrames} (숨김 {stats.hiddenVideoFrames})</div>
-          <div>{stats.fps}fps · {stats.drawMs}ms/프레임</div>
+          <div>영상 {stats.videoFrames} · {stats.drawMs}ms</div>
         </div>
       </div>
       {stats.lastHidden && (
         <div style={{ marginTop: 6 }}>
-          마지막 숨김 {stats.lastHidden.seconds}s → 그림 {stats.lastHidden.frames} · 영상 {stats.lastHidden.videoFrames}
+          마지막 숨김 {stats.lastHidden.seconds}s → 그림 {stats.lastHidden.frames}
           {' '}({stats.lastHidden.seconds > 0 ? (stats.lastHidden.frames / stats.lastHidden.seconds).toFixed(1) : 0}fps)
         </div>
       )}

@@ -31,7 +31,7 @@ export type SessionModelStage = Pick<Live2DStage, 'subscribe' | 'getStatus' | 'a
    */
   setOutfit?(code: string | null): void
   /**
-   * Video PiP spike (docs/SAFARI_MINI_MODE_SPIKE.md): while on, her own frame loop stops and the caller draws each
+   * 미니 모드(보기 전용) (docs/SAFARI_MINI_MODE.md): while on, her own frame loop stops and the caller draws each
    * frame with `stepFrame` — also in a hidden tab, which has no animation frames.
    */
   setExternalFrames?(on: boolean): void
