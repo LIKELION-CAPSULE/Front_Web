@@ -56,8 +56,6 @@ a.mate-card:hover { transform: translateY(-4px); }
 .mate-card-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .mate-card-status-label { border-radius: 999px; background: var(--color-surface); padding: 4px 10px; font-size: var(--text-caption); color: var(--color-muted); }
 .mate-card-status-label--online { background: var(--color-success-bg); color: var(--color-success); }
-.mate-age-badge { display: inline-block; border-radius: 999px; background: var(--color-surface); padding: 2px 8px; color: var(--color-muted); font-size: var(--text-caption); }
-.mate-card-copy > .mate-age-badge { margin-top: 12px; }
 .mate-card-copy > p { margin-top: 12px; color: var(--color-muted); font-size: var(--text-body-compact); line-height: var(--text-body-compact--line-height); }
 .mate-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; color: var(--color-subtle); font-size: var(--text-caption); }
 @media (max-width: 1100px) {
@@ -146,15 +144,6 @@ a.mate-card:hover { transform: translateY(-4px); }
 
 .mate-detail-portrait .live2d-host {
   background: transparent;
-}
-
-.mate-detail-age-badge {
-  position: absolute;
-  left: 14px;
-  bottom: 14px;
-  z-index: 4;
-  background: rgba(15, 14, 23, 0.72);
-  backdrop-filter: blur(10px);
 }
 
 .mate-detail-bubble-slot {

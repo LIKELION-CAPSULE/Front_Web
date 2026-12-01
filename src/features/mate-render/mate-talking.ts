@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { SampleAudioStatus } from '../mates/sample-audio.ts'
 import type { VoiceSpeech } from '../mates/voice-player.ts'
 
 /**
@@ -25,6 +26,17 @@ export type MateTalkInput = {
   typing: boolean
   /** The current typing line was taken over by the voice (from the previous step). */
   claimed: boolean
+}
+
+/**
+ * The voice the mouth follows: the reply voice when there is one, else the tap reaction's pre-made voice
+ * (`SampleAudioPlayer`: loading → `waiting`, playing → `speaking`; idle / error → none, so the typing line decides).
+ */
+export function mateVoiceSpeech(reply: VoiceSpeech, tap: SampleAudioStatus): VoiceSpeech {
+  if (reply !== 'none') return reply
+  if (tap === 'playing') return 'speaking'
+  if (tap === 'loading') return 'waiting'
+  return 'none'
 }
 
 export function mateTalking({ voice, typing, claimed }: MateTalkInput): { talking: boolean; claimed: boolean } {

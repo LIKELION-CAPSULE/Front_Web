@@ -2,7 +2,7 @@ import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
 import { forwardRef, useId, type Ref, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { mateCallBackground, mateHeroPortrait } from '@/features/mates/artwork'
-import { ageRatingLabel, type AvailableMate } from '@/features/mates/catalog'
+import type { AvailableMate } from '@/features/mates/catalog'
 import { useConnectMate } from '@/features/mates/use-connect-mate'
 import { Button } from '@/shared/ui/Button'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
@@ -53,11 +53,7 @@ function MateShowcaseCard({ mate, tour }: { mate: AvailableMate; tour: boolean }
         {/* Head → waist (the tall card's framing): the face stays above the name and line at the bottom. */}
         <img className="home-mate-card-figure" src={mateHeroPortrait(mate.id, mate.image)} alt="" loading="lazy" decoding="async" draggable={false} />
       </div>
-      {/* Age rating at the top left, the status at the top right: one row of chips over the art (the name row keeps its
-          layout). */}
-      <div className="home-mate-chips">
-        <span className="home-mate-badge home-mate-badge--rating" data-rating={mate.ageRating}>{ageRatingLabel(mate.ageRating)}</span>
-      </div>
+      {/* The status at the top right. No age rating is shown (2026-12-01: sign-up is 14+). */}
       {comingSoon ? (
         <span className="home-mate-badge home-mate-badge--soon" data-tour={tour ? 'mate-card-status' : undefined}>{HOME_COPY.comingSoon}</span>
       ) : (

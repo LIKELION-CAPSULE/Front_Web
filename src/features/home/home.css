@@ -160,7 +160,7 @@
   .home-section-title:focus { outline: none; }
 
   /*
-   * The mates side by side, tall cards (2:3) capped in width, from the left edge under the title, then the 「?」 cards:
+   * The mates side by side, cards (4:5) capped in width, from the left edge under the title, then the 「?」 cards:
    * four in a row where they fit at 260px or more (1440, 1280), three at full size below that, two under 940px.
    */
   .home-mate-grid {
@@ -182,8 +182,11 @@
     flex-direction: column;
     justify-content: flex-end;
     min-width: 0;
-    aspect-ratio: 2 / 3;
+    aspect-ratio: 4 / 5;
     overflow: hidden;
+    /* The art keeps the 2:3 size it had before the card got shorter (its height is 150cqw): the card only cuts it off
+       lower down. */
+    container-type: inline-size;
     /* No standing outline or glow (cards use the surface colour); the purple edge only answers hover. The 1px stays
        transparent so the hover edge does not move anything. */
     border: 1px solid transparent;
@@ -202,19 +205,24 @@
   .home-mate-card:has(> .home-mate-card-link:focus-visible) { outline: 2px solid var(--color-focus-ring); outline-offset: 3px; }
 
   /* The art and the chips over it never take a selection (selection.css); the name and line below stay copyable. */
-  .home-mate-card-art, .home-mate-chips, .home-mate-badge { -webkit-user-select: none; user-select: none; }
+  .home-mate-card-art, .home-mate-badge { -webkit-user-select: none; user-select: none; }
   .home-mate-card-art { position: absolute; inset: 0; z-index: 0; }
   .home-mate-card-art::after {
     position: absolute;
     inset: 0;
-    /* Clear over the face (top half); the name and line sit on the dark bottom third with a soft mate tint. */
+    /* Clear over the face (top half); the name and line sit on the dark bottom with a soft mate tint. The copy hangs
+       from the bottom edge and the art keeps its 2:3 size, so the sizes are px from the edges (the glows keep the px
+       they had on the 2:3 card, 188px and 107px); the dark rise starts 190px up (the chin ends about 195px from the
+       bottom in a 4:5 card) and reaches 72% 118px up, where the 2:3 card had it 224px / 125px up. */
     background:
-      radial-gradient(ellipse 90% 42% at 50% 100%, color-mix(in srgb, var(--mate-tint, var(--color-primary)) 22%, transparent), transparent 72%),
-      radial-gradient(ellipse 75% 24% at 50% 0%, color-mix(in srgb, var(--mate-tint, var(--color-primary)) 14%, transparent), transparent 70%),
-      linear-gradient(180deg, transparent 50%, color-mix(in srgb, var(--color-canvas) 72%, transparent) 72%, var(--color-canvas) 100%);
+      radial-gradient(ellipse 90% 188px at 50% 100%, color-mix(in srgb, var(--mate-tint, var(--color-primary)) 22%, transparent), transparent 72%),
+      radial-gradient(ellipse 75% 107px at 50% 0%, color-mix(in srgb, var(--mate-tint, var(--color-primary)) 14%, transparent), transparent 70%),
+      linear-gradient(to top, var(--color-canvas) 0, color-mix(in srgb, var(--color-canvas) 72%, transparent) 118px, transparent 190px);
     content: '';
   }
-  .home-mate-card-bg, .home-mate-card-figure { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* The art is 2:3 from the card's top (150cqw plus the 1px the transparent border takes off each side, so it is the very
+     size it was in a 2:3 card): the 4:5 card is shorter, so the waist end of the still is cut off, not scaled. */
+  .home-mate-card-bg, .home-mate-card-figure { position: absolute; inset: 0 0 auto; width: 100%; height: calc(150cqw + 1px); object-fit: cover; }
   /* Head → waist still, its top edge at the card's top: the face lands in the upper half, clear of the copy. */
   .home-mate-card-figure { object-position: center top; }
 
@@ -234,8 +242,6 @@
     font-weight: 600;
     backdrop-filter: blur(6px);
   }
-  .home-mate-chips { position: absolute; top: 14px; left: 14px; z-index: 3; display: flex; align-items: center; gap: 6px; }
-  .home-mate-chips .home-mate-badge { position: static; }
   .home-mate-badge--online { color: var(--color-success); }
   .home-mate-badge--online::before { width: 7px; height: 7px; border-radius: 999px; background: currentColor; content: ''; }
   /* Coming soon (11 `comingSoon`): a quiet grey state; the arrow is closed (HomeMateSection). */
@@ -305,7 +311,7 @@
    * (purple is for what can be pressed or picked), no hover. A dark silhouette with a large 「?」, grey copy.
    */
   .home-mate-card--mystery { cursor: default; -webkit-user-select: none; user-select: none; }
-  .home-mate-mystery-figure { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .home-mate-mystery-figure { position: absolute; inset: 0 0 auto; width: 100%; height: calc(150cqw + 1px); }
   .home-mate-mystery-body { fill: color-mix(in srgb, var(--color-surface) 55%, var(--color-panel)); }
   .home-mate-mystery-shine { transform: translateX(-120px); animation: home-mate-shine 9s ease-in-out infinite; }
   .home-mate-slot:nth-child(odd) .home-mate-mystery-shine { animation-delay: -4.5s; }
@@ -315,7 +321,7 @@
   }
   .home-mate-mystery-mark {
     position: absolute;
-    top: 35%;
+    top: calc(52.5cqw + 0.35px);   /* 35% of the 2:3 art, as before */
     left: 50%;
     z-index: 1;
     color: var(--color-text-disabled);

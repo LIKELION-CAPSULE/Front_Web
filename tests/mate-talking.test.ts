@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { VoicePlayer, type VoiceBuffer, type VoiceContext, type VoiceSource, type VoiceSpeech } from '../src/features/mates/voice-player.ts'
-import { mateTalking } from '../src/features/mate-render/mate-talking.ts'
+import { mateTalking, mateVoiceSpeech } from '../src/features/mate-render/mate-talking.ts'
+import { SampleAudioPlayer } from '../src/features/mates/sample-audio.ts'
 
 /** Web Audio stand-in: 10 samples per byte at 1 kHz; sources are kept so a test can end them (`onended`). */
 class FakeContext {
@@ -207,4 +208,65 @@ test('both together never flicker: one start per line', () => {
   assert.deepEqual(run([['waiting', true], ['waiting', true], ['none', true], ['none', false]]), [false, false, true, false])
   // A stall between pieces past the hold: off while it waits; the voice resumes: on again (two real spans of speech).
   assert.deepEqual(run([['speaking', true], ['waiting', true], ['speaking', true], ['none', false]]), [true, false, true, false])
+})
+
+test('tap voice: the reply voice wins, else the tap voice (loading → waiting, playing → speaking)', () => {
+  assert.equal(mateVoiceSpeech('none', 'idle'), 'none')
+  assert.equal(mateVoiceSpeech('none', 'error'), 'none')
+  assert.equal(mateVoiceSpeech('none', 'loading'), 'waiting')
+  assert.equal(mateVoiceSpeech('none', 'playing'), 'speaking')
+  assert.equal(mateVoiceSpeech('waiting', 'playing'), 'waiting')
+  assert.equal(mateVoiceSpeech('speaking', 'idle'), 'speaking')
+})
+
+test('tap voice: the mouth talks from the sound to its end, not while the letters type', async () => {
+  const listeners: Record<string, () => void> = {}
+  let started!: () => void
+  const audio = {
+    play: () => new Promise<void>(resolve => { started = resolve }),
+    pause() {}, load() {}, removeAttribute() {},
+    addEventListener: (type: string, listener: () => void) => { listeners[type] = listener },
+    removeEventListener() {},
+  }
+  const player = new SampleAudioPlayer(() => audio)
+  let claimed = false
+  const mouth = (typing: boolean) => {
+    const next = mateTalking({ voice: mateVoiceSpeech('none', player.getSnapshot()), typing, claimed })
+    claimed = next.claimed
+    return next.talking
+  }
+  const playing = player.play('/voice/tap/chaerin/EP01-1.mp3')
+  // The line already types while the file loads: no talk before the sound.
+  assert.equal(mouth(true), false)
+  started(); await playing
+  assert.equal(mouth(true), true)
+  assert.equal(mouth(true), true)
+  // The sound ends while the letters still type: closed, and not on again for that line.
+  listeners.ended!()
+  assert.equal(mouth(true), false)
+  assert.equal(mouth(true), false)
+  assert.equal(mouth(false), false)
+  // The other way round: the letters finished long ago, the sound goes on: still talking until it ends.
+  const again = player.play('/voice/tap/chaerin/EP01-2.mp3')
+  started(); await again
+  assert.equal(mouth(false), true)
+  listeners.ended!()
+  assert.equal(mouth(false), false)
+})
+
+test('tap voice: stop and a failed load close the mouth', async () => {
+  const listeners: Record<string, () => void> = {}
+  const audio = {
+    play: async () => {}, pause() {}, load() {}, removeAttribute() {},
+    addEventListener: (type: string, listener: () => void) => { listeners[type] = listener },
+    removeEventListener() {},
+  }
+  const player = new SampleAudioPlayer(() => audio)
+  await player.play('/a.mp3')
+  assert.equal(mateVoiceSpeech('none', player.getSnapshot()), 'speaking')
+  player.stop()
+  assert.equal(mateVoiceSpeech('none', player.getSnapshot()), 'none')
+  await player.play('/a.mp3')
+  listeners.error!()
+  assert.equal(mateVoiceSpeech('none', player.getSnapshot()), 'none')
 })

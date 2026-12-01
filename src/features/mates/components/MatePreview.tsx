@@ -14,7 +14,6 @@ import {
   type ExpressionSchedule,
 } from '@/features/live2d/expression-scheduler'
 import { CALL_STAGE_GRADIENT, mateCallBackground, mateHeroPortrait } from '@/features/mates/artwork'
-import { ageRatingLabel, mateProfile } from '@/features/mates/catalog'
 import { mateLineForState } from '@/features/mates/mate-lines'
 import {
   DEFAULT_EXPRESSION_MAPPING,
@@ -47,7 +46,6 @@ export function MatePreview({
   staticSpeech,
   initialExpression = 'smile',
   overrideExpression,
-  showAgeBadge = true,
   stageClassName,
   controlBar,
   onRetry,
@@ -68,7 +66,6 @@ export function MatePreview({
   staticSpeech?: string
   initialExpression?: 'smile' | 'celebrate'
   overrideExpression?: string | null
-  showAgeBadge?: boolean
   stageClassName?: string
   controlBar?: ReactNode
   onRetry: () => void
@@ -317,8 +314,6 @@ export function MatePreview({
           <div ref={alivingHostRef} className="mate-aliving-host" aria-hidden="true" />
         </div>
       )}
-
-      {showAgeBadge && <span className="mate-age-badge mate-detail-age-badge">{ageRatingLabel(mateProfile(mateId)?.ageRating)}</span>}
 
       {/* Detail mode: reaction speech bubble above control bar */}
       {!effectiveSuppressSpeech && (
