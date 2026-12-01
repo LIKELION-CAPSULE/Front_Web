@@ -5,15 +5,15 @@ import type { CameraBackgroundId } from '../media/camera-backgrounds.ts'
  * What the call screen's 「나」 tile shows (user decisions 2026-12-01; 「보이는 모습」 in the dock's 「내 화면」 panel):
  *
  * | camera on, 「내 모습」 (default) | the camera (+ the chosen virtual background, media/camera-backgrounds.ts)          |
- * | camera on, 「아바타」            | the user's Live2D avatar following their face (head, blinks, mouth; live2d/face-follow.ts) |
- * |                                  | over the chosen backdrop (below); the camera's picture is never drawn             |
- * | camera off                       | the avatar, idling (breath, blink), over the backdrop: 「아바타」 whatever was chosen |
+ * | camera on, 「아바타」            | the user's Live2D avatar, idling (breath, blink), over the chosen backdrop (below);  |
+ * |                                  | the camera's picture is never drawn                                               |
+ * | camera off                       | the avatar, idling, over the backdrop: 「아바타」 whatever was chosen                  |
  * | avatar loading or failed         | the still (profile image) as before                                               |
- * | reduced motion, low-end          | the still; the avatar is never loaded (so nothing follows the face either)        |
+ * | reduced motion, low-end          | the still; the avatar is never loaded                                             |
  *
- * The face is only read (media/face-tracking.ts) while the avatar shows with the camera on; losing it fades the avatar
- * back to its idle motion. While 누르고 말하기 records, the avatar's mouth opens and closes in a simple 「O o」 rhythm
- * (not the microphone level); while it follows the face, the user's own mouth wins.
+ * The avatar never follows the user's face or the cursor (user decision 2026-12-01: the sample avatars will be replaced
+ * by our own model, so nothing may depend on their tracking parameters). While 누르고 말하기 records, its mouth opens
+ * and closes in a simple 「O o」 rhythm (not the microphone level).
  */
 
 export type SelfTileView = 'camera' | 'avatar' | 'still'
@@ -53,11 +53,6 @@ export function selfTileView({ cameraOn, choice = DEFAULT_SELF_VIEW, avatarWante
 }): SelfTileView {
   if (selfViewShown({ cameraOn, choice }) === 'camera') return 'camera'
   return avatarWanted && avatarStatus === 'ready' ? 'avatar' : 'still'
-}
-
-/** The avatar follows the face only while it shows with the camera on. */
-export function selfFaceFollowing({ cameraOn, view }: { cameraOn: boolean; view: SelfTileView }) {
-  return cameraOn && view === 'avatar'
 }
 
 /** How the backdrop is drawn (connections.css `.connection-self-avatar-bg[data-backdrop]`). */

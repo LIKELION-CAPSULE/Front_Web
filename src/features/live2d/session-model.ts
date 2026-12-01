@@ -1,6 +1,5 @@
 import type { ExpressionRef, Figure } from '../../shared/api/types.ts'
 import type { Live2DLayout, Live2DStage } from './live2d-stage.ts'
-import type { AvatarFaceParams } from './face-follow.ts'
 import { detectModelFormat, resolvePreviewSource, type AllowlistOptions, type PreviewMateSource } from '../mate-render/mate-source.ts'
 
 export type SessionModelStage = Pick<Live2DStage, 'subscribe' | 'getStatus' | 'attach' | 'detach' | 'setTracking' | 'setExpression' | 'destroy'> & {
@@ -20,8 +19,6 @@ export type SessionModelStage = Pick<Live2DStage, 'subscribe' | 'getStatus' | 'a
    * while no voice plays. v2 stages have none (their mouth is the talk motion only).
    */
   setMouthSource?(source: (() => number | null) | null): void
-  /** Cubism only: the head, eyes and mouth follow the user's face (the 「나」 avatar, live2d/face-follow.ts). */
-  setFaceSource?(source: (() => AvatarFaceParams | null) | null): void
   /** Cubism stages made with `holdStart` (the avatar picker): leave the held start frame and begin moving. */
   play?(): void
   /** A small nod (a tap on the mate); v2 stages only. */

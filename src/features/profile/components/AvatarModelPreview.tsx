@@ -4,7 +4,6 @@ import { Live2DFigure } from '@/features/live2d/components/Live2DFigure'
 import { Live2DStage } from '@/features/live2d/live2d-stage'
 import type { SessionModelFactory } from '@/features/live2d/session-model'
 import { useAvatarModel } from '@/features/live2d/use-avatar-model'
-import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { AVATAR_POSTER_HOLD_MS } from '../avatar-preview-state'
 
 /**
@@ -24,7 +23,9 @@ const createHeldStage: SessionModelFactory = (url, layout) =>
  * starts fading in), so the picker lets its stand-in still go once the model is in. `leaving`: the model fades out quickly
  * before the picker releases it (never on screen with the next avatar). `poster`: the picker shows this avatar's poster
  * (its start frame, pre-rendered) under the model, so the model starts on that exact frame, holds it while it fades in
- * over the poster and only then starts moving (AVATAR_POSTER_HOLD_MS).
+ * over the poster and only then starts moving (AVATAR_POSTER_HOLD_MS). The avatar looks forward: it does not follow the
+ * cursor (user decision 2026-12-01: the sample avatars will be replaced by our own model, so nothing may depend on their
+ * tracking parameters).
  */
 export function AvatarModelPreview({ model, avatarKey, leaving = false, poster = false, onShown, onFailed }: {
   model: ModelInfo
@@ -39,15 +40,9 @@ export function AvatarModelPreview({ model, avatarKey, leaving = false, poster =
 }) {
   const { stage, status, retry } = useAvatarModel(model, '', poster ? createHeldStage : undefined, AVATAR_PREVIEW_DELAY_MS)
   const failed = status === 'error'
-  const reduced = useReducedMotion()
   const shownRef = useRef(onShown)
   const failedRef = useRef(onFailed)
   useEffect(() => { shownRef.current = onShown; failedRef.current = onFailed }, [onShown, onFailed])
-
-  useEffect(() => {
-    stage?.setTracking(!reduced && !leaving)
-    return () => stage?.setTracking(false)
-  }, [stage, reduced, leaving])
 
   useEffect(() => {
     if (status === 'ready' && !leaving) shownRef.current?.()
