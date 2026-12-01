@@ -181,7 +181,7 @@ export function ConnectionSettingsPanel() {
             <Segment label="말 걸기 빈도" value={settings.talk} onChange={(talk) => updateSettings({ talk })} options={TALK_OPTIONS} />
           </Row>
           {/* T-7 */}
-          <Row id={`${id}-mode`} label="대화 모드" hint="연결을 시작할 때의 모드예요. 연결 화면 위에서 바로 바꿀 수 있어요">
+          <Row id={`${id}-mode`} label="대화 모드">
             <Segment label="대화 모드" value={settings.mode} onChange={(mode) => updateSettings({ mode })}
               options={[{ value: 'basic', label: '기본 · 크레딧 없음' }, { value: 'advanced', label: `고급 · 1턴 ${CREDIT_PRICING.advanced}` }]} />
           </Row>
@@ -236,7 +236,7 @@ export function ConnectionSettingsPanel() {
       {section('devices', '마이크 · 카메라', (
         <ul className="settings-rows">
           {/* T-5 */}
-          <Row id={`${id}-microphone`} label="마이크" hint={speechSupported ? '음성 입력(누르고 말하기)은 브라우저 기본 마이크를 써요' : undefined}>
+          <Row id={`${id}-microphone`} label="마이크">
             {device('microphone')}
           </Row>
           <Row id={`${id}-camera`} label="카메라">
@@ -244,9 +244,8 @@ export function ConnectionSettingsPanel() {
           </Row>
           {/* The call screen's 「나」 tile with the camera on (2026-12-01): as it is or with a virtual background, made
               on this device only — the camera notice's 「영상은 이 기기 안에서만」 still holds. */}
-          <Row id={`${id}-self-view`} label="내 화면 배경"
-            hint={backgroundReady ? '흐림과 그림 배경은 이 기기 안에서만 만들어요' : '이 브라우저에서는 배경을 바꿀 수 없어요'}>
-            <CameraBackgroundPicker labelledBy={`${id}-self-view`} describedBy={`${id}-self-view-hint`} value={settings.cameraBackground}
+          <Row id={`${id}-self-view`} label="내 화면 배경" hint={backgroundReady ? undefined : '이 브라우저에서는 배경을 바꿀 수 없어요'}>
+            <CameraBackgroundPicker labelledBy={`${id}-self-view`} describedBy={backgroundReady ? undefined : `${id}-self-view-hint`} value={settings.cameraBackground}
               onChange={(cameraBackground) => updateSettings({ cameraBackground })} backgroundsDisabled={!backgroundReady} />
           </Row>
           {(devices.microphone.error || devices.camera.error || error) && (
