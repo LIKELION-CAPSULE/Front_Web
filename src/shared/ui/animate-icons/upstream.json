@@ -299,6 +299,12 @@
       "icon": "users",
       "path": "icons/lucide/users-icon.tsx",
       "originalSha256": "4f82651cadd4ff98c33c918575733de4dc3ead1407866530fc44b981fdfeddb0"
+    },
+    {
+      "name": "trash",
+      "icon": "trash",
+      "path": "icons/lucide/trash-icon.tsx",
+      "originalSha256": "9b91305a9da91f965b53140c636357f71fbed43f5882b8a60202a0510a076619"
     }
   ]
 }
