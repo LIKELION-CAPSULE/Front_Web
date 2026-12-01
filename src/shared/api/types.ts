@@ -344,6 +344,8 @@ export type ResumeResponse = {
   background?: string | null
   episode?: string | null
   outfit?: OutfitView | null
+  /** Strokes so far: the largest 21 · 22 total, 0 when none (backend 2026-12-01); the count continues from it. Absent on an older server. */
+  tapCount?: number
 }
 
 /** 18: `PRESENT` · `AWAY` · `RETURN` · `IDLE_TALK` only; anything else is 400 `INVALID_EVENT`. */

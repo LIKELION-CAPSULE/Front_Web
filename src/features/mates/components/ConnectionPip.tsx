@@ -199,7 +199,7 @@ export function ConnectionPip({ target, host, mate, stage, speech, speaking = fa
         {talk && (
             <GlassDock
               className="connection-pip-dock"
-              ariaLabel="PIP 연결 컨트롤"
+              ariaLabel="미니 모드 연결 컨트롤"
               items={[{
                 key: 'microphone',
                 label: talk.supported ? (talk.listening ? '듣는 중' : '누르고 말하기') : PUSH_TO_TALK_TEXT.unsupported,

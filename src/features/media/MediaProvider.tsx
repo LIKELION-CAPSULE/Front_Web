@@ -7,7 +7,8 @@ import { DeviceController } from './device-controller'
 import { readDevicePreferences, saveDevicePreferences } from './device-preferences'
 import { MediaContext } from './media-context'
 import { BehaviorMonitor } from './behavior-monitor'
-import { FACE_INTERVAL_MS, GESTURE_INTERVAL_MS, OBSERVATION_PUBLISH_MS, PHONE_INTERVAL_MS, PREPARE_FACE_INTERVAL_MS } from './behavior-constants'
+import { FACE_INTERVAL_MS, GESTURE_INTERVAL_MS, OBSERVATION_PUBLISH_MS, PHONE_INTERVAL_MS, PREPARE_FACE_INTERVAL_MS, TRACK_FACE_INTERVAL_MS } from './behavior-constants'
+import { FaceTracking } from './face-tracking'
 import type { Observation, VisionMessage, VisionStatus, VisionTask } from './types'
 import { useFaceFocus } from './use-face-focus'
 import { isSessionSurface } from '@/features/mates/session-surface'
@@ -30,6 +31,8 @@ export function MediaProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0)
   const videoRef = useRef<HTMLVideoElement>(null)
   const [behavior] = useState(() => new BehaviorMonitor())
+  const [faceTracking] = useState(() => new FaceTracking())
+  const trackingWanted = useSyncExternalStore(faceTracking.subscribe, faceTracking.getSnapshot)
   const studyDetection = useRef(false)
   const { pathname } = useLocation()
   const { state, dispatch } = useDemo()
@@ -37,6 +40,12 @@ export function MediaProvider({ children }: { children: ReactNode }) {
     !!getMateRoom(state.activeSession.roomId) && isSessionSurface(pathname, state.activeSession)
   const stream = allowed ? devices.camera.stream : null
   const monitoring = allowed && state.activeSession?.phase === 'study' && state.activeSession.runningSince !== null
+  // The 「나」 avatar follows the face whenever it asks with the camera on (breaks and pauses too); study detection,
+  // focus and the observation stay with `monitoring`.
+  const tracking = allowed && !!stream && trackingWanted
+  const running = monitoring || tracking
+  const monitoringRef = useRef(monitoring)
+  const trackingRef = useRef(tracking)
   const availableVision = stream && monitoring ? vision : null
   const availableObservation = availableVision?.status === 'ready' ? observation : null
   const focusEnabled = !!state.activeSession && isSessionSurface(pathname, state.activeSession) &&
@@ -51,6 +60,12 @@ export function MediaProvider({ children }: { children: ReactNode }) {
     studyDetection.current = detectBehavior
     if (!detectBehavior) behavior.reset()
   }, [detectBehavior, behavior])
+  useEffect(() => {
+    monitoringRef.current = monitoring
+    trackingRef.current = tracking
+    // Following stopped (or the camera went off): the follower fades back to idle on its own.
+    if (!tracking) faceTracking.publish(null, performance.now())
+  }, [monitoring, tracking, faceTracking])
 
   useEffect(() => {
     if (!allowed) controller.stop()
@@ -58,7 +73,7 @@ export function MediaProvider({ children }: { children: ReactNode }) {
   useEffect(() => () => controller.stop(), [controller])
   useEffect(() => {
     const video = videoRef.current
-    if (!stream || !video || !monitoring) return
+    if (!stream || !video || !running) return
     let active = true, busy = false, ready = false, sentAt = 0, startupTimeout = 0, publishedAt = -Infinity
     const ranAt: Record<VisionTask, number> = { face: -Infinity, gesture: -Infinity, phone: -Infinity }
     const unavailable = new Set<VisionTask>()
@@ -94,6 +109,8 @@ export function MediaProvider({ children }: { children: ReactNode }) {
           busy = false
           if (!isConnectionVisible()) return
           const { at, face, hand, phoneScore } = event.data.value
+          if (face && trackingRef.current) faceTracking.publish(face.pose ?? null, at)
+          if (!monitoringRef.current) return
           if (face && at - publishedAt >= OBSERVATION_PUBLISH_MS - TICK_MS / 2) {
             publishedAt = at
             setObservation({ at, faceCount: face.faceCount, faceBox: face.faceBox })
@@ -110,9 +127,12 @@ export function MediaProvider({ children }: { children: ReactNode }) {
       if (busy && performance.now() - sentAt > 15000) { fail(); return }
       if (!active || !worker || !ready || busy || !isConnectionVisible() || video.readyState < 2) return
       const now = performance.now()
-      const intervals: Partial<Record<VisionTask, number>> = studyDetection.current
-        ? { face: FACE_INTERVAL_MS, gesture: GESTURE_INTERVAL_MS, phone: PHONE_INTERVAL_MS }
-        : { face: PREPARE_FACE_INTERVAL_MS }
+      const intervals: Partial<Record<VisionTask, number>> = !monitoringRef.current ? {}
+        : studyDetection.current
+          ? { face: FACE_INTERVAL_MS, gesture: GESTURE_INTERVAL_MS, phone: PHONE_INTERVAL_MS }
+          : { face: PREPARE_FACE_INTERVAL_MS }
+      const pose = trackingRef.current
+      if (pose) intervals.face = TRACK_FACE_INTERVAL_MS
       const tasks = (Object.keys(intervals) as VisionTask[]).filter((task) =>
         !unavailable.has(task) && now - ranAt[task] >= intervals[task]! - TICK_MS / 2)
       if (!tasks.length) return
@@ -121,7 +141,7 @@ export function MediaProvider({ children }: { children: ReactNode }) {
       sentAt = now
       void createImageBitmap(video).then((frame) => {
         if (!active || !worker || !isConnectionVisible()) { frame.close(); busy = false; return }
-        worker.postMessage({ type: 'frame', frame, at: performance.now(), tasks }, [frame])
+        worker.postMessage({ type: 'frame', frame, at: performance.now(), tasks, pose }, [frame])
       }).catch(fail)
     }, TICK_MS)
     const visibility = () => { if (!isConnectionVisible()) { setObservation(null); behavior.reset() } }
@@ -136,10 +156,10 @@ export function MediaProvider({ children }: { children: ReactNode }) {
       video.pause()
       video.srcObject = null
     }
-  }, [stream, monitoring, attempt, behavior])
+  }, [stream, running, attempt, behavior, faceTracking])
   return (
     <MediaContext value={{ devices, selectedDevices, controller, vision: availableVision,
-      observation: availableObservation, flushFocus, behavior,
+      observation: availableObservation, flushFocus, behavior, faceTracking,
       retryVision: () => setAttempt((value) => value + 1) }}>
       <video ref={videoRef} muted playsInline aria-hidden="true" className="hidden" />
       {children}

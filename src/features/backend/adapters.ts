@@ -4,6 +4,7 @@ import type { IntimacyView, MateCard, MateRelation, MeResponse, ReportResponse, 
 import { ApiError } from '../../shared/api/client.ts'
 import { mateProfileByName } from '../mates/catalog.ts'
 import { episodeFromCode } from '../mates/mate-worlds.ts'
+import { MAX_CALL_TAPS } from '../mates/call-tap-count.ts'
 import { closingAudioUrl } from '../mates/closing-audio.ts'
 import type { AllowlistOptions } from '../mate-render/mate-source.ts'
 
@@ -123,6 +124,16 @@ export function reportTapCount(dto: Pick<ReportResponse, 'tapCount'> | undefined
  */
 export function reportClosingLineAudioUrl(dto: Pick<ReportResponse, 'closingLineAudioUrl'> | undefined, options: AllowlistOptions = {}): string | undefined {
   return closingAudioUrl(dto?.closingLineAudioUrl, options)
+}
+
+/**
+ * 17 `tapCount`: the strokes counted so far (the largest 21 · 22 total, 0 for none) — a whole number from 0 to 100,000, else
+ * undefined (an older server's missing field, a negative, fractional, too large or non-numeric value is ignored, never an
+ * error). The call continues counting from it (call-tap-count.ts `adoptServerCallTaps`).
+ */
+export function resumeTapCount(dto: Pick<ResumeResponse, 'tapCount'> | undefined): number | undefined {
+  const value = dto?.tapCount
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= MAX_CALL_TAPS ? value : undefined
 }
 
 /**

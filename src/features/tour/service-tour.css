@@ -43,14 +43,49 @@
   color: #fff;
   box-shadow: 0 18px 48px -12px rgb(0 0 0 / 60%), 0 0 0 1px rgb(0 0 0 / 30%);
 }
-.tour-guide-say {
+/* A bold title, and the line under it (the old one-line say), in the polite form. */
+.tour-guide-text { animation: tour-guide-say-in 260ms ease-out both; }
+.tour-guide-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 17px;
+  line-height: 1.45;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  word-break: keep-all;
+}
+.tour-guide-say {
+  margin: 4px 0 0;
+  color: color-mix(in srgb, #fff 84%, transparent);
+  font-size: 15px;
   line-height: 1.6;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.01em;
   word-break: keep-all;
-  animation: tour-guide-say-in 260ms ease-out both;
+}
+/* An invitation to press something on the practice screen: violet text with a pulsing dot (still under reduced motion). */
+.tour-guide-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  color: #C9B4FF;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 600;
+  word-break: keep-all;
+}
+.tour-guide-hint::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #8053F2;
+  box-shadow: 0 0 0 0 color-mix(in srgb, #8053F2 55%, transparent);
+  animation: tour-hint-pulse 1.6s ease-out infinite;
+  content: '';
+}
+@keyframes tour-hint-pulse {
+  70%, 100% { box-shadow: 0 0 0 8px transparent; }
 }
 @keyframes tour-guide-say-in {
   from { opacity: 0; translate: 0 4px; }
@@ -126,8 +161,10 @@
   padding: 44px 28px 24px;
   text-align: center;
 }
-.tour-guide[data-layout='center'] .tour-guide-say { font-size: 22px; line-height: 1.45; font-weight: 700; }
+.tour-guide[data-layout='center'] .tour-guide-title { font-size: 24px; line-height: 1.4; }
+.tour-guide[data-layout='center'] .tour-guide-say { margin-top: 6px; color: #fff; font-size: 18px; line-height: 1.5; font-weight: 600; }
 .tour-guide-note { margin: 10px 0 0; color: color-mix(in srgb, #fff 66%, transparent); font-size: 14px; line-height: 1.5; word-break: keep-all; }
+.tour-guide-note + .tour-guide-note { margin-top: 4px; }
 .tour-guide[data-layout='center'] .tour-guide-foot { margin-top: 22px; }
 .tour-guide[data-layout='center'] .tour-guide-actions { flex: 1; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
@@ -140,7 +177,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tour-guide, .tour-guide[data-shown], .tour-guide[data-glide] { transition: none; }
-  .tour-guide-mascot, .tour-guide-say { animation: none; }
+  .tour-guide-mascot, .tour-guide-text, .tour-guide-hint::before { animation: none; }
   .tour-guide-dots > li { transition: none; }
 }
 
@@ -165,4 +202,38 @@
   white-space: nowrap;
   transform: translateX(-50%);
   box-shadow: var(--floating-shadow);
+}
+
+/*
+ * 「대화·반응」: the press target over the practice mate's face (TourMateTap.tsx). Invisible; a soft violet ring breathes
+ * over it until the first press, so it reads as something to press (a hand cursor on hover). Above the dim, under the guide.
+ */
+.tour-mate-tap {
+  position: fixed;
+  z-index: 2;
+  display: block;
+  margin: 0;
+  border: 0;
+  border-radius: 28px;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.tour-mate-tap:focus-visible { outline: 2px solid #C9B4FF; outline-offset: 2px; }
+.tour-mate-tap-ring {
+  position: absolute;
+  inset: 8%;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #8053F2 70%, transparent), 0 0 28px 2px color-mix(in srgb, #8053F2 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  animation: tour-tap-ring 2.2s ease-in-out infinite;
+}
+.tour-mate-tap[data-pressed] .tour-mate-tap-ring { animation: none; opacity: 0; }
+.tour-mate-tap[data-reduced]:not([data-pressed]) .tour-mate-tap-ring { animation: none; opacity: 0.7; }
+@keyframes tour-tap-ring {
+  0%, 100% { opacity: 0.15; scale: 0.96; }
+  50% { opacity: 0.85; scale: 1; }
 }

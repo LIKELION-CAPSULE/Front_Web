@@ -9,7 +9,6 @@ import { useMyMates } from '@/features/mates/use-my-mates'
 import { usePrefetchRecords, useRecordsData } from '@/features/records/use-records-data'
 import { RecordsPeriodTabs } from '@/features/records/RecordsPeriodTabs'
 import { dayListRecords, isDayRecord, recordsSummary, type RecordsMate } from '@/features/records/records-source'
-import { sampleMates, sampleRange, tourSampleRecords, wantsTourSample } from '@/features/records/tour-sample-records'
 import { useConnectionList } from '@/features/backend/use-connection-list'
 import { DayListMore } from '@/features/records/DayListMore'
 import { mateAvatar } from '@/features/mates/artwork'
@@ -53,7 +52,6 @@ import { DAY_START_MS, duration } from '@/shared/lib/format'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
 import '@/features/reports/records-window.css'
-import '@/features/records/tour-sample.css'
 
 /* The server's day (38) begins at `DAY_START_HOUR` Seoul time (format.ts): "today" is the day that began at the last one,
  * so the ranges are read from `now - DAY_START_MS`. */
@@ -133,7 +131,7 @@ export default function RecordsPage() {
   // The contribution grid: the 2D view, and the board wherever WebGL is missing.
   const showGrid = boardView === '2d' || boardFallback
   const range = useMemo(() => getRecordRange(period, now - DAY_START_MS, offset), [period, now, offset])
-  const prevRange = useMemo(() => getRecordRange(period, now - DAY_START_MS, offset - 1), [period, now, offset])
+  const prevRange = getRecordRange(period, now - DAY_START_MS, offset - 1)
   const canShiftPrev = prevRange.startDay !== range.startDay
   const canShiftNext = offset < 0
 
@@ -142,7 +140,7 @@ export default function RecordsPage() {
   // Mates met at least once (37), in the server's order (most recent first): the filter chips. Each keeps its server
   // id(s) for the reads of 38 (one persona can have two).
   const myMates = useMyMates()
-  const realMates = useMemo<RecordsMate[] | null>(() => {
+  const connectedMates = useMemo<RecordsMate[] | null>(() => {
     if (!myMates.data) return null
     return catalogMates
       .filter((mate) => myMates.byMate.has(mate.id))
@@ -150,44 +148,24 @@ export default function RecordsPage() {
       .map((mate) => ({ id: mate.id, characterId: mate.characterId, name: mate.name, serverIds: myMates.byMate.get(mate.id)!.serverIds }))
   }, [catalogMates, myMates.byMate, myMates.data])
 
-  const realActiveMate =
-    selectedMateId && realMates && realMates.length >= 2
-      ? realMates.find((m) => m.id === selectedMateId) ?? null
-      : null
-
-  // 38 for the range and the filter (records-source.ts: day records from the buckets, the newest connections real).
-  const realData = useRecordsData(range, realMates, realActiveMate)
-  const loading =
-    status === 'loading' || (myMates.status === 'loading' && !myMates.data) || (realData.status === 'loading' && !realData.data) ||
-    isReviewRecordsLoading()
-  const failed = myMates.status === 'error' && !myMates.data ? myMates : realData.status === 'error' && !realData.data ? realData : null
-
-  // The service tour's 「내 기록」 step (`?tour=records`) on an account with nothing to show (no mate met, or no
-  // connection in this range): example records instead, marked 「예시」 (tour-sample-records.ts). Built here from the
-  // range and the clock — never read, written or kept in the server-data cache — and gone with the tour.
-  const realEmpty = !realMates?.length || !realData.data || realData.data.totals.connectionCount === 0
-  const sampleWanted = wantsTourSample({
-    tour: searchParams.get('tour'),
-    settled: !loading && !failed && realData.status === 'ready' && realData.current,
-    empty: realEmpty,
-  })
-  const sample = useMemo(() => {
-    if (!sampleWanted) return null
-    const mates = sampleMates(catalogMates)
-    if (!mates.length) return null
-    const data = tourSampleRecords(sampleRange(range, canShiftPrev ? prevRange : null), mates, now)
-    return data.totals.connectionCount > 0 ? { mates, data } : null
-  }, [sampleWanted, catalogMates, range, prevRange, canShiftPrev, now])
-  const connectedMates = sample ? sample.mates : realMates
-  const activeMate = sample ? null : realActiveMate
-  const data = sample ? { ...realData, status: 'ready' as const, data: sample.data, dataKey: realData.dataKey ?? '', error: null, current: true } : realData
-
   const mateNameByCharId = useMemo(() => {
     const map = new Map<string, string>()
     for (const m of catalogMates) map.set(m.characterId, m.name)
     for (const m of connectedMates ?? []) map.set(m.characterId, m.name)
     return map
   }, [catalogMates, connectedMates])
+
+  const activeMate =
+    selectedMateId && connectedMates && connectedMates.length >= 2
+      ? connectedMates.find((m) => m.id === selectedMateId) ?? null
+      : null
+
+  // 38 for the range and the filter (records-source.ts: day records from the buckets, the newest connections real).
+  const data = useRecordsData(range, connectedMates, activeMate)
+  const loading =
+    status === 'loading' || (myMates.status === 'loading' && !myMates.data) || (data.status === 'loading' && !data.data) ||
+    isReviewRecordsLoading()
+  const failed = myMates.status === 'error' && !myMates.data ? myMates : data.status === 'error' && !data.data ? data : null
   // Once this view shows, the ones most likely next are read ahead while idle (use-records-data.ts): the period before,
   // and the other periods around the same days (as `switchPeriod` would open them).
   const prefetchRanges = useMemo(() => {
@@ -197,7 +175,7 @@ export default function RecordsPage() {
       .map((item) => getRecordRange(item.id, now - DAY_START_MS, Math.min(0, offsetContaining(item.id, anchor, range.today))))
     return canShiftPrev ? [prevRange, ...others] : others
   }, [canShiftPrev, now, period, prevRange, range])
-  usePrefetchRecords(prefetchRanges, realMates, realActiveMate, !sample && realData.status === 'ready' && realData.current)
+  usePrefetchRecords(prefetchRanges, connectedMates, activeMate, data.status === 'ready' && data.current)
   // The data on screen is another range or filter's (the next one is loading, or failed): its screen stays, dimmed and
   // inert, without its sums, under 「불러오는 중」 or 「불러오지 못했어요 · 다시 시도」 (use-records-data.ts `current`).
   const stale = Boolean(data.data) && !data.current
@@ -278,9 +256,8 @@ export default function RecordsPage() {
   // newest five and a 「그 밖의 연결 합계」 row. While it is read the 38 rows stay (dimmed); when it fails or lists none
   // they simply stay (records-source.ts `dayListRecords`). The day's head and sums stay 38's.
   const dayServerIds = useMemo(
-    // The tour's example mates have no connections on the server: nothing is read for them.
-    () => (sample ? [] : (shownMate ? [shownMate] : connectedMates ?? [])).flatMap((mate) => mate.serverIds),
-    [sample, shownMate, connectedMates],
+    () => (shownMate ? [shownMate] : connectedMates ?? []).flatMap((mate) => mate.serverIds),
+    [shownMate, connectedMates],
   )
   const dayList = useConnectionList(
     activeDay && activeDay.sessions > 0 && !yearMonths && dayServerIds.length > 0 ? { serverIds: dayServerIds, date: activeDay.key } : null,
@@ -368,7 +345,7 @@ export default function RecordsPage() {
   const speakerCatalog = speaker ? catalogMates.find((m) => m.characterId === speaker.characterId) : undefined
   const speakerMet = speaker ? myMates.byMate.get(speaker.id) : undefined
   const commentScope = !activeMate && (summary?.mates ?? 0) >= 2 ? 'all' : 'mate'
-  const mateComment = speaker && data.data && !stale && !sample
+  const mateComment = speaker && data.data && !stale
     ? mateCommentFromFacts(
         collectRecordsFacts({ range, offset, view: views?.[speaker.id] ?? null, met: Boolean(speakerMet), firstMetAt: speakerMet?.firstMetAt ?? null }),
         { range, seedKey: `${state.profile.userId ?? 'guest'}|${speaker.characterId}`, voice: voiceFor(speakerCatalog?.id), scope: commentScope },
@@ -440,7 +417,7 @@ export default function RecordsPage() {
   const selectDay = (day: (typeof capsuleCalendar.days)[number]) => {
     setSelectedCellKey(day.key)
     // A day with listed connections opens the same record card as a capsule in 내 메이트.
-    if (!sample && day.sessions > 0 && periodRecords.some((record) => !isDayRecord(record) && connectionDayKey(record) === day.key)) openDayCard(day.key)
+    if (day.sessions > 0 && periodRecords.some((record) => !isDayRecord(record) && connectionDayKey(record) === day.key)) openDayCard(day.key)
   }
 
   return (
@@ -461,7 +438,7 @@ export default function RecordsPage() {
           >
             <Icon name="chevron" size={16} className="rotate-180" />
           </button>
-          <span className="records-date-range">{(sample ? sample.data.range : range).dateLabel}</span>
+          <span className="records-date-range">{range.dateLabel}</span>
           <button
             type="button"
             className="records-nav-btn"
@@ -513,13 +490,6 @@ export default function RecordsPage() {
 
       {/* Another view loading: no line on screen (user request 2026-11-29) — the previous view stays, a little dimmed,
           until the new one replaces it; screen readers hear it (status, and `aria-busy` on the dimmed blocks). */}
-      {sample && (
-        <p className="records-sample-note" data-tour="records-sample">
-          <span className="records-row-badge">예시</span>
-          사용법 안내용 예시예요. 실제 기록이 아니에요.
-        </p>
-      )}
-
       {stale && !staleFailed && (
         <p className="sr-only" role="status" data-records-stale-status="loading">
           기록을 불러오고 있어요.
@@ -547,7 +517,7 @@ export default function RecordsPage() {
           {/* The comment and the numbers share one row so the board starts on the first screen (1280×720). */}
           <div className="records-overview" data-has-comment={Boolean(mateCommentView) || undefined} data-records-stale={stale || undefined} aria-busy={(stale && !staleFailed) || undefined} inert={stale}>
           {mateCommentView}
-          <div className="records-summary-grid" data-tour="records-summary" data-cols={showMateCard ? '4' : '3'}>
+          <div className="records-summary-grid" data-cols={showMateCard ? '4' : '3'}>
             <section className="records-stat-card records-stat-card--primary">
               <BlockTitle icon="clock">{summary.primaryLabel}</BlockTitle>
               <p className="records-stat-value">{stat(duration(summary.primarySeconds))}</p>
@@ -589,7 +559,7 @@ export default function RecordsPage() {
               <div className="records-board-tools">
                 {showGrid && <ContributionLegend />}
                 {!boardFallback && (
-                  <div className="records-view-toggle" role="group" aria-label="보기 방식" data-tour="records-view">
+                  <div className="records-view-toggle" role="group" aria-label="보기 방식">
                     {(['2d', '25d'] as const).map((value) => (
                       <button
                         key={value}
@@ -687,7 +657,7 @@ export default function RecordsPage() {
                           alone={selectedDay.records.every((item) => isDayRecord(item))}
                         />
                       ) : (
-                        <RecordConnectionRow record={record} mateName={mateNameOf(record)} sample={Boolean(sample)} />
+                        <RecordConnectionRow record={record} mateName={mateNameOf(record)} />
                       )
                     }
                   />

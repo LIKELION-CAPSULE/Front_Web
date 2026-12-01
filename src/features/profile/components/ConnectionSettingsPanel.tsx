@@ -264,24 +264,24 @@ export function ConnectionSettingsPanel() {
           <Row
             id={`${id}-hold`}
             label="스페이스 누른 채 말하기"
-            hint={speechSupported ? '연결 화면 · PIP 창에서 사용해요' : '이 브라우저는 음성 입력을 지원하지 않아요. Chrome이나 Edge를 써 주세요'}
+            hint={speechSupported ? '연결 화면 · 미니 모드 창에서 사용해요' : '이 브라우저는 음성 입력을 지원하지 않아요. Chrome이나 Edge를 써 주세요'}
           >
             <Switch labelledBy={`${id}-hold`} describedBy={`${id}-hold-hint`} checked={settings.holdToTalk} onChange={(holdToTalk) => updateSettings({ holdToTalk })} />
           </Row>
         </ul>
       ))}
-      {section('pip', 'PIP', (
+      {section('pip', '미니 모드', (
         <>
           {!pipReady && <p id={`${id}-pip-unsupported`} className="connection-settings-note">{PIP_UNSUPPORTED}</p>}
           <ul className="settings-rows">
-            {/* T-6 · T-9: 「말풍선」 「창 크기」 under the section's 「PIP」 (user decision 2026-11-29), named in full for
+            {/* T-6 · T-9: 「말풍선」 「창 크기」 under the section's 「미니 모드」 (user decision 2026-11-29), named in full for
                 screen readers. */}
             <Row id={`${id}-pip-speech`} label="말풍선" disabled={!pipReady}>
               <Switch labelledBy={`${id}-section-pip ${id}-pip-speech`} describedBy={pipReady ? undefined : `${id}-pip-unsupported`}
                 checked={showPipSpeech} onChange={setShowPipSpeech} disabled={!pipReady} />
             </Row>
             <Row id={`${id}-pip-size`} label="창 크기" disabled={!pipReady}>
-              <Segment label="PIP 창 크기" value={settings.pipSize} onChange={(pipSize) => updateSettings({ pipSize })} disabled={!pipReady}
+              <Segment label="미니 모드 창 크기" value={settings.pipSize} onChange={(pipSize) => updateSettings({ pipSize })} disabled={!pipReady}
                 describedBy={pipReady ? undefined : `${id}-pip-unsupported`}
                 options={[{ value: 'small', label: '작게' }, { value: 'normal', label: '보통' }, { value: 'large', label: '크게' }]} />
             </Row>

@@ -284,6 +284,8 @@ export default function ConnectionPage() {
     setVoiceIntro(true)
   }
   const camera = devices.camera.stream
+  // 「보이는 모습」 아바타 with the camera on: the 「나」 tile shows my avatar following my face (self-tile.ts).
+  const selfAvatarShown = Boolean(camera) && settings.selfView === 'avatar'
   // The 「나」 tile's virtual background (settings 「내 화면 배경」). One that cannot run goes back to 「없음」, saved,
   // with one line among the stage's notices for a few seconds.
   const [selfViewNote, setSelfViewNote] = useState(false)
@@ -944,8 +946,8 @@ export default function ConnectionPage() {
   )
   const leaveQuote = selectLeaveQuote(backend.mateDetails[mate.id], mate)
   const cameraBusy = devices.camera.status === 'requesting'
-  const backgroundMenu = cameraBackgroundMenu({ value: settings.cameraBackground })
-  // Grouped (GlassDock `group`): 대화 (누르고 말하기 · 채팅 · 메이트 음성) | 기기 (카메라 · 배경) | 화면 (PIP · 전체화면 · 설정) | 끊기.
+  const backgroundMenu = cameraBackgroundMenu({ value: settings.cameraBackground, selfView: settings.selfView })
+  // Grouped (GlassDock `group`): 대화 (누르고 말하기 · 채팅 · 메이트 음성) | 기기 (카메라 · 내 화면) | 화면 (PIP · 전체화면 · 설정) | 끊기.
   // The dock's 누르고 말하기 stays next to the composer's: with the chat closed it is the only one on screen.
   const dockItems: GlassDockItem[] = [
     {
@@ -995,20 +997,21 @@ export default function ConnectionPage() {
       busy: cameraBusy,
       onAction: toggleCamera,
     },
-    // 「배경」 next to the camera (folds into 「…」 first when the dock narrows; the camera, the microphone and 끊기 never do).
-    // Always usable: with the camera off the choice is the backdrop behind my avatar. On while it is not 「없음」.
+    // 「내 화면」 next to the camera (folds into 「…」 first when the dock narrows; the camera, the microphone and 끊기 never
+    // do): 「보이는 모습」 (내 모습 · 아바타) and the background. Always usable: with the camera off the background is the
+    // backdrop behind my avatar. On while anything but 「없음」 · 「내 모습」 is chosen (camera-background-menu.ts).
     {
       group: '기기',
       key: 'background',
-      label: '배경',
+      label: '내 화면',
       tooltip: CAMERA_BACKGROUND_TOOLTIP,
       icon: 'image',
       active: backgroundMenu.active,
       expanded: backgroundOpen,
       hasPopup: 'dialog',
       secondary: true,
-      popoverLabel: '내 화면 배경',
-      popover: <CameraBackgroundMenu value={settings.cameraBackground} onChange={updateSettings} />,
+      popoverLabel: CAMERA_BACKGROUND_TOOLTIP,
+      popover: <CameraBackgroundMenu value={settings.cameraBackground} selfView={settings.selfView} cameraOn={Boolean(camera)} onChange={updateSettings} />,
       onDismiss: closeBackground,
       onAction: () => setBackgroundOpen((open) => !open),
     },
@@ -1017,9 +1020,9 @@ export default function ConnectionPage() {
       // While the window is open the button brings it forward (DocumentPip.open focuses it).
       group: '화면',
       key: 'pip',
-      // Without Document PiP (Safari, Firefox) it stays in place, dimmed, and says where PIP works (no error).
-      label: pip.status === 'open' ? 'PIP 창으로 가기' : 'PIP로 띄우기',
-      tooltip: !pip.supported ? PIP_UNSUPPORTED : 'PIP',
+      // Without Document PiP (Safari, Firefox) it stays in place, dimmed, and says where 미니 모드 works (no error).
+      label: pip.status === 'open' ? '미니 모드 창으로 가기' : '미니 모드로 띄우기',
+      tooltip: !pip.supported ? PIP_UNSUPPORTED : '미니 모드',
       icon: 'pip',
       pressed: pip.status === 'open',
       disabled: pip.status === 'opening',
@@ -1242,17 +1245,22 @@ export default function ConnectionPage() {
                 <span
                   className="connection-self-camera-state"
                   data-camera-on={Boolean(camera) || undefined}
+                  data-avatar={selfAvatarShown || undefined}
                   aria-hidden="true"
                 >
                   <span className="connection-self-camera-dot" />
                   <Icon name={camera ? 'video' : 'videoOff'} size={12} />
+                  {/* Camera on, shown as the avatar (「보이는 모습」 아바타): a small avatar mark. */}
+                  {selfAvatarShown && <span className="connection-self-camera-avatar"><Icon name="user" size={12} /></span>}
                 </span>
               </div>
               <div className="connection-self-body">
-                {/* Camera on: me (+ background). Camera off: my Live2D avatar over the episode's background, blurred;
-                    the still while it loads, fails, or with reduced motion / a low-end device (self-tile.ts). */}
+                {/* Camera on: me (+ background), or with 「아바타」 my Live2D avatar following my face. Camera off: my
+                    avatar idling over 「내 배경」; the still while it loads, fails, or with reduced motion / a low-end
+                    device (self-tile.ts). */}
                 <SelfTileBody
                   camera={camera}
+                  selfView={settings.selfView}
                   cameraBackground={settings.cameraBackground}
                   onBackgroundFallback={selfViewFallback}
                   avatar={backend.visuals?.avatar}
