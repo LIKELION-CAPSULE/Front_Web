@@ -43,6 +43,16 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
   line-height: 20px;
   white-space: nowrap;
 }
+/* Her status dot: the login screen's and the home card's 「연결 가능」 dot (login-variants.css `.login-variant-mate-dot`):
+   7px, one flat colour, no glow and no blink (2026-12-01 user feedback; the shared `.desktop-mate-dot` is 8px with a glow
+   and a pulse). */
+.connection-pip .desktop-mate-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--color-success);
+  box-shadow: none;
+  animation: none;
+}
 /* The call screen hides the relation line in narrow windows; here the container decides (below). */
 .connection-pip .connection-titlebar-tag { display: inline; }
 .connection-pip-time {
