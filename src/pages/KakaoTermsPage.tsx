@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { api } from '@/shared/api/client'
@@ -13,7 +13,6 @@ import { startKakaoLogin } from '@/features/auth/kakao-start'
 import { KAKAO_SIGNUP_PATH, kakaoSignupFailure, kakaoSignupRequest } from '@/features/auth/kakao-signup-contract'
 import {
   agreedTermVersionIds,
-  allConsentState,
   canSubmitConsent,
   clearKakaoSignup,
   consentFieldName,
@@ -25,6 +24,7 @@ import {
 } from '@/features/auth/kakao-signup'
 import { useDesktopShell } from '@/features/auth/login-backgrounds/desktop/desktop-shell-context'
 import { AnimatedCheckbox } from '@/shared/ui/AnimatedCheckbox'
+import { ConsentAllRow } from '@/features/auth/components/TermsConsent'
 import { Button } from '@/shared/ui/Button'
 import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { KakaoSymbol } from '@/features/auth/components/KakaoSymbol'
@@ -47,7 +47,6 @@ export default function KakaoTermsPage() {
   const { authenticate } = useBackend()
   const shell = useDesktopShell()
   const navigate = useNavigate()
-  const id = useId()
   // Read once on entry. A refresh keeps a live ticket; an expired one shows the restart notice once, then is dropped.
   const [entry] = useState(() => readKakaoSignup(Date.now()))
   const next = entry.status === 'active' ? entry.session.next : entry.status === 'expired' ? entry.next : '/'
@@ -60,12 +59,10 @@ export default function KakaoTermsPage() {
   const [legal, setLegal] = useState<LegalDocumentId | null>(null)
   const submitting = useRef(false)
   const panel = useRef<HTMLDivElement>(null)
-  const allRef = useRef<HTMLInputElement>(null)
 
   const terms = useMemo(() => (load.status === 'ready' ? load.terms : []), [load])
   const list = consentTerms(terms)
   const termsReady = load.status === 'ready' && legalTermsReady(terms)
-  const all = allConsentState(checks, list)
   const canSubmit = canSubmitConsent({ checks, terms: list, termsReady, busy })
 
   /** `GET /terms` (public), fresh on every entry and after the server says the agreed versions are not the latest. */
@@ -91,10 +88,6 @@ export default function KakaoTermsPage() {
     const timer = setTimeout(() => { clearKakaoSignup(); setLegal(null); setEnded('expired') }, Math.max(0, entry.session.expiresAt - Date.now()))
     return () => clearTimeout(timer)
   }, [entry, ended])
-
-  useEffect(() => {
-    if (allRef.current) allRef.current.indeterminate = all === 'mixed'
-  }, [all])
 
   const closeLegal = useCallback(() => setLegal(null), [])
   const hasError = Boolean(ended || error || load.status === 'error')
@@ -197,7 +190,6 @@ export default function KakaoTermsPage() {
     )
   }
 
-  const allHint = `${id}-all-hint`
   return (
     <div ref={panel} className="my-auto w-full shrink-0">
       <h1 tabIndex={-1} className="focus:outline-none type-page-title">CAPSULE을 시작하기 전에</h1>
@@ -224,18 +216,7 @@ export default function KakaoTermsPage() {
           // follow with spacing — `GET /terms` as listed: required ones first, then optional ones (consent-terms.ts).
           <fieldset className="min-w-0" disabled={busy}>
             <legend className="sr-only">약관 동의</legend>
-            <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-control bg-surface px-4 py-2">
-              <AnimatedCheckbox
-                ref={allRef}
-                checked={all === true}
-                aria-describedby={allHint}
-                onChange={() => { setChecks(current => toggleAllConsent(current, list)); setTermsChanged(false) }}
-              />
-              <span className="min-w-0">
-                <span className="block type-body font-semibold text-ink">전체 동의</span>
-                <span id={allHint} className="block type-caption text-subtle">{list.some(term => !term.required) ? '필수·선택 약관에 모두 동의해요.' : '필수 약관에 모두 동의해요.'}</span>
-              </span>
-            </label>
+            <ConsentAllRow checks={checks} terms={list} onToggle={() => { setChecks(current => toggleAllConsent(current, list)); setTermsChanged(false) }} />
             <ul className="mt-2 px-4">
               {list.map(term => (
                 <li key={term.code} className="flex items-center justify-between gap-3">

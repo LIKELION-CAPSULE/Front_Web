@@ -1,6 +1,7 @@
 import type { TermVersion } from '../../shared/api/types.ts'
 import { legalDocumentForCode, legalTermName, type LegalDocumentId } from './data/legal-documents.ts'
 import { validTermVersionId } from './legal-content.ts'
+import type { ConsentValue } from './email-validation.ts'
 
 /**
  * One term on a consent screen (카카오 첫 가입, 이메일 회원가입): the legal modal document it opens, the server version id it
@@ -41,6 +42,21 @@ export function allConsentState(checks: ConsentChecks, terms: readonly ConsentTe
 export function toggleAllConsent(checks: ConsentChecks, terms: readonly ConsentTerm[]): ConsentChecks {
   const next = allConsentState(checks, terms) !== true
   return { ...checks, ...Object.fromEntries(terms.map(term => [term.code, next])) }
+}
+
+/** 「전체 동의」 helper line: names what it covers — optional terms exist only when the server lists some. */
+export function consentAllHint(terms: readonly ConsentTerm[]): string {
+  return terms.some(term => !term.required) ? '필수·선택 약관에 모두 동의해요.' : '필수 약관에 모두 동의해요.'
+}
+
+/** One term's checkbox changed: the checks with that term set (the others, and 「전체 동의」 derived from them, follow). */
+export function setConsent(checks: ConsentChecks, code: string, checked: boolean): ConsentChecks {
+  return { ...checks, [code]: checked }
+}
+
+/** The terms as the sign-up form check takes them (email-validation.ts `validateEmailAuth`): field, name, required, checked. */
+export function consentValues(checks: ConsentChecks, terms: readonly ConsentTerm[]): ConsentValue[] {
+  return terms.map(term => ({ field: consentFieldName(term.code) as ConsentValue['field'], name: term.name, required: term.required, checked: checks[term.code] === true }))
 }
 
 /** Whether every required term is checked (and there is at least one). */
