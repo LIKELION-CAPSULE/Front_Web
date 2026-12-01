@@ -13,7 +13,7 @@ import { recallCallBackground } from '@/features/mates/call-scene-background'
 import { recordOutfitCode } from '@/features/mates/call-outfit'
 import { resolveCallTapCount } from '@/features/mates/call-tap-count'
 import { matePortrait } from '@/features/mates/artwork'
-import { focusDetectedSeconds } from '@/features/session/focus'
+import { recordCameraSeconds } from '@/features/session/focus'
 import { AppNavigation } from '@/app/components/AppNavigation'
 import { HeaderAccount } from '@/app/components/HeaderAccount'
 import { SiteHeader } from '@/app/components/SiteHeader'
@@ -245,7 +245,7 @@ export default function ConnectionRecordPage() {
           stage={stage}
           levelUp={levelUp}
           stats={{
-            togetherSeconds: record.cameraFocus ? focusDetectedSeconds(record) : null,
+            togetherSeconds: recordCameraSeconds(record),
             connectionSeconds: record.studySeconds,
             dialogueCount: typeof report?.messageCount === 'number' ? report.messageCount : undefined,
             // The server's total of strokes (22 · 23), else this tab's own count; nothing when there is none.
