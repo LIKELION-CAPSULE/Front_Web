@@ -188,8 +188,10 @@
   cursor: default;
 }
 
+/* The bar is three parts: the mate (left) | 대화 모드 · 말 걸기 (the middle, as wide as it is) | ? · 남은 크레딧 · 연결 시간
+   (right). The sides share what the middle leaves, so the middle sits in the bar's centre. */
 .connection-titlebar-right {
-  flex: none;
+  flex: 1 1 0;
   justify-content: flex-end;
   gap: 8px;
 }
@@ -213,10 +215,6 @@
 .connection-titlebar-chip > svg { flex: none; color: var(--color-subtle); }
 .connection-chip-caption { color: var(--color-subtle); font-size: 11px; }
 .connection-chip-value { color: var(--color-ink); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
-/* Affinity: the stage name and the stage as small steps (the 내 메이트 bar's language: violet for what is filled). */
-.connection-affinity-steps { display: inline-flex; gap: 2px; }
-.connection-affinity-steps > span { width: 8px; height: 4px; border-radius: 999px; background: color-mix(in srgb, var(--color-ink) 14%, transparent); }
-.connection-affinity-steps > span[data-on] { background: var(--color-primary); }
 
 /* Left of the titlebar: the CAPSULE logo (home header's, sized to the bar) | the mate's name and the AI badge. */
 .connection-titlebar-brand { display: inline-flex; flex: none; }
@@ -942,6 +940,14 @@
   .connection-timer { font-size: 17px; min-width: max-content; padding-left: 10px; white-space: nowrap; }
 }
 
+/* ≤ 800px: 「말 걸기」 keeps its chat icon and drops the word (the group is named for screen readers, and each option has its
+   tooltip), before the mode's 「· 1턴 30」 goes at 760. The order of narrowing the bar, widest first: the world chip and the
+   captions 「남은」 · 「크레딧 없음」 (1100), 「말 걸기」's word (800), the long words (760), the tag (720). */
+@media (max-width: 800px) {
+  .connection-talk-label-text { display: none; }
+  .connection-talk-label { padding: 0 4px 0 9px; }
+}
+
 /* ≤ 760px: shorten the remaining chip labels when horizontal space actually runs tight. Full words stay for screen
    readers (sr-only, not display: none) and in the tooltip (title). */
 @media (max-width: 760px) {
@@ -1291,40 +1297,47 @@
   }
 }
 
-/* 「말 걸기 빈도」 on the stage, top-left where the layout toggle was: the toggle's glass pill, three short options,
-   only the choice violet; what it means shows briefly below it. */
+/* 「말 걸기 빈도」 in the titlebar's middle, after 「대화 모드」 (2026-12-01; it was on the stage's top left, where the
+   친밀도 card is now): the same pill as the mode toggle, three short options, only the choice violet; what it means
+   shows briefly below it. */
+.connection-titlebar-center {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
 .connection-talk {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 20;
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  height: 32px;
+  box-sizing: border-box;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--color-canvas) 62%, transparent);
+  background: color-mix(in srgb, var(--color-ink) 7%, transparent);
   padding: 3px;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
 }
 /* What the toggle is for, in front of the three words: quieter than the options and not one of them. */
 .connection-talk-label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 0 8px 0 9px;
+  padding: 0 6px 0 9px;
   color: var(--color-subtle);
   font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
 }
 .connection-talk-option {
-  height: 28px;
+  height: 26px;
   border-radius: 999px;
-  padding: 0 12px;
+  padding: 0 11px;
   color: var(--color-muted);
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 600;
+  line-height: 15px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .connection-talk-option:hover { color: var(--color-ink); }
@@ -1332,24 +1345,104 @@
 .connection-talk-option:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .connection-talk-note {
   position: absolute;
-  top: 50px;
-  left: 14px;
-  z-index: 20;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 40;
+  width: max-content;
+  max-width: 320px;
   margin: 0;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--color-canvas) 78%, transparent);
+  background: color-mix(in srgb, var(--color-canvas) 86%, transparent);
   padding: 5px 10px;
   color: var(--color-ink);
   font-size: 12px;
   line-height: 18px;
+  text-align: center;
+  transform: translateX(-50%);
   pointer-events: none;
   animation: connection-talk-note 1.5s ease both;
 }
 @keyframes connection-talk-note {
-  0% { opacity: 0; transform: translateY(-3px); }
-  12%, 80% { opacity: 1; transform: none; }
+  0% { opacity: 0; translate: 0 -3px; }
+  12%, 80% { opacity: 1; translate: 0 0; }
   100% { opacity: 0; }
 }
+/*
+ * 친밀도 card (CallAffinityCard), the stage's top left where 「말 걸기」 was (2026-12-01): stage and name, a gauge, the
+ * percent and the time left. The tile's drag keeps clear of it (use-draggable-self-tile obstacles). Same glass as the
+ * pills it replaced; violet only for what is filled. A narrow stage drops the time line, then the percent line, so the
+ * card never reaches her face.
+ */
+.connection-affinity-card {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 20;
+  display: grid;
+  gap: 5px;
+  width: 216px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-canvas) 62%, transparent);
+  padding: 9px 12px 10px;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.connection-affinity-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 18px;
+}
+.connection-affinity-head > svg { flex: none; color: var(--color-subtle); }
+.connection-affinity-stage { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.connection-affinity-gauge {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-ink) 16%, transparent);
+}
+.connection-affinity-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-primary);
+  transform: scaleX(var(--fill, 0));
+  transform-origin: left center;
+}
+.connection-affinity-line {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 11.5px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.connection-affinity-left { color: var(--color-subtle); }
+.connection-affinity-top { color: var(--color-muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .connection-affinity-fill { transition: transform 1s linear; }
+  /* The stage just went up: a short violet ring and a lift. */
+  .connection-affinity-card[data-leveled] { animation: connection-affinity-leveled 2.2s ease-out both; }
+}
+/* Still under reduced motion: the ring stays while the emphasis lasts, nothing moves. */
+.connection-affinity-card[data-leveled] { box-shadow: 0 0 0 2px var(--color-primary); }
+@keyframes connection-affinity-leveled {
+  0% { transform: scale(0.96); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 70%, transparent); }
+  18% { transform: scale(1.04); box-shadow: 0 0 0 3px var(--color-primary); }
+  45% { transform: none; box-shadow: 0 0 0 2px var(--color-primary); }
+  100% { transform: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 0%, transparent); }
+}
+@container connection-stage (max-width: 640px) {
+  .connection-affinity-card { width: 188px; padding: 8px 10px 9px; }
+  .connection-affinity-left { display: none; }
+}
+
 /* A tap on the mate (mate-tap.ts): the pointer says so over her; the keyboard reaches the same through a button that
    shows on focus only; the still image (no live model) gives a small hop instead of the nod. */
 .connection-stage[data-over-mate] { cursor: pointer; }
