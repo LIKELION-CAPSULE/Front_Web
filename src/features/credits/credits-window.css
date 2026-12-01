@@ -915,10 +915,38 @@
   }
 }
 
-/* ─── Loading (CreditsSkeleton.tsx): the balance card, the activity rows and the invite art at their own sizes ─── */
-.credits-skeleton-balance {
-  height: 324px;
-  border-radius: 32px;
+/* ─── Loading (CreditsSkeleton.tsx): the real rows with bars; only what has no text of its own is set here ─── */
+/* The badge's box (its text row plus the pill's padding, its margin), as a bar. */
+.credits-skeleton-badge {
+  margin: 0 0 14px;
+}
+
+.credits-skeleton-badge-bar {
+  width: 118px;
+  height: calc(var(--text-label--line-height) + 12px);
+  border-radius: 999px;
+}
+
+/* The card plays no entrance: the real one does, when the data replaces this. */
+.credits-stage.credits-stage--skeleton {
+  animation: none;
+}
+
+/* On the violet glass the panel-coloured bars turn near black: a light veil of the ink colour instead. */
+.credits-stage--skeleton .skeleton-line {
+  background-color: color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+
+/* The figure's line box is the real one (the number and its smaller unit, hidden); the bar lies over it. */
+.credits-stat-value {
+  position: relative;
+}
+
+.credits-stat-value .skeleton-text.credits-skeleton-figure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3.2em;
 }
 
 .credits-skeleton-days {
@@ -937,16 +965,9 @@
 
 .credits-skeleton-entry {
   height: 64px;
-  border-radius: 14px;
-}
-
-.credits-skeleton-art {
-  height: 360px;
-  border-radius: 28px;
+  border-radius: var(--radius-control);
 }
 
 @media (max-width: 680px) {
-  .credits-skeleton-balance { height: 340px; }
   .credits-skeleton-days { padding-left: 26px; }
-  .credits-skeleton-art { height: 220px; }
 }
