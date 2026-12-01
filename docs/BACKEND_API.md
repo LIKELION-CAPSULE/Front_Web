@@ -309,7 +309,7 @@ POST /api/connections { mateId }
 
 ### 4.7. 친밀도 규칙 (`api.md` 22, 숫자는 추천값)
 
-- 인정 시간 = min(이번 `presentSeconds`, 오늘 남은 인정 한도). 하루 한도 2시간.
+- 인정 시간 = min(이번 `connectedSeconds`, 오늘 남은 인정 한도). 하루 한도 2시간. (12/1 #346 · #347 배포부터 `connectedSeconds` 기준. 카메라를 꺼도 쌓이고, 21 `stageUp` 미리보기도 같다. 그 전에는 `presentSeconds`였다.)
 - 그날 이 메이트와 대화가 한 턴도 없으면 인정 시간은 절반.
 - 단계 = 누적 인정 시간: 1 (0) · 2 (1시간) · 3 (5시간) · 4 (15시간) · 5 (40시간). 내려가지 않음.
 - 단계가 오르면 해금 콘텐츠(`EXPRESSION` · `VOICE_LINE`)가 열린다. 21 `stageUp`은 연결 중 미리보기, 실제 정산은 22.

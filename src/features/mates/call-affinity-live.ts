@@ -8,10 +8,10 @@ import { affinityRoadmap } from './affinity-roadmap.ts'
  * What comes from where (docs/BACKEND_API.md 4.7, checked 2026-12-01):
  * - Start: 37 `relation` (the settled value: stage, `nextStageSeconds` = seconds left to the next stage, `stageProgress`).
  *   The connection in progress is not in it (the real settlement is 22), so the connection's whole time is added once.
- * - Earned: this connection's `presentSeconds` (camera on and a face seen, with the 10-second grace: presence-clock.ts;
- *   what 21 heartbeat sends), not the whole connection time. A call with the camera off adds nothing — the same as the
- *   server's 「인정 시간 = min(이번 presentSeconds, …)」. Away, a hidden tab without PiP and a stalled detector are not
- *   present time there either, so they add nothing here.
+ * - Earned: this connection's `connectedSeconds` (the whole running time, camera or not; what 21 heartbeat sends). Since
+ *   2026-12-01 (#346 · #347) the server counts affinity by it, the same as 22 and the 21 `stageUp` preview:
+ *   「인정 시간 = min(이번 connectedSeconds, 오늘 남은 한도)」. A call with the camera off therefore moves the card too
+ *   (it used to be `presentSeconds`: camera on and a face seen). Away and a hidden tab count as well.
  * - Not known to the browser: the server's daily limit (2 hours of credited time a day) and its halving on a day with
  *   no conversation turn (both written as recommended values). The card can run ahead of the server then; that is why it
  *   NEVER raises the stage by itself: at the end of the stage it holds at 100% until 21 `stageUp` (or a remembered
@@ -51,7 +51,7 @@ export function tableStageSeconds(stage: number): number | null {
 }
 
 /**
- * `earnedSeconds`: this connection's presentSeconds. `confirmedStage`: the stage the server confirmed for this call
+ * `earnedSeconds`: this connection's connectedSeconds. `confirmedStage`: the stage the server confirmed for this call
  * (16 `relation`, raised by 21 `stageUp`, or remembered across a reload): never below `start.stage`.
  */
 export function liveAffinity({ start, earnedSeconds, confirmedStage }: {
