@@ -1,5 +1,5 @@
 import { mateColorStyle } from '@/features/mates/capsule-jar/capsule-jar-theme'
-import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { useSessionSync } from '@/features/backend/use-session-sync'
@@ -76,7 +76,7 @@ import { ReplyActions, ReportedReply } from '@/features/mates/components/ReplyAc
 import { CreditShortNotice } from '@/features/mates/components/CreditShortNotice'
 import { CREDIT_NOTICE_COPY, creditShortage, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
-import { useMateTalking, VOICE_TALK_RENEW_MS } from '@/features/mate-render/mate-talking'
+import { mateVoiceSpeech, useMateTalking, VOICE_TALK_RENEW_MS } from '@/features/mate-render/mate-talking'
 import type { VoiceTurn } from '@/features/mates/voice-player'
 import { voiceMayPlayNow, voiceMissing, voiceRequested, voiceStopsForListening, voiceStopsWhenHidden } from '@/features/mates/voice-reply'
 import hangupHandset from '@/assets/connection/hangup-handset-3d.webp'
@@ -343,8 +343,12 @@ export default function ConnectionPage() {
   // Her mouth (v2 stages; Cubism stages have no `setTalking`): only the model's talk motion, decided in one place
   // (mate-talking.ts) — her voice's span when there is a voice (from the moment it really sounds until the last piece
   // has played), else while the line types. The same stage moves into the PiP window and the tour uses this screen.
-  const mouthTalking = useMateTalking(voice.speech, talking)
-  const voiceSpeaking = voice.speech === 'speaking'
+  // A tap's pre-made voice counts like a reply voice (sound, not the typing letters, decides the mouth).
+  const tapStatus = useSyncExternalStore(tapVoice.subscribe, tapVoice.getSnapshot)
+  // (Volume 0 is silence: nothing is heard, so the typing line decides, as with a muted reply voice.)
+  const mouthVoice = mateVoiceSpeech(voice.speech, settings.volume > 0 ? tapStatus : 'idle')
+  const mouthTalking = useMateTalking(mouthVoice, talking)
+  const voiceSpeaking = mouthVoice === 'speaking'
   useEffect(() => {
     const stage = backend.live2dStage
     stage?.setTalking?.(mouthTalking)
