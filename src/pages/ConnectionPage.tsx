@@ -65,6 +65,8 @@ import { takePickup } from '@/features/mates/pickup-sequence'
 import { useChatHistory } from '@/features/mates/use-chat-history'
 import { ChatHistoryStatus } from '@/features/mates/components/ChatHistoryStatus'
 import { ChatLogGroups } from '@/features/mates/components/ChatLogGroups'
+import { EventLineNote } from '@/features/mates/components/EventLineNote'
+import { addEventNote, eventLineKind, visibleEventNotes, type EventNote } from '@/features/mates/call-event-notes'
 import { CallDialogueBox } from '@/features/mates/components/CallDialogueBox'
 import { CallAffinityCard } from '@/features/mates/components/CallAffinityCard'
 import { affinityStart, liveAffinity } from '@/features/mates/call-affinity-live'
@@ -207,6 +209,15 @@ export default function ConnectionPage() {
   const [finishError, setFinishError] = useState('')
   const [error, setError] = useState('')
   const [speech, setSpeech] = useState({ id: 0, at: 0, text: '' })
+  // Her event lines (먼저 말 걸기 · 반응 · 쓰다듬기) kept for the chat log (call-event-notes.ts): this browser's, not the server's.
+  const [eventNotes, setEventNotes] = useState<EventNote[]>([])
+  const logEventLine = (connectionId: string | undefined, event: string, text: string) => {
+    if (!connectionId) return
+    setEventNotes(previous => {
+      const at = Date.now()
+      return addEventNote(previous, { id: `event:${connectionId}:${at}:${previous.length}`, at, connectionId, kind: eventLineKind(event), text })
+    })
+  }
   const [speakingMessages, setSpeakingMessages] = useState<ReadonlySet<string>>(new Set())
   const speaking = speakingMessages.size > 0
   /** The dialogue box is typing a line (CallDialogueBox: on while letters appear, off when a page is shown or it goes). */
@@ -478,6 +489,7 @@ export default function ConnectionPage() {
       setStillBounce((value) => value + 1)
     }
     setSpeech((previous) => ({ id: previous.id + 1, at: Date.now(), text: reaction.line }))
+    logEventLine(active?.id, 'TAP', reaction.line)
     if (reaction.audio) void tapVoice.play(reaction.audio)
   }
   // The stage no longer changes its layout on a click (user decision): a click on the mate herself is a tap.
@@ -514,7 +526,10 @@ export default function ConnectionPage() {
     onReaction: (result, event, voiceTicket) => {
       const reply = result.characters?.find(value => String(value.characterId) === mate?.characterId)
       const content = reply?.content
-      if (content) setSpeech(previous => ({ id: previous.id + 1, at: Date.now(), text: content }))
+      if (content) {
+        setSpeech(previous => ({ id: previous.id + 1, at: Date.now(), text: content }))
+        logEventLine(active?.id, event, content)
+      }
       // 19 `audioBase64`: the line's voice (asked with `tts`, made when the setting is on and credits cover it). It came
       // seconds after it was asked for: it plays only if the call still wants a voice now, and is dropped when the voice
       // was stopped since (its ticket is from before that).
@@ -530,20 +545,23 @@ export default function ConnectionPage() {
   })
   const localMessages = state.messages.filter(message => message.characterId === mate?.characterId && /^\d+$/.test(message.sessionId))
   // The dialogue box (C1 「대사창」): her newest line of this call — a reply (typing in as it streams) or an event line
-  // (반응·먼저 말 걸기·탭) — until it closes; nothing while hanging up. Event lines are not in the chat log, so the box
-  // has them read; a reply only while the chat (the log) is closed, once it is complete.
+  // (반응·먼저 말 걸기·탭) — until it closes; nothing while hanging up. Event lines are in the chat log too (call-event-notes.ts), so
+  // the box has a line read only while the chat (the log) is closed — a reply once it is complete.
   const liveReply = active ? localMessages.findLast(message => message.sender === 'character' && message.sessionId === active.id && !openingIds.has(message.id)) : undefined
   const stageLine = ending ? null : pickStageLine([
     liveReply ? { key: liveReply.id, text: liveReply.text, at: liveReply.createdAt ?? 0 } : null,
     speech.text ? { key: `event:${speech.id}`, text: speech.text, at: speech.at } : null,
   ], lineDone)
-  const stageLineRead = !stageLine ? '' : stageLine.key !== liveReply?.id ? stageLine.text : !chatOpen && liveReply.delivery !== 'pending' ? stageLine.text : ''
+  // An event line is in the open chat log now (the log's live region reads it), so the box reads it only while the chat is closed.
+  const stageLineRead = !stageLine ? '' : stageLine.key !== liveReply?.id ? (chatOpen ? '' : stageLine.text) : !chatOpen && liveReply.delivery !== 'pending' ? stageLine.text : ''
   // 32: the server's history in the chat; the running connection's lines stay this browser's (use-chat-history.ts).
   const chat = useChatHistory({
     userId: state.profile.userId, characterId: mate?.characterId, open: chatOpen && Boolean(shown), local: localMessages, activeConnectionId: active?.id ?? null,
     hasConversation: mate ? backend.mateDetails[mate.id]?.hasConversation : undefined,
   })
   const messages = chat.messages
+  // Her event lines of this call for the log (not those the history already holds as her messages).
+  const eventLines = visibleEventNotes(eventNotes, active?.id, messages)
   // 21 `stageUp` arriving during this call: one chat note per stage, at the time it came (the log shows it in order).
   const [stageNotes, setStageNotes] = useState<StageNote[]>([])
   const reachedNow = active && sync.stageUp ? normalizeAffinityStage(sync.stageUp.stage, sync.stageUp.stageName) : null
@@ -655,7 +673,7 @@ export default function ConnectionPage() {
   const [voiceMissingNote, setVoiceMissingNote] = useState<'none' | 'shown' | 'done'>('none')
   const lastText = messages.at(-1)?.text
   const latestReply = messages.findLast(message => message.sender === 'character')
-  useEffect(scrollLatest, [messages.length, lastText, chatOpen, scrollLatest])
+  useEffect(scrollLatest, [messages.length, eventLines.length, lastText, chatOpen, scrollLatest])
   useEffect(() => {
     const input = () => { idle.current.input(Date.now()); attemptedIdleEnd.current = false }
     const surfaces = pip.window ? [window, pip.window] : [window]
@@ -845,7 +863,7 @@ export default function ConnectionPage() {
   const callMinutes = Math.floor(sessionStudySeconds(shown, ending?.at ?? now) / 60)
   const replyOnItsWay = (sending || speaking) && !ending
   // The empty chat: nothing said and nothing on its way, once the first read is done (or failed: the status says so).
-  const chatEmpty = messages.length === 0 && !sending && !chat.room.failed && !(chat.room.loading.latest && !chat.room.loaded)
+  const chatEmpty = messages.length === 0 && eventLines.length === 0 && !sending && !chat.room.failed && !(chat.room.loading.latest && !chat.room.loaded)
   const isAdvanced = backend.connectionMode === 'advanced'
   const canSwitchMode = !finishing
   const credits = creditDisplay.value
@@ -1360,8 +1378,10 @@ export default function ConnectionPage() {
                 mateFace={mateFace}
                 userName={state.profile.name}
                 now={now}
-                notes={showAffinity ? callNotes : undefined}
-                renderNote={note => <StageUpLine stage={note.stage} stageName={note.stageName} unlocked={note.unlocked} world={mateFeatures.world} mateId={mate.id} mateName={mate.name} />}
+                notes={showAffinity ? [...callNotes, ...eventLines] : eventLines}
+                renderNote={note => 'kind' in note
+                  ? <EventLineNote note={note} mateName={mate.name} />
+                  : <StageUpLine stage={note.stage} stageName={note.stageName} unlocked={note.unlocked} world={mateFeatures.world} mateId={mate.id} mateName={mate.name} />}
                 typing={sending && messages.at(-1)?.sender !== 'character'}
                 renderText={message => (
                   message.sender === 'character' && message.requestId && chat.room.reported.has(message.requestId) ? (
