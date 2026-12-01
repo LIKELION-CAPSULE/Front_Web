@@ -46,6 +46,21 @@
   transition: width 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* The current stretch's progress, centred over it, just above the line (the fill under it is the same value). */
+.affinity-roadmap-seg-percent {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  translate: -50% 0;
+  color: var(--color-text-accent);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* The stage's mark: ✓ reached, its number now (violet, a soft ring), 🔒 still locked. */
 .affinity-roadmap-dot {
   position: relative;
