@@ -17,7 +17,6 @@ import { MyMatesSkeletonBody } from '@/features/mates/components/MyMatesSkeleton
 import { RecordsSkeletonBody } from '@/features/reports/components/RecordsSkeleton'
 import { ConnectionRecordSkeletonBody } from '@/features/reports/components/ConnectionRecordSkeleton'
 import { AppPanel } from './AppPanel'
-import { Brand } from './Brand'
 import { Icon } from './Icon'
 import { SkeletonLine, SkeletonText } from './SkeletonLine'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
@@ -44,7 +43,6 @@ const labels: Record<SkeletonScreen, string> = {
   invite: '초대 정보를 불러오고 있어요.',
   onboarding: '프로필 선택 화면을 불러오고 있어요.',
   mate: '메이트를 불러오고 있어요.',
-  connection: '연결 화면을 불러오고 있어요.',
   'connection-record': '연결 기록을 불러오고 있어요.',
 }
 
@@ -219,43 +217,6 @@ function Mate() {
   )
 }
 
-/** The call screen: the titlebar (logo · the mate | the info chips · the timer), the stage and the chat column. */
-function Connection() {
-  return (
-    <main className="connection-page">
-      <div className="connection-screen">
-        <header className="desktop-window-titlebar mate-window-titlebar-static connection-titlebar">
-          <div className="connection-titlebar-left">
-            <span className="connection-titlebar-brand"><Brand /></span>
-            <span className="connection-titlebar-divider" aria-hidden="true" />
-            <SkeletonLine className="h-5 w-32" />
-          </div>
-          <div className="connection-titlebar-right">
-            <SkeletonLine className="size-8 rounded-full" />
-            <SkeletonLine className="h-8 w-[117px] rounded-full" />
-            <SkeletonLine className="h-8 w-[194px] rounded-full" />
-            <SkeletonLine className="h-8 w-[103px] rounded-full" />
-            <SkeletonLine className="h-8 w-[97px]" />
-          </div>
-        </header>
-        <div className="connection-content" data-chat>
-          <div className="connection-stage-wrap">
-            <SkeletonLine className="page-skeleton-stage" />
-            <SkeletonLine raised className="page-skeleton-dock" />
-          </div>
-          <div className="page-skeleton-chat">
-            <div className="flex items-center gap-3">
-              <SkeletonLine raised className="size-10 rounded-full" />
-              <div className="grid gap-2"><SkeletonLine raised className="h-4 w-16" /><SkeletonLine raised className="h-3.5 w-24" /></div>
-            </div>
-            <SkeletonLine raised className="mt-auto h-12 w-full rounded-full" />
-          </div>
-        </div>
-      </div>
-    </main>
-  )
-}
-
 function Record() {
   // Right after hanging up the record screen has no site header (ConnectionRecordPage `bare`); the router keeps the
   // navigation's state in history.state.usr.
@@ -278,7 +239,6 @@ function Content({ screen }: { screen: SkeletonScreen }) {
     case 'invite': return <Credits invite />
     case 'onboarding': return <Onboarding />
     case 'mate': return <Mate />
-    case 'connection': return <Connection />
     case 'connection-record': return <Record />
   }
 }

@@ -41,7 +41,7 @@ export function messagePreview(entry: ReviewMessageEntry): { id: string; exact: 
   if (entry.file.includes('PageSkeleton')) {
     const screens: Record<string, string> = {
       '홈 화면을 불러오고 있어요.': 'home-loading', '프로필 선택 화면을 불러오고 있어요.': 'onboarding-loading',
-      '메이트를 불러오고 있어요.':'mate-detail','연결 화면을 불러오고 있어요.':'connection-entry','연결 기록을 불러오고 있어요.':'connection-record',
+      '메이트를 불러오고 있어요.':'mate-detail','연결 기록을 불러오고 있어요.':'connection-record',
     }
     return { id: screens[entry.text] ?? 'app-loading', exact: !!screens[entry.text] }
   }

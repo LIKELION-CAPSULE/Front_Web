@@ -18,11 +18,6 @@
 /* A text row of the page (its own class: font size, line height, margins) drawn as a bar: the row is as tall as the text. */
 .page-skeleton-text { display: block; border-radius: 0.18em; color: transparent; -webkit-user-select: none; user-select: none; }
 
-/* 통화: the stage with the dock over its foot, the chat column. */
-.page-skeleton-stage { flex: 1; min-height: 0; border-radius: 20px; }
-.page-skeleton-dock { position: absolute; bottom: 16px; left: 50%; width: min(447px, 80%); height: 64px; border-radius: 999px; translate: -50% 0; }
-.page-skeleton-chat { display: flex; min-height: 0; flex-direction: column; gap: 16px; padding: 18px 16px; border-radius: 20px; background: var(--color-panel); }
-
 /* 온보딩: the avatar's figure on the stage, the nickname input's box. */
 .onboarding-skeleton-input.skeleton-line { min-height: 54px; }
 /* The stage's size as AvatarDial measures it (JS: `--arc-stage-w/h` from the main column's box, the stage 4:5), worked out
