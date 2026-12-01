@@ -166,3 +166,13 @@ export function normalizeDayInput(raw: string, prev = ''): { value: string } {
   }
   return { value: digits }
 }
+
+/**
+ * Leaving the month or day with one digit (not 0) turns it into two ("3" -> "03"). `liveValue` is what the input
+ * shows right now: moving focus on from inside onChange blurs the field before React re-renders, so `parts` can
+ * still be the state from before the last keystroke ("1" while the field already holds "10") and must not decide.
+ */
+export function padBlurredPart(parts: BirthDateParts, field: 'month' | 'day', liveValue: string): BirthDateParts | null {
+  if (liveValue.length !== 1 || liveValue === '0') return null
+  return { ...parts, [field]: liveValue.padStart(2, '0') }
+}

@@ -6,6 +6,7 @@ import {
   normalizeDayInput,
   normalizeMonthInput,
   normalizeYearInput,
+  padBlurredPart,
   parseBirthDateParts,
   type BirthDateParts,
 } from '../birth-date'
@@ -107,11 +108,9 @@ export function BirthDateField({
     if (year !== parts.year) commit({ ...parts, year })
   }
 
-  function padTwoOnBlur(field: 'month' | 'day') {
-    const raw = parts[field]
-    if (raw.length === 1 && raw !== '0') {
-      commit({ ...parts, [field]: raw.padStart(2, '0') })
-    }
+  function padTwoOnBlur(field: 'month' | 'day', liveValue: string) {
+    const next = padBlurredPart(parts, field, liveValue)
+    if (next) commit(next)
   }
 
   return (
@@ -171,7 +170,7 @@ export function BirthDateField({
           className="form-input text-center tabular-nums"
           onPaste={handlePaste}
           onKeyDown={(event) => handleKeyDown('month', event)}
-          onBlur={() => padTwoOnBlur('month')}
+          onBlur={(event) => padTwoOnBlur('month', event.currentTarget.value)}
           onChange={(event) => {
             const { value: month, advance } = normalizeMonthInput(event.target.value, parts.month)
             commit({ ...parts, month })
@@ -196,7 +195,7 @@ export function BirthDateField({
           className="form-input text-center tabular-nums"
           onPaste={handlePaste}
           onKeyDown={(event) => handleKeyDown('day', event)}
-          onBlur={() => padTwoOnBlur('day')}
+          onBlur={(event) => padTwoOnBlur('day', event.currentTarget.value)}
           onChange={(event) => {
             const { value: day } = normalizeDayInput(event.target.value, parts.day)
             commit({ ...parts, day })
