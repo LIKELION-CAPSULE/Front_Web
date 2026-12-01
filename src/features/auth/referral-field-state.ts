@@ -43,3 +43,18 @@ export function referralFieldView(
   }
   return { chip: false, confirmed: false, error: undefined }
 }
+
+/**
+ * Whether the invite step's 「시작하기」 may be pressed — it exists to use a code, so it needs one; with the field
+ * empty it would do exactly what 건너뛰기 does. Not while the server has already refused the code in the field
+ * (the error text is shown by `referralFieldView`).
+ *
+ * `checking` and a code nobody has asked about yet stay enabled on purpose: pressing the button blurs the field, which
+ * starts the check, and disabling the button at that moment would swallow the click. The submit checks the code again.
+ */
+export function canStartWithReferral(validation: ReferralFieldValidationState, value: string): boolean {
+  const current = normalizeReferralCode(value)
+  if (!current) return false
+  const applies = validation.code === undefined || validation.code === current
+  return !(applies && validation.status === 'invalid')
+}
