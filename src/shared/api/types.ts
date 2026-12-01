@@ -291,7 +291,7 @@ export type Me = { nickname?: string; honorific?: string | null; profileImageUrl
 export type ReactionView = {
   trigger?: 'GREETING' | 'AWAY' | 'RETURN' | 'IDLE' | (string & {})
   intensity?: number | null
-  /** Always null for now; lines come from 19. */
+  /** 16 `greeting`: her first words (backend #353 · #354; null on an older server). Other reactions carry no line yet; dialogue comes from 19. */
   line?: string | null
   expression?: string | null
   audio?: unknown
