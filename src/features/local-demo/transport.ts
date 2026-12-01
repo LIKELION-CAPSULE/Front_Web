@@ -1,6 +1,6 @@
 import { mateArtwork } from '../mates/artwork'
 import { sampleMateWorlds } from '../mates/mate-world-samples'
-import { businessDay } from '../../shared/lib/format'
+import { businessDay, nextSeoulMidnight } from '../../shared/lib/format'
 import { mateLine } from '../mates/mate-lines'
 import { BRAND_MATE_ID, byMate } from '../mates/mate-registry'
 import { localAvatarFigure, localAvatarImage, localAvatarItems, resolveLocalAvatarThumbnails } from './local-avatars'
@@ -84,7 +84,7 @@ const SETTING_VALUES: Record<keyof UserSettings, (value: unknown) => boolean> = 
   defaultMode: value => ['BASIC', 'ADVANCED'].includes(value as string),
   pipSize: value => ['S', 'M', 'L'].includes(value as string),
 }
-const ENTRY_TYPES = { attendance: 'ATTENDANCE', invite: 'INVITE', use: 'USE', expiration: 'EXPIRE' } as const
+const ENTRY_TYPES = { attendance: 'ATTENDANCE', invite: 'INVITE', use: 'USE', expiration: 'EXPIRE', refund: 'REFUND' } as const
 const integer = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0
 
 /** API 21 · 22 checks: `0 ≤ present ≤ cameraOn ≤ connected ≤ elapsed`, `0 ≤ pip ≤ connected`. */
@@ -118,12 +118,16 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
   const messageIdOf = (id: string) => { let value = messageIds.get(id); if (value === undefined) { value = 5000 + messageIds.size; messageIds.set(id, value) } return value }
   /** Kakao sign-up tickets already spent in this tab (they are single use). */
   const usedSignupTokens = new Set<string>()
+  /** 기본 모드 `requestId`s answered on this page load (QA `capsule-local-chat-limit`). */
+  const basicRequests = new Set<string>()
   /**
    * QA (session storage, development only): `capsule-local-coming-soon` = a mate's catalogue id (e.g. `dohyun`) makes that
    * mate coming soon (11 · 31 `comingSoon`, 16 refuses it, 46 accepts the alert, 48 leaves it out);
    * `capsule-local-beta-full` = `1` makes a new signup (4) and Kakao (6 and its sign-up step) answer 403 `BETA_FULL`;
    * `capsule-local-kakao-signup` = `expired` | `invalid` | `terms` makes the Kakao sign-up step answer 401
    * `SIGNUP_TOKEN_EXPIRED` (and its ticket last 1 s) | 401 `SIGNUP_TOKEN_INVALID` | 400 `TERMS_NOT_AGREED`;
+   * `capsule-local-chat-limit` = N makes the (N+1)-th 기본 모드 reply of this page load answer 429 `DAILY_CHAT_LIMIT`
+   * (`0`: the first one; 고급 모드 and a resend of a counted `requestId` are never refused; `detail.resetAt` = the next 00:00 KST);
    * `capsule-local-notifications` = `empty` | `error` empties 43 or makes it fail; `capsule-local-chat-delay` (ms) slows
    * 32 and `capsule-local-chat-fail` (N) fails its next N reads; `capsule-local-records-delay` (ms) slows 38.
    */
@@ -650,6 +654,13 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       if (body.mode !== undefined && body.mode !== 'BASIC' && body.mode !== 'ADVANCED') return error('INVALID_REQUEST', 400)
       store.expireAttendance()
       const advanced = body.mode === 'ADVANCED' || body.mode === undefined && store.data.settings.advanced
+      // 20 · 28 (#372): 기본 모드 replies are capped per day. QA `capsule-local-chat-limit` = N: the (N+1)-th is refused, before
+      // any stream opens (plain JSON), with `detail.resetAt` = the next 00:00 KST. Not counted: 고급 모드, a resend.
+      const chatLimit = qa('capsule-local-chat-limit')
+      if (!advanced && chatLimit !== null && Number.isInteger(Number(chatLimit)) && !basicRequests.has(body.requestId) && basicRequests.size >= Number(chatLimit)) {
+        return error('DAILY_CHAT_LIMIT', 429, { resetAt: new Date(nextSeoulMidnight(Date.now())).toISOString() })
+      }
+      if (!advanced) basicRequests.add(body.requestId)
       // 28 with `tts: true` and 「메이트 음성」 on: a voice turn (20 more), the test tone in pieces (20 never asks: no voice).
       const answer = store.reply(body.requestId, body.content, advanced, operation === 'messages/stream' && body.tts === true && settings.voiceEnabled)
       if (!answer) return error('CREDIT_INSUFFICIENT', 409, { credits: store.credits() })

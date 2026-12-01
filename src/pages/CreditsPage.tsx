@@ -18,7 +18,7 @@ import { Tabs } from '@/shared/ui/Tabs'
 import { clock, number } from '@/shared/lib/format'
 
 /** Each ledger kind's icon in the activity list. */
-const KIND_ICON: Record<CreditKind, IconName> = { attendance: 'calendar', use: 'coin', invite: 'gift', expiration: 'clock', other: 'coin' }
+const KIND_ICON: Record<CreditKind, IconName> = { attendance: 'calendar', use: 'coin', invite: 'gift', expiration: 'clock', refund: 'coin', other: 'coin' }
 /** A use names what it paid for (「메이트 음성 · 채린」); the voice gets its own icon. */
 const entryIcon = (entry: CreditEntry): IconName => (entry.kind === 'use' && entry.title.includes('음성') ? 'volume' : KIND_ICON[entry.kind])
 
@@ -238,7 +238,10 @@ export default function CreditsPage() {
                             <Icon name={entryIcon(entry)} size={18} />
                           </span>
                           <span className="credits-entry-copy">
-                            <span className="credits-entry-title">{entry.title}</span>
+                            <span className="credits-entry-title">
+                              {entry.title}
+                              {entry.kind === 'refund' && <span className="credits-entry-tag">환불</span>}
+                            </span>
                             <span className="credits-entry-meta">
                               <time dateTime={new Date(entry.at).toISOString()}>{TIME_LABEL.format(entry.at)}</time>
                               {entry.balance !== null && ` · 잔액 ${number(entry.balance)} 크레딧`}

@@ -1,4 +1,5 @@
 import { ApiError } from '../../shared/api/client.ts'
+import { nextSeoulMidnight } from '../../shared/lib/format.ts'
 
 /**
  * Credit shortages in a conversation (docs/API_FRONT_GAP_2026-11-25.md §5):
@@ -18,12 +19,32 @@ export function creditShortage(reason: unknown): { credits: number | null } | nu
 }
 
 /**
+ * 기본 모드 replies are capped per user per day (20 · 28, #372): over it, 429 `DAILY_CHAT_LIMIT` with `detail.resetAt`
+ * (ISO, the next 00:00 KST). Not counted: 고급 모드, and a resend with the same `requestId`. It comes before the stream
+ * opens, as plain JSON. `resetAt`: when it opens again (the server's, else the next Seoul midnight).
+ */
+export function dailyChatLimit(reason: unknown, now = Date.now()): { resetAt: number } | null {
+  if (!(reason instanceof ApiError) || reason.code !== 'DAILY_CHAT_LIMIT') return null
+  const raw = reason.detail?.resetAt
+  const parsed = typeof raw === 'string' ? Date.parse(raw) : Number.NaN
+  return { resetAt: Number.isFinite(parsed) && parsed > now ? parsed : nextSeoulMidnight(now) }
+}
+
+/**
  * The voice-fallback note: only when a voice reply was asked for (`tts: true`, voice-reply.ts `voiceRequested`) and
  * came as text (`done.voice` false: credits short), and only the first time in a call.
  */
 export function shouldNoteVoiceFallback(input: { requestedVoice: boolean; voice: boolean | undefined; noted: boolean }) {
   return input.requestedVoice && input.voice === false && !input.noted
 }
+
+export const DAILY_LIMIT_COPY = {
+  title: '오늘 기본 대화는 다 썼어요',
+  body: '자정(00:00)에 다시 열려요. 고급 모드는 크레딧으로 계속할 수 있어요.',
+  advanced: '고급 모드로 계속',
+  /** The composer's placeholder while 기본 모드 is closed for the day. */
+  placeholder: '오늘 기본 대화는 끝났어요',
+} as const
 
 export const CREDIT_NOTICE_COPY = {
   title: '크레딧이 부족해요',

@@ -87,6 +87,8 @@ export const LOCAL_LEDGER_TITLES = {
   expiration: '출석분 소멸',
   invited: (nickname: string) => `친구 초대 · ${nickname}님 첫 연결`,
   inviteReceived: '친구 초대 · 초대 코드 보상',
+  /** 34 `REFUND` (#373): a voice turn whose audio did not fully play gets its 20 back. */
+  refund: (mate: string) => `보이스 환불 · ${mate}`,
   spend: (mate: string, voice: boolean, advanced: boolean) => `${[advanced ? '고급 모드' : '', voice ? '보이스 대화' : ''].filter(Boolean).join(' · ')} · ${mate}`,
 } as const
 /** Friends who used my code, in order (local sample nicknames). */
@@ -203,6 +205,7 @@ function seedWallet(now: number): LocalWallet {
     lines.push({ at: start + 3 * 3_600_000, kind: 'attendance', change: 1500, description: LOCAL_LEDGER_TITLES.attendance })
     lines.push({ at: start + 4 * 3_600_000, kind: 'use', change: -30, description: LOCAL_LEDGER_TITLES.spend('채린', false, true) })
     lines.push({ at: start + 4 * 3_600_000 + 600_000, kind: 'use', change: -20, description: LOCAL_LEDGER_TITLES.spend('채린', true, false) })
+    if (ago === 1) lines.push({ at: start + 4 * 3_600_000 + 1_200_000, kind: 'refund', change: 20, description: LOCAL_LEDGER_TITLES.refund('채린') })
     if (ago === 4) lines.push({ at: start + 6 * 3_600_000, kind: 'invite', change: 1000, description: LOCAL_LEDGER_TITLES.invited(LOCAL_FRIEND_NAMES[0]) })
     if (ago === 2) lines.push({ at: start + 6 * 3_600_000, kind: 'invite', change: 1000, description: LOCAL_LEDGER_TITLES.invited(LOCAL_FRIEND_NAMES[1]) })
     // The rest of that day's attendance part goes at the next day's 05:00 — not yet before 05:00 today.

@@ -63,6 +63,12 @@ export function businessDay(timestamp = Date.now()) {
   return dayKey(timestamp - DAY_START_MS)
 }
 
+/** The next 00:00 in Seoul after `now` (the daily chat cap, #372, opens again then). Seoul has no daylight saving. */
+export function nextSeoulMidnight(now = Date.now()): number {
+  const offset = 9 * 3_600_000, day = 86_400_000
+  return Math.floor((now + offset) / day) * day + day - offset
+}
+
 export function dateLabel(timestamp: number, withTime = false) {
   return new Intl.DateTimeFormat('ko-KR', {
     timeZone: 'Asia/Seoul',

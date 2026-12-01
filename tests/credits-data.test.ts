@@ -48,6 +48,27 @@ test('34: items as the activity list, the screen names 「보이스 대화」 �
   assert.equal(displayTitle('보이스 대화 · 서진', 'use'), '메이트 음성 · 서진')
 })
 
+test('34 REFUND (#373): +20 as a refund with 「메이트 음성 환불」; an unknown type still shows, safely', () => {
+  const page = creditPage({
+    items: [
+      { id: 21, type: 'REFUND', title: '보이스 환불 · 채린', change: 20, balanceAfter: 3470, createdAt: '2026-12-01T22:10:00+09:00' },
+      { id: 20, type: 'USE', title: '보이스 대화 · 채린', change: -20, balanceAfter: 3450, createdAt: '2026-12-01T22:09:00+09:00' },
+      { id: 19, type: 'REFUND', change: 20, createdAt: '2026-12-01T21:00:00+09:00' },
+      { id: 18, type: 'SOMETHING_NEW', title: '새 항목', change: 7, createdAt: '2026-12-01T20:00:00+09:00' },
+      { id: 17, type: 'REFUND', title: '보이스 환불 · 채린', createdAt: '2026-12-01T19:00:00+09:00' },
+    ] as never,
+    nextCursor: null,
+  })
+  assert.deepEqual(page.entries.map(entry => [entry.id, entry.kind, entry.title, entry.change]), [
+    ['21', 'refund', '메이트 음성 환불 · 채린', 20],
+    ['20', 'use', '메이트 음성 · 채린', -20],
+    ['19', 'refund', '환불', 20],
+    ['18', 'other', '새 항목', 7],
+  ])
+  assert.equal(displayTitle('보이스 환불 · 서진', 'refund'), '메이트 음성 환불 · 서진')
+  assert.equal(displayTitle(null, 'refund'), '환불')
+})
+
 test('34: a further page is appended without repeating what is shown', () => {
   const first = creditPage({ items: [{ id: 3, type: 'USE', change: -20, createdAt: '2026-11-27T10:00:00Z' }, { id: 2, type: 'USE', change: -20, createdAt: '2026-11-27T09:00:00Z' }], nextCursor: '2' })
   const next = creditPage({ items: [{ id: 2, type: 'USE', change: -20, createdAt: '2026-11-27T09:00:00Z' }, { id: 1, type: 'ATTENDANCE', change: 1500, createdAt: '2026-11-27T05:00:00Z' }], nextCursor: null })

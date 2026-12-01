@@ -91,7 +91,8 @@ import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
 import { LineActions, MESSAGE_DELETE_COPY, MessageDeleteDialog, ReplyActions, ReportedReply } from '@/features/mates/components/ReplyActions'
 import { CreditShortNotice } from '@/features/mates/components/CreditShortNotice'
-import { CREDIT_NOTICE_COPY, creditShortage, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
+import { CREDIT_NOTICE_COPY, DAILY_LIMIT_COPY, creditShortage, dailyChatLimit, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
+import { DailyLimitNotice } from '@/features/mates/components/DailyLimitNotice'
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
 import { mateVoiceSpeech, useMateTalking, VOICE_TALK_RENEW_MS } from '@/features/mate-render/mate-talking'
 import type { VoiceTurn } from '@/features/mates/voice-player'
@@ -392,6 +393,17 @@ export default function ConnectionPage() {
     if (active) modeAppliedFor.add(active.id)
     backend.setConnectionMode(mode)
   }
+  // 기본 모드's daily cap used up (429 DAILY_CHAT_LIMIT): shut for 기본 모드 until `resetAt` (00:00 KST); the line that did
+  // not go is kept for 「고급 모드로 계속」. Nothing is sent again by itself.
+  const [dailyLimit, setDailyLimit] = useState<{ text: string; inputType: 'TEXT' | 'QUICK'; resetAt: number } | null>(null)
+  useEffect(() => {
+    if (!dailyLimit) return
+    // `resetAt` is always ahead of now when set (dailyChatLimit), so the cap lifts from the timer.
+    const timer = setTimeout(() => setDailyLimit(null), Math.min(Math.max(0, dailyLimit.resetAt - Date.now()), 2_147_483_647))
+    return () => clearTimeout(timer)
+  }, [dailyLimit])
+  // The cap shuts 기본 모드 only (고급 모드 is not counted): the chat box, quick replies and 누르고 말하기 wait for 00:00 or 고급 모드.
+  const dailyCapped = dailyLimit !== null && backend.connectionMode !== 'advanced'
   // 「누르고 말하기」: browser speech recognition while the mic button or Space (T-8) is held; the sentence goes out
   // as a chat message (same API and credit rule). Same rule as the chat box: not while a reply is on its way.
   const pushToTalk = usePushToTalk({
@@ -399,7 +411,7 @@ export default function ConnectionPage() {
     windows: [typeof window === 'undefined' ? null : window, pip.window],
     userId: state.profile.userId,
     send: (text) => send(text),
-    canListen: () => !sending && !speaking && !finishing && Boolean(active),
+    canListen: () => !sending && !speaking && !finishing && Boolean(active) && !dailyCapped,
   })
   // The connection ending stops a press and drops what was being heard.
   const cancelTalk = pushToTalk.cancel
@@ -827,6 +839,8 @@ export default function ConnectionPage() {
       })
       if (!mounted.current) return false
       setCreditShort(null)
+      // A reply in 기본 모드 means the cap is not reached (a 고급 모드 one says nothing about it).
+      if (result.mode !== 'ADVANCED') setDailyLimit(null)
       doneVoice = result.voice
       noteMissingVoice()
       // Asked for voice but it came as text (credits short): said once.
@@ -839,7 +853,9 @@ export default function ConnectionPage() {
     } catch (reason) {
       if (mounted.current) {
         const short = creditShortage(reason)
+        const capped = dailyChatLimit(reason)
         if (reason instanceof ApiError && reason.code === 'CONNECTION_ENDED') serverEnded()
+        else if (capped) { setCreditShort(null); setDailyLimit({ text, inputType, resetAt: capped.resetAt }) }
         else if (short) setCreditShort({ text, inputType, credits: short.credits })
         else setError(reason instanceof Error ? reason.message : '요청을 처리하지 못했어요.')
       }
@@ -1405,7 +1421,7 @@ export default function ConnectionPage() {
             />
           </div>
 
-          {(stageCreditWarning || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen) || pipNote || selfViewNote || videoPipOpen || videoPip.error) && (
+          {(stageCreditWarning || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen) || (dailyCapped && !chatOpen) || pipNote || selfViewNote || videoPipOpen || videoPip.error) && (
             <div className="connection-floating-notices" aria-live="polite">
               {!chatOpen && voiceFallbackNote}
               {/* 메이트 음성 is on but this browser could not prepare the audio: no voice is asked for (or paid). */}
@@ -1454,6 +1470,11 @@ export default function ConnectionPage() {
               )}
               {/* With the chat open, the log's stage-up line says it (the card would repeat it next to the panel). */}
               {showAffinity && <StageUpNotice stageUp={sync.stageUp} world={mateFeatures.world} mateId={mate.id} episodes={episodes} mateName={mate.name} inLog={chatOpen} />}
+              {dailyCapped && !chatOpen && (
+                <div className="connection-notice-card">
+                  <FeedbackMessage tone="warning">{DAILY_LIMIT_COPY.title}. {DAILY_LIMIT_COPY.body}</FeedbackMessage>
+                </div>
+              )}
               {stageCreditWarning && (
                 <div className="connection-notice-card">
                   <FeedbackMessage tone="warning">크레딧이 부족해요. 기본 대화로 계속할 수 있어요.</FeedbackMessage>
@@ -1587,6 +1608,18 @@ export default function ConnectionPage() {
                 onBasic={() => {
                   const retry = creditShort
                   chooseMode('basic')
+                  // 기본 모드 is shut for today (DAILY_CHAT_LIMIT): its notice says so; the line waits in the box.
+                  if (dailyLimit) { setCreditShort(null); return }
+                  void send(retry.text, retry.inputType)
+                }}
+              />
+            )}
+            {dailyCapped && dailyLimit && (
+              <DailyLimitNotice
+                busy={sending}
+                onAdvanced={() => {
+                  const retry = dailyLimit
+                  chooseMode('advanced')
                   void send(retry.text, retry.inputType)
                 }}
               />
@@ -1602,7 +1635,8 @@ export default function ConnectionPage() {
               text={draft}
               onChange={setDraft}
               onSend={sendTyped}
-              sendDisabled={sending || speaking || finishing}
+              sendDisabled={sending || speaking || finishing || dailyCapped}
+              placeholder={dailyCapped ? DAILY_LIMIT_COPY.placeholder : undefined}
               waiting={sending}
               hint
               quickReplies={chatEmpty ? undefined : QUICK_REPLIES}
