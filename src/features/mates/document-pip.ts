@@ -68,10 +68,11 @@ export class DocumentPipController {
 }
 
 /**
- * Said wherever PIP is offered in a browser without Document PiP (Safari, Firefox): the call dock's button and its
- * 「추가 도구」 item (dimmed, this as their tooltip; pressing shows it), the settings' PIP section, the tour's call line.
+ * Said wherever PIP is offered in a browser with neither Document PiP nor Safari's video PiP (older Firefox, phones):
+ * the call dock's button and its 「추가 도구」 item (dimmed, this as their tooltip; pressing shows it), the settings' PIP
+ * section, the tour's call line. Safari has 미니 모드(보기 전용) instead (video-pip.ts, mini-mode.ts).
  */
-export const PIP_UNSUPPORTED = '미니 모드는 Chrome·Edge에서 쓸 수 있어요'
+export const PIP_UNSUPPORTED = '미니 모드는 Chrome·Edge·Safari에서 쓸 수 있어요'
 
 /** Whether this window can open a PIP window (Document Picture-in-Picture). */
 export function pipSupported(source: Window | undefined = typeof window === 'undefined' ? undefined : window): boolean {
@@ -87,8 +88,16 @@ export function documentPipApi(source: Window): DocumentPipApi | null {
 export function connectionVisible(source: { hidden: boolean }, pip: { closed: boolean; document: { hidden: boolean } } | null | undefined) {
   return !source.hidden || !!pip && !pip.closed && !pip.document.hidden
 }
+/** 미니 모드(보기 전용) (use-video-pip.ts): Safari's video PiP window showing the call counts as the call being in sight. */
+let videoPipShowing = false
+export function setVideoPipShowing(showing: boolean) { videoPipShowing = showing }
+/** A 미니 모드 window is open: Document PiP's, or Safari's video PiP (the server's PiP time counts both). */
+export function miniWindowOpen() {
+  const pip = documentPipApi(window)?.window
+  return videoPipShowing || Boolean(pip && !pip.closed)
+}
 export function isConnectionVisible() {
-  return connectionVisible(document, documentPipApi(window)?.window)
+  return videoPipShowing || connectionVisible(document, documentPipApi(window)?.window)
 }
 
 /** Keep camera sampling on the visible window's timer while the original tab is in the background. */

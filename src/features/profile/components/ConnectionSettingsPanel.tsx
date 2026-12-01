@@ -6,7 +6,9 @@ import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
 import { useConnectionPreferences } from '@/features/mates/connection-preferences-context'
 import { mateVoiceOn, mateVoicePatch, TALK_OPTIONS } from '@/features/mates/connection-preferences'
 import { speechRecognitionFactory } from '@/features/mates/push-to-talk'
-import { PIP_UNSUPPORTED, pipSupported } from '@/features/mates/document-pip'
+import { PIP_UNSUPPORTED } from '@/features/mates/document-pip'
+import { miniModeKind } from '@/features/mates/mini-mode'
+import { VIDEO_PIP_TEXT } from '@/features/mates/video-pip'
 import { CREDIT_PRICING } from '@/features/credits/credit-utils'
 import { Icon } from '@/shared/ui/Icon'
 import { CameraBackgroundPicker } from '@/features/media/components/CameraBackgroundPicker'
@@ -96,8 +98,11 @@ export function ConnectionSettingsPanel() {
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [speechSupported] = useState(() => typeof window !== 'undefined' && speechRecognitionFactory(window) !== null)
-  // Safari and Firefox have no Document PiP: the PIP rows say so once and read (and are) disabled, keeping their values.
-  const [pipReady] = useState(() => pipSupported())
+  // Without any 미니 모드 (older Firefox, phones) the PIP rows say so once and read (and are) disabled, keeping their
+  // values. Safari's 미니 모드(보기 전용) keeps 「말풍선」; its window is sized by dragging, so 「창 크기」 is off there.
+  const [pipKind] = useState(() => miniModeKind())
+  const pipReady = pipKind !== 'none'
+  const pipSizeReady = pipKind === 'document'
   const [backgroundReady] = useState(() => virtualBackgroundSupported())
   const id = useId()
   const voiceOn = mateVoiceOn(settings)
@@ -272,6 +277,11 @@ export function ConnectionSettingsPanel() {
       {section('pip', '미니 모드', (
         <>
           {!pipReady && <p id={`${id}-pip-unsupported`} className="connection-settings-note">{PIP_UNSUPPORTED}</p>}
+          {pipKind === 'video' && (
+            <p id={`${id}-pip-unsupported`} className="connection-settings-note">
+              Safari에서는 {VIDEO_PIP_TEXT.label}로 열려요. {VIDEO_PIP_TEXT.hint}. 창 크기는 창 모서리를 끌어 바꿔요.
+            </p>
+          )}
           <ul className="settings-rows">
             {/* T-6 · T-9: 「말풍선」 「창 크기」 under the section's 「미니 모드」 (user decision 2026-11-29), named in full for
                 screen readers. */}
@@ -279,9 +289,9 @@ export function ConnectionSettingsPanel() {
               <Switch labelledBy={`${id}-section-pip ${id}-pip-speech`} describedBy={pipReady ? undefined : `${id}-pip-unsupported`}
                 checked={showPipSpeech} onChange={setShowPipSpeech} disabled={!pipReady} />
             </Row>
-            <Row id={`${id}-pip-size`} label="창 크기" disabled={!pipReady}>
-              <Segment label="미니 모드 창 크기" value={settings.pipSize} onChange={(pipSize) => updateSettings({ pipSize })} disabled={!pipReady}
-                describedBy={pipReady ? undefined : `${id}-pip-unsupported`}
+            <Row id={`${id}-pip-size`} label="창 크기" disabled={!pipSizeReady}>
+              <Segment label="미니 모드 창 크기" value={settings.pipSize} onChange={(pipSize) => updateSettings({ pipSize })} disabled={!pipSizeReady}
+                describedBy={pipSizeReady ? undefined : `${id}-pip-unsupported`}
                 options={[{ value: 'small', label: '작게' }, { value: 'normal', label: '보통' }, { value: 'large', label: '크게' }]} />
             </Row>
           </ul>

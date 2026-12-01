@@ -48,7 +48,7 @@ test('the PM’s titles and lines, in the polite form, step by step', () => {
 
 test('every line ends with a full stop (the outro asks), and 「만나 보세요」 is spaced', () => {
   for (const step of TOUR_STEPS) {
-    const lines = [step.say, step.sayWithout, step.sayWithoutPip].filter((text): text is string => Boolean(text))
+    const lines = [step.say, step.sayWithout, step.sayWithoutPip, step.sayViewOnlyPip].filter((text): text is string => Boolean(text))
     for (const line of lines) assert.match(line, step.id === 'outro' ? /[.?]$/ : /\.$/, `${step.id}: ${line}`)
     for (const line of lines) assert.doesNotMatch(line, /만나(보|볼)/, `${step.id}: ${line}`)
   }
@@ -62,7 +62,7 @@ test('every line is one or two short sentences, polite (요), and names what its
     'my-mates': ['시간', '메이트'],
   }
   for (const step of TOUR_STEPS) {
-    const lines = [step.say, step.sayWithout, step.sayWithoutPip, step.hint, ...(step.notes ?? [])].filter((value): value is string => Boolean(value))
+    const lines = [step.say, step.sayWithout, step.sayWithoutPip, step.sayViewOnlyPip, step.hint, ...(step.notes ?? [])].filter((value): value is string => Boolean(value))
     for (const line of lines) {
       const sentences = line.split(/(?<=[.!?])\s+/).filter(Boolean)
       assert.ok(sentences.length >= 1 && sentences.length <= 2, `${step.id}: ${line}`)
@@ -72,7 +72,7 @@ test('every line is one or two short sentences, polite (요), and names what its
     }
     for (const word of features[step.id] ?? []) assert.ok(step.say.includes(word), `${step.id} names ${word}`)
     // Nothing of the old words: the lines are not 반말 and no step still talks of PIP.
-    assert.doesNotMatch(`${step.title} ${step.say} ${step.sayWithout ?? ''} ${step.sayWithoutPip ?? ''}`, /PIP|PiP|해 봐|할 거야|줄게/, step.id)
+    assert.doesNotMatch(`${step.title} ${step.say} ${step.sayWithout ?? ''} ${step.sayWithoutPip ?? ''} ${step.sayViewOnlyPip ?? ''}`, /PIP|PiP|해 봐|할 거야|줄게/, step.id)
   }
 })
 
@@ -113,7 +113,7 @@ test('미니 모드: its step lights the dock’s 미니 모드 button (「추�
   assert.ok(targets.includes('[data-tour="call-dock"] .connection-controls'), 'then the whole dock')
 })
 
-test('without 미니 모드 (Safari, Firefox) its step does not offer it, says where it works, and keeps its place and marks', () => {
+test('without 미니 모드 (older Firefox, phones) its step does not offer it, says where it works, and keeps its place and marks', () => {
   const withPip = tourSteps({ ...ALL_ON, pip: true }).find((step) => step.id === 'call-minimode')!
   const unset = tourSteps(ALL_ON).find((step) => step.id === 'call-minimode')!
   const without = tourSteps({ ...ALL_ON, pip: false }).find((step) => step.id === 'call-minimode')!
@@ -216,4 +216,18 @@ test('practice call: the mate\'s frame follows her greeting typing (data-speakin
   const section = source.match(/<section className="connection-mate"[^>]*>/)?.[0] ?? ''
   assert.match(section, /data-speaking=\{greeting \|\| undefined\}/)
   assert.match(source, /onTypingChange=\{setGreeting\}/)
+})
+
+test('Safari (미니 모드(보기 전용)): its step offers it as view-only, keeps its place and marks; other steps unchanged', () => {
+  const withPip = tourSteps({ ...ALL_ON, pip: true }).find((step) => step.id === 'call-minimode')!
+  const viewOnly = tourSteps({ ...ALL_ON, pip: true, pipViewOnly: true }).find((step) => step.id === 'call-minimode')!
+  assert.match(viewOnly.say, /Safari/)
+  assert.match(viewOnly.say, /보기 전용/)
+  assert.equal(viewOnly.title, withPip.title)
+  assert.deepEqual(viewOnly.marks, withPip.marks)
+  const a = tourSteps({ ...ALL_ON, pip: true }), b = tourSteps({ ...ALL_ON, pip: true, pipViewOnly: true })
+  for (const [i, step] of a.entries()) if (step.id !== 'call-minimode') assert.deepEqual(b[i], step)
+  // No 미니 모드 at all wins over view-only.
+  const none = tourSteps({ ...ALL_ON, pip: false, pipViewOnly: true }).find((step) => step.id === 'call-minimode')!
+  assert.match(none.say, /Chrome·Edge·Safari/)
 })
