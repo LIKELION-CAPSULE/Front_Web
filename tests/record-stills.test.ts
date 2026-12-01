@@ -15,16 +15,18 @@ function webpSize(path: string): [number, number] {
   return [1 + bytes.readUIntLE(24, 3), 1 + bytes.readUIntLE(27, 3)]
 }
 
-/** The record faces as v2 names, read from the mapping MatePreview's record mode uses. */
+/** The record faces as v2 names, read from the mapping MatePreview's record mode uses (record-stills.ts). */
 function recordFaces(): { smile: string; celebrate: string } {
   const config = read('../src/features/auth/login-backgrounds/desktop/desktop-config.ts')
-  const file = (key: string) => new RegExp(`\\n  ${key}: '([^']+)'`).exec(config)?.[1] ?? ''
-  return { smile: CUBISM_TO_V2_EXPRESSION[file('greet')]!, celebrate: CUBISM_TO_V2_EXPRESSION[file('shinyFound')]! }
+  const greet = new RegExp(`\\n  greet: '([^']+)'`).exec(config)?.[1] ?? ''
+  const celebrate = /RECORD_CELEBRATE_EXPRESSION = '([^']+)'/.exec(read('../src/features/mates/record-stills.ts'))?.[1] ?? ''
+  return { smile: CUBISM_TO_V2_EXPRESSION[greet]!, celebrate: CUBISM_TO_V2_EXPRESSION[celebrate]! }
 }
 
 test('record stills: each mate has the record faces in the hero still view (same size, transparent)', () => {
   const faces = recordFaces()
-  assert.deepEqual(faces, { smile: 'laugh', celebrate: 'contempt' })
+  // A stage-up is the bright eyes-closed smile (2026-12-01), not the login reaction `shinyFound` (contempt).
+  assert.deepEqual(faces, { smile: 'laugh', celebrate: 'happy' })
   const hero = CHAERIN_V2_RENDERS.hero.size
   for (const dir of ['chaerin-v2', 'seojin']) {
     for (const face of Object.values(faces)) {
@@ -40,7 +42,8 @@ test('record stills: each mate has the record faces in the hero still view (same
     assert.match(stills, new RegExp(`chaerin-v2/record/${face}\\.webp`))
     assert.match(stills, new RegExp(`seojin/record/${face}\\.webp`))
   }
-  assert.match(stills, /DEFAULT_EXPRESSION_MAPPING\.shinyFound : DEFAULT_EXPRESSION_MAPPING\.greet/)
+  assert.match(stills, /RECORD_CELEBRATE_EXPRESSION : DEFAULT_EXPRESSION_MAPPING\.greet/)
+  assert.doesNotMatch(stills, /MAPPING\.shinyFound/)
 })
 
 test('record page: the still wears the model face, and the model shows only once that face has settled', () => {
@@ -61,3 +64,4 @@ test('record stage fills its column on narrow windows (not the detail page 48dvh
   assert.match(rule, /height: 100%/)
   assert.match(rule, /max-height: none/)
 })
+

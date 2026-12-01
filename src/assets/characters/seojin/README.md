@@ -12,7 +12,7 @@
 | `seojin-full.webp` | 900×1200 | 머리 → 무릎 위 | (예비, 채린과 같은 세트) |
 | `expressions/*.webp` | 96×96 | 이마 → 턱 | (지금은 안 씀) 예전 내 메이트 표정 컬렉션 썸네일(`neutral` 포함 9개) |
 | `expressions-bust/*.webp` | 760×900 | 히어로와 같은 뷰 | (지금은 안 씀) 움직임 줄이기에서 고른 표정의 정지 그림 |
-| `record/laugh.webp`, `record/contempt.webp` | 760×900 | 히어로와 같은 뷰 | 연결 기록: 모델과 같은 표정(보통·친밀도 상승)의 정지 그림. **운영 모델**(`dohyun/v1`, 로컬 `seojin`과 같은 파일)로 `scripts/render-record-stills.mjs`가 렌더([채린 README](../chaerin-v2/README.md#연결-기록-표정-정지-그림-record)) |
+| `record/laugh.webp`, `record/happy.webp` | 760×900 | 히어로와 같은 뷰 | 연결 기록: 모델과 같은 표정(보통·친밀도 상승)의 정지 그림. **운영 모델**(`dohyun/v1`, 로컬 `seojin`과 같은 파일)로 `scripts/render-record-stills.mjs`가 렌더([채린 README](../chaerin-v2/README.md#연결-기록-표정-정지-그림-record)) |
 
 다시 만들기(로컬 mock dev 서버가 `/__local-assets/seojin/`을 제공해야 해요):
 

@@ -1,7 +1,7 @@
 // Renders the connection record's stills (src/assets/characters/<mate>/record/, committed): each mate's production v2
 // model in the hero still's exact view (760×900 CSS px at 2x, `CHAERIN_V2_RENDERS.hero`), wearing the face the record
 // page gives the model (MatePreview `mode="record"`: `smile` → DEFAULT_EXPRESSION_MAPPING.greet, `celebrate` (stage-up)
-// → `.shinyFound`, as v2 names), once that face has fully settled (expression 300 ms, its pose 500 ms, then the hair).
+// → record-stills.ts `RECORD_CELEBRATE_EXPRESSION`, as v2 names), once that face has fully settled (expression 300 ms, its pose 500 ms, then the hair).
 // The record page shows this still while the model loads and swaps to the model with the same face, size and place.
 //
 // The models are the production ones (GET /api/login-mates, values below), loaded from their public URLs for rendering
@@ -57,9 +57,12 @@ await page.evaluate(([width, height]) => {
 const faces = await page.evaluate(async () => {
   const { DEFAULT_EXPRESSION_MAPPING } = await import('/src/features/auth/login-backgrounds/desktop/desktop-config.ts')
   const { toV2ExpressionName } = await import('/src/features/mate-render/expression-map.ts')
+  // record-stills.ts imports the stills themselves, so its constant is read from the source text.
+  const source = await (await fetch('/src/features/mates/record-stills.ts?raw')).text()
+  const celebrate = /RECORD_CELEBRATE_EXPRESSION = '([^']+)'/.exec(source)?.[1]
   return {
     smile: toV2ExpressionName(DEFAULT_EXPRESSION_MAPPING.greet),
-    celebrate: toV2ExpressionName(DEFAULT_EXPRESSION_MAPPING.shinyFound),
+    celebrate: toV2ExpressionName(celebrate),
   }
 })
 console.log(`record faces: smile → ${faces.smile}, celebrate → ${faces.celebrate}`)

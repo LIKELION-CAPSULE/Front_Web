@@ -1,16 +1,23 @@
 import chaerinLaugh from '@/assets/characters/chaerin-v2/record/laugh.webp'
-import chaerinContempt from '@/assets/characters/chaerin-v2/record/contempt.webp'
+import chaerinHappy from '@/assets/characters/chaerin-v2/record/happy.webp'
 import dohyunLaugh from '@/assets/characters/seojin/record/laugh.webp'
-import dohyunContempt from '@/assets/characters/seojin/record/contempt.webp'
+import dohyunHappy from '@/assets/characters/seojin/record/happy.webp'
 import { DEFAULT_EXPRESSION_MAPPING } from '@/features/auth/login-backgrounds/desktop/desktop-config'
 import { toV2ExpressionName } from '@/features/mate-render/expression-map'
 
 /** The face the connection record gives the model (MatePreview `mode="record"`): `celebrate` after a stage-up. */
 export type RecordExpression = 'smile' | 'celebrate'
 
+/**
+ * The stage-up face (2026-12-01): `happy` (v2; Cubism `files/005.exp3.json`), the eyes-closed open smile — the brightest
+ * of the models' faces, unlike the usual record face (`laugh`). The record page's own: the login reaction
+ * `shinyFound` (`files/006`, `contempt`) is not this.
+ */
+export const RECORD_CELEBRATE_EXPRESSION = 'files/005.exp3.json'
+
 /** The expression file the record page sets on the model for `expression` (MatePreview's scheduler request). */
 export function recordExpressionFile(expression: RecordExpression): string {
-  return expression === 'celebrate' ? DEFAULT_EXPRESSION_MAPPING.shinyFound : DEFAULT_EXPRESSION_MAPPING.greet
+  return expression === 'celebrate' ? RECORD_CELEBRATE_EXPRESSION : DEFAULT_EXPRESSION_MAPPING.greet
 }
 
 /**
@@ -18,8 +25,8 @@ export function recordExpressionFile(expression: RecordExpression): string {
  * (scripts/render-record-stills.mjs), by v2 expression name.
  */
 const RECORD_STILLS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  chaerin: { laugh: chaerinLaugh, contempt: chaerinContempt },
-  dohyun: { laugh: dohyunLaugh, contempt: dohyunContempt },
+  chaerin: { laugh: chaerinLaugh, happy: chaerinHappy },
+  dohyun: { laugh: dohyunLaugh, happy: dohyunHappy },
 }
 
 /**

@@ -69,10 +69,10 @@ PLAYWRIGHT_CHROMIUM=<설치된 Chromium 실행 파일 경로, 선택> \
 ## 연결 기록 표정 정지 그림 (`record/`)
 
 연결 기록 페이지(`/connections/:id`)가 모델을 불러오는 동안·움직임 줄이기에서 보여 주는 그림이에요. 모델이 기록 페이지에서 짓는 표정
-(`MatePreview mode="record"`: 보통 `smile` → `laugh`, 친밀도 상승 `celebrate` → `contempt`)이 **다 바뀐 뒤**의 모습이라, 모델로
+(`MatePreview mode="record"`: 보통 `smile` → `laugh`, 친밀도 상승 `celebrate` → `happy` 눈웃음, 2026-12-01 기록 전용)이 **다 바뀐 뒤**의 모습이라, 모델로
 넘어갈 때 표정·크기·위치가 그대로예요(코드 `src/features/mates/record-stills.ts`).
 
-- 파일: `laugh.webp`, `contempt.webp`(v2 표정 이름), `record.json`(모델 주소·엔진·표정·렌더 날짜)
+- 파일: `laugh.webp`, `happy.webp`(v2 표정 이름), `record.json`(모델 주소·엔진·표정·렌더 날짜)
 - 크기: 1520×1800(표시 760×900, 2배), 투명 배경, `chaerin-v2-hero.webp`와 같은 엔진 뷰
 - 모델: **운영 모델**(`GET /api/login-mates`의 `chaerin/v6`, 엔진 `aliving2d/v2`)을 공개 주소에서 읽어 렌더만 해요(모델 파일은 저장하지 않음).
   로컬 `chaerin-v3`와 입 변형 값이 달라요.
