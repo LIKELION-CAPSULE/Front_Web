@@ -141,7 +141,11 @@ export function GlassDock({
     if (!panelKey) return
     const frame = requestAnimationFrame(() => {
       const panel = root.current?.querySelector<HTMLElement>('[data-dock-panel]')
-      panel?.querySelector<HTMLElement>('input:checked, input, button')?.focus({ preventScroll: true })
+      // Disabled controls cannot take focus (e.g. a checked-but-disabled radio when the camera is off).
+      const target =
+        panel?.querySelector<HTMLElement>('input:not(:disabled):checked') ??
+        panel?.querySelector<HTMLElement>('input:not(:disabled), button:not(:disabled)')
+      target?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
   }, [panelKey])
