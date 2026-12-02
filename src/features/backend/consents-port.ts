@@ -17,13 +17,13 @@ export function consentRecord(item: ConsentItem | null | undefined): ConsentReco
     ...(agreedAt ? { agreedAt } : {}),
     ...(withdrawnAt ? { withdrawnAt } : {}),
     ...(typeof item.termVersionId === 'number' ? { termVersionId: item.termVersionId } : {}),
+    ...(typeof item.latestTermVersionId === 'number' ? { latestTermVersionId: item.latestTermVersionId } : {}),
   }
 }
 
 /**
- * The consents API adapter — the only place that knows its shape. The contract is the proposal of PR #247 /
- * docs/BACKEND_API.md §7 (`GET /me/consents`, `PUT /me/consents/{code}`); when the real contract arrives, change this
- * file (and `ConsentItem` in shared/api/types.ts) and nothing else.
+ * The consents API adapter (56 · 57: `GET /me/consents`, `PUT /me/consents/{code}`, deployed 2026-12-02) —
+ * the only place that knows its wire shape.
  */
 export function createServerConsentsPort(client: Client): ConsentsPort {
   return {

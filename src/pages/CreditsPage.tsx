@@ -18,7 +18,7 @@ import { Tabs } from '@/shared/ui/Tabs'
 import { clock, number } from '@/shared/lib/format'
 
 /** Each ledger kind's icon in the activity list. */
-const KIND_ICON: Record<CreditKind, IconName> = { attendance: 'calendar', use: 'coin', invite: 'gift', expiration: 'clock', refund: 'coin', other: 'coin' }
+const KIND_ICON: Record<CreditKind, IconName> = { attendance: 'calendar', use: 'coin', invite: 'gift', business: 'sparkle', expiration: 'clock', refund: 'coin', other: 'coin' }
 /** A use names what it paid for (「메이트 음성 · 채린」); the voice gets its own icon. */
 const entryIcon = (entry: CreditEntry): IconName => (entry.kind === 'use' && entry.title.includes('음성') ? 'volume' : KIND_ICON[entry.kind])
 
@@ -163,7 +163,7 @@ export default function CreditsPage() {
                 최근 업데이트 <time dateTime={new Date(updatedAt).toISOString()}>{UPDATED_LABEL.format(updatedAt)}</time>
               </p>
             )}
-            <dl className="credits-hero-stats">
+            <dl className="credits-hero-stats" data-count={wallet.business > 0 ? '4' : undefined}>
               <div className="credits-stat">
                 <span className="credits-stat-icon" aria-hidden="true"><Icon name="calendar" size={20} /></span>
                 <dt>출석 크레딧</dt>
@@ -180,6 +180,13 @@ export default function CreditsPage() {
                 <dt>초대 크레딧</dt>
                 <dd className="credits-stat-value">{number(wallet.invite)}<span className="credits-stat-unit">크레딧</span></dd>
               </div>
+              {wallet.business > 0 && (
+                <div className="credits-stat">
+                  <span className="credits-stat-icon" aria-hidden="true"><Icon name="sparkle" size={20} /></span>
+                  <dt>캡슐 지급</dt>
+                  <dd className="credits-stat-value">{number(wallet.business)}<span className="credits-stat-unit">크레딧</span></dd>
+                </div>
+              )}
               <div className="credits-stat">
                 <span className="credits-stat-icon" aria-hidden="true"><Icon name="chart" size={20} /></span>
                 <dt>오늘 사용</dt>

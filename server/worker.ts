@@ -6,7 +6,8 @@ type Env = BackendEnv & { ASSETS: { fetch: (request: Request) => Promise<Respons
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url)
-    if (pathname.startsWith('/api/backend/')) return proxyBackend(request, env)
+    // Cloudflare edge sets cf-connecting-ip; never read Vercel/forwarded headers here.
+    if (pathname.startsWith('/api/backend/')) return proxyBackend(request, { ...env, CLIENT_IP_HEADER: 'cf-connecting-ip' })
     return env.ASSETS.fetch(request)
   },
 }

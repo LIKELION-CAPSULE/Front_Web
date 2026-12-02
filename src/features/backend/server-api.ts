@@ -29,9 +29,9 @@ export const getSettings = (client: Client) => client.request<UserSettings>('/me
 /** [30] Only the keys sent; `null` restores the default. Returns all seven. */
 export const updateSettings = (client: Client, body: UserSettingsPatch) => client.request<UserSettings>('/me/settings', { method: 'PATCH', body })
 
-/** [proposed, not in the backend yet] This account's agreements (docs/BACKEND_API.md §7). Use consents-port.ts. */
+/** [56] This account's agreements (docs/BACKEND_API.md §7). Use consents-port.ts. */
 export const getConsents = (client: Client) => client.request<ConsentsResponse>('/me/consents')
-/** [proposed] Withdraw or agree again to an optional term; a required term is refused (400 `TERMS_REQUIRED`). */
+/** [57] Withdraw or agree again to an optional term; a required term is refused (400 `TERMS_REQUIRED`). */
 export const putConsent = (client: Client, code: string, body: ConsentUpdateRequest) =>
   client.request<ConsentItem>(`/me/consents/${segment(code)}`, { method: 'PUT', body })
 
