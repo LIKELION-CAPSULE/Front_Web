@@ -10,6 +10,9 @@ import { PIP_UNSUPPORTED } from '@/features/mates/document-pip'
 import { miniModeKind } from '@/features/mates/mini-mode'
 import { VIDEO_PIP_TEXT } from '@/features/mates/video-pip'
 import { CREDIT_PRICING } from '@/features/credits/credit-utils'
+import { CREDIT_GATE_COPY, advancedShort, voiceShort } from '@/features/credits/credit-gate'
+import { useCreditNotice } from '@/features/credits/use-credit-notice'
+import { useCreditDisplay } from '@/features/attendance/use-credit-display'
 import { Icon } from '@/shared/ui/Icon'
 import { CameraBackgroundPicker } from '@/features/media/components/CameraBackgroundPicker'
 import { virtualBackgroundSupported } from '@/features/media/camera-backgrounds'
@@ -21,7 +24,7 @@ import { virtualBackgroundSupported } from '@/features/media/camera-backgrounds'
  * the server copy for the server-owned ones); the device choice is the media controller's.
  */
 
-type Option<T extends string> = { value: T; label: string }
+type Option<T extends string> = { value: T; label: string; /** Tooltip (hover and focus) — what the choice needs while it cannot be had. */ title?: string }
 
 /**
  * Under the voice switch while it is off, one line (user decision 2026-11-29): what turning it on does, and that it
@@ -39,6 +42,7 @@ function Segment<T extends string>({ label, value, options, onChange, disabled =
           role="radio"
           aria-checked={option.value === value}
           disabled={disabled}
+          title={option.title}
           tabIndex={option.value === value ? 0 : -1}
           className="settings-segment-option"
           onClick={() => onChange(option.value)}
@@ -60,7 +64,7 @@ function Segment<T extends string>({ label, value, options, onChange, disabled =
   )
 }
 
-export function Switch({ labelledBy, describedBy, checked, onChange, disabled = false }: { labelledBy: string; describedBy?: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
+export function Switch({ labelledBy, describedBy, checked, onChange, disabled = false, title }: { labelledBy: string; describedBy?: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean; title?: string }) {
   return (
     <button
       type="button"
@@ -69,6 +73,7 @@ export function Switch({ labelledBy, describedBy, checked, onChange, disabled = 
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       disabled={disabled}
+      title={title}
       onClick={() => onChange(!checked)}
       className="connection-settings-switch"
     >
@@ -106,6 +111,12 @@ export function ConnectionSettingsPanel() {
   const [backgroundReady] = useState(() => virtualBackgroundSupported())
   const id = useId()
   const voiceOn = mateVoiceOn(settings)
+  // Short of credits (user decision 2026-12-02): 메이트 음성 and 고급 모드 are not turned on — a notice says why for ~3 s, and
+  // the controls stay pressable with a tooltip that names what is needed. The balance is the header chip's.
+  const credits = useCreditDisplay().value
+  const creditNotice = useCreditNotice()
+  const voiceNeeds = !voiceOn && credits !== null && voiceShort(credits) ? CREDIT_GATE_COPY.voiceTooltip(credits) : undefined
+  const advancedNeeds = settings.mode !== 'advanced' && credits !== null && advancedShort(credits) ? CREDIT_GATE_COPY.advancedTooltip(credits) : undefined
 
   useEffect(() => {
     let current = true
@@ -186,8 +197,13 @@ export function ConnectionSettingsPanel() {
           </Row>
           {/* T-7 */}
           <Row id={`${id}-mode`} label="대화 모드">
-            <Segment label="대화 모드" value={settings.mode} onChange={(mode) => updateSettings({ mode })}
-              options={[{ value: 'basic', label: '기본 · 크레딧 없음' }, { value: 'advanced', label: `고급 · 1턴 ${CREDIT_PRICING.advanced}` }]} />
+            <Segment label="대화 모드" value={settings.mode} describedBy={advancedNeeds ? `${id}-mode-needs` : undefined}
+              onChange={(mode) => {
+                if (mode === 'advanced' && credits !== null && advancedShort(credits)) { creditNotice.show(CREDIT_GATE_COPY.advancedRefused); return }
+                updateSettings({ mode })
+              }}
+              options={[{ value: 'basic', label: '기본 · 크레딧 없음' }, { value: 'advanced', label: `고급 · 1턴 ${CREDIT_PRICING.advanced}`, title: advancedNeeds }]} />
+            {advancedNeeds && <span id={`${id}-mode-needs`} className="sr-only">{advancedNeeds}</span>}
           </Row>
           {/* T-10: how the mate looks at you, beside how she talks (one item would not make a section of its own). */}
           <Row id={`${id}-gaze`} label="시선 따라오기" hint="카메라를 꺼도 메이트가 마우스를 따라봐요">
@@ -208,7 +224,12 @@ export function ConnectionSettingsPanel() {
               <span className="settings-credit-cost"><Icon name="coin" size={13} className="credit-coin" /><span>답장마다 음성 {CREDIT_PRICING.voice} 크레딧</span></span>
               <span>{voiceOn ? '크레딧이 모자라면 글로만 답해요' : <span id={`${id}-voice-off`}>{VOICE_OFF_HINT}</span>}</span>
             </span>}>
-            <Switch labelledBy={`${id}-section-voice ${id}-voice`} describedBy={`${id}-voice-hint`} checked={voiceOn} onChange={(on) => updateSettings(mateVoicePatch(on))} />
+            <Switch labelledBy={`${id}-section-voice ${id}-voice`} describedBy={voiceNeeds ? `${id}-voice-hint ${id}-voice-needs` : `${id}-voice-hint`} checked={voiceOn} title={voiceNeeds}
+              onChange={(on) => {
+                if (on && credits !== null && voiceShort(credits)) { creditNotice.show(CREDIT_GATE_COPY.voiceRefused); return }
+                updateSettings(mateVoicePatch(on))
+              }} />
+            {voiceNeeds && <span id={`${id}-voice-needs`} className="sr-only">{voiceNeeds}</span>}
           </Row>
           {/* T-3 · T-4 only matter while the voice is on: off, they read (and are) disabled and keep their values; the
               switch's hint says why, once. Greyed only: nothing lies over them. */}
@@ -297,6 +318,13 @@ export function ConnectionSettingsPanel() {
           </ul>
         </>
       ))}
+      {/* Short of credits: why the switch or the mode did not change, for ~3 s; stays in view while the tab scrolls. */}
+      {creditNotice.notice && (
+        <p key={creditNotice.notice.key} className="connection-settings-credit-notice" role="status">
+          <Icon name="coin" size={14} className="credit-coin" />
+          {creditNotice.notice.text}
+        </p>
+      )}
     </div>
   )
 }

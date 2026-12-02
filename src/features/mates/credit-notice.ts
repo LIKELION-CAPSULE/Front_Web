@@ -38,14 +38,6 @@ export function shouldNoteVoiceFallback(input: { requestedVoice: boolean; voice:
   return input.requestedVoice && input.voice === false && !input.noted
 }
 
-/** The stage's warning by what ran short (credit-utils.ts `callCreditsShortage`); and the voice button's tooltip while it is short. */
-export const CALL_SHORT_COPY = {
-  voice: '크레딧이 부족해서 메이트 음성은 나오지 않아요. 글로는 계속 대화할 수 있어요.',
-  advanced: '크레딧이 부족해요. 기본 대화로 계속할 수 있어요.',
-  both: '크레딧이 부족해서 고급 대화와 메이트 음성은 쓸 수 없고, 기본 대화는 글로 계속할 수 있어요.',
-  voiceTooltip: '크레딧 부족 · 음성 없이 글로 와요',
-} as const
-
 export const DAILY_LIMIT_COPY = {
   title: '오늘 기본 대화는 다 썼어요',
   body: '자정(00:00)에 다시 열려요. 고급 모드는 크레딧으로 계속할 수 있어요.',

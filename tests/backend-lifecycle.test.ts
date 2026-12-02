@@ -591,7 +591,7 @@ test('production (no feature port) sends the connection mode it holds; not enoug
     await backend.sendMessage('42', '고급으로')
     refuse = true
     await assert.rejects(backend.sendMessage('42', '또 고급'), { code: 'CREDIT_INSUFFICIENT' })
-    // The mode stays ADVANCED until the user picks 「기본 모드로 계속」 (CreditShortNotice), then the same line goes again.
+    // The mode stays ADVANCED until the user is switched to 기본 모드 (the call screen does it by itself), then the same line goes again.
     refuse = false
     backend.setConnectionMode('basic')
     await backend.sendMessage('42', '또 고급')

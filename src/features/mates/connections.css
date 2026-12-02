@@ -1639,3 +1639,47 @@
 .connection-chat-menu-panel > button[aria-disabled='true'] { color: var(--color-text-disabled); cursor: not-allowed; }
 .connection-chat-menu-reason { margin: 0; padding: 2px 12px 6px; color: var(--color-muted); font-size: 12px; line-height: 18px; }
 @media (prefers-reduced-motion: reduce) { .connection-chat-menu-trigger { transition: none; } }
+
+/* Short of credits (credit-gate.ts): refused or switched off, a line for ~3 s among the stage's notices. */
+.connection-credit-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+/* The 고급 button while the balance is short: dimmed, still pressable (the press says why), the tooltip says what is needed. */
+.connection-mode-option[data-unavailable] { opacity: 0.55; }
+/* What 고급 needs, under its button on hover and keyboard focus (the dock's tooltip look). */
+.connection-mode-item { position: relative; display: inline-flex; }
+.connection-mode-tooltip {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  left: 50%;
+  visibility: hidden;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: #272636;
+  color: #f7f3ff;
+  box-shadow: 0 6px 22px #0006;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, -4px);
+  pointer-events: none;
+  transition: opacity 120ms, transform 120ms, visibility 120ms;
+}
+.connection-mode-item:hover .connection-mode-tooltip,
+.connection-mode-item:has(button:focus-visible) .connection-mode-tooltip {
+  visibility: visible;
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .connection-mode-tooltip { transition: none; }
+}
