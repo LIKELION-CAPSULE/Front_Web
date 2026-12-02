@@ -64,6 +64,17 @@ export function serverCreditsWriter(): (credits: Credits | null | undefined, use
   }
 }
 
+/**
+ * A 409 `CREDIT_INSUFFICIENT` says the balance we show is not the real one: what the server put in `detail.credits`
+ * (`known`) goes in at once, and 33 `/credits` is read again for the whole summary (the chips and the call screen's
+ * credit rules follow it). Both writes drop out if the account has gone meanwhile; a failed read keeps what is known.
+ */
+export function refreshServerCreditsAfterShortage(known: number | null, readCredits: () => Promise<Credits | null | undefined>) {
+  const write = serverCreditsWriter()
+  if (known !== null) write({ todayRemaining: known })
+  return readCredits().then((credits) => { write(credits) }, () => { /* The next refresh tries again. */ })
+}
+
 export function clearServerCredits() {
   epoch++
   if (!entry && !grant) return

@@ -45,7 +45,9 @@ import { forgetAllChatRooms, forgetChatRoom } from '@/features/mates/chat-room'
 import { rememberCallBackground } from '@/features/mates/call-scene-background'
 import { rememberCallOutfit } from '@/features/mates/call-outfit'
 import type { BetaFeaturePort, BetaFeatureSnapshot } from '@/features/backend/beta-feature-port'
-import { clearServerCredits, noteServerCredits } from '@/features/backend/server-credits'
+import { clearServerCredits, noteServerCredits, refreshServerCreditsAfterShortage } from '@/features/backend/server-credits'
+import { getCredits } from '@/features/backend/server-api'
+import { creditShortage } from '@/features/mates/credit-notice'
 import { clearServerDataCache } from '@/features/backend/server-data-cache'
 
 type Meta = Pick<BackendContextValue, 'status' | 'loadingStage' | 'error' | 'signedOutNotice' | 'me' | 'accountDetails' | 'home' | 'homeContentVersion' | 'mateDetails' | 'mateContentVersion' | 'wallet' | 'activeSummary' | 'avatars' | 'terms' | 'visuals' | 'affinities'>
@@ -932,6 +934,9 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     } catch (error) {
       // As with API 20, a failed send leaves no messages; sending the same text again reuses the requestId.
       if (live()) patch({ messages: stateRef.current.messages.filter(value => value.requestId !== requestId) })
+      // 409 CREDIT_INSUFFICIENT: the balance shown was stale — take the server's (detail.credits) and read 33 again.
+      const short = creditShortage(error)
+      if (short && generation === epoch.current) void refreshServerCreditsAfterShortage(short.credits, () => getCredits(api))
       // Not enough credits for ADVANCED (409, nothing saved): the mode stays here; the call screen switches to 기본 모드 and
       // sends the same line again (ConnectionPage `send`: same `requestId`, credit-gate.ts).
       throw error

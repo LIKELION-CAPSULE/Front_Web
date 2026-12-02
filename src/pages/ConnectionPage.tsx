@@ -1378,22 +1378,25 @@ export default function ConnectionPage() {
             >
               <span>기본<span className="connection-mode-detail connection-mode-detail--free"> · 크레딧 없음</span></span>
             </button>
-            <button
-              type="button"
-              className="connection-mode-option"
-              data-active={isAdvanced || undefined}
-              aria-pressed={isAdvanced}
-              disabled={!canSwitchMode}
-              onClick={() => chooseMode('advanced')}
-              // Short of credits it stays pressable (the press says why in a notice); the tooltip names what is needed.
-              title={advancedLowAt !== null ? CREDIT_GATE_COPY.advancedTooltip(advancedLowAt) : `고급 모드 · 1턴에 ${CREDIT_PRICING.advanced} 크레딧`}
-              aria-describedby={advancedLowAt !== null ? advancedHintId : undefined}
-              aria-disabled={advancedLowAt !== null && !isAdvanced || undefined}
-              data-unavailable={advancedLowAt !== null && !isAdvanced || undefined}
-            >
-              <span>고급<span className="connection-mode-detail"> · 1턴 {CREDIT_PRICING.advanced}</span></span>
-            </button>
-            {advancedLowAt !== null && <span id={advancedHintId} className="sr-only">{CREDIT_GATE_COPY.advancedTooltip(advancedLowAt)}</span>}
+            {/* Short of credits: the button stays pressable (the press says why in a notice), dimmed, and what is needed shows
+                as a tooltip on hover and on keyboard focus (like the dock's) — also its description for screen readers. */}
+            <span className="connection-mode-item">
+              <button
+                type="button"
+                className="connection-mode-option"
+                data-active={isAdvanced || undefined}
+                aria-pressed={isAdvanced}
+                disabled={!canSwitchMode}
+                onClick={() => chooseMode('advanced')}
+                title={advancedLowAt !== null ? undefined : `고급 모드 · 1턴에 ${CREDIT_PRICING.advanced} 크레딧`}
+                aria-describedby={advancedLowAt !== null ? advancedHintId : undefined}
+                aria-disabled={advancedLowAt !== null && !isAdvanced || undefined}
+                data-unavailable={advancedLowAt !== null && !isAdvanced || undefined}
+              >
+                <span>고급<span className="connection-mode-detail"> · 1턴 {CREDIT_PRICING.advanced}</span></span>
+              </button>
+              {advancedLowAt !== null && <span id={advancedHintId} role="tooltip" className="connection-mode-tooltip">{CREDIT_GATE_COPY.advancedTooltip(advancedLowAt)}</span>}
+            </span>
           </div>
           <span className="connection-titlebar-divider" aria-hidden="true" />
           {/* 「말 걸기 빈도」 (= settings T-1, kept in sync): short labels; what each means in its tooltip and, for a
