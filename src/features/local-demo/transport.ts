@@ -129,7 +129,9 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
    * `capsule-local-chat-limit` = N makes the (N+1)-th 기본 모드 reply of this page load answer 429 `DAILY_CHAT_LIMIT`
    * (`0`: the first one; 고급 모드 and a resend of a counted `requestId` are never refused; `detail.resetAt` = the next 00:00 KST);
    * `capsule-local-notifications` = `empty` | `error` empties 43 or makes it fail; `capsule-local-chat-delay` (ms) slows
-   * 32 and `capsule-local-chat-fail` (N) fails its next N reads; `capsule-local-records-delay` (ms) slows 38.
+   * 32 and `capsule-local-chat-fail` (N) fails its next N reads; `capsule-local-records-delay` (ms) slows 38;
+   * `capsule-local-reply-delay` (ms) holds a reply's `done` back (a reply on its way, for the chat's 「대화 초기화」);
+   * `capsule-local-reset-conflict` = `1` makes 47 answer 409 `CONNECTION_IN_PROGRESS` while that mate is connected (an older server).
    */
   const qa = (key: string) => { try { return globalThis.sessionStorage?.getItem(key) ?? null } catch { return null } }
   const comingSoon = (mate: LocalMate) => qa('capsule-local-coming-soon') === mate.mateId
@@ -522,8 +524,10 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       // 46: 204 while the mate is coming soon (again on a second request), 409 once it is open.
       if (rest === '/alert') return comingSoon(mate) ? reply(null, 204) : error('MATE_ALREADY_OPEN', 409)
       if (rest === '/conversation/reset') {
-        if (store.data.active?.characterId === mate.characterId) return error('CONNECTION_IN_PROGRESS', 409)
-        store.data.messages = store.data.messages.filter(message => message.characterId !== String(mate.characterId)); store.changed()
+        // Allowed during a connection (backend #404 · #405, 2026-12-02). QA `capsule-local-reset-conflict` = `1` answers as an
+        // older server does: 409 `CONNECTION_IN_PROGRESS` while this mate is connected (nothing changes).
+        if (store.data.active?.characterId === mate.characterId && qa('capsule-local-reset-conflict') === '1') return error('CONNECTION_IN_PROGRESS', 409)
+        store.resetConversation(mate.characterId)
         return reply(null, 204)
       }
       if (rest === '/messages') {
@@ -699,6 +703,9 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
           if (seq < pieces.length - 1) { send('audio', { seq, format: 'mp3', ...pieces[seq] }); seq++ }
           await new Promise(resolve => setTimeout(resolve, quirk === 'internal-format' ? 450 : 100))
         }
+        // QA: `capsule-local-reply-delay` = ms the reply waits before `done` (the chat's 「대화 초기화」 stays disabled meanwhile).
+        const hold = Math.min(Number(qa('capsule-local-reply-delay')) || 0, 60_000)
+        if (hold > 0) await new Promise(resolve => setTimeout(resolve, hold))
         send('done', result)
         for (; seq < pieces.length; seq++) {
           await new Promise(resolve => setTimeout(resolve, 120))

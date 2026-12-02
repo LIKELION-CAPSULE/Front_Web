@@ -153,6 +153,16 @@ async function analyze(frame: ImageBitmap, at: number, tasks: readonly VisionTas
 
 scope.onmessage = (event: MessageEvent<VisionRequest>) => {
   const message = event.data
+  if (message.type === 'close') {
+    face?.close()
+    gesture?.close()
+    phone?.close()
+    face = undefined
+    gesture = undefined
+    phone = undefined
+    scope.close()
+    return
+  }
   const task = message.type === 'init' ? initialize(message.baseUrl) : analyze(message.frame, message.at, message.tasks)
   void task.catch((error: unknown) => {
     console.error('Local vision failed', error)

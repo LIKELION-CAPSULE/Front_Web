@@ -184,3 +184,14 @@ test('vercel.json routes only invite links to the function, before the SPA fallb
   assert.deepEqual(config.rewrites[2]!.has, [{ type: 'query', key: 'ref' }])
   assert.equal(config.rewrites[3]!.destination, '/index.html')
 })
+
+test('handleInvitePage refuses untrusted origins without sending VERCEL_AUTOMATION_BYPASS_SECRET', async t => {
+  const fetchMock = fakeFetch(t, () => Response.json({ data: { inviterNickname: '민수' } }))
+  const response = await handleInvitePage(new Request('https://evil.example/i/CAP-7K2Q'), {
+    VERCEL_AUTOMATION_BYPASS_SECRET: 'top-secret',
+  })
+  assert.equal(response.status, 302)
+  assert.equal(response.headers.get('location'), '/?ref=CAP-7K2Q')
+  const indexCalls = fetchMock.mock.calls.filter(call => String(call.arguments[0]).includes('evil.example'))
+  assert.equal(indexCalls.length, 0)
+})

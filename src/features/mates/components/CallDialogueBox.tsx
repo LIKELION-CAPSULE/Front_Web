@@ -139,6 +139,8 @@ function DialogueBox({ lineKey, name, text, capacity, speaking, linger, persist,
   const progress = useRef(onProgress)
   const pagesRef = useRef(pages)
   const leave = useRef(() => {})
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(leaveTimer.current), [])
   useLayoutEffect(() => {
     lingerRef.current = linger
     report.current = onTypingChange
@@ -146,7 +148,8 @@ function DialogueBox({ lineKey, name, text, capacity, speaking, linger, persist,
     pagesRef.current = pages
     leave.current = () => {
       setPhase('leaving')
-      window.setTimeout(() => {
+      clearTimeout(leaveTimer.current)
+      leaveTimer.current = window.setTimeout(() => {
         // The focus was on its ▼: keep it in the stage rather than on the page's body.
         if (box.current?.contains(document.activeElement)) slot.current?.focus({ preventScroll: true })
         onDone?.(lineKey)

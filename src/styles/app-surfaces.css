@@ -54,7 +54,7 @@
 .app-surface .desktop-mate-title { font-size: inherit; color: var(--color-ink); }
 .app-surface .desktop-window-controls > span,
 .app-surface .desktop-window-controls > button > span,
-.app-surface .desktop-mate-dot { display: none; }
+.app-surface:not(:has(.connection-page)) .desktop-mate-dot { display: none; }
 .app-surface .desktop-window-controls > button {
   position: relative;
   width: 40px;
@@ -89,7 +89,7 @@
   border-radius: 0;
   box-shadow: none;
 }
-.app-surface :is(.mate-menu-panel, .mate-detail-control-bar, .mate-preview-status) { border: 0; }
+.app-surface :is(.mate-detail-control-bar, .mate-preview-status) { border: 0; }
 .app-surface .connection-mate,
 .app-surface .connection-self-titlebar { border: 0; }
 

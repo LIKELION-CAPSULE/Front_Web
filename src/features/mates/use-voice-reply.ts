@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { VoicePlayer } from './voice-player'
 
-const GESTURES = ['pointerdown', 'keydown', 'touchend'] as const
+const GESTURES = ['pointerdown', 'click', 'keydown', 'touchend'] as const
 
 /**
  * The connection screen's voice player: one per call screen, the T-3 volume applied, and sound allowed on the first

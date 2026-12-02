@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { connectionInterval, isConnectionVisible, miniWindowOpen } from '@/features/mates/document-pip'
-import { api } from '@/shared/api/client'
+import { api, ApiError } from '@/shared/api/client'
 import type { ConnectionTotals, EventRequest, EventResponse, HeartbeatRequest, HeartbeatResponse, ReactionRequest, ReactionResponse, StageUp, TapCountField } from '@/shared/api/types'
 import type { ActiveSession } from '../demo/types'
 import type { Observation } from '../media/types'
@@ -11,7 +11,7 @@ import { useBackend } from './backend-context'
 import type { BehaviorMonitor } from '../media/behavior-monitor'
 import type { ExpressionCue } from '../live2d/expression-scheduler'
 import { pickMotionEvents, type MotionCooldowns, type TalkFrequency } from './motion-events'
-import { escalateAway, eventQueued, takeHeldReaction, type EventFlow, type HeldReaction } from './session-event-flow'
+import { escalateAway, eventQueued, shouldReportReactionError, takeHeldReaction, type EventFlow, type HeldReaction } from './session-event-flow'
 import { IDLE_TALK_EVENT, IdleTalkTimer } from './idle-talk'
 import { flushSessionOutbox } from './session-outbox'
 import { isConnectionEnded } from './ended-connection'
@@ -39,7 +39,7 @@ const connectionPath = (id: string) => `/connections/${id}`
 
 
 type Input = {
-  active: ActiveSession | null; userId?: number; observation: Observation | null; camera: boolean
+  active: ActiveSession | null; userId?: number; observation?: Observation | null; getObservation?: () => Observation | null; camera: boolean
   /** Legacy local studies only: gestures are no longer sent to the server (11-25 API 18 takes state events only). */
   behavior?: BehaviorMonitor
   /** `event` is the API 18 type the line answers; `voiceTicket` is `voiceTicket()` as it was when the line was asked for. */
@@ -122,7 +122,7 @@ export function useSessionSync(input: Input) {
       if (latest.current.busy || current.held.length) { if (!idle) current.held.push({ value: pending, heldAt: Date.now() }) }
       else latest.current.onReaction(result, event, voiceTicket)
     } catch (reason) {
-      if (!idle || isConnectionEnded(reason)) fail(reason, current)
+      if (shouldReportReactionError(reason, idle)) fail(reason, current)
     } finally { current.reactions-- }
   }, [fail, stillCurrent])
   /** Shows the next held line once the chat reply has finished; the 250 ms tick lets each line start typing first. */
@@ -205,7 +205,8 @@ export function useSessionSync(input: Input) {
     return { connectedSeconds, presentSeconds, cameraOnSeconds, pipSeconds, ...(tapCount > 0 ? { tapCount } : {}) }
   }, [])
   const tick = useCallback((current: Runtime) => {
-    const { active, observation, camera } = latest.current
+    const { active, observation: inputObservation, getObservation, camera } = latest.current
+    const observation = getObservation ? getObservation() : (inputObservation ?? null)
     if (!active || active.id !== current.sessionId) return
     const now = Date.now()
     const connected = sessionStudySeconds(active, now)
@@ -233,7 +234,12 @@ export function useSessionSync(input: Input) {
     current.heartbeat = true
     try {
       tick(current)
-      await drain(current)
+      try {
+        await drain(current)
+      } catch (reason) {
+        // An event error must not halt 60s heartbeats unless the connection ended or authentication failed.
+        if (isConnectionEnded(reason) || (reason instanceof ApiError && reason.status === 401)) throw reason
+      }
       if (!current.alive) return
       const body: HeartbeatRequest = totals(current)
       const result = await api.request<HeartbeatResponse | null>(`${connectionPath(current.sessionId)}/heartbeat`, { method: 'POST', body })

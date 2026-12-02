@@ -58,6 +58,11 @@
   padding: 40px 0 12px;
 }
 
+/* Clip the top full-bleed glow (50vw) so classic scrollbars never trigger horizontal page scroll. */
+.app-shell:has(.credits-top) {
+  overflow-x: clip;
+}
+
 /* Soft violet clouds at the page's edges behind the top, bled out of the column (the page clips them). */
 .credits-top::before {
   position: absolute;
@@ -198,6 +203,17 @@
   margin-left: 20px;
   padding-left: 20px;
   border-left: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+
+/* When an operational/business balance is also present, lay out the 4 figures in a balanced 2×2 grid. */
+.credits-hero-stats[data-count='4'] {
+  grid-template-columns: repeat(2, max-content);
+}
+
+.credits-hero-stats[data-count='4'] .credits-stat:nth-child(3) {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
 }
 
 .credits-stat {
@@ -890,7 +906,8 @@
     border-radius: 24px;
   }
 
-  .credits-hero-stats {
+  .credits-hero-stats,
+  .credits-hero-stats[data-count='4'] {
     grid-template-columns: 1fr;
   }
 

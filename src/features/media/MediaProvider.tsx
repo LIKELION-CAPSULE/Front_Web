@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { useDemo } from '@/features/demo/demo-context'
@@ -26,11 +26,11 @@ export function MediaProvider({ children }: { children: ReactNode }) {
   const selectedDevices = useSyncExternalStore(controller.subscribe, controller.getSelection)
   useEffect(() => { try { saveDevicePreferences(localStorage, selectedDevices) } catch { /* Storage unavailable. */ } }, [selectedDevices])
   const [vision, setVision] = useState<VisionStatus | null>(null)
-  const [observation, setObservation] = useState<Observation | null>(null)
+  const observationRef = useRef<Observation | null>(null)
   const [attempt, setAttempt] = useState(0)
   const videoRef = useRef<HTMLVideoElement>(null)
   const [behavior] = useState(() => new BehaviorMonitor())
-  const studyDetection = useRef(false)
+  const detectionMode = useRef<'off' | 'distraction' | 'study'>('off')
   const { pathname } = useLocation()
   const { state, dispatch } = useDemo()
   const allowed = state.profile.loggedIn && !!state.activeSession &&
@@ -38,19 +38,31 @@ export function MediaProvider({ children }: { children: ReactNode }) {
   const stream = allowed ? devices.camera.stream : null
   const monitoring = allowed && state.activeSession?.phase === 'study' && state.activeSession.runningSince !== null
   const availableVision = stream && monitoring ? vision : null
-  const availableObservation = availableVision?.status === 'ready' ? observation : null
+  const visionReadyRef = useRef(false)
+  useEffect(() => {
+    visionReadyRef.current = availableVision?.status === 'ready'
+    if (!visionReadyRef.current) observationRef.current = null
+  }, [availableVision])
   const focusEnabled = !!state.activeSession && isSessionSurface(pathname, state.activeSession) &&
     state.activeSession.phase === 'study' && state.activeSession.runningSince !== null &&
     !!stream && availableVision?.status === 'ready'
-  const flushFocus = useFaceFocus({ session: state.activeSession, enabled: focusEnabled, observation: availableObservation, dispatch })
-  // Behavior rules run only while the study timer runs; `monitoring` already stops the loop on pause and break.
-  const detectBehavior = monitoring && !!state.activeSession && !state.activeSession.mateId && pathname === `/study/${state.activeSession.id}`
+  const { observe: observeFocus, flushFocus } = useFaceFocus({ session: state.activeSession, enabled: focusEnabled, dispatch })
+  const getObservation = useCallback(() => (visionReadyRef.current ? observationRef.current : null), [])
+  const retryVision = useCallback(() => setAttempt((value) => value + 1), [])
+  // Behavior rules run while the session is active on /connect/:mateId (face + phone distraction) or legacy /study/:id.
+  const nextDetectionMode: 'off' | 'distraction' | 'study' = !monitoring || !state.activeSession
+    ? 'off'
+    : !state.activeSession.mateId && pathname === `/study/${state.activeSession.id}`
+      ? 'study'
+      : isSessionSurface(pathname, state.activeSession)
+        ? 'distraction'
+        : 'off'
 
   useEffect(() => {
-    // A ref keeps the worker alive from the prepare screen into the study screen.
-    studyDetection.current = detectBehavior
-    if (!detectBehavior) behavior.reset()
-  }, [detectBehavior, behavior])
+    // A ref keeps the worker alive from the prepare screen into the active call/study screen.
+    detectionMode.current = nextDetectionMode
+    if (nextDetectionMode === 'off') behavior.reset()
+  }, [nextDetectionMode, behavior])
 
   useEffect(() => {
     if (!allowed) controller.stop()
@@ -64,16 +76,25 @@ export function MediaProvider({ children }: { children: ReactNode }) {
     const unavailable = new Set<VisionTask>()
     let worker: Worker | null = null
     video.srcObject = stream
-    const reset = () => { setObservation(null); setVision({ status: 'loading' }) }
+    const setObservationValue = (next: Observation | null) => {
+      observationRef.current = next
+      observeFocus(next)
+    }
+    const closeWorker = (target: Worker | null) => {
+      if (!target) return
+      try { target.postMessage({ type: 'close' }) } catch { /* Already closed. */ }
+      window.setTimeout(() => target.terminate(), 1000)
+    }
+    const reset = () => { setObservationValue(null); setVision({ status: 'loading' }) }
     queueMicrotask(() => { if (active) reset() })
     const fail = (message?: unknown) => {
       if (!active) return
       ready = false
       busy = false
       clearTimeout(startupTimeout)
-      worker?.terminate()
+      closeWorker(worker)
       worker = null
-      setObservation(null)
+      setObservationValue(null)
       behavior.reset()
       setVision({ status: 'error', error: typeof message === 'string' ? message : '감지를 시작하지 못했어요. 다시 시도해 주세요.' })
     }
@@ -86,8 +107,9 @@ export function MediaProvider({ children }: { children: ReactNode }) {
           if (event.data.value.status !== 'loading') clearTimeout(startupTimeout)
           if (event.data.value.status === 'error') { fail(event.data.value.error); return }
           ready = event.data.value.status === 'ready'
+          visionReadyRef.current = ready
           setVision(event.data.value)
-          if (!ready) setObservation(null)
+          if (!ready) setObservationValue(null)
         } else if (event.data.type === 'task-error') {
           unavailable.add(event.data.task)
         } else {
@@ -96,9 +118,9 @@ export function MediaProvider({ children }: { children: ReactNode }) {
           const { at, face, hand, phoneScore } = event.data.value
           if (face && at - publishedAt >= OBSERVATION_PUBLISH_MS - TICK_MS / 2) {
             publishedAt = at
-            setObservation({ at, faceCount: face.faceCount, faceBox: face.faceBox })
+            setObservationValue({ at, faceCount: face.faceCount, faceBox: face.faceBox })
           }
-          if (studyDetection.current) behavior.observe({ face: face?.signal, hand, phoneScore }, at)
+          if (detectionMode.current !== 'off') behavior.observe({ face: face?.signal, hand, phoneScore }, at)
         }
       }
       worker.onerror = fail
@@ -110,9 +132,11 @@ export function MediaProvider({ children }: { children: ReactNode }) {
       if (busy && performance.now() - sentAt > 15000) { fail(); return }
       if (!active || !worker || !ready || busy || !isConnectionVisible() || video.readyState < 2) return
       const now = performance.now()
-      const intervals: Partial<Record<VisionTask, number>> = studyDetection.current
+      const intervals: Partial<Record<VisionTask, number>> = detectionMode.current === 'study'
         ? { face: FACE_INTERVAL_MS, gesture: GESTURE_INTERVAL_MS, phone: PHONE_INTERVAL_MS }
-        : { face: PREPARE_FACE_INTERVAL_MS }
+        : detectionMode.current === 'distraction'
+          ? { face: FACE_INTERVAL_MS, phone: PHONE_INTERVAL_MS }
+          : { face: PREPARE_FACE_INTERVAL_MS }
       const tasks = (Object.keys(intervals) as VisionTask[]).filter((task) =>
         !unavailable.has(task) && now - ranAt[task] >= intervals[task]! - TICK_MS / 2)
       if (!tasks.length) return
@@ -124,23 +148,26 @@ export function MediaProvider({ children }: { children: ReactNode }) {
         worker.postMessage({ type: 'frame', frame, at: performance.now(), tasks }, [frame])
       }).catch(fail)
     }, TICK_MS)
-    const visibility = () => { if (!isConnectionVisible()) { setObservation(null); behavior.reset() } }
+    const visibility = () => { if (!isConnectionVisible()) { setObservationValue(null); behavior.reset() } }
     document.addEventListener('visibilitychange', visibility)
     return () => {
       active = false
       stopTimer()
       clearTimeout(startupTimeout)
       document.removeEventListener('visibilitychange', visibility)
-      worker?.terminate()
+      closeWorker(worker)
+      observationRef.current = null
       behavior.reset()
       video.pause()
       video.srcObject = null
     }
-  }, [stream, monitoring, attempt, behavior])
+  }, [stream, monitoring, attempt, behavior, observeFocus])
+  const contextValue = useMemo(() => ({
+    devices, selectedDevices, controller, vision: availableVision,
+    getObservation, flushFocus, behavior, retryVision,
+  }), [devices, selectedDevices, controller, availableVision, getObservation, flushFocus, behavior, retryVision])
   return (
-    <MediaContext value={{ devices, selectedDevices, controller, vision: availableVision,
-      observation: availableObservation, flushFocus, behavior,
-      retryVision: () => setAttempt((value) => value + 1) }}>
+    <MediaContext value={contextValue}>
       <video ref={videoRef} muted playsInline aria-hidden="true" className="hidden" />
       {children}
     </MediaContext>

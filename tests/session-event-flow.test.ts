@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { awayIntensity, escalateAway, eventQueued, REACTION_HOLD_MS, takeHeldReaction, type EventFlow } from '../src/features/backend/session-event-flow.ts'
+import { ApiError } from '../src/shared/api/client.ts'
+import { awayIntensity, escalateAway, eventQueued, REACTION_HOLD_MS, shouldReportReactionError, takeHeldReaction, type EventFlow } from '../src/features/backend/session-event-flow.ts'
 
 const away = (): EventFlow => ({ revision: 3, away: { eventId: 41, at: 0, intensity: 1 } })
 
@@ -40,4 +41,13 @@ test('stale and expired held reactions are dropped', () => {
   assert.equal(taken.next, 'fresh')
   assert.deepEqual(taken.rest, [])
   assert.deepEqual(takeHeldReaction(held, 0, () => false), { next: null, rest: [] })
+})
+
+test('19 reaction errors: 429 TOO_MANY_REQUESTS is dropped quietly while 409 CONNECTION_ENDED still reports', () => {
+  assert.equal(shouldReportReactionError(new ApiError('too many', 429, 'TOO_MANY_REQUESTS'), false), false)
+  assert.equal(shouldReportReactionError(new ApiError('too many', 429), false), false)
+  assert.equal(shouldReportReactionError(new ApiError('ended', 409, 'CONNECTION_ENDED'), false), true)
+  assert.equal(shouldReportReactionError(new ApiError('ended', 409, 'CONNECTION_ENDED'), true), true)
+  assert.equal(shouldReportReactionError(new ApiError('server', 500), false), true)
+  assert.equal(shouldReportReactionError(new ApiError('server', 500), true), false)
 })

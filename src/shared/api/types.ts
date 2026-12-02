@@ -35,7 +35,7 @@ export type Figure = ModelInfo & {
   profileImageUrl?: string
 }
 
-/** 8 · 16 · 19 · 20 · 28 credit summary (api.md 33). */
+/** 8 · 16 · 19 · 20 · 28 · 33 credit summary. `todayRemaining` is the authoritative total (includes business & refund). */
 export type Credits = {
   todayRemaining?: number
   /** Attendance credit left: from 00:00 to 05:00 yesterday's rest and today's together. */
@@ -43,6 +43,8 @@ export type Credits = {
   /** The soonest attendance part to go (the next day's 05:00 KST after receiving); with none left, when today's would go. */
   attendanceExpiresAt?: string
   inviteBalance?: number
+  /** Operational/admin grant balance (never expires). */
+  businessBalance?: number
   /** `todayRemaining` < 100. */
   low?: boolean
   /** `todayRemaining` = 0. */
@@ -81,9 +83,8 @@ export type TermVersion = {
 export type TermsResponse = { terms?: TermVersion[] }
 
 /**
- * PROPOSED (not in the backend yet — docs/BACKEND_API.md §7): this account's agreements. `GET /me/consents` →
+ * 56 · 57 (deployed 2026-12-02, docs/BACKEND_API.md §7): this account's agreements. `GET /me/consents` →
  * `{ consents: ConsentItem[] }`; `PUT /me/consents/{code}` (optional terms only) → one `ConsentItem`.
- * The front end reads them only through backend/consents-port.ts, so the real contract changes that one file.
  */
 export type ConsentItem = {
   code?: string
@@ -163,7 +164,7 @@ export type MeResponse = {
   credits?: Credits
   loginType?: 'EMAIL' | 'KAKAO' | (string & {})
   unreadNotifications?: number
-  /** Not in the 11-25 response (backend request pending); kept for the profile when a server adds it. */
+  /** Selected avatar id (sent since 2026-12-02, backend #402). */
   avatarId?: number
 }
 
@@ -373,7 +374,7 @@ export type ReactionRequest = {
 export type ReactionCharacter = {
   characterId?: number
   content?: string
-  emotion?: string
+  emotion?: string | null
   motion?: MotionRef | null
   expression?: ExpressionRef | null
   fallback?: boolean
@@ -534,9 +535,8 @@ export type ReportResponse = {
   /** The closing line's pre-made voice (CDN mp3 `voice/closing/<mate code>/<n>.mp3`; backend 2026-12-01). Null when the sentence is not a recorded one. */
   closingLineAudioUrl?: string | null
   /**
-   * The connection's episode and what the mate wore (the same shape as 16 · 17 `episode` · `outfit`), so the record wears
-   * the call's outfit. Requested from the backend 2026-12-01, not sent yet: absent → the tab's memory of the call
-   * (call-outfit.ts), else the model's default.
+   * The connection's episode and what the mate wore (same shape as 16 · 17 `episode` · `outfit`, backend #389).
+   * Null on older connections started before episodes; falls back to the tab's memory of the call (call-outfit.ts).
    */
   episode?: string | null
   outfit?: OutfitView | null
@@ -613,7 +613,7 @@ export type CreditTransactionFilter = 'ALL' | 'ATTENDANCE' | 'USE' | 'INVITE'
 /** 34 `items[]` — the real shape (credit/dto/CreditTransactionsResponse.java); OpenAPI shows the notification `Item`. */
 export type CreditTransaction = {
   id?: number
-  type?: 'ATTENDANCE' | 'INVITE' | 'USE' | 'EXPIRE' | 'REFUND' | (string & {})
+  type?: 'ATTENDANCE' | 'INVITE' | 'USE' | 'EXPIRE' | 'REFUND' | 'BUSINESS' | (string & {})
   title?: string
   /** + granted, − used or expired. */
   change?: number

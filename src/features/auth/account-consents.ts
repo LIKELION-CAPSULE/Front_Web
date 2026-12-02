@@ -13,22 +13,22 @@ export type ConsentRecord = {
   withdrawnAt?: string
   /** The version agreed to. */
   termVersionId?: number
+  /** Latest version reported by 56; 57 requires this value as `termVersionId` when agreeing. */
+  latestTermVersionId?: number
 }
 export type ConsentsPort = {
   load: () => Promise<readonly ConsentRecord[]>
-  /** An optional term only. `termVersionId`: the version being agreed to (the current one). Resolves with the new record. */
+  /** An optional term only. `termVersionId`: 56's `latestTermVersionId` when agreeing. Resolves with the new record. */
   set: (code: string, agreed: boolean, termVersionId: number) => Promise<ConsentRecord>
 }
 
 /**
- * Whether the account settings use the consent API at all. The API does not exist on the real backend yet
- * (docs/BACKEND_API.md §7), so it is off in production until `VITE_ACCOUNT_CONSENTS_API=on` is set; the local mock
- * (development with `VITE_DATA_SOURCE` not `api`) answers it, so the UI can be built and checked there.
+ * Whether the account settings use the consent API (56 · 57, deployed 2026-12-02).
+ * Enabled by default everywhere; set `VITE_ACCOUNT_CONSENTS_API=off` to turn it off, and servers without the API
+ * (404 · 405 · 501) still fall back to read-only via `consentsUnsupported`.
  */
 export function consentsApiEnabled(env: { DEV?: boolean; VITE_DATA_SOURCE?: string; VITE_ACCOUNT_CONSENTS_API?: string }): boolean {
-  if (env.VITE_ACCOUNT_CONSENTS_API === 'on') return true
-  if (env.VITE_ACCOUNT_CONSENTS_API === 'off') return false
-  return env.DEV === true && env.VITE_DATA_SOURCE !== 'api'
+  return env.VITE_ACCOUNT_CONSENTS_API !== 'off'
 }
 
 /** A failed read that means the server has no such API (as opposed to a hiccup): the tab then stays read-only. */

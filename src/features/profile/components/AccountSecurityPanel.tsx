@@ -17,16 +17,23 @@ export function AccountSecurityPanel({
 }) {
   const { me } = useBackend()
   const passwordId = useId()
+  const isKakao = me?.loginType === 'KAKAO'
 
   return (
     <>
       <fieldset disabled={busy} className="account-security-fields">
         <section className="account-security-row" aria-labelledby={`${passwordId}-heading`}>
           <h3 id={`${passwordId}-heading`} className="account-security-label">
-            비밀번호 재설정
+            {isKakao ? '로그인 방식' : '비밀번호 재설정'}
           </h3>
           <div className="account-security-content account-password-form">
-            <PasswordRecoveryForm defaultEmail={me?.email ?? undefined} onBusyChange={onBusyChange} />
+            {isKakao ? (
+              <p className="text-body-compact text-muted">
+                카카오 계정으로 로그인하고 있어요. 비밀번호는 카카오 계정 설정에서 관리할 수 있어요.
+              </p>
+            ) : (
+              <PasswordRecoveryForm defaultEmail={me?.email ?? undefined} onBusyChange={onBusyChange} />
+            )}
           </div>
         </section>
 

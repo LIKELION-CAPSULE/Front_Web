@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { DemoContext } from './demo-context'
@@ -8,6 +8,7 @@ import type { DemoState, FocusTotals, Message, TierId } from './types'
 import type { ConnectionModeChoice, MessageVoice } from '@/features/backend/backend-context'
 import { normalizeFocusTotals } from '@/features/session/focus'
 import { api, ApiError } from '@/shared/api/client'
+import { publishAuthSync, subscribeAuthSync } from '@/shared/api/auth-sync'
 import { QueryCache } from '@/shared/api/query-cache'
 import { removeAccountSnapshots, removeSignedOutSnapshots, removeTabAccountState } from '@/features/auth/account-storage'
 import type { ActiveConnectionSummary, AffinityChange, AvatarsResponse, ConnectionTotals, EndType, HomeResponse, MeResponse, LoginResponse, StartRequest, StartResponse, ResumeResponse, EndRequest, MessageStreamAudio, MessageStreamAudioEnd, ReportResponse, TermsResponse } from '@/shared/api/types'
@@ -23,6 +24,7 @@ import type { BackendContextValue } from '@/features/backend/backend-context'
 import { Live2DStage } from '@/features/live2d/live2d-stage'
 import { SessionModel, type AlivingStageFactory, type SessionModelFactory, type SessionModelStage } from '@/features/live2d/session-model'
 import { AlivingSessionStage } from '@/features/mate-render/AlivingSessionStage'
+import { mateWarmPool } from '@/features/mate-render/warm-pool'
 import { availableMates } from '@/features/mates/catalog'
 import { showConnectionNotice } from '@/features/mates/connection-notice'
 import { connectedMate, frontMateOf } from '@/features/mates/connected-mate'
@@ -36,6 +38,7 @@ import { birthDateError } from '@/features/auth/birth-date'
 import { nicknameError } from '@/features/profile/profile-input'
 import type { MateContentPort } from '@/features/mates/mate-contract'
 import { checkedMateDetail } from '@/features/mates/mate-contract'
+import { CALL_RESET_REPLY_BLOCK, REPLY_IN_PROGRESS_CODE } from '@/features/mates/call-chat-reset'
 import { keepConversation, withConversation } from '@/features/mates/mate-conversation'
 import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
 import { forgetAllChatRooms, forgetChatRoom } from '@/features/mates/chat-room'
@@ -151,20 +154,50 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     queueMicrotask(sync)
     return () => { current = false; unsubscribe() }
   }, [featurePort, state.profile.loggedIn, state.profile.userId])
+  const lastCacheSig = useRef('')
   useEffect(() => {
-    if (!state.profile.loggedIn || !state.profile.userId) return
-    try { setStorageAvailable(writeConnectionCache(localStorage, state.profile.userId, { records: state.records, messages: state.messages, latestRecordId: state.latestRecordId })) }
-    catch { setStorageAvailable(false) }
+    if (!state.profile.loggedIn || !state.profile.userId) {
+      lastCacheSig.current = ''
+      return
+    }
+    const userId = state.profile.userId
+    // Pending streaming chunks are filtered out by writeConnectionCache; skip serializing until confirmed items change.
+    const confirmedMessages = serverMessages(state.messages)
+    const confirmedRecords = serverRecords(state.records)
+    const sig = `${userId}:${state.latestRecordId ?? ''}:${confirmedRecords.length}:${confirmedRecords[0]?.id ?? ''}:${confirmedMessages.length}:${confirmedMessages.at(-1)?.id ?? ''}:${confirmedMessages.at(-1)?.text.length ?? 0}`
+    if (sig === lastCacheSig.current) return
+    const persist = () => {
+      lastCacheSig.current = sig
+      try { setStorageAvailable(writeConnectionCache(localStorage, userId, { records: confirmedRecords, messages: confirmedMessages, latestRecordId: state.latestRecordId })) }
+      catch { setStorageAvailable(false) }
+    }
+    const timer = window.setTimeout(persist, 400)
+    window.addEventListener('pagehide', persist)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pagehide', persist)
+    }
   }, [state.profile.loggedIn, state.profile.userId, state.records, state.messages, state.latestRecordId])
   useEffect(() => {
     const active = state.activeSession
-    if (!active || !state.profile.userId) return
-    try {
-      localStorage.setItem(`capsule-session:${state.profile.userId}:${active.id}`, JSON.stringify({
-        roomId: active.roomId, startedAt: active.startedAt,
-        focus: normalizeFocusTotals(active.focus), mateId: active.mateId,
-      }))
-    } catch { /* Camera measurement still works in memory when storage is unavailable. */ }
+    const userId = state.profile.userId
+    if (!active || !userId) return
+    const payload = JSON.stringify({
+      roomId: active.roomId, startedAt: active.startedAt,
+      focus: normalizeFocusTotals(active.focus), mateId: active.mateId,
+    })
+    const key = `capsule-session:${userId}:${active.id}`
+    const persist = () => {
+      try { localStorage.setItem(key, payload) }
+      catch { /* Camera measurement still works in memory when storage is unavailable. */ }
+    }
+    const timer = window.setTimeout(persist, 1500)
+    window.addEventListener('pagehide', persist)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pagehide', persist)
+      persist()
+    }
   }, [state.activeSession, state.profile.userId])
   useEffect(() => {
     const before = previousPath.current
@@ -207,9 +240,11 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
    * conversations and records kept on this browser leave it too — every account's, since which account it was may not
    * be known any more. Signing in again loads them from the server.
    */
-  const signOutLocally = useCallback(() => {
+  const signOutLocally = useCallback((broadcast = false) => {
     clear()
     forgetConversations()
+    try { removeTabAccountState(sessionStorage) } catch { /* Storage may be unavailable. */ }
+    if (broadcast) publishAuthSync({ type: 'logout', at: Date.now() })
   }, [clear])
   const loadAvatars = useCallback(() => queries.current.load('avatars', async () => {
     const value = await api.request<AvatarsResponse>('/avatars')
@@ -320,7 +355,17 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     api.onExpired(signOutLocally)
     setMateRooms([])
     if (!bootstrap.current) bootstrap.current = reload()
-    return () => api.onExpired(null)
+    const unsubscribeSync = subscribeAuthSync(message => {
+      if (message.type === 'token') {
+        api.adoptRefreshedToken(message.accessToken)
+      } else if (message.type === 'logout' && stateRef.current.profile.loggedIn) {
+        signOutLocally(false)
+      }
+    })
+    return () => {
+      api.onExpired(null)
+      unsubscribeSync()
+    }
   }, [signOutLocally, reload])
   useEffect(() => {
     // Terms are used on authentication screens, not on every authenticated page reload; once loaded they are kept.
@@ -376,7 +421,7 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       }
       // The server could not end its session (network, 5xx): this browser signs out anyway, without a message.
     }
-    signOutLocally()
+    signOutLocally(true)
   }, [signOutLocally])
   const withdrawAccount = useCallback(async () => {
     const operations = pending.current
@@ -394,6 +439,7 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
         try { removeAccountSnapshots(getStorage(), userId) } catch { /* In-memory account data is still cleared below. */ }
       }
       try { removeTabAccountState(sessionStorage) } catch { /* Storage may be unavailable. */ }
+      publishAuthSync({ type: 'logout', at: Date.now() })
       clear('account-withdrawn')
     } finally { operations.delete('withdraw') }
   }, [clear])
@@ -502,24 +548,27 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     })
   }, [])
   /**
-   * 47: hides this mate's chat room and remembered facts on the server (204). This browser then drops the mate's message
-   * cache, its chat-room history (32) and the detail (`hasConversation` changes); intimacy, unlocks and records stay, as
-   * on the server. Refused here, before the request, while this mate is connected (the server answers the same 409).
+   * 47: hides this mate's chat room and remembered facts on the server (204), during a connection too (backend #404 · #405,
+   * 2026-12-02: the connection's dialogue state goes with it; its scene, background and outfit stay). This browser then
+   * drops the mate's messages (the running connection's too) and the connection cache, its chat-room history (32) and the
+   * detail (`hasConversation` changes); intimacy, unlocks and records stay, as on the server. Not while a reply to this
+   * mate is on its way here (the call screen disables it too). An older server still answers 409 `CONNECTION_IN_PROGRESS`
+   * for a mate that is connected: nothing changes then.
    */
   const resetMateConversation = useCallback(async (mateId: string) => {
     const mate = availableMates(meta.home).find(value => value.id === mateId)
     const userId = stateRef.current.profile.userId
     if (!mate || !userId || !matePort?.resetConversation) throw new ApiError('요청을 처리하지 못했어요.', 404)
     const active = stateRef.current.activeSession
-    if (active && (active.mateId === mate.id || active.characterIds.includes(mate.characterId))) throw new ApiError('지금 이 메이트와 연결 중이에요.', 409, 'CONNECTION_IN_PROGRESS')
+    if (active && pending.current.has(`message:${active.id}:${mate.characterId}`)) throw new ApiError(CALL_RESET_REPLY_BLOCK, 409, REPLY_IN_PROGRESS_CODE)
     if (resettingMates.current.has(mate.characterId)) throw new ApiError('요청을 처리하지 못했어요.', 409)
-    const pending = resettingMates.current
-    pending.add(mate.characterId)
+    const resetting = resettingMates.current
+    resetting.add(mate.characterId)
     try {
       await accountScope(() => epoch.current).wait(matePort.resetConversation({ userId, characterId: adapt.numericId(mate.characterId) }))
       mateVersions.current.set(mate.characterId, (mateVersions.current.get(mate.characterId) ?? 0) + 1)
       queries.current.invalidate(`mate:${mate.characterId}`)
-      patch({ messages: stateRef.current.messages.filter(message => message.characterId !== mate.characterId) })
+      dispatch({ type: 'MESSAGES_CLEAR', characterId: mate.characterId })
       for (const key of failedMessages.current.keys()) if (key.endsWith(`:${mate.characterId}`)) failedMessages.current.delete(key)
       forgetChatRoom(userId, mate.characterId)
       setMeta(previous => {
@@ -527,8 +576,8 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
         delete mateDetails[mateId]
         return { ...previous, mateDetails, mateContentVersion: previous.mateContentVersion + 1 }
       })
-    } finally { pending.delete(mate.characterId) }
-  }, [matePort, meta.home, patch])
+    } finally { resetting.delete(mate.characterId) }
+  }, [matePort, meta.home, dispatch])
   const applyAccountResult = useCallback((result: BetaAccountResult, avatarId?: number) => {
     if (result.me.userId !== stateRef.current.profile.userId) throw new ApiError('프로필 응답을 확인하지 못했어요.', 502)
     const details = checkedAccountDetails(result.details)
@@ -616,6 +665,8 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
         setMateRooms([...getMateRooms(), adapt.mateRoom({ id: dto.mate.id, name: dto.mate.name, cardImageUrl: dto.mate.profileImageUrl })])
       }
       if (generation !== epoch.current || currentPath.current !== entry.pathname || modelEntry.current !== entry) throw new ApiError('연결이 취소됐어요.', 409)
+      // Free any parked home/preview WebGL2 renderer before allocating the call stage (stays under Safari's context cap).
+      mateWarmPool.discard()
       // The episode's outfit (16 · 17 `outfit`, 2026-11-29). Absent (an older server): the model keeps what it wears.
       const outfit = adapt.connectionOutfitCode(dto)
       // The same still the call screen shows without a model (callStillFor: this outfit, else matePortrait), used if
@@ -762,7 +813,11 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     const account = accountScope(() => epoch.current)
     operations.add('end')
     try {
-      await account.wait(flushSessionEvents(current.id))
+      try {
+        await account.wait(flushSessionEvents(current.id))
+      } catch (error) {
+        if (error instanceof ApiError && (error.code === 'CONNECTION_ENDED' || error.code === 'AUTH_SESSION_CHANGED' || error.status === 401)) throw error
+      }
       const body: EndRequest = { ...(options.totals ?? getSessionTotals(current)), endType: options.endType ?? 'NORMAL' }
       const dto = await account.wait(api.request<ReportResponse>(`/connections/${adapt.numericId(current.id)}/end`, { method: 'POST', body }))
       if (String(dto.connectionId) !== current.id || String(dto.mate?.id) !== current.characterIds[0]) throw new ApiError('연결 기록을 확인하지 못했어요.', 502)
@@ -861,6 +916,18 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
       upsert(reply(result.content, 'confirmed', undefined, result.replyMessageId ? String(result.replyMessageId) : undefined))
       updateAffinity(result.characterId!, result.affinity)
       failedMessages.current.delete(key)
+      queries.current.invalidate(`mate:${characterId}`)
+      setMeta(previous => {
+        let changed = false
+        const mateDetails = Object.fromEntries(Object.entries(previous.mateDetails).map(([id, detail]) => {
+          if (String(detail.characterId) === characterId && detail.hasConversation === false) {
+            changed = true
+            return [id, { ...detail, hasConversation: true }]
+          }
+          return [id, detail]
+        }))
+        return changed ? { ...previous, mateDetails } : previous
+      })
       return result
     } catch (error) {
       // As with API 20, a failed send leaves no messages; sending the same text again reuses the requestId.
@@ -889,10 +956,34 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     } catch { /* Do not invent a camera measurement missing from the report. */ }
     patch({ records: [...stateRef.current.records.filter(value => value.id !== record.id), record] })
   }, [patch])
+  const forgetAuthentication = useCallback(() => {
+    signOutLocally(true)
+  }, [signOutLocally])
+  const demoValue = useMemo(() => ({ state, dispatch, storageAvailable }), [state, dispatch, storageAvailable])
+  const resolvedConnectionMode: ConnectionModeChoice = connectionMode.id && connectionMode.id === state.activeSession?.id ? connectionMode.mode : 'basic'
+  const backendValue = useMemo(() => ({
+    ...meta, featurePort, betaSettings,
+    loadMateDetail: matePort ? loadMateDetail : null,
+    resetMateConversation: matePort?.resetConversation ? resetMateConversation : null,
+    previewModelFactory: modelFactory,
+    betaSignup: accountPort ? betaSignup : null,
+    completeOnboarding: accountPort ? completeOnboarding : null,
+    saveBetaProfile: accountPort ? saveBetaProfile : null,
+    validateReferralCode: accountPort?.validateReferralCode ? validateReferralCode : null,
+    live2dStage, reload, refreshHome, ensureAvatars, updateAffinity, authenticate, logout, withdrawAccount,
+    forgetAuthentication, saveProfile, createMemory, startSession, connectMate, resumeSession, finishSession,
+    acknowledgeEndedSession, sendMessage, loadReport,
+    connectionMode: resolvedConnectionMode, setConnectionMode, onBeforeSignOut,
+  }), [
+    meta, featurePort, betaSettings, matePort, loadMateDetail, resetMateConversation, modelFactory, accountPort,
+    betaSignup, completeOnboarding, saveBetaProfile, validateReferralCode, live2dStage, reload, refreshHome,
+    ensureAvatars, updateAffinity, authenticate, logout, withdrawAccount, forgetAuthentication, saveProfile,
+    createMemory, startSession, connectMate, resumeSession, finishSession, acknowledgeEndedSession, sendMessage,
+    loadReport, resolvedConnectionMode, setConnectionMode, onBeforeSignOut,
+  ])
   return (
-    <DemoContext value={{ state, dispatch, storageAvailable }}>
-      <BackendContext value={{ ...meta, featurePort, betaSettings, loadMateDetail: matePort ? loadMateDetail : null, resetMateConversation: matePort?.resetConversation ? resetMateConversation : null, previewModelFactory: modelFactory, betaSignup: accountPort ? betaSignup : null, completeOnboarding: accountPort ? completeOnboarding : null, saveBetaProfile: accountPort ? saveBetaProfile : null, validateReferralCode: accountPort?.validateReferralCode ? validateReferralCode : null, live2dStage, reload, refreshHome, ensureAvatars, updateAffinity, authenticate, logout, withdrawAccount, forgetAuthentication: clear, saveProfile, createMemory, startSession, connectMate, resumeSession, finishSession, acknowledgeEndedSession, sendMessage, loadReport,
-        connectionMode: connectionMode.id && connectionMode.id === state.activeSession?.id ? connectionMode.mode : 'basic', setConnectionMode, onBeforeSignOut }}>
+    <DemoContext value={demoValue}>
+      <BackendContext value={backendValue}>
         {children}
       </BackendContext>
     </DemoContext>

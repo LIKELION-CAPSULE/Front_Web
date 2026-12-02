@@ -43,13 +43,26 @@ export function useAccountConsents(): AccountConsents {
   const retry = useCallback(() => { setLoad({ status: 'loading' }); setAttempt(value => value + 1) }, [])
   const toggle = useCallback((term: ConsentTerm, agreed: boolean) => {
     if (term.required || pending) return
+    const current = load.status === 'ready' ? load.records[term.code] : undefined
+    // 57 requires 56's latestTermVersionId when agreeing (otherwise 400 INVALID_REQUEST).
+    const versionId = current?.latestTermVersionId ?? term.termVersionId
     setPending(term.code)
     setError('')
-    port.set(term.code, agreed, term.termVersionId)
-      .then(record => { if (mounted.current) setLoad(previous => previous.status === 'ready' ? { status: 'ready', records: { ...previous.records, [term.code]: record } } : previous) })
+    port.set(term.code, agreed, versionId)
+      .then(record => {
+        if (!mounted.current) return
+        setLoad(previous => {
+          if (previous.status !== 'ready') return previous
+          const prev = previous.records[term.code]
+          const merged: ConsentRecord = prev?.latestTermVersionId !== undefined && record.latestTermVersionId === undefined
+            ? { ...record, latestTermVersionId: prev.latestTermVersionId }
+            : record
+          return { status: 'ready', records: { ...previous.records, [term.code]: merged } }
+        })
+      })
       .catch(() => { if (mounted.current) setError('동의 상태를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.') })
       .finally(() => { if (mounted.current) setPending(null) })
-  }, [port, pending])
+  }, [load, port, pending])
 
   if (load.status === 'ready') return { status: 'ready', records: load.records, pending, error, toggle }
   if (load.status === 'error') return { status: 'error', retry }

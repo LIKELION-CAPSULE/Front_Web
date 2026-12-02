@@ -10,9 +10,13 @@ test('event types map to the kinds of line, with their own labels', () => {
   assert.equal(eventLineKind('AWAY'), 'away')
   assert.equal(eventLineKind('RETURN'), 'return')
   assert.equal(eventLineKind('TAP'), 'tap')
+  for (const event of ['HEAD_TURN', 'DROWSY', 'PHONE', 'YAWN', 'DISTRACTION_AWAY']) {
+    assert.equal(eventLineKind(event), 'distraction', event)
+  }
   assert.equal(eventLineKind('SOMETHING_NEW'), 'reaction')
   assert.equal(eventNoteLabel('idle'), '먼저 말 걸었어요')
   assert.equal(eventNoteLabel('tap'), '쓰다듬기 반응')
+  assert.equal(eventNoteLabel('distraction'), '집중 알림')
 })
 
 test('an empty line is not logged; the log keeps the newest lines', () => {

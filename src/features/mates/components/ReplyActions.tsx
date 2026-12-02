@@ -195,7 +195,7 @@ export function ReportedReply({ text }: { text: string }) {
 export const MESSAGE_DELETE_COPY = {
   title: '이 메시지를 지울까요?',
   lead: '지운 메시지는 다음 대화에서도 빠져요.',
-  memory: '이미 정리된 기억은 남아요. 완전히 지우려면 내 메이트 화면의 ⋯ 메뉴에서 「대화 초기화」를 해 주세요.',
+  memory: '이미 정리된 기억은 남아요. 완전히 지우려면 통화 화면 채팅창의 ⋯ 메뉴에서 「대화 초기화」를 해 주세요.',
   submit: '지우기',
   cancel: '취소',
   done: '메시지를 지웠어요.',

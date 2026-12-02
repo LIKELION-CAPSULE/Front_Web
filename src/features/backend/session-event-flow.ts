@@ -1,3 +1,6 @@
+import { ApiError } from '../../shared/api/client.ts'
+import { isConnectionEnded } from './ended-connection.ts'
+
 /**
  * Ordering rules for API 18 state events (PRESENT/AWAY/RETURN) shared by the connection sync hook.
  * Other events (IDLE_TALK) never change it, so they cannot reset an away escalation or cancel a pending reaction.
@@ -46,4 +49,15 @@ export function takeHeldReaction<T>(held: readonly HeldReaction<T>[], now: numbe
     if (now - item.heldAt <= REACTION_HOLD_MS && current(item.value)) return { next: item.value, rest: held.slice(index + 1) }
   }
   return { next: null, rest: [] }
+}
+
+/**
+ * API 19 (event reaction): 409 CONNECTION_ENDED always ends the call, while 429 TOO_MANY_REQUESTS (per-minute rate
+ * limit, backend #396 · #399) and best-effort IDLE_TALK errors are dropped quietly without showing an error banner.
+ */
+export function shouldReportReactionError(reason: unknown, idle: boolean): boolean {
+  if (isConnectionEnded(reason)) return true
+  if (idle) return false
+  if (reason instanceof ApiError && (reason.status === 429 || reason.code === 'TOO_MANY_REQUESTS')) return false
+  return true
 }

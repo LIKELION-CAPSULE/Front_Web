@@ -37,6 +37,7 @@ export type VisionMessage =
 export type VisionRequest =
   | { type: 'init'; baseUrl: string }
   | { type: 'frame'; frame: ImageBitmap; at: number; tasks: VisionTask[] }
+  | { type: 'close' }
 
 /** The virtual background's person segmentation worker (segmenter.worker.ts); frames never leave the browser. */
 export type SegmenterRequest =

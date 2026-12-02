@@ -39,7 +39,7 @@ export function emptyState(): DemoState {
 export function profile(me: MeResponse, previous = emptyState().profile) {
   id(me.userId)
   if (!me.nickname || typeof me.onboardingRequired !== 'boolean') throw new ApiError('프로필 응답을 확인하지 못했어요.', 502)
-  // 11-25 /me has no avatarId (backend request pending); keep the one this browser chose.
+  // Sent by GET /me since 2026-12-02 (#402); fall back to the locally chosen id when absent.
   const avatarId = typeof me.avatarId === 'number' && Number.isSafeInteger(me.avatarId) && me.avatarId > 0
     ? me.avatarId
     : previous.avatarId

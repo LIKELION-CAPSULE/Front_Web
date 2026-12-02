@@ -16,10 +16,10 @@ import { CREDIT_PRICING } from './credit-utils.ts'
  * Server copy stays as sent except where the screen names things differently (`displayTitle`).
  */
 
-export type CreditKind = 'attendance' | 'invite' | 'use' | 'expiration' | 'refund' | 'other'
+export type CreditKind = 'attendance' | 'invite' | 'business' | 'use' | 'expiration' | 'refund' | 'other'
 export type CreditEntry = { id: string; at: number; title: string; kind: CreditKind; change: number; balance: number | null }
 export type CreditSummary = {
-  /** 「남은 크레딧」 = attendance + invitation part. */
+  /** 「남은 크레딧」: authoritative server `todayRemaining` (includes attendance, invite, business, refund). */
   remaining: number
   attendance: number
   /**
@@ -28,6 +28,8 @@ export type CreditSummary = {
    */
   attendanceExpiresAt: number | null
   invite: number
+  /** Operational/admin grant balance (33 `businessBalance`, never expires). */
+  business: number
   todayUsed: number
   /** Invitation rewards received (33 `invitedFriends`). */
   invitedFriends: number
@@ -73,15 +75,16 @@ export function creditSummary(dto: CreditSummaryResponse | null | undefined): Cr
   if (!object(dto) || !finite(dto.todayRemaining)) throw new CreditDataError('크레딧 정보를 확인하지 못했어요.')
   const remaining = Math.max(0, dto.todayRemaining)
   const attendance = count(dto.attendanceRemaining)
-  const invite = finite(dto.inviteBalance) ? Math.max(0, dto.inviteBalance) : Math.max(0, remaining - attendance)
+  const business = count(dto.businessBalance)
+  const invite = finite(dto.inviteBalance) ? Math.max(0, dto.inviteBalance) : Math.max(0, remaining - attendance - business)
   return {
-    remaining, attendance, invite, attendanceExpiresAt: time(dto.attendanceExpiresAt),
+    remaining, attendance, invite, business, attendanceExpiresAt: time(dto.attendanceExpiresAt),
     todayUsed: count(dto.todayUsed), invitedFriends: count(dto.invitedFriends),
   }
 }
 
-const KINDS: Record<string, CreditKind> = { ATTENDANCE: 'attendance', INVITE: 'invite', USE: 'use', EXPIRE: 'expiration', REFUND: 'refund' }
-const FALLBACK_TITLES: Record<CreditKind, string> = { attendance: '출석', invite: '친구 초대', use: '사용', expiration: '출석분 소멸', refund: '환불', other: '크레딧 변동' }
+const KINDS: Record<string, CreditKind> = { ATTENDANCE: 'attendance', INVITE: 'invite', BUSINESS: 'business', USE: 'use', EXPIRE: 'expiration', REFUND: 'refund' }
+const FALLBACK_TITLES: Record<CreditKind, string> = { attendance: '출석', invite: '친구 초대', business: '캡슐 지급', use: '사용', expiration: '출석분 소멸', refund: '환불', other: '크레딧 변동' }
 
 /**
  * The server's ledger line as the screen names it. The server writes 「보이스 대화」 (4.5 `보이스 대화 · 채린`) and, for a
