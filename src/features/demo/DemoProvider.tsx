@@ -38,6 +38,7 @@ import { birthDateError } from '@/features/auth/birth-date'
 import { nicknameError } from '@/features/profile/profile-input'
 import type { MateContentPort } from '@/features/mates/mate-contract'
 import { checkedMateDetail } from '@/features/mates/mate-contract'
+import { CALL_RESET_REPLY_BLOCK, REPLY_IN_PROGRESS_CODE } from '@/features/mates/call-chat-reset'
 import { keepConversation, withConversation } from '@/features/mates/mate-conversation'
 import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
 import { forgetAllChatRooms, forgetChatRoom } from '@/features/mates/chat-room'
@@ -547,24 +548,27 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     })
   }, [])
   /**
-   * 47: hides this mate's chat room and remembered facts on the server (204). This browser then drops the mate's message
-   * cache, its chat-room history (32) and the detail (`hasConversation` changes); intimacy, unlocks and records stay, as
-   * on the server. Refused here, before the request, while this mate is connected (the server answers the same 409).
+   * 47: hides this mate's chat room and remembered facts on the server (204), during a connection too (backend #404 · #405,
+   * 2026-12-02: the connection's dialogue state goes with it; its scene, background and outfit stay). This browser then
+   * drops the mate's messages (the running connection's too) and the connection cache, its chat-room history (32) and the
+   * detail (`hasConversation` changes); intimacy, unlocks and records stay, as on the server. Not while a reply to this
+   * mate is on its way here (the call screen disables it too). An older server still answers 409 `CONNECTION_IN_PROGRESS`
+   * for a mate that is connected: nothing changes then.
    */
   const resetMateConversation = useCallback(async (mateId: string) => {
     const mate = availableMates(meta.home).find(value => value.id === mateId)
     const userId = stateRef.current.profile.userId
     if (!mate || !userId || !matePort?.resetConversation) throw new ApiError('요청을 처리하지 못했어요.', 404)
     const active = stateRef.current.activeSession
-    if (active && (active.mateId === mate.id || active.characterIds.includes(mate.characterId))) throw new ApiError('지금 이 메이트와 연결 중이에요.', 409, 'CONNECTION_IN_PROGRESS')
+    if (active && pending.current.has(`message:${active.id}:${mate.characterId}`)) throw new ApiError(CALL_RESET_REPLY_BLOCK, 409, REPLY_IN_PROGRESS_CODE)
     if (resettingMates.current.has(mate.characterId)) throw new ApiError('요청을 처리하지 못했어요.', 409)
-    const pending = resettingMates.current
-    pending.add(mate.characterId)
+    const resetting = resettingMates.current
+    resetting.add(mate.characterId)
     try {
       await accountScope(() => epoch.current).wait(matePort.resetConversation({ userId, characterId: adapt.numericId(mate.characterId) }))
       mateVersions.current.set(mate.characterId, (mateVersions.current.get(mate.characterId) ?? 0) + 1)
       queries.current.invalidate(`mate:${mate.characterId}`)
-      patch({ messages: stateRef.current.messages.filter(message => message.characterId !== mate.characterId) })
+      dispatch({ type: 'MESSAGES_CLEAR', characterId: mate.characterId })
       for (const key of failedMessages.current.keys()) if (key.endsWith(`:${mate.characterId}`)) failedMessages.current.delete(key)
       forgetChatRoom(userId, mate.characterId)
       setMeta(previous => {
@@ -572,8 +576,8 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
         delete mateDetails[mateId]
         return { ...previous, mateDetails, mateContentVersion: previous.mateContentVersion + 1 }
       })
-    } finally { pending.delete(mate.characterId) }
-  }, [matePort, meta.home, patch])
+    } finally { resetting.delete(mate.characterId) }
+  }, [matePort, meta.home, dispatch])
   const applyAccountResult = useCallback((result: BetaAccountResult, avatarId?: number) => {
     if (result.me.userId !== stateRef.current.profile.userId) throw new ApiError('프로필 응답을 확인하지 못했어요.', 502)
     const details = checkedAccountDetails(result.details)

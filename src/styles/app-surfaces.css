@@ -89,7 +89,7 @@
   border-radius: 0;
   box-shadow: none;
 }
-.app-surface :is(.mate-menu-panel, .mate-detail-control-bar, .mate-preview-status) { border: 0; }
+.app-surface :is(.mate-detail-control-bar, .mate-preview-status) { border: 0; }
 .app-surface .connection-mate,
 .app-surface .connection-self-titlebar { border: 0; }
 
