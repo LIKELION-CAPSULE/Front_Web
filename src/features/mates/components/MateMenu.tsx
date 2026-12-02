@@ -1,12 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useBackend } from '@/features/backend/backend-context'
-import { isMateResetBlocked, MATE_RESET_CLEARS, MATE_RESET_KEEPS, mateResetErrorMessage } from '@/features/mates/mate-contract'
-import { Button } from '@/shared/ui/Button'
+import { isMateResetBlocked, mateResetErrorMessage } from '@/features/mates/mate-contract'
+import { MateResetDialog } from '@/features/mates/components/MateResetDialog'
 import { withParticle } from '@/shared/lib/korean'
 import { Icon } from '@/shared/ui/Icon'
-import { Dialog } from '@/shared/ui/Dialog'
-import { FeedbackMessage } from '@/shared/ui/FeedbackMessage'
-import '@/features/auth/login-backgrounds/desktop/desktop.css'
 
 /**
  * The mate's ⋯ menu (내 메이트): 「대화 초기화」 (47) behind a confirmation that says what goes (the chat and what the mate
@@ -148,46 +145,18 @@ export function MateMenu({
           </button>
         </div>
       )}
-      <Dialog
+      <MateResetDialog
         open={confirm}
-        title={`${withParticle(mateName, '과', '와')}의 대화를 초기화할까요?`}
-        tone="danger"
-        onClose={close}
-        dismissible={!busy}
-        // 「취소」 is the way back (Esc and the backdrop do the same), so no X in the header (2026-11-26).
-        showCloseButton={false}
-        // Opened from a menu item that is gone by then: focus returns to the menu button.
+        mateName={mateName}
+        busy={busy}
+        canReset={Boolean(resetMateConversation)}
+        error={error}
         returnFocus={trigger}
-        className="mate-reset-dialog"
-      >
-        <dl className="mate-reset-scope">
-          <div>
-            <dt>지워지는 것</dt>
-            <dd>{MATE_RESET_CLEARS.join(', ')}</dd>
-          </div>
-          <div>
-            <dt>그대로 남는 것</dt>
-            <dd>{MATE_RESET_KEEPS.join(', ')}</dd>
-          </div>
-        </dl>
-        <p className="mt-3 text-danger">초기화한 대화는 되돌릴 수 없어요.</p>
-        {error && <FeedbackMessage tone={error.tone} className="mt-4">{error.text}</FeedbackMessage>}
-        <div className="mt-6 flex justify-end gap-3">
-          <Button variant="secondary" disabled={busy} onClick={close} data-dialog-initial-focus>
-            취소
-          </Button>
-          <Button
-            variant="danger-solid"
-            loading={busy}
-            disabled={!resetMateConversation || busy}
-            onClick={() => {
-              void reset()
-            }}
-          >
-            초기화하기
-          </Button>
-        </div>
-      </Dialog>
+        onConfirm={() => {
+          void reset()
+        }}
+        onClose={close}
+      />
     </div>
   )
 }

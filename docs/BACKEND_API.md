@@ -141,7 +141,7 @@
 | 40 | `PUT /api/messages/{requestId}/rating` | 답장 평가 UP · DOWN · null(취소) | [MessageRatingRequest](#messageratingrequest) (필수) | `204` |
 | 41 | `POST /api/messages/{requestId}/report` | 답장 신고. 대화방과 다음 답장의 이전 대화에서 빠짐 | [MessageReportRequest](#messagereportrequest) (필수) | `201` → [MessageReportResponse](#messagereportresponse) |
 | 55 | `DELETE /api/mates/{mateId}/messages/{messageId}` | 대화방의 메시지 하나 지우기(내 말 · 메이트 줄 모두). 32의 `messageId`. 이미 지운 것도 204. 지운 메시지는 대화방과 다음 답장의 이전 대화에서 빠진다. 이미 정리된 기억(지난 대화 카드 · 기억한 사실)은 남는다 — 완전히 지우려면 47 (백엔드 #353 · #354, 2026-12-01) | 없음 | `204` |
-| 47 | `POST /api/mates/{mateId}/conversation/reset` | 대화 초기화: 대화방 기록 가림 · 지난 대화 카드 · 기억한 사실 삭제. 연결 중이면 409 | 없음 | `204` |
+| 47 | `POST /api/mates/{mateId}/conversation/reset` | 대화 초기화: 대화방 기록 가림 · 지난 대화 카드 · 기억한 사실 삭제. **연결 중에도 호출할 수 있다**(백엔드 #404 · #405, 2026-12-02): 그 연결의 대화 상태도 비워 다음 답장(20 · 28)과 먼저 말 걸기(19)가 이전 대화 없이 만들어진다. 연결의 장면 · 배경 · 의상, 친밀도 · 열린 세계관 · 크레딧은 그대로이고, 22 `messageCount`는 가려진 턴도 센다. 통화 화면 채팅 헤더의 ⋯ 메뉴(답장을 받는 동안은 눌러도 동작하지 않음)와 내 메이트 ⋯ 메뉴가 이 API를 쓴다. 아직 배포되지 않은 서버는 연결 중이면 409 | 없음 | `204` |
 
 ### 3.5. 연결 기록 (태그: 리포트)
 
@@ -386,7 +386,7 @@ POST /api/connections { mateId }
 | 42 | 400 `INVALID_REQUEST` · 409 `FEEDBACK_ALREADY_TODAY` |
 | 45 | 400 `INVALID_EMAIL` · 429 `TOO_MANY_REQUESTS` |
 | 46 | 404 `MATE_NOT_FOUND` · 409 `MATE_ALREADY_OPEN` |
-| 47 | 404 `MATE_NOT_FOUND` · 409 `CONNECTION_IN_PROGRESS` |
+| 47 | 404 `MATE_NOT_FOUND` · 409 `CONNECTION_IN_PROGRESS`(2026-12-02 이후 서버는 연결 중에도 허용해 더는 내지 않음. 구버전 서버만 — 통화 화면은 「통화를 끝낸 뒤 초기화할 수 있어요」로 안내하고 채팅은 그대로 둔다) |
 | 48 | 429 `TOO_MANY_REQUESTS` |
 | 53 | 409 `ALREADY_CHECKED_IN`(오늘 이미 출석 — 33 첫 조회 자동 지급이 남아 있으면 체크인 전에도 이렇게 답할 수 있음) · 409 `ATTENDANCE_COMPLETED`(칸을 다 채움, 더 지급 없음). 프런트는 둘 다 오류로 보이지 않고 52를 다시 읽어 '오늘 출석 완료' · '다 채움'으로 보인다 |
 | 51 | 409 `EPISODE_LOCKED` (장면이 다 열리기 전. 2026-11-29 OpenAPI 설명 기준) |

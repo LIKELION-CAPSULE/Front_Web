@@ -506,6 +506,17 @@ export class LocalBetaStore {
     const result = { content: mate.reply, affinity: this.affinity(), charged: cost, voice, resend: false }
     this.replies.set(requestId, result); this.changed(); return result
   }
+  /**
+   * 47 (allowed during a connection since 2026-12-02): this mate's lines go, the running connection's too — the mock's
+   * dialogue (its stored turns and the replies a resend would return), so the next reply starts without them. The
+   * connection itself (scene, intimacy, credits) is untouched.
+   */
+  resetConversation(characterId: number) {
+    const gone = this.data.messages.filter(message => message.characterId === String(characterId))
+    for (const message of gone) if (message.requestId) this.replies.delete(message.requestId)
+    this.data.messages = this.data.messages.filter(message => message.characterId !== String(characterId))
+    this.changed()
+  }
   /** 19 with `tts: true` and 「메이트 음성」 on: the line's voice costs 20; without 20 credits the line comes as text. */
   voiceLine(): boolean {
     this.expireAttendance()

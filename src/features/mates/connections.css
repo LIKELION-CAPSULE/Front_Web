@@ -1592,3 +1592,50 @@
 .connection-page .connection-chat-avatar {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--mate-glow, var(--color-text-accent)) 60%, transparent);
 }
+
+/* 「대화 초기화」 (47) in the chat head: a ⋯ button beside the close X, its menu under it (2026-12-02). */
+.connection-chat-menu { position: relative; flex: none; margin: -3px 0; }
+.connection-chat-menu-trigger {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--color-subtle);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.connection-chat-menu-trigger:hover,
+.connection-chat-menu-trigger[aria-expanded='true'] { background: var(--color-control-hover); color: var(--color-ink); }
+.connection-chat-menu-trigger:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.connection-chat-menu-panel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 164px;
+  max-width: 240px;
+  gap: 2px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-surface-raised) 96%, transparent);
+  padding: 6px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+.connection-chat-menu-panel > button {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--color-ink);
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+.connection-chat-menu-panel > button:hover:not([aria-disabled='true']) { background: var(--color-control-hover); }
+.connection-chat-menu-panel > button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+.connection-chat-menu-panel > button[aria-disabled='true'] { color: var(--color-text-disabled); cursor: not-allowed; }
+.connection-chat-menu-reason { margin: 0; padding: 2px 12px 6px; color: var(--color-muted); font-size: 12px; line-height: 18px; }
+@media (prefers-reduced-motion: reduce) { .connection-chat-menu-trigger { transition: none; } }

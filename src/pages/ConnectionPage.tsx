@@ -75,6 +75,8 @@ import { ChatHistoryStatus } from '@/features/mates/components/ChatHistoryStatus
 import { ChatLogGroups } from '@/features/mates/components/ChatLogGroups'
 import { EventLineNote } from '@/features/mates/components/EventLineNote'
 import { rememberCallTap } from '@/features/mates/call-tap-count'
+import { CallChatMenu } from '@/features/mates/components/CallChatMenu'
+import { callResetBlockedReason, clearedCallChat } from '@/features/mates/call-chat-reset'
 import { addEventNote, eventLineKind, serverEventNotes, takenOverNotes, visibleEventNotes, type EventNote } from '@/features/mates/call-event-notes'
 import { deleteChatLine } from '@/features/mates/chat-room'
 import { CallDialogueBox } from '@/features/mates/components/CallDialogueBox'
@@ -218,6 +220,8 @@ export default function ConnectionPage() {
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const sendingRef = useRef(false)
+  // 「대화 초기화」 (47) in the chat head: the request is on its way (nothing is sent meanwhile).
+  const [chatResetting, setChatResetting] = useState(false)
   const [finishing, setFinishing] = useState(false)
   // Guard against accidental refresh/tab-close during an active call.
   useEffect(() => {
@@ -425,7 +429,7 @@ export default function ConnectionPage() {
     windows: [typeof window === 'undefined' ? null : window, pip.window],
     userId: state.profile.userId,
     send: (text) => send(text),
-    canListen: () => !sending && !speaking && !finishing && Boolean(active) && !dailyCapped,
+    canListen: () => !sending && !speaking && !finishing && !chatResetting && Boolean(active) && !dailyCapped,
   })
   // The connection ending stops a press and drops what was being heard.
   const cancelTalk = pushToTalk.cancel
@@ -675,6 +679,25 @@ export default function ConnectionPage() {
   // 「지우기」 (55) of a line with a server id: a confirmation, the line out at once, the focus back to the log, and a word for a screen reader.
   const [pendingDelete, setPendingDelete] = useState<{ id: string; messageId: string; note?: EventNote } | null>(null)
   const [deleteStatus, setDeleteStatus] = useState('')
+  const [resetStatus, setResetStatus] = useState('')
+  // The status line is said once; it goes after a moment so a second reset says it again.
+  useEffect(() => {
+    if (!resetStatus) return
+    const timer = setTimeout(() => setResetStatus(''), 4000)
+    return () => clearTimeout(timer)
+  }, [resetStatus])
+  const afterChatReset = (announcement: string) => {
+    // The app's messages, the connection cache and the 32 history went with 47 (`resetMateConversation`); the page's own lines go here.
+    const cleared = clearedCallChat(speech)
+    setEventNotes(cleared.eventNotes)
+    setSpeech(cleared.speech)
+    setLineDone(null)
+    setDeleteStatus('')
+    setPendingDelete(null)
+    setUnread(0)
+    followMessages.current = true
+    setResetStatus(announcement)
+  }
   const askDelete = (line: { id: string; messageId?: string }, note?: EventNote) => { if (line.messageId) setPendingDelete({ id: line.id, messageId: line.messageId, note }) }
   const confirmDelete = () => {
     const target = pendingDelete
@@ -880,7 +903,7 @@ export default function ConnectionPage() {
   useMinorLimit({ connectionId: active?.id ?? null, deadline: sync.minorDeadline, now, busy: finishing || Boolean(ending), endConnection: () => void finish(false, 'MINOR_LIMIT') })
   async function send(text: string, inputType: 'TEXT' | 'QUICK' = 'TEXT') {
     const trimmed = text.trim()
-    if (!mate || sending || sendingRef.current || speaking || finishing || !trimmed) return false
+    if (!mate || sending || sendingRef.current || speaking || finishing || chatResetting || !trimmed) return false
     if (trimmed.length > 300) {
       setError('메시지는 1~300자로 입력해 주세요.')
       return false
@@ -1621,6 +1644,13 @@ export default function ConnectionPage() {
                     : `통화 중 · ${callMinutes < 1 ? '방금 시작' : `함께 ${callMinutes}분`}`}
                 </p>
               </div>
+              <CallChatMenu
+                mateId={mate.id}
+                mateName={mate.name}
+                blockedReason={callResetBlockedReason({ sending, talkStatus: pushToTalk.snapshot.status, finishing, ending: Boolean(ending) })}
+                onBusyChange={setChatResetting}
+                onReset={afterChatReset}
+              />
               <CloseButton onClick={() => setChatOpen(false)} label="채팅 닫기" className="connection-chat-close" />
             </header>
             <div className="connection-log-wrap">
@@ -1694,7 +1724,7 @@ export default function ConnectionPage() {
                 }}
               />
             </div>
-            <p className="sr-only" role="status">{deleteStatus}</p>
+            <p className="sr-only" role="status">{deleteStatus || resetStatus}</p>
             {pendingDelete && createPortal(
               <MessageDeleteDialog onConfirm={confirmDelete} onClose={() => setPendingDelete(null)} />,
               document.body,
@@ -1740,7 +1770,7 @@ export default function ConnectionPage() {
               text={draft}
               onChange={setDraft}
               onSend={sendTyped}
-              sendDisabled={sending || speaking || finishing || dailyCapped}
+              sendDisabled={sending || speaking || finishing || chatResetting || dailyCapped}
               placeholder={dailyCapped ? DAILY_LIMIT_COPY.placeholder : undefined}
               waiting={sending}
               hint

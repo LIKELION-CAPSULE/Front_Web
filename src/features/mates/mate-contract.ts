@@ -1,6 +1,7 @@
 import type { ModelInfo } from '../../shared/api/types.ts'
 import { ApiError } from '../../shared/api/client.ts'
 import type { MateAgeRating } from './catalog.ts'
+import { REPLY_IN_PROGRESS_CODE } from './call-chat-reset.ts'
 
 /**
  * Mate preview model. `ModelInfo` (Cubism: `modelJsonUrl` + layout) plus the v2 (Aliving2D) runtime URLs.
@@ -38,8 +39,9 @@ export type MateDetailContent = {
 }
 /**
  * 47 대화 초기화 (`POST /mates/{mateId}/conversation/reset`, 204, no body): hides the chat room (32), the past-connection
- * cards and the facts the mate remembered. Intimacy, unlocks, records and credits stay. The only conflict is 409
- * `CONNECTION_IN_PROGRESS` (connected with this mate now). docs/API_FRONT_GAP_2026-11-25.md §13.
+ * cards and the facts the mate remembered. Intimacy, unlocks, records and credits stay. Allowed during a connection since
+ * 2026-12-02 (#404 · #405; the call screen's chat panel has its own 「대화 초기화」: call-chat-reset.ts); an older server's only
+ * conflict is 409 `CONNECTION_IN_PROGRESS` (connected with this mate now). docs/API_FRONT_GAP_2026-11-25.md §13.
  */
 export const MATE_RESET_CLEARS = ['대화 기록', '대화 맥락(메이트가 기억한 내용)'] as const
 export const MATE_RESET_KEEPS = ['친밀도와 열린 세계관', '연결 기록', '크레딧'] as const
@@ -98,9 +100,12 @@ export function checkedMateDetail(value: MateDetailContent, characterId: number)
 }
 export const MATE_RESET_IN_CONNECTION_MESSAGE = '지금 이 메이트와 연결 중이에요. 연결을 먼저 마쳐 주세요.'
 
-/** 47's only conflict: 409 `CONNECTION_IN_PROGRESS` (this mate is connected now, here or on another device). */
+/**
+ * 47's conflict on an older server: 409 `CONNECTION_IN_PROGRESS` (this mate is connected now, here or on another device;
+ * backend #404 · #405 allow it during a connection). A reply on its way here (`REPLY_IN_PROGRESS`, this app's own) is not it.
+ */
 export function isMateResetBlocked(reason: unknown): boolean {
-  return reason instanceof ApiError && (reason.code === 'CONNECTION_IN_PROGRESS' || reason.status === 409)
+  return reason instanceof ApiError && (reason.code === 'CONNECTION_IN_PROGRESS' || reason.status === 409 && reason.code !== REPLY_IN_PROGRESS_CODE)
 }
 
 export function mateResetErrorMessage(reason: unknown): string {
