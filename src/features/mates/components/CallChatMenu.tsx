@@ -5,7 +5,8 @@ import { MateResetDialog } from '@/features/mates/components/MateResetDialog'
 import { Icon } from '@/shared/ui/Icon'
 
 /**
- * The call screen's chat panel ⋯ menu (next to the close X): 「대화 초기화」 (47) with the same confirmation as 내 메이트's menu.
+ * The call screen's chat panel ⋯ menu (next to the close X): 「대화 초기화」 (47) behind a confirmation (MateResetDialog) that
+ * says what goes and what stays. It is the only place to reset (내 메이트's ⋯ menu was removed, 2026-12-02).
  * The call goes on (timer, intimacy card, world chip); only the talk starts over. While a reply is on its way (or 누르고
  * 말하기 is listening or sending) the item is `aria-disabled` and says why (`blockedReason`). An older server that still
  * refuses during a connection (409) leaves the chat as it was and says so in the dialog.

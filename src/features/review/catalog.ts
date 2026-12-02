@@ -79,7 +79,7 @@ const withdraw = [...security, fill('input[name="withdrawalConfirmation"]', WITH
  */
 const openChat = [{ wait: '', selector: 'button[aria-label="채팅 열기"], button[aria-label="채팅 닫기"]' }, { click: '채팅 열기', optional: true }] satisfies ReviewStep[]
 const connectWithChat = [click('연결하기'), ...openChat] satisfies ReviewStep[]
-const resetMenu = [click('채린 메뉴'), click('대화 초기화')] satisfies ReviewStep[]
+const resetMenu = [...connectWithChat, click('채팅 메뉴'), click('대화 초기화')] satisfies ReviewStep[]
 const passwordRequest = [...security, fill('input[name="email"]', 'review@example.invalid'), click('재설정 링크 받기')] satisfies ReviewStep[]
 
 export const reviewScenarios: ReviewScenario[] = [
@@ -202,9 +202,9 @@ export const reviewScenarios: ReviewScenario[] = [
   { id: 'my-mates-world-first', group: '내 메이트', title: '내 메이트 · 세계관 EP.01(배경·의상 있음)', path: '/mates/me?affinity=3', mateContract: true, reports: [9001], cameraFocus: { observedMs: 1500000, focusedMs: 1380000, returns: 2 }, steps: [click('이전 세계관'), click('이전 세계관')], note: '「이전 세계관」 두 번: 「EP.01 · 노을 진 방과 후 교실」(노을 교실 배경 썸네일·「창밖 좀 봐. …노을 지네. 뭐, 그렇다고.」)·처음 칸에서 이전 화살표 비활성' },
   { id: 'my-mates-world-locked', group: '내 메이트', title: '내 메이트 · 잠긴 세계관', path: '/mates/me?affinity=3', mateContract: true, reports: [9001], cameraFocus: { observedMs: 1500000, focusedMs: 1380000, returns: 2 }, steps: [click('다음 세계관')], note: 'Lv.3에서 「다음 세계관」: 「EP.04 · 불 켜진 학교 도서관」 잠김(도서관 배경을 흐리게·자물쇠·「4단계에서 열려요」)' },
   { id: 'my-mates-world-detail', group: '내 메이트', title: '내 메이트 · 세계관 상세', path: '/mates/me?affinity=3', mateContract: true, reports: [9001], cameraFocus: { observedMs: 1500000, focusedMs: 1380000, returns: 2 }, steps: [click('이전 세계관'), click('이전 세계관'), { click: '세계관 자세히 보기', selector: 'button.mate-world-tile', includes: true }], note: '「EP.01 · 노을 진 방과 후 교실」 상세: 노을 교실 배경 크게와 전신 정지 그림(교복)·한 줄 소개(수업이 모두 끝난 교실에서 …)·장소 교실·의상 교복·「이런 말을 해요」 대사 예시' },
-  { id: 'mate-reset-confirm', group: '내 메이트', title: '내 메이트 · 대화 초기화 확인', path: '/mates/me', mateContract: true, mateHistory: true, reports: [9001], steps: resetMenu, note: '⋯ 메뉴 → 대화 초기화(47): 지워지는 것(대화 기록·대화 맥락)·남는 것(친밀도·세계관·연결 기록·크레딧)·되돌릴 수 없음 안내' },
-  { id: 'mate-reset-error', group: '내 메이트', title: '내 메이트 · 대화 초기화 실패', path: '/mates/me', mateContract: true, mateHistory: true, reports: [9001], fault: 'mate-reset', steps: [...resetMenu, click('초기화하기')], note: '503: 창 안 오류 안내·메시지 캐시 보존·다시 누르면 성공' },
-  { id: 'mate-reset-conflict', group: '내 메이트', title: '내 메이트 · 연결 중이라 초기화 불가', path: '/mates/me', mateContract: true, mateHistory: true, reports: [9001], fault: 'mate-conflict', steps: [...resetMenu, click('초기화하기')], note: '47의 409 CONNECTION_IN_PROGRESS(다른 기기 연결 포함): 경고 톤 「지금 채린과 연결 중이라 초기화할 수 없어요. 다른 탭이나 기기의 연결까지 끝낸 뒤 다시 눌러 주세요.」' },
+  { id: 'mate-reset-confirm', group: '메이트·연결', title: '연결 · 채팅 대화 초기화 확인', path: '/connect/chaerin', mateContract: true, mateHistory: true, steps: resetMenu, note: '2026-12-02: 통화 화면 채팅창 ⋯ 메뉴 → 대화 초기화(47): 지워지는 것(대화 기록·대화 맥락)·남는 것(친밀도·세계관·연결 기록·크레딧)·되돌릴 수 없음·통화는 그대로 이어짐 안내' },
+  { id: 'mate-reset-error', group: '메이트·연결', title: '연결 · 채팅 대화 초기화 실패', path: '/connect/chaerin', mateContract: true, mateHistory: true, fault: 'mate-reset', steps: [...resetMenu, click('초기화하기')], note: '503: 창 안 오류 안내·메시지 캐시 보존·다시 누르면 성공' },
+  { id: 'mate-reset-conflict', group: '메이트·연결', title: '연결 · 채팅 대화 초기화 거절(구버전 서버)', path: '/connect/chaerin', mateContract: true, mateHistory: true, fault: 'mate-conflict', steps: [...resetMenu, click('초기화하기')], note: '47의 409 CONNECTION_IN_PROGRESS(2026-12-02 이전 서버만): 경고 톤 「통화를 끝낸 뒤 초기화할 수 있어요」, 채팅은 그대로' },
   { id: 'my-mates-empty', group: '내 메이트', title: '내 메이트 · 연결 기록 없음', path: '/mates/me', empty: true, note: '연결 0번(서버 보고서 없음): 함께한 시간 0분·연결 0회·캡슐 0개, 친밀도 1단계 · 처음 만남, 세계관 「EP.01 · 노을 진 방과 후 교실」 잠김 「첫 연결 후 열려요」, 최근 캡슐 빈 상태 「아직 캡슐이 없어요.」와 「채린 만나러 가기」' },
   { id: 'my-mates-loading', group: '내 메이트', title: '내 메이트 · 불러오는 중', path: '/mates/me', loading: 'my-mates', note: '로컬 미리보기용: 창 내부 장면 스켈레톤' },
   { id: 'mate-preview', group: '메이트·연결', title: '메이트 상세 · 미리보기·목소리', path: '/mates/chaerin', mateContract: true, note: '신규 계약 모의 포트: 이미지 모델과 무음 WAV로 UI만 검토. 실제 제작물/서버 연동 아님' },

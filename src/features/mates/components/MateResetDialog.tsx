@@ -8,7 +8,7 @@ import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
 
 /**
- * 「대화 초기화」's confirmation (47), shared by 내 메이트's ⋯ menu and the call screen's chat panel: what goes (the chat and
+ * 「대화 초기화」's confirmation (47), opened from the call screen's chat panel ⋯ menu (CallChatMenu): what goes (the chat and
  * what the mate remembered), what stays (intimacy, opened expressions, records, credits) and that it cannot be undone.
  */
 export function MateResetDialog({ open, mateName, busy, canReset, error, note, returnFocus, onConfirm, onClose }: {
