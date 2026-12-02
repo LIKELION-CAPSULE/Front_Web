@@ -44,7 +44,9 @@ import { AnimatedClock } from '@/shared/ui/AnimatedClock'
 import { clock } from '@/shared/lib/format'
 import { api, ApiError } from '@/shared/api/client'
 import { deleteChatMessage } from '@/features/backend/server-api'
-import { CREDIT_PRICING, callCreditsShortage } from '@/features/credits/credit-utils'
+import { CREDIT_PRICING } from '@/features/credits/credit-utils'
+import { CREDIT_GATE_COPY, NO_AUTO_OFF, advancedShort, creditAutoOff, voiceShort } from '@/features/credits/credit-gate'
+import { useCreditNotice } from '@/features/credits/use-credit-notice'
 import NotFoundPage from './NotFoundPage'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import '@/features/mates/mates.css'
@@ -94,8 +96,7 @@ import { pickStageLine } from '@/features/mates/call-dialogue'
 import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
 import { LineActions, MESSAGE_DELETE_COPY, MessageDeleteDialog, ReplyActions, ReportedReply } from '@/features/mates/components/ReplyActions'
-import { CreditShortNotice } from '@/features/mates/components/CreditShortNotice'
-import { CALL_SHORT_COPY, CREDIT_NOTICE_COPY, DAILY_LIMIT_COPY, creditShortage, dailyChatLimit, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
+import { CREDIT_NOTICE_COPY, DAILY_LIMIT_COPY, creditShortage, dailyChatLimit, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
 import { DailyLimitNotice } from '@/features/mates/components/DailyLimitNotice'
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
 import { mateVoiceSpeech, useMateTalking, VOICE_TALK_RENEW_MS } from '@/features/mate-render/mate-talking'
@@ -155,6 +156,13 @@ export default function ConnectionPage() {
   const location = useLocation()
   const backend = useBackend()
   const creditDisplay = useCreditDisplay()
+  // The balance is the server's summary (the chip's): it follows attendance, invitations, refunds and each reply.
+  // (`backend.wallet` is a local preview's, null in production.) `null` while it is not known: nothing is decided then.
+  const credits = creditDisplay.value
+  // Short of credits (user decision 2026-12-02): 메이트 음성 and 고급 모드 do not stay on with a standing warning — they are
+  // refused when turned on and switched off when the balance falls under them, each with a ~3 s notice (credit-gate.ts).
+  const creditNotice = useCreditNotice()
+  const showCreditNotice = creditNotice.show
   const { showPipSpeech, settings, updateSettings, saveStatus, flushSettings, modeConfirmed = true } = useConnectionPreferences()
   // 「말 걸기 빈도」 on the stage: a short note of what the choice means, for a moment after choosing. It sits under the
   // button that was pressed (talk-note-position.ts: that button's centre, pulled inside the window), not the group's middle.
@@ -302,6 +310,8 @@ export default function ConnectionPage() {
   }, [pipNote])
   const toggleVoice = () => {
     const on = !voiceOn
+    // Not turned on while 20 credits are not there: the notice says why (the button stays pressable for this).
+    if (on && voiceShort(credits)) { showCreditNotice(CREDIT_GATE_COPY.voiceRefused); return }
     updateSettings(mateVoicePatch(on))
     if (!on) { setVoiceIntro(false); return }
     const userId = state.profile.userId
@@ -331,6 +341,7 @@ export default function ConnectionPage() {
   // changed too (the bottom corners' handles, or + / − / 0 on the focused tile), remembered the same way.
   const selfTileRef = useRef<HTMLElement>(null)
   const selfTileHintId = useId()
+  const advancedHintId = useId()
   const selfTileLiveRef = useRef<HTMLSpanElement>(null)
   const selfTileDrag = useDraggableSelfTile({
     stageRef,
@@ -408,9 +419,29 @@ export default function ConnectionPage() {
   }, [active, backend, settings.mode, modeConfirmed])
   /** The toggle on top: the user's choice for this connection, kept over a settings read that arrives later. */
   const chooseMode = (mode: 'basic' | 'advanced') => {
+    // 고급 needs 30 a turn: refused below it, the call stays in 기본 모드.
+    if (mode === 'advanced' && advancedShort(credits)) { showCreditNotice(CREDIT_GATE_COPY.advancedRefused); return false }
     if (active) modeAppliedFor.add(active.id)
     backend.setConnectionMode(mode)
+    return true
   }
+  // The balance fell under what is on during the call (or a call started with it already short): switch it off, once per
+  // drop (credit-gate.ts keeps what was answered while the balance stays short). The voice's off is saved like a toggle.
+  const isAdvanced = backend.connectionMode === 'advanced'
+  const autoOffMemory = useRef(NO_AUTO_OFF)
+  useEffect(() => {
+    if (!active || finishing) return
+    const decision = creditAutoOff({ voiceOn, advanced: isAdvanced, balance: credits }, autoOffMemory.current)
+    autoOffMemory.current = decision.memory
+    if (decision.turnOffAdvanced) {
+      modeAppliedFor.add(active.id)
+      backend.setConnectionMode('basic')
+    }
+    if (decision.turnOffVoice) updateSettings(mateVoicePatch(false))
+    if (decision.turnOffVoice || decision.turnOffAdvanced) {
+      showCreditNotice(decision.turnOffVoice && decision.turnOffAdvanced ? CREDIT_GATE_COPY.bothOff : decision.turnOffVoice ? CREDIT_GATE_COPY.voiceOff : CREDIT_GATE_COPY.advancedOff)
+    }
+  }, [active, finishing, voiceOn, isAdvanced, credits, backend, updateSettings, showCreditNotice])
   // 기본 모드's daily cap used up (429 DAILY_CHAT_LIMIT): shut for 기본 모드 until `resetAt` (00:00 KST); the line that did
   // not go is kept for 「고급 모드로 계속」. Nothing is sent again by itself.
   const [dailyLimit, setDailyLimit] = useState<{ text: string; inputType: 'TEXT' | 'QUICK'; resetAt: number } | null>(null)
@@ -838,8 +869,6 @@ export default function ConnectionPage() {
     setUnread(0)
     node?.scrollTo({ top: node.scrollHeight, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }
-  // 고급 모드 short of credits (409 CREDIT_INSUFFICIENT): the line that did not go, to send again in 기본 모드.
-  const [creditShort, setCreditShort] = useState<{ text: string; inputType: 'TEXT' | 'QUICK'; credits: number | null } | null>(null)
   const [voiceNote, setVoiceNote] = useState<'none' | 'shown' | 'done'>('none')
   // A voiced reply (`done.voice` true) whose voice never came (voice-reply.ts `voiceMissing`): said once a call too.
   const [voiceMissingNote, setVoiceMissingNote] = useState<'none' | 'shown' | 'done'>('none')
@@ -901,7 +930,21 @@ export default function ConnectionPage() {
     }
   }, [now, camera, getObservation, active, finishing, finish])
   useMinorLimit({ connectionId: active?.id ?? null, deadline: sync.minorDeadline, now, busy: finishing || Boolean(ending), endConnection: () => void finish(false, 'MINOR_LIMIT') })
-  async function send(text: string, inputType: 'TEXT' | 'QUICK' = 'TEXT') {
+  async function send(text: string, inputType: 'TEXT' | 'QUICK' = 'TEXT'): Promise<boolean> {
+    const result = await sendTurn(text, inputType)
+    if (result !== 'advanced-short') return result
+    // The server refused a 고급 turn for credits (409 CREDIT_INSUFFICIENT, nothing saved): back to 기본 모드 for good, a
+    // short notice, and the same line goes again there — `sendMessage` keeps the failed line's `requestId`, so it is the
+    // same request, not a second one. Not when 기본 모드 is shut for today (DAILY_CHAT_LIMIT): its notice says so, and
+    // the line waits in the box.
+    if (!mounted.current) return false
+    chooseMode('basic')
+    showCreditNotice(CREDIT_GATE_COPY.advancedOff)
+    if (dailyLimit) return false
+    return sendTurn(text, inputType).then(next => next === true)
+  }
+  /** One turn: `true` sent, `false` not sent, `'advanced-short'` refused for credits in 고급 모드 (resent by `send`). */
+  async function sendTurn(text: string, inputType: 'TEXT' | 'QUICK'): Promise<boolean | 'advanced-short'> {
     const trimmed = text.trim()
     if (!mate || sending || sendingRef.current || speaking || finishing || chatResetting || !trimmed) return false
     if (trimmed.length > 300) {
@@ -941,7 +984,6 @@ export default function ConnectionPage() {
         onClose: () => { if (voiceEnd === undefined) voiceEnd = null; turn?.end(null); noteMissingVoice(); faces.voiceEnded(pieces) },
       })
       if (!mounted.current) return false
-      setCreditShort(null)
       // A reply in 기본 모드 means the cap is not reached (a 고급 모드 one says nothing about it).
       if (result.mode !== 'ADVANCED') setDailyLimit(null)
       doneVoice = result.voice
@@ -959,15 +1001,16 @@ export default function ConnectionPage() {
         turn?.end(null)
         faces.voiceEnded(pieces)
       }
+      let advancedShortLine = false
       if (mounted.current) {
         const short = creditShortage(reason)
         const capped = dailyChatLimit(reason)
         if (reason instanceof ApiError && reason.code === 'CONNECTION_ENDED') serverEnded()
-        else if (capped) { setCreditShort(null); setDailyLimit({ text, inputType, resetAt: capped.resetAt }) }
-        else if (short) setCreditShort({ text, inputType, credits: short.credits })
+        else if (capped) setDailyLimit({ text, inputType, resetAt: capped.resetAt })
+        else if (short) advancedShortLine = true
         else setError(reason instanceof Error ? reason.message : '요청을 처리하지 못했어요.')
       }
-      return false
+      return advancedShortLine ? 'advanced-short' : false
     }
     finally {
       sendingRef.current = false
@@ -1131,15 +1174,9 @@ export default function ConnectionPage() {
   const replyOnItsWay = (sending || speaking) && !ending
   // The empty chat: nothing said and nothing on its way, once the first read is done (or failed: the status says so).
   const chatEmpty = messages.length === 0 && eventLines.length === 0 && !sending && !chat.room.failed && !(chat.room.loading.latest && !chat.room.loaded)
-  const isAdvanced = backend.connectionMode === 'advanced'
   const canSwitchMode = !finishing
-  const credits = creditDisplay.value
-  // The balance is the server's summary (the chip's, `credits`): it follows attendance, invitations, refunds and each reply,
-  // so the notice goes away by itself once the balance is enough again. (`backend.wallet` is a local preview's, null in production.)
-  const callShortage = callCreditsShortage({ voiceOn, advanced: isAdvanced, balance: credits })
-  // The stage's short-credits warning, unless the chat says it already: the card for 고급 (CreditShortNotice), or the note
-  // under a reply that came as text (voiceFallbackNote, below) — with the chat open those would repeat or pull apart.
-  const stageCreditWarning = callShortage !== null && !(chatOpen && (creditShort || voiceNote === 'shown'))
+  // 고급 is not to be had with the balance there is: the button is dimmed and says why (hover, focus, screen readers).
+  const advancedLowAt = credits !== null && advancedShort(credits) ? credits : null
   const floatingErrors = [sync.error, devices.camera.error, pip.error].filter(Boolean)
   // Her reply came as text because the credits ran short for 메이트 음성: over the composer, or among the stage's
   // notices while the chat is closed (the voice is used most with the chat closed).
@@ -1191,7 +1228,9 @@ export default function ConnectionPage() {
       group: '대화',
       key: 'voice',
       label: voiceOn ? '메이트 음성 끄기' : '메이트 음성 켜기',
-      tooltip: voiceUnavailable ? VOICE_UNAVAILABLE : voiceOn ? (callShortage === 'voice' || callShortage === 'both' ? CALL_SHORT_COPY.voiceTooltip : `메이트 음성 끄기 · 답장마다 ${CREDIT_PRICING.voice} 크레딧`) : '메이트 음성 켜기',
+      // Short of credits: the button stays pressable (the press says why in a notice) and its tooltip names what is needed.
+      tooltip: voiceUnavailable ? VOICE_UNAVAILABLE : voiceOn ? `메이트 음성 끄기 · 답장마다 ${CREDIT_PRICING.voice} 크레딧` : credits !== null && voiceShort(credits) ? CREDIT_GATE_COPY.voiceTooltip(credits) : '메이트 음성 켜기',
+      unavailable: !voiceOn && voiceShort(credits),
       icon: voiceOn ? 'volume' : 'volumeOff',
       pressed: voiceOn,
       disabled: voiceUnavailable || finishing,
@@ -1346,10 +1385,15 @@ export default function ConnectionPage() {
               aria-pressed={isAdvanced}
               disabled={!canSwitchMode}
               onClick={() => chooseMode('advanced')}
-              title={`고급 모드 · 1턴에 ${CREDIT_PRICING.advanced} 크레딧`}
+              // Short of credits it stays pressable (the press says why in a notice); the tooltip names what is needed.
+              title={advancedLowAt !== null ? CREDIT_GATE_COPY.advancedTooltip(advancedLowAt) : `고급 모드 · 1턴에 ${CREDIT_PRICING.advanced} 크레딧`}
+              aria-describedby={advancedLowAt !== null ? advancedHintId : undefined}
+              aria-disabled={advancedLowAt !== null && !isAdvanced || undefined}
+              data-unavailable={advancedLowAt !== null && !isAdvanced || undefined}
             >
               <span>고급<span className="connection-mode-detail"> · 1턴 {CREDIT_PRICING.advanced}</span></span>
             </button>
+            {advancedLowAt !== null && <span id={advancedHintId} className="sr-only">{CREDIT_GATE_COPY.advancedTooltip(advancedLowAt)}</span>}
           </div>
           <span className="connection-titlebar-divider" aria-hidden="true" />
           {/* 「말 걸기 빈도」 (= settings T-1, kept in sync): short labels; what each means in its tooltip and, for a
@@ -1548,9 +1592,16 @@ export default function ConnectionPage() {
             />
           </div>
 
-          {(stageCreditWarning || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || voiceIntro || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen) || (dailyCapped && !chatOpen) || pipNote || selfViewNote || videoPipOpen || videoPip.error) && (
+          {(creditNotice.notice || floatingErrors.length > 0 || (showAffinity && sync.stageUp) || voice.status === 'blocked' || (voiceIntro && voiceOn) || (voiceOn && voiceUnavailable) || (voiceNoteShown && !chatOpen) || (dailyCapped && !chatOpen) || pipNote || selfViewNote || videoPipOpen || videoPip.error) && (
             <div className="connection-floating-notices" aria-live="polite">
               {!chatOpen && voiceFallbackNote}
+              {/* Short of credits: refused or switched off (credit-gate.ts), said for ~3 s; `key` says it again each time. */}
+              {creditNotice.notice && (
+                <div key={creditNotice.notice.key} className="connection-notice-card connection-credit-notice" role="status">
+                  <Icon name="coin" size={16} className="credit-coin" />
+                  {creditNotice.notice.text}
+                </div>
+              )}
               {/* 메이트 음성 is on but this browser could not prepare the audio: no voice is asked for (or paid). */}
               {voiceOn && voiceUnavailable && (
                 <div className="connection-notice-card connection-voice-unavailable" role="status">
@@ -1582,8 +1633,7 @@ export default function ConnectionPage() {
                   <FeedbackMessage tone="error">{videoPip.error}</FeedbackMessage>
                 </div>
               )}
-              {/* Not while the voice cannot be paid for: the short-credits warning says it will not come (the two would contradict). */}
-              {voiceIntro && callShortage !== 'voice' && callShortage !== 'both' && (
+              {voiceIntro && voiceOn && (
                 <div className="connection-notice-card connection-voice-intro" role="status">
                   <Icon name="volume" size={16} />
                   메이트 목소리로 답해요 · 답장마다 {CREDIT_PRICING.voice} 크레딧
@@ -1601,11 +1651,6 @@ export default function ConnectionPage() {
               {dailyCapped && !chatOpen && (
                 <div className="connection-notice-card">
                   <FeedbackMessage tone="warning">{DAILY_LIMIT_COPY.title}. {DAILY_LIMIT_COPY.body}</FeedbackMessage>
-                </div>
-              )}
-              {stageCreditWarning && (
-                <div className="connection-notice-card">
-                  <FeedbackMessage tone="warning">{callShortage && CALL_SHORT_COPY[callShortage]}</FeedbackMessage>
                 </div>
               )}
               {floatingErrors.map((message, index) => (
@@ -1735,27 +1780,13 @@ export default function ConnectionPage() {
               </button>
             )}
             </div>
-            {creditShort && (
-              <CreditShortNotice
-                credits={creditShort.credits}
-                busy={sending}
-                onClose={() => setCreditShort(null)}
-                onBasic={() => {
-                  const retry = creditShort
-                  chooseMode('basic')
-                  // 기본 모드 is shut for today (DAILY_CHAT_LIMIT): its notice says so; the line waits in the box.
-                  if (dailyLimit) { setCreditShort(null); return }
-                  void send(retry.text, retry.inputType)
-                }}
-              />
-            )}
             {dailyCapped && dailyLimit && (
               <DailyLimitNotice
                 busy={sending}
                 onAdvanced={() => {
                   const retry = dailyLimit
-                  chooseMode('advanced')
-                  void send(retry.text, retry.inputType)
+                  // Short of credits 고급 is refused (the notice says so) and the line waits in the box.
+                  if (chooseMode('advanced')) void send(retry.text, retry.inputType)
                 }}
               />
             )}

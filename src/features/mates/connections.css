@@ -1639,3 +1639,15 @@
 .connection-chat-menu-panel > button[aria-disabled='true'] { color: var(--color-text-disabled); cursor: not-allowed; }
 .connection-chat-menu-reason { margin: 0; padding: 2px 12px 6px; color: var(--color-muted); font-size: 12px; line-height: 18px; }
 @media (prefers-reduced-motion: reduce) { .connection-chat-menu-trigger { transition: none; } }
+
+/* Short of credits (credit-gate.ts): refused or switched off, a line for ~3 s among the stage's notices. */
+.connection-credit-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+/* The 고급 button while the balance is short: dimmed, still pressable (the press says why), the tooltip says what is needed. */
+.connection-mode-option[data-unavailable] { opacity: 0.55; }

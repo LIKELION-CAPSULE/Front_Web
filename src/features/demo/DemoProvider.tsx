@@ -932,8 +932,8 @@ export function DemoProvider({ children, modelFactory = createLive2DStage, accou
     } catch (error) {
       // As with API 20, a failed send leaves no messages; sending the same text again reuses the requestId.
       if (live()) patch({ messages: stateRef.current.messages.filter(value => value.requestId !== requestId) })
-      // Not enough credits for ADVANCED (409, nothing saved): the mode stays; the call screen asks (CreditShortNotice:
-      // 「기본 모드로 계속」 switches and sends the same line again).
+      // Not enough credits for ADVANCED (409, nothing saved): the mode stays here; the call screen switches to 기본 모드 and
+      // sends the same line again (ConnectionPage `send`: same `requestId`, credit-gate.ts).
       throw error
     } finally { operations.delete(key) }
   }, [patch, updateAffinity, noteConversation])
