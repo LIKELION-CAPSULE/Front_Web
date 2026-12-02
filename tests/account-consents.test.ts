@@ -9,14 +9,14 @@ import { LocalBetaStore } from '../src/features/local-demo/store.ts'
 
 // The account settings' 「약관」 tab: agreement state and the optional-term switch, behind a (proposed) consent API.
 
-test('the consent UI is off on the real backend until the flag is set, on in the local mock', () => {
-  assert.equal(consentsApiEnabled({}), false)
-  assert.equal(consentsApiEnabled({ DEV: false, VITE_DATA_SOURCE: 'mock' }), false)
-  assert.equal(consentsApiEnabled({ DEV: true, VITE_DATA_SOURCE: 'api' }), false)
+test('the consent UI is enabled by default now that 56 · 57 are deployed, and can be disabled with off', () => {
+  assert.equal(consentsApiEnabled({}), true)
+  assert.equal(consentsApiEnabled({ DEV: false, VITE_DATA_SOURCE: 'mock' }), true)
+  assert.equal(consentsApiEnabled({ DEV: true, VITE_DATA_SOURCE: 'api' }), true)
   assert.equal(consentsApiEnabled({ DEV: true }), true)
-  assert.equal(consentsApiEnabled({ DEV: true, VITE_DATA_SOURCE: 'mock' }), true)
   assert.equal(consentsApiEnabled({ DEV: false, VITE_ACCOUNT_CONSENTS_API: 'on' }), true)
   assert.equal(consentsApiEnabled({ DEV: true, VITE_ACCOUNT_CONSENTS_API: 'off' }), false)
+  assert.equal(consentsApiEnabled({ DEV: false, VITE_ACCOUNT_CONSENTS_API: 'off' }), false)
 })
 
 test('a server without the API (404 · 405 · 501) hides the consent UI; other failures do not', () => {
@@ -44,9 +44,9 @@ test('dates are Seoul calendar days whatever the machine zone, and a bad time gi
   assert.equal(consentDate(undefined), undefined)
 })
 
-test('adapter: the server item becomes a record; unusable items are dropped', () => {
-  assert.deepEqual(consentRecord({ code: ' MARKETING ', agreed: false, termVersionId: 4, agreedAt: null, withdrawnAt: '2026-12-01T09:00:00+09:00', latestTermVersionId: 4 }),
-    { code: 'MARKETING', agreed: false, withdrawnAt: '2026-12-01T09:00:00+09:00', termVersionId: 4 })
+test('adapter: the server item becomes a record with latestTermVersionId; unusable items are dropped', () => {
+  assert.deepEqual(consentRecord({ code: ' MARKETING ', agreed: false, termVersionId: 4, agreedAt: null, withdrawnAt: '2026-12-01T09:00:00+09:00', latestTermVersionId: 5 }),
+    { code: 'MARKETING', agreed: false, withdrawnAt: '2026-12-01T09:00:00+09:00', termVersionId: 4, latestTermVersionId: 5 })
   assert.deepEqual(consentRecord({ code: 'SERVICE', agreed: true, agreedAt: 'garbage' }), { code: 'SERVICE', agreed: true })
   assert.equal(consentRecord({ agreed: true }), null)
   assert.equal(consentRecord(null), null)

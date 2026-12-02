@@ -8,9 +8,12 @@ import {
 test('33: the summary card from the server sample; a balance is required, the rest defaults', () => {
   const summary = creditSummary({ todayRemaining: 3500, attendanceRemaining: 1500, attendanceExpiresAt: '2026-11-28T00:00:00+09:00', inviteBalance: 2000,
     low: false, exhausted: false, attendanceGrantedNow: true, todayUsed: 320, invitedFriends: 2 })
-  assert.deepEqual(summary, { remaining: 3500, attendance: 1500, invite: 2000, attendanceExpiresAt: Date.parse('2026-11-28T00:00:00+09:00'), todayUsed: 320, invitedFriends: 2 })
-  // Only the balance: the invitation part is what the attendance part does not explain; counts are 0; no expiry.
-  assert.deepEqual(creditSummary({ todayRemaining: 700 }), { remaining: 700, attendance: 0, invite: 700, attendanceExpiresAt: null, todayUsed: 0, invitedFriends: 0 })
+  assert.deepEqual(summary, { remaining: 3500, attendance: 1500, invite: 2000, business: 0, attendanceExpiresAt: Date.parse('2026-11-28T00:00:00+09:00'), todayUsed: 320, invitedFriends: 2 })
+  // Operational grant (`businessBalance`) and voice refunds keep `todayRemaining` authoritative without re-summing parts.
+  const withBusiness = creditSummary({ todayRemaining: 4520, attendanceRemaining: 1500, inviteBalance: 2000, businessBalance: 1000, todayUsed: 0, invitedFriends: 2 })
+  assert.deepEqual(withBusiness, { remaining: 4520, attendance: 1500, invite: 2000, business: 1000, attendanceExpiresAt: null, todayUsed: 0, invitedFriends: 2 })
+  // Only the balance: the invitation part is what attendance and business do not explain; counts are 0; no expiry.
+  assert.deepEqual(creditSummary({ todayRemaining: 700 }), { remaining: 700, attendance: 0, invite: 700, business: 0, attendanceExpiresAt: null, todayUsed: 0, invitedFriends: 0 })
   assert.equal(creditSummary({ todayRemaining: 10, attendanceExpiresAt: 'not a date' }).attendanceExpiresAt, null)
   for (const broken of [null, undefined, {}, { todayRemaining: Number.NaN }, { todayRemaining: '3500' }]) {
     assert.throws(() => creditSummary(broken as never), CreditDataError)
@@ -48,9 +51,10 @@ test('34: items as the activity list, the screen names 「보이스 대화」 �
   assert.equal(displayTitle('보이스 대화 · 서진', 'use'), '메이트 음성 · 서진')
 })
 
-test('34 REFUND (#373): +20 as a refund with 「메이트 음성 환불」; an unknown type still shows, safely', () => {
+test('34 REFUND (#373) & BUSINESS: maps kinds and preserves server titles safely', () => {
   const page = creditPage({
     items: [
+      { id: 22, type: 'BUSINESS', title: '캡슐 지급', change: 1000, balanceAfter: 4470, createdAt: '2026-12-02T01:00:00Z' },
       { id: 21, type: 'REFUND', title: '보이스 환불 · 채린', change: 20, balanceAfter: 3470, createdAt: '2026-12-01T22:10:00+09:00' },
       { id: 20, type: 'USE', title: '보이스 대화 · 채린', change: -20, balanceAfter: 3450, createdAt: '2026-12-01T22:09:00+09:00' },
       { id: 19, type: 'REFUND', change: 20, createdAt: '2026-12-01T21:00:00+09:00' },
@@ -60,6 +64,7 @@ test('34 REFUND (#373): +20 as a refund with 「메이트 음성 환불」; an u
     nextCursor: null,
   })
   assert.deepEqual(page.entries.map(entry => [entry.id, entry.kind, entry.title, entry.change]), [
+    ['22', 'business', '캡슐 지급', 1000],
     ['21', 'refund', '메이트 음성 환불 · 채린', 20],
     ['20', 'use', '메이트 음성 · 채린', -20],
     ['19', 'refund', '환불', 20],
@@ -67,6 +72,7 @@ test('34 REFUND (#373): +20 as a refund with 「메이트 음성 환불」; an u
   ])
   assert.equal(displayTitle('보이스 환불 · 서진', 'refund'), '메이트 음성 환불 · 서진')
   assert.equal(displayTitle(null, 'refund'), '환불')
+  assert.equal(displayTitle(null, 'business'), '캡슐 지급')
 })
 
 test('34: a further page is appended without repeating what is shown', () => {

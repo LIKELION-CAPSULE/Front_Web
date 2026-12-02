@@ -1,4 +1,11 @@
-export type BackendEnv = { BACKEND_API_ORIGIN?: string }
+export type ClientIpHeader = 'x-vercel-forwarded-for' | 'x-real-ip' | 'cf-connecting-ip'
+export type BackendEnv = {
+  BACKEND_API_ORIGIN?: string
+  /** Shared secret paired with `X-Capsule-Client-Ip` so the backend trusts the forwarded client IP. */
+  BACKEND_PROXY_SECRET?: string
+  /** Single platform-trusted header name for this runtime (Vercel: `x-vercel-forwarded-for`, Cloudflare: `cf-connecting-ip`). */
+  CLIENT_IP_HEADER?: ClientIpHeader
+}
 const DEFAULT_ORIGIN = 'https://api.capsule.ai.kr'
 const PREFIX = '/api/backend'
 /** The refresh cookie only needs to reach `/auth/refresh` and `/auth/logout`, like the backend's own `Path=/api/auth`. */
@@ -27,6 +34,35 @@ function safeContentType(value: string) {
   return active ? 'application/octet-stream' : value
 }
 
+function isIpv4(value: string): boolean {
+  const parts = value.split('.')
+  if (parts.length !== 4) return false
+  return parts.every(part => /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255)
+}
+
+/** Validates a single IPv4 or IPv6 literal (no comma chains, whitespace, or ports). */
+function isSingleIp(value: string): boolean {
+  if (!value || value.length > 45 || /[\s,]/.test(value)) return false
+  if (isIpv4(value)) return true
+  if (!value.includes(':') || !/^[0-9a-fA-F:.]+$/.test(value)) return false
+  const halves = value.split('::')
+  if (halves.length > 2) return false
+  const groups = halves.flatMap(half => (half ? half.split(':') : []))
+  let slots = 0
+  for (let index = 0; index < groups.length; index++) {
+    const group = groups[index]!
+    if (group.includes('.')) {
+      if (index !== groups.length - 1 || !isIpv4(group)) return false
+      slots += 2
+    } else if (/^[0-9a-fA-F]{1,4}$/.test(group)) {
+      slots += 1
+    } else {
+      return false
+    }
+  }
+  return halves.length === 2 ? slots < 8 : slots === 8
+}
+
 /** Same-origin gateway: the browser keeps the backend refresh cookie HttpOnly. */
 export async function proxyBackend(request: Request, env: BackendEnv): Promise<Response> {
   const source = new URL(request.url)
@@ -49,8 +85,12 @@ export async function proxyBackend(request: Request, env: BackendEnv): Promise<R
     const value = request.headers.get(name)
     if (value) headers.set(name, value)
   }
-  const clientIp = request.headers.get('x-forwarded-for') ?? request.headers.get('cf-connecting-ip') ?? request.headers.get('x-real-ip')
-  if (clientIp) headers.set('x-forwarded-for', clientIp)
+  const proxySecret = env.BACKEND_PROXY_SECRET?.trim()
+  const rawClientIp = env.CLIENT_IP_HEADER ? request.headers.get(env.CLIENT_IP_HEADER)?.trim() : null
+  if (proxySecret && rawClientIp && isSingleIp(rawClientIp)) {
+    headers.set('x-capsule-client-ip', rawClientIp)
+    headers.set('x-capsule-proxy-secret', proxySecret)
+  }
   const cookie = request.headers.get('cookie')?.split(';').map(value => value.trim()).find(value => value.startsWith('refresh_token='))
   if (cookie) headers.set('cookie', cookie)
   const secure = source.protocol === 'https:' || request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() === 'https'

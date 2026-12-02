@@ -274,10 +274,10 @@ test('requests other than POST /auth/logout never get the logout expiry', async 
   assert.deepEqual(failed.headers.getSetCookie(), [])
 })
 
-test('proxy forwards client IP and Retry-After, clears refresh cookie on successful DELETE /me, and rejects >1 MiB bodies', async t => {
-  let forwardedIp: string | null = null
+test('proxy forwards Retry-After, clears refresh cookie on successful DELETE /me, and rejects >1 MiB bodies', async t => {
+  let forwardedHeaders: Headers | null = null
   t.mock.method(globalThis, 'fetch', async (_url: URL, init: RequestInit) => {
-    forwardedIp = new Headers(init.headers).get('x-forwarded-for')
+    forwardedHeaders = new Headers(init.headers)
     return new Response(null, { status: 204, headers: { 'retry-after': '30' } })
   })
   const withdraw = await proxyBackend(new Request('https://front.example/api/backend/me', {
@@ -285,7 +285,9 @@ test('proxy forwards client IP and Retry-After, clears refresh cookie on success
     headers: { origin: 'https://front.example', 'sec-fetch-site': 'same-origin', 'x-forwarded-for': '203.0.113.10' },
   }), {})
   assert.equal(withdraw.status, 204)
-  assert.equal(forwardedIp, '203.0.113.10')
+  assert.equal(forwardedHeaders!.get('x-forwarded-for'), null)
+  assert.equal(forwardedHeaders!.get('x-capsule-client-ip'), null)
+  assert.equal(forwardedHeaders!.get('x-capsule-proxy-secret'), null)
   assert.equal(withdraw.headers.get('retry-after'), '30')
   assert.deepEqual(withdraw.headers.getSetCookie(), LOGOUT_EXPIRY)
 
@@ -297,4 +299,40 @@ test('proxy forwards client IP and Retry-After, clears refresh cookie on success
   }), {})
   assert.equal(oversized.status, 413)
   assert.equal(fetchMock.mock.callCount(), 0)
+})
+
+test('proxy sends X-Capsule-Client-Ip + X-Capsule-Proxy-Secret only from the fixed runtime header with a valid single IP', async t => {
+  let sent: Headers | null = null
+  t.mock.method(globalThis, 'fetch', async (_url: URL, init: RequestInit) => {
+    sent = new Headers(init.headers)
+    return Response.json({ ok: true })
+  })
+
+  // Vercel runtime: uses only x-vercel-forwarded-for, ignoring spoofed cf-connecting-ip.
+  await proxyBackend(new Request('https://front.example/api/backend/me', {
+    headers: { 'cf-connecting-ip': '198.51.100.99', 'x-vercel-forwarded-for': '203.0.113.10' },
+  }), { BACKEND_PROXY_SECRET: 'shared-secret', CLIENT_IP_HEADER: 'x-vercel-forwarded-for' })
+  assert.equal(sent!.get('x-capsule-client-ip'), '203.0.113.10')
+  assert.equal(sent!.get('x-capsule-proxy-secret'), 'shared-secret')
+
+  // Cloudflare runtime: uses only cf-connecting-ip (IPv6 supported), ignoring spoofed x-vercel-forwarded-for.
+  await proxyBackend(new Request('https://front.example/api/backend/me', {
+    headers: { 'x-vercel-forwarded-for': '198.51.100.99', 'cf-connecting-ip': '2001:db8::1' },
+  }), { BACKEND_PROXY_SECRET: 'shared-secret', CLIENT_IP_HEADER: 'cf-connecting-ip' })
+  assert.equal(sent!.get('x-capsule-client-ip'), '2001:db8::1')
+  assert.equal(sent!.get('x-capsule-proxy-secret'), 'shared-secret')
+
+  // Rejects multi-IP chains, malformed strings, or missing secret.
+  for (const [ip, secret] of [
+    ['203.0.113.10, 198.51.100.1', 'shared-secret'],
+    ['not-an-ip', 'shared-secret'],
+    ['203.0.113.999', 'shared-secret'],
+    ['203.0.113.10', ''],
+  ] as const) {
+    await proxyBackend(new Request('https://front.example/api/backend/me', {
+      headers: { 'x-vercel-forwarded-for': ip },
+    }), { BACKEND_PROXY_SECRET: secret, CLIENT_IP_HEADER: 'x-vercel-forwarded-for' })
+    assert.equal(sent!.get('x-capsule-client-ip'), null, `${ip}/${secret}`)
+    assert.equal(sent!.get('x-capsule-proxy-secret'), null, `${ip}/${secret}`)
+  }
 })

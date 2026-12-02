@@ -11,7 +11,7 @@ import { useBackend } from './backend-context'
 import type { BehaviorMonitor } from '../media/behavior-monitor'
 import type { ExpressionCue } from '../live2d/expression-scheduler'
 import { pickMotionEvents, type MotionCooldowns, type TalkFrequency } from './motion-events'
-import { escalateAway, eventQueued, takeHeldReaction, type EventFlow, type HeldReaction } from './session-event-flow'
+import { escalateAway, eventQueued, shouldReportReactionError, takeHeldReaction, type EventFlow, type HeldReaction } from './session-event-flow'
 import { IDLE_TALK_EVENT, IdleTalkTimer } from './idle-talk'
 import { flushSessionOutbox } from './session-outbox'
 import { isConnectionEnded } from './ended-connection'
@@ -122,7 +122,7 @@ export function useSessionSync(input: Input) {
       if (latest.current.busy || current.held.length) { if (!idle) current.held.push({ value: pending, heldAt: Date.now() }) }
       else latest.current.onReaction(result, event, voiceTicket)
     } catch (reason) {
-      if (!idle || isConnectionEnded(reason)) fail(reason, current)
+      if (shouldReportReactionError(reason, idle)) fail(reason, current)
     } finally { current.reactions-- }
   }, [fail, stillCurrent])
   /** Shows the next held line once the chat reply has finished; the 250 ms tick lets each line start typing first. */
