@@ -112,8 +112,11 @@ export default function DozeMateStage({
   /** Called once per wake-up, right after `onAwakeChange(true)`. */
   onGreet: (line: string) => void
   onAwakeChange: (awake: boolean, immediate: boolean) => void
-  /** Her phase, and whether her button has keyboard focus while she dozes. Reported on every change. */
-  onDozeStatus?: (status: { phase: DozePhase; keyboardHint: boolean }) => void
+  /**
+   * Her phase, whether her button has keyboard focus while she dozes, and how long the current wake-up takes until she
+   * is awake (ms; the name tag's status flicker ends with it). Reported on every change.
+   */
+  onDozeStatus?: (status: { phase: DozePhase; keyboardHint: boolean; wakeMs: number }) => void
   /** Poked TAP_BURST.taps times in a row while awake (the layout says the line and sets `tapBurst`). */
   onTapBurst?: () => void
 }) {
@@ -152,6 +155,8 @@ export default function DozeMateStage({
   const [shy, setShy] = useState(false)
   /** Her button has keyboard focus while she dozes: the bubble says Enter instead of a click. */
   const [keyboardHint, setKeyboardHint] = useState(false)
+  /** Length of the current wake-up, from the wake to `finishWake` (the same for a tap, a key, coming close or on her own). */
+  const [wakeMs, setWakeMs] = useState(0)
   const [announce, setAnnounce] = useState('')
   /** The yawn / happy / shy stills are fetched only when the still path may need them (no live model yet). */
   const [allStills, setAllStills] = useState(false)
@@ -237,8 +242,8 @@ export default function DozeMateStage({
     onDozeStatusRef.current = onDozeStatus
   }, [onDozeStatus])
   useEffect(() => {
-    onDozeStatusRef.current?.({ phase, keyboardHint })
-  }, [phase, keyboardHint])
+    onDozeStatusRef.current?.({ phase, keyboardHint, wakeMs })
+  }, [phase, keyboardHint, wakeMs])
 
   // Renderer: created with the preview's default options, so on leaving /login the warm pool hands this model to the
   // first mate preview (내 메이트, 메이트 상세) instead of loading it again, and a return to /login takes it back.
@@ -444,6 +449,7 @@ export default function DozeMateStage({
       wakeFromRef.current = lastPoseRef.current
       setPhase('waking')
       const live = liveShownRef.current
+      setWakeMs(wakeGreetDelay(live ? 'live' : 'static', reducedMotion))
       emitLoginDesktopEvent({ name: 'login_doze_woken', payload: { method, mode: live ? 'live' : 'static' } })
       if (live) {
         const renderer = rendererRef.current

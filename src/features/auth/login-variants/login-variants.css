@@ -220,6 +220,15 @@
   letter-spacing: 0.1em;
 }
 
+/* The roof's pixel capsule: in the middle of the roof left of the name tag (`--login-roof-capsule-x`, measured by the
+   layout), hidden where that is too short. Login only; the shared frame keeps it centred elsewhere. */
+.login-dock-box .px-roof-strip > .px-image {
+  left: var(--login-roof-capsule-x, 50%);
+}
+.login-dock[data-roof-capsule-hidden] .login-dock-box .px-roof-strip > .px-image {
+  display: none;
+}
+
 /* Name tag: 채린 | ● 자는 중 · AI 캐릭터. The status dot is lavender (`text-accent`) while she dozes or wakes (red read as
  * an error, 2026-12-03) and green (`success`) once awake; flat, no glow, no pulse (2026-12-01), always with the words. */
 .login-dock-status {
@@ -249,10 +258,11 @@
 .login-dock-status[data-immediate='true'] .login-dock-status-label {
   transition: none;
 }
-/* Waking: 「● 자는 중」 flickers three times (about 150ms apart), once, then holds until the labels cross-fade. */
+/* Waking: 「● 자는 중」 flickers three times (150ms apart), once, timed to end as she wakes (`--login-wake-ms`, the
+   wake-up's length from the stage), so the labels cross-fade right after the last flicker: one flow, no pause. */
 .login-dock-status[data-state='waking'] .login-dock-status-dot,
 .login-dock-status[data-state='waking'] .login-dock-status-label[data-label='asleep'] {
-  animation: login-status-flicker 900ms steps(1, end) 1 both;
+  animation: login-status-flicker 900ms steps(1, end) calc(var(--login-wake-ms, 900ms) - 900ms) 1 both;
 }
 @keyframes login-status-flicker {
   0% { opacity: 1; }

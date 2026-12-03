@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from 'react'
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { useWindupString } from 'windups'
 import { LegalDocumentBody } from '@/features/auth/components/LegalDocumentBody'
@@ -140,6 +140,9 @@ function useMateReactions() {
 }
 
 
+/** The roof capsule (40px) with 12px clear on each side, px: below this the capsule is hidden. */
+const ROOF_CAPSULE_ROOM = 64
+
 /** The service introduction (landing page). */
 const LANDING_URL = 'https://landing.capsule.ai.kr'
 /**
@@ -202,7 +205,7 @@ export default function LoginVariantLayout() {
   const reactions = useMateReactions()
   const { apply, setAwake } = reactions
   /** Her phase and keyboard hint, from the stage: the box narrates them until she is awake. */
-  const [doze, setDoze] = useState<{ phase: DozePhase; keyboardHint: boolean }>({ phase: 'dozing', keyboardHint: false })
+  const [doze, setDoze] = useState<{ phase: DozePhase; keyboardHint: boolean; wakeMs: number }>({ phase: 'dozing', keyboardHint: false, wakeMs: 0 })
   /** Awake once the stage says so (the greeting follows); `immediate` skips the status dot's fade. */
   const [status, setStatus] = useState<{ awake: boolean; immediate: boolean }>({ awake: false, immediate: true })
   const handleAwakeChange = useCallback(
@@ -238,6 +241,36 @@ export default function LoginVariantLayout() {
   const speech = reactions.speech
   /** Before she is awake the box stays quiet (「…」): the scene's own bubble beside her says how to wake her. */
   const quiet = !status.awake
+
+  // The roof's pixel capsule sits in the middle of the roof the name tag leaves free (on a phone the tag reaches the
+  // middle), and is hidden where that stretch is too short. Followed on every resize, the panel's move included.
+  const dockRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const dock = dockRef.current
+    if (!dock) return
+    const update = () => {
+      const frame = dock.querySelector<HTMLElement>('.call-dialogue-frame')
+      const tag = dock.querySelector<HTMLElement>('.call-dialogue-name')
+      if (!frame || !tag) return
+      const f = frame.getBoundingClientRect()
+      const t = tag.getBoundingClientRect()
+      // Screen px → CSS px (the wide-window zoom).
+      const scale = frame.offsetWidth > 0 ? f.width / frame.offsetWidth : 1
+      const from = (t.right - f.left) / scale
+      const width = f.width / scale
+      const free = width - from
+      dock.style.setProperty('--login-roof-capsule-x', `${from + free / 2}px`)
+      dock.toggleAttribute('data-roof-capsule-hidden', free < ROOF_CAPSULE_ROOM)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(dock)
+    const tag = dock.querySelector('.call-dialogue-name')
+    if (tag) observer.observe(tag)
+    const box = dock.querySelector('.call-dialogue')
+    if (box) observer.observe(box)
+    return () => observer.disconnect()
+  }, [surface])
 
   return (
     <DesktopShellContext value={shell}>
@@ -301,7 +334,7 @@ export default function LoginVariantLayout() {
 
         {/* The dialogue box and the sign-in. On the first screen the box's frame spans both (login-variants.css); on a
             form screen the sign-in leaves for the panel and the box keeps her line. */}
-        <div className="login-dock">
+        <div ref={dockRef} className="login-dock">
           <StageDialogueBox
             name={mate.name}
             passive
@@ -316,6 +349,8 @@ export default function LoginVariantLayout() {
                   data-state={statusState}
                   data-awake={status.awake ? 'true' : 'false'}
                   data-immediate={status.immediate || reducedMotion ? 'true' : undefined}
+                  // The flicker ends as she wakes: its delay is the wake-up's length minus its own (login-variants.css).
+                  style={{ '--login-wake-ms': `${doze.wakeMs}ms` } as CSSProperties}
                 >
                   <i className="login-dock-status-dot" aria-hidden="true" />
                   {/* Both labels share one cell (cross-fade); only the current one is in the accessibility tree. */}
