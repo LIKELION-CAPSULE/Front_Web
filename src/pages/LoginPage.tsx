@@ -222,8 +222,9 @@ export default function LoginPage() {
           // The first screen sits in the right column of the dialogue box (LoginVariantLayout): her line is the
           // greeting, so the heading is for screen readers (it still takes focus on arriving here).
           <div className="login-welcome">
+            {/* The same words as the headline over the scene (LoginVariantLayout, hidden from screen readers there). */}
             <h1 tabIndex={-1} className="sr-only">
-              나만의 메이트가 기다리고 있어요
+              화면 너머, 나만의 AI 메이트
             </h1>
             <div className="login-welcome-kakao">
               <span id="kakao-signup-note" className="kakao-signup-note">

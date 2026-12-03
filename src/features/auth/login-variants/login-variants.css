@@ -84,22 +84,23 @@
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 640px 340px at 0 0, rgba(15, 14, 23, 0.62) 0%, rgba(15, 14, 23, 0.4) 45%, rgba(15, 14, 23, 0) 100%),
     linear-gradient(180deg, rgba(15, 14, 23, 0.45) 0%, rgba(15, 14, 23, 0) 16%),
     linear-gradient(0deg, rgba(15, 14, 23, 0.7) 0%, rgba(15, 14, 23, 0) 24%);
 }
-/* Form panel open on a 960–1150px screen: the scene slides left and her hair passes under the headline, so the corner
- * darkens a little more, in step with the panel (same duration and easing). */
-.login-variant-scrim::after {
+/* The faint dark corner under the headline. On a 960–1150px screen with the form panel open the headline fades out
+   (below) and the corner shrinks to the logo, so her face, slid under it, is not dimmed (2026-12-03 review). */
+.login-variant-scrim::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 560px 330px at 0 0, rgba(15, 14, 23, 0.82) 0%, rgba(15, 14, 23, 0.74) 58%, rgba(15, 14, 23, 0) 100%);
-  opacity: 0;
-  transition: opacity var(--login-move-duration) var(--login-move-ease);
+  background: radial-gradient(ellipse 640px 340px at 0 0, rgba(15, 14, 23, 0.62) 0%, rgba(15, 14, 23, 0.4) 45%, rgba(15, 14, 23, 0) 100%);
+  transform-origin: 0 0;
+  transition: transform var(--login-move-duration) var(--login-move-ease);
 }
-.login-variant-root[data-surface='panel'] .login-variant-scrim::after {
-  opacity: 1;
+@container login-variant (min-width: 960px) and (max-width: 1150px) {
+  .login-variant-root[data-surface='panel'] .login-variant-scrim::before {
+    transform: scale(0.5);
+  }
 }
 
 /* ---------- Top left: logo, the service as a headline, 서비스 소개 ---------- */
@@ -122,6 +123,14 @@
   width: auto;
   height: clamp(40px, 3.2cqw, 46px);
   filter: drop-shadow(0 0 10px rgba(196, 185, 243, 0.32)) drop-shadow(0 2px 10px rgba(15, 14, 23, 0.5));
+  transition: filter var(--login-move-duration) var(--login-move-ease);
+}
+/* With the form panel open on a 960–1150px screen her blond hair can pass under the logo: a tight dark halo around the
+   lockup's own shape (no box) keeps it apart from the hair, instead of a dark corner over her. */
+@container login-variant (min-width: 960px) and (max-width: 1150px) {
+  .login-variant-root[data-surface='panel'] .login-scene-logo.brand-wordmark {
+    filter: drop-shadow(0 0 2px rgba(15, 14, 23, 0.95)) drop-shadow(0 0 6px rgba(15, 14, 23, 0.9)) drop-shadow(0 0 14px rgba(15, 14, 23, 0.6));
+  }
 }
 /* The headline: 「화면 너머, / 나만의 AI 메이트」 in two lines, ink, bold. */
 .login-scene-tagline {
@@ -139,6 +148,25 @@
 .login-scene-gap {
   display: none;
 }
+.login-scene-tagline {
+  transition:
+    opacity var(--login-move-duration) var(--login-move-ease),
+    visibility 0s;
+}
+/* Form panel open on a 960–1150px screen: the scene slides left and her hair and face pass under the headline. The
+   headline and 「서비스 소개」 fade out with the panel's move (the logo stays), instead of a darker corner that dimmed her
+   face (2026-12-03 review); they come back as the panel closes. */
+@container login-variant (min-width: 960px) and (max-width: 1150px) {
+  .login-variant-root[data-surface='panel'] .login-scene-tagline,
+  .login-variant-root[data-surface='panel'] .login-variant-service-link {
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      color 150ms ease,
+      opacity var(--login-move-duration) var(--login-move-ease),
+      visibility 0s linear var(--login-move-duration);
+  }
+}
 /* 「서비스 소개」 (the landing page, a new tab): quiet, muted → ink and underlined on hover, no outline. */
 .login-variant-service-link {
   display: inline-flex;
@@ -151,7 +179,10 @@
   font-size: 13px;
   text-shadow: 0 1px 8px rgba(15, 14, 23, 0.8);
   text-underline-offset: 4px;
-  transition: color 150ms ease;
+  transition:
+    color 150ms ease,
+    opacity var(--login-move-duration) var(--login-move-ease),
+    visibility 0s;
 }
 .login-variant-service-link:hover {
   color: var(--color-ink);
@@ -160,6 +191,27 @@
 .login-variant-service-link:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
+}
+
+/* 「다시 보기」 (doze.css) is not needed while a form is open (and on a 960–1150px screen it would sit on her arm and the
+   laptop): it fades out with the panel and comes back as it closes, on every width. */
+.login-variant-root .doze-replay-btn {
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    translate var(--login-move-duration) var(--login-move-ease),
+    opacity var(--login-move-duration) var(--login-move-ease),
+    visibility 0s;
+}
+.login-variant-root[data-surface='panel'] .doze-replay-btn {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    translate var(--login-move-duration) var(--login-move-ease),
+    opacity var(--login-move-duration) var(--login-move-ease),
+    visibility 0s linear var(--login-move-duration);
 }
 
 /* ---------- The dialogue dock ---------- */
@@ -522,7 +574,7 @@
   .login-variant-scrim {
     background: linear-gradient(0deg, rgb(15, 14, 23) 0%, rgba(15, 14, 23, 0.6) 12%, rgba(15, 14, 23, 0) 34%);
   }
-  .login-variant-scrim::after {
+  .login-variant-scrim::before {
     display: none;
   }
   .login-dock,
@@ -560,13 +612,37 @@
     font-size: 17px;
     line-height: 28px;
   }
-  /* Form screens: the box keeps her line in its own frame, the panel follows in the same frame. */
+  /* Form screens: the box keeps her line in its own frame, the panel follows in the same frame. Everything is a little
+   * tighter (2026-12-03 review: at 390 × 844 the 「로그인」 button fell below the screen): a shorter scene (her face
+   * still in it), a slimmer box, and the panel without a second roof right under the box's. */
+  .login-variant-root[data-surface='panel'] .login-stage-slot {
+    min-height: clamp(180px, 27dvh, 240px);
+  }
+  .login-variant-root[data-surface='panel'] .login-dock {
+    gap: 10px;
+  }
   .login-variant-root[data-surface='panel'] .login-dock-box.call-dialogue {
     position: relative;
     contain: layout;
     isolation: isolate;
     min-height: 0;
-    padding: 40px 20px 16px;
+    padding: 36px 18px 10px;
+  }
+  .login-variant-root[data-surface='panel'] .login-panel-bg .px-roof-strip {
+    display: none;
+  }
+  .login-variant-root[data-surface='panel'] .login-variant-panel h1 {
+    margin-top: 8px;
+  }
+  /* A short phone (≤ 700px tall): the scene a little shorter still and the headline line set aside (the logo and
+     「서비스 소개」 stay), so the form's button comes as close to the first screen as her face allows. */
+  @media (max-height: 700px) {
+    .login-variant-root[data-surface='panel'] .login-stage-slot {
+      min-height: 160px;
+    }
+    .login-variant-root[data-surface='panel'] .login-scene-tagline {
+      display: none;
+    }
   }
   .login-panel-frame {
     display: none;
@@ -592,8 +668,8 @@
   /* The page scrolls here, not the panel: no inner fade. */
   .login-variant-root[data-surface='panel'] .login-variant-panel-scroll {
     overflow: visible;
-    margin-top: 30px;
-    padding: 14px 24px 28px;
+    margin-top: 0;
+    padding: 10px 22px 24px;
     -webkit-mask-image: none;
     mask-image: none;
   }
@@ -628,12 +704,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .login-scene-tagline,
+  .login-variant-service-link,
+  .login-variant-root .doze-replay-btn {
+    transition: none !important;
+  }
   /* No flicker: the labels cross straight over. */
   .login-dock-status[data-state='waking'] .login-dock-status-dot,
   .login-dock-status[data-state='waking'] .login-dock-status-label[data-label='asleep'] {
     animation: none;
   }
-  .login-variant-scrim::after,
+  .login-variant-scrim::before,
   .login-dock-status-dot,
   .login-dock,
   .login-panel-frame,

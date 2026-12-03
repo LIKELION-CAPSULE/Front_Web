@@ -55,9 +55,10 @@ function useMateReactions() {
   const [nonce, setNonce] = useState(0)
   /**
    * Current line; `id` changes per line so the same text said again types out again. It stays in the dialogue box until
-   * the next line (the box is always there now), and goes when she dozes off again.
+   * the next line (the box is always there now), and goes when she dozes off again. `from`: the reaction that said it —
+   * a field's line (「안 볼게~」 for the password) goes as soon as that field loses focus or the form changes.
    */
-  const [speech, setSpeech] = useState<{ id: number; text: string } | null>(null)
+  const [speech, setSpeech] = useState<{ id: number; text: string; from: MateReactionState } | null>(null)
   const speechId = useRef(0)
   const stateRef = useRef<MateReactionState>('idle')
   const revertTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -76,7 +77,7 @@ function useMateReactions() {
     setState(next)
     setNonce((n) => n + 1)
     const line = options?.line !== undefined ? options.line : getDefaultLineForState(next)
-    if (line) setSpeech({ id: ++speechId.current, text: line })
+    if (line) setSpeech({ id: ++speechId.current, text: line, from: next })
     if (options?.revertAfterMs) {
       revertTimer.current = setTimeout(() => {
         const fallback: MateReactionState =
@@ -117,15 +118,21 @@ function useMateReactions() {
     [apply],
   )
 
-  const onFocusOut = useCallback((event: FocusEvent<HTMLElement>) => {
-    const next = event.relatedTarget
-    if (next instanceof HTMLInputElement && event.currentTarget.contains(next)) return
+  /**
+   * A field's reaction ends (its field lost focus, or the form changed under it): back to idle, and its line leaves the
+   * box (the box shows the quiet 「…」). Other lines (greeting, error, …) are left alone.
+   */
+  const endFieldReaction = useCallback(() => {
     focusKind.current = 'none'
     if (stateRef.current === 'passwordFocus' || stateRef.current === 'emailFocus') {
       stateRef.current = 'idle'
       setState('idle')
     }
+    setSpeech((current) => (current && (current.from === 'passwordFocus' || current.from === 'emailFocus') ? null : current))
   }, [])
+
+  // Moving to another field ends this one's reaction too; the next field's focus starts its own right after.
+  const onFocusOut = useCallback(() => endFieldReaction(), [endFieldReaction])
 
   useEffect(() => {
     const onSuccess = () => apply('success', { force: true, revertAfterMs: 1200 })
@@ -136,7 +143,7 @@ function useMateReactions() {
     }
   }, [apply])
 
-  return { state, nonce, speech: awake ? speech : null, apply, setAwake, onFocusIn, onFocusOut }
+  return { state, nonce, speech: awake ? speech : null, apply, setAwake, onFocusIn, onFocusOut, endFieldReaction }
 }
 
 
@@ -203,7 +210,7 @@ export default function LoginVariantLayout() {
   }, [])
   const [config, setConfig] = useState<DesktopShellWindowConfig | null>(null)
   const reactions = useMateReactions()
-  const { apply, setAwake } = reactions
+  const { apply, setAwake, endFieldReaction } = reactions
   /** Her phase and keyboard hint, from the stage: the box narrates them until she is awake. */
   const [doze, setDoze] = useState<{ phase: DozePhase; keyboardHint: boolean; wakeMs: number }>({ phase: 'dozing', keyboardHint: false, wakeMs: 0 })
   /** Awake once the stage says so (the greeting follows); `immediate` skips the status dot's fade. */
@@ -232,15 +239,17 @@ export default function LoginVariantLayout() {
   const formRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     formRef.current?.scrollTo({ top: 0 })
-  }, [config?.scrollResetKey])
+    // A new form (로그인 → 회원가입 …): the focused field went with the old one, without a blur.
+    endFieldReaction()
+  }, [config?.scrollResetKey, endFieldReaction])
 
   // Status on her name tag: 「● 자는 중」 (a calm dot, not red: that read as an error) until she is awake, then
   // 「● 깨어 있음」 in green; always with the words, so colour never carries it alone. While she wakes it flickers two or
   // three times, once (login-variants.css), then the two labels cross-fade; it never blinks on its own otherwise.
   const statusState = status.awake ? 'awake' : doze.phase === 'waking' ? 'waking' : 'asleep'
   const speech = reactions.speech
-  /** Before she is awake the box stays quiet (「…」): the scene's own bubble beside her says how to wake her. */
-  const quiet = !status.awake
+  /** No line: the box stays quiet (「…」). Before she is awake the scene's own bubble beside her says how to wake her. */
+  const quiet = !status.awake || !speech
 
   // The roof's pixel capsule stays in the middle of the roof (as everywhere else); where the name tag reaches it (a
   // phone, a narrow box beside the form panel) it fades out. Judged again on every resize, the panel's move included.
@@ -289,7 +298,9 @@ export default function LoginVariantLayout() {
         <header className="login-scene-top">
           {/* The app header's purple lockup (SiteHeader's Brand, same asset). */}
           <Brand className="login-scene-logo" />
-          <p className="login-scene-tagline">
+          {/* On the first screen this is also the page heading, which screen readers get from the sign-in's own <h1>
+              (LoginPage, same words): hidden from them here so it is not read twice. */}
+          <p className="login-scene-tagline" aria-hidden={surface === 'dialogue' || undefined}>
             {SERVICE_LINE_HEAD}
             <br className="login-scene-break" />
             <span className="login-scene-gap"> </span>
