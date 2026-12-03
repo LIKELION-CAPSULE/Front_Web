@@ -60,18 +60,23 @@ export const DOZE_TIMINGS_MS = {
   liveFade: 420,
 } as const
 
-/**
- * The "tap her" hint over the dozing mate: a UI hint, so in the service's 해요체 like the rest of the screen (UX review
- * 1-5; her own lines stay in the dialogue box). The particle 을/를 follows the name's last syllable.
- */
-export function dozeCallLine(name: string): string {
+/** True when the name's last syllable has a final consonant (받침), for the particles that follow it. */
+function hasBatchim(name: string): boolean {
   const last = name.charCodeAt(name.length - 1)
-  const hasBatchim = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0
-  return `${name}${hasBatchim ? '을' : '를'} 눌러 깨워 보세요`
+  return last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0
 }
 
-/** The same hint for a keyboard user. */
-export const DOZE_KEY_LINE = 'Enter 키로 깨워 보세요'
+/**
+ * The "she is dozing" bubble beside her in the scene (2026-12-03 feedback: the hint reads best on her, not in the dialogue
+ * box): a UI hint in the service's 해요체 (UX review 1-5; her own lines are hers). `title` names her with the particle
+ * 이/가 for the name's last syllable; `action` says how to wake her (Enter once her button has keyboard focus).
+ */
+export function dozeHint(name: string, keyboard: boolean): { title: string; action: string } {
+  return {
+    title: `${name}${hasBatchim(name) ? '이' : '가'} 졸고 있어요`,
+    action: keyboard ? 'Enter 키로 깨워 보세요' : '눌러서 깨워 보세요',
+  }
+}
 
 /** Just woken: the 앗 owns up to having dozed off (the plain greeting is desktop-config's '왔어? 기다리고 있었어.'). */
 export const DOZE_GREETING = '앗, 왔어? 기다리고 있었어.'

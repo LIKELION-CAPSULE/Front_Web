@@ -1,12 +1,12 @@
 @layer components {
   /*
-   * MateDialogue: the visual-novel style box a mate speaks in (the /login stage, the home attendance path). Only the
-   * box is styled here; where it sits belongs to the screen that shows it (login-variants.css, attendance-path.css).
+   * MateDialogue: the visual-novel style box a mate speaks in (the home attendance path). Only the box is styled here;
+   * where it sits belongs to the screen that shows it (attendance-path.css).
    */
   .login-dialogue {
     position: relative;
     /* No outline (DESIGN_SYSTEM.md 4.2, UX review 10-1): the character speech glass — `panel` 68% → `canvas` 62%, 18px
-       blur, 140% saturation; opaque `panel` without backdrop-filter. The login stage and the home attendance path. */
+       blur, 140% saturation; opaque `panel` without backdrop-filter. The home attendance path. */
     border: 0;
     border-radius: 20px;
     background: var(--color-panel);

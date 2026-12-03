@@ -19,9 +19,8 @@ import yawnStillUrl from '@/assets/characters/chaerin-v2/expressions-bust/yawn.w
 import happyStillUrl from '@/assets/characters/chaerin-v2/expressions-bust/happy.webp'
 import shyStillUrl from '@/assets/characters/chaerin-v2/expressions-bust/shy.webp'
 import {
-  dozeCallLine,
-  DOZE_KEY_LINE,
   DOZE_GREETING,
+  dozeHint,
   DOZE_STILL_POSE,
   DOZE_TIMINGS_MS,
   WAKE_EXPRESSION_CUES,
@@ -44,7 +43,7 @@ import {
   type DozeStill,
   type TrackParams,
 } from './doze-motion'
-import { computeDozeCamera, computeDozeScene, isPointerNearFace } from './doze-view'
+import { computeDozeCamera, computeDozeScene, dozeBubbleAnchor, isPointerNearFace } from './doze-view'
 import { DozeDesk } from './DozeDesk'
 import { listenAll, startFrameLoop } from './doze-runtime'
 import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
@@ -58,6 +57,8 @@ import './doze.css'
  */
 
 const NO_DEV_QUERY = { forceStatic: false, forceAwake: false } as const
+/** The dozing bubble's size on a phone's stage (doze.css, half screen), for dozeBubbleAnchor. */
+const PHONE_BUBBLE = { width: 200, height: 56 } as const
 
 type Phase = DozePhase
 type WakeMethod = 'tap' | 'keyboard' | 'near' | 'auto'
@@ -100,7 +101,7 @@ export default function DozeMateStage({
   reactionNonce,
   onGreet,
   onAwakeChange,
-  onMateFrame,
+  onDozeStatus,
   onTapBurst,
 }: {
   mate: LoginMateProfile
@@ -111,8 +112,11 @@ export default function DozeMateStage({
   /** Called once per wake-up, right after `onAwakeChange(true)`. */
   onGreet: (line: string) => void
   onAwakeChange: (awake: boolean, immediate: boolean) => void
-  /** Where she is drawn horizontally in stage px (centre, width), so the layout can centre the dialogue box on her. */
-  onMateFrame?: (frame: { cx: number; width: number } | null) => void
+  /**
+   * Her phase, whether her button has keyboard focus while she dozes, and how long the current wake-up takes until she
+   * is awake (ms; the name tag's status flicker ends with it). Reported on every change.
+   */
+  onDozeStatus?: (status: { phase: DozePhase; keyboardHint: boolean; wakeMs: number }) => void
   /** Poked TAP_BURST.taps times in a row while awake (the layout says the line and sets `tapBurst`). */
   onTapBurst?: () => void
 }) {
@@ -149,7 +153,10 @@ export default function DozeMateStage({
   const [phase, setPhaseState] = useState<Phase>('dozing')
   const [still, setStill] = useState<StillName>('doze')
   const [shy, setShy] = useState(false)
-  const [hint, setHint] = useState<'none' | 'pointer' | 'keyboard'>('none')
+  /** Her button has keyboard focus while she dozes: the bubble says Enter instead of a click. */
+  const [keyboardHint, setKeyboardHint] = useState(false)
+  /** Length of the current wake-up, from the wake to `finishWake` (the same for a tap, a key, coming close or on her own). */
+  const [wakeMs, setWakeMs] = useState(0)
   const [announce, setAnnounce] = useState('')
   /** The yawn / happy / shy stills are fetched only when the still path may need them (no live model yet). */
   const [allStills, setAllStills] = useState(false)
@@ -229,16 +236,14 @@ export default function DozeMateStage({
     faceRef.current = scene ? scene.face : null
   }, [scene])
 
-  // Tell the layout where she is drawn (follows every resize).
-  const mateCx = scene?.mate.cx
-  const mateWidth = scene?.mate.width
-  const onMateFrameRef = useRef(onMateFrame)
+  // Tell the layout her phase and hint (its dialogue box stays quiet until she is awake).
+  const onDozeStatusRef = useRef(onDozeStatus)
   useEffect(() => {
-    onMateFrameRef.current = onMateFrame
-  }, [onMateFrame])
+    onDozeStatusRef.current = onDozeStatus
+  }, [onDozeStatus])
   useEffect(() => {
-    onMateFrameRef.current?.(mateCx === undefined || mateWidth === undefined ? null : { cx: mateCx, width: mateWidth })
-  }, [mateCx, mateWidth])
+    onDozeStatusRef.current?.({ phase, keyboardHint, wakeMs })
+  }, [phase, keyboardHint, wakeMs])
 
   // Renderer: created with the preview's default options, so on leaving /login the warm pool hands this model to the
   // first mate preview (내 메이트, 메이트 상세) instead of loading it again, and a return to /login takes it back.
@@ -419,7 +424,7 @@ export default function DozeMateStage({
   )
 
   const finishWake = useCallback(() => {
-    setHint('none')
+    setKeyboardHint(false)
     setPhase('awake')
     setAnnounce('채린이가 깨어났어요')
     onAwakeChangeRef.current(true, reducedMotion)
@@ -444,6 +449,7 @@ export default function DozeMateStage({
       wakeFromRef.current = lastPoseRef.current
       setPhase('waking')
       const live = liveShownRef.current
+      setWakeMs(wakeGreetDelay(live ? 'live' : 'static', reducedMotion))
       emitLoginDesktopEvent({ name: 'login_doze_woken', payload: { method, mode: live ? 'live' : 'static' } })
       if (live) {
         const renderer = rendererRef.current
@@ -514,15 +520,11 @@ export default function DozeMateStage({
     liveLostRef.current = handleLiveLost
   }, [handleLiveLost])
 
-  // Dozing: wake on her own after a while; show the "how to wake" hint after a moment.
+  // Dozing: wake on her own after a while (the bubble beside her says how to wake her meanwhile).
   useEffect(() => {
     if (phase !== 'dozing') return
     const auto = window.setTimeout(() => wake('auto'), DOZE_TIMINGS_MS.autoWake)
-    const hintTimer = window.setTimeout(() => setHint((h) => (h === 'none' ? 'pointer' : h)), 1200)
-    return () => {
-      window.clearTimeout(auto)
-      window.clearTimeout(hintTimer)
-    }
+    return () => window.clearTimeout(auto)
   }, [phase, wake])
 
   // Coming close: the cursor stays near her face for a moment.
@@ -658,11 +660,14 @@ export default function DozeMateStage({
   }
   const handleHitFocus = (event: FocusEvent<HTMLButtonElement>) => {
     if (phaseRef.current !== 'dozing') return
-    if (event.currentTarget.matches(':focus-visible')) setHint('keyboard')
+    if (event.currentTarget.matches(':focus-visible')) setKeyboardHint(true)
   }
-  const handleHitBlur = () => setHint((h) => (h === 'keyboard' ? (phaseRef.current === 'dozing' ? 'pointer' : 'none') : h))
+  const handleHitBlur = () => setKeyboardHint(false)
 
   const shownStill: StillName = phase === 'awake' && shy ? 'shy' : still
+  // A phone's bubble is set smaller (doze.css), so it needs less room above her head.
+  const bubble = scene ? dozeBubbleAnchor(scene, size.w, size.compact ? PHONE_BUBBLE : undefined) : null
+  const hint = dozeHint(mate.name, keyboardHint)
   const dozing = phase === 'dozing' || phase === 'falling'
   const screenAwake = phase === 'waking' || phase === 'awake'
 
@@ -771,23 +776,26 @@ export default function DozeMateStage({
         />
       )}
 
-      {/* "Tap her" bubble on her chest, pointing up at her (clicks fall through to her button underneath). Keyboard
-          users wake her with their first key press, so the line only changes when her button itself has focus. */}
-      {scene && (phase === 'dozing' || phase === 'waking') && hint !== 'none' && (
+      {/* "She is dozing · tap to wake her" beside her head, its tail pointing at her (dozeBubbleAnchor). Clicks fall
+          through to her button underneath; screen readers get the same from her button's label. Gone as she wakes. */}
+      {bubble && (dozing || phase === 'waking') && (
         <div
           className="doze-call"
           aria-hidden="true"
-          data-keyboard={hint === 'keyboard' || undefined}
+          data-side={bubble.side}
           data-leaving={phase === 'waking' || undefined}
-          style={{ left: `${scene.call.x}px`, top: `${scene.call.y}px` }}
+          style={{ left: `${bubble.x}px`, top: `${bubble.y}px` }}
         >
-          <svg className="doze-call-hand" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path
-              d="M9.5 11V4.75a1.75 1.75 0 0 1 3.5 0V10l4.1.85a2.4 2.4 0 0 1 1.85 2.73l-.62 4.02A3 3 0 0 1 15.36 20H11.1a3 3 0 0 1-2.36-1.15l-3.1-3.97a1.6 1.6 0 0 1 2.32-2.18L9.5 14z"
-              fill="currentColor"
-            />
-          </svg>
-          <span>{hint === 'keyboard' ? DOZE_KEY_LINE : dozeCallLine(mate.name)}</span>
+          <span className="doze-call-title">{hint.title}</span>
+          <span className="doze-call-action">
+            <svg className="doze-call-hand" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path
+                d="M9.5 11V4.75a1.75 1.75 0 0 1 3.5 0V10l4.1.85a2.4 2.4 0 0 1 1.85 2.73l-.62 4.02A3 3 0 0 1 15.36 20H11.1a3 3 0 0 1-2.36-1.15l-3.1-3.97a1.6 1.6 0 0 1 2.32-2.18L9.5 14z"
+                fill="currentColor"
+              />
+            </svg>
+            {hint.action}
+          </span>
         </div>
       )}
 
