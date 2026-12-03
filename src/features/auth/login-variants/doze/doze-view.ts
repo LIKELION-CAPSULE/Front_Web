@@ -23,7 +23,7 @@ export const LOGIN_DOCK = {
   /** Gap under the box, px. */
   bottom: 24,
   /** The box's height without its name tag, px (its min-height; the sign-in column is laid out to fit). */
-  height: 176,
+  height: 184,
   /** Desk top visible between the props' feet and the box's roof, px. */
   clearance: 30,
 } as const
@@ -164,7 +164,7 @@ export function dozeBubbleAnchor(scene: DozeSceneLayout, stageWidth: number, bub
   const { face, head, k } = scene
   const right = { x: face.x + 175 * k, y: face.y + 92 * k }
   if (stageWidth - right.x >= bubble.width + 12) return { side: 'right', ...right }
-  if (head.y >= bubble.height + 20) return { side: 'top', x: head.x, y: head.y - 12 }
+  if (head.y >= bubble.height + 8) return { side: 'top', x: head.x, y: head.y - 12 }
   return { side: 'chest', x: face.x, y: face.y + 214 * k }
 }
 

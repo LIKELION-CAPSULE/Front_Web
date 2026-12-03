@@ -27,7 +27,7 @@
   --login-panel-gap: 20px;
   /* 「다시 보기」 at the screen's left, just above the desk (clear of the workbook and the box's name tag). */
   --login-stage-corner-x: var(--login-dock-x);
-  --login-stage-corner-y: calc(var(--login-dock-bottom, 24px) + var(--login-dock-height, 176px) + 72px);
+  --login-stage-corner-y: calc(var(--login-dock-bottom, 24px) + var(--login-dock-height, 184px) + 72px);
   --login-replay-width: 76px;
   /* One move for opening and closing the form panel: the panel (frame and form), the scene sliding left by half the
      panel and the box narrowing share this duration and easing, both ways. */
@@ -76,17 +76,34 @@
   -webkit-user-select: none;
   user-select: none;
 }
-/* Shade for the words over the scene: a little at the top (the logo line), more at the bottom (the box sits on it). */
+/* Shade for the words over the scene: a faint dark corner at the top left (under the headline: no box there, 2026-12-03
+ * feedback; it keeps the words 4.5:1 or more even when the form panel slides her hair under them), a little along the
+ * top, more at the bottom (the box sits on it). */
 .login-variant-scrim {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(15, 14, 23, 0.6) 0%, rgba(15, 14, 23, 0) 16%),
+    radial-gradient(ellipse 640px 340px at 0 0, rgba(15, 14, 23, 0.62) 0%, rgba(15, 14, 23, 0.4) 45%, rgba(15, 14, 23, 0) 100%),
+    linear-gradient(180deg, rgba(15, 14, 23, 0.45) 0%, rgba(15, 14, 23, 0) 16%),
     linear-gradient(0deg, rgba(15, 14, 23, 0.7) 0%, rgba(15, 14, 23, 0) 24%);
 }
+/* Form panel open on a 960–1150px screen: the scene slides left and her hair passes under the headline, so the corner
+ * darkens a little more, in step with the panel (same duration and easing). */
+.login-variant-scrim::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 560px 330px at 0 0, rgba(15, 14, 23, 0.82) 0%, rgba(15, 14, 23, 0.74) 58%, rgba(15, 14, 23, 0) 100%);
+  opacity: 0;
+  transition: opacity var(--login-move-duration) var(--login-move-ease);
+}
+.login-variant-root[data-surface='panel'] .login-variant-scrim::after {
+  opacity: 1;
+}
 
-/* ---------- Top left: logo, the service in one line, 서비스 소개 ---------- */
+/* ---------- Top left: logo, the service as a headline, 서비스 소개 ---------- */
+/* No box (2026-12-03 feedback): large type straight on the scene, held by the scrim's dark corner and a soft shadow. */
 .login-scene-top {
   position: absolute;
   z-index: 3;
@@ -95,37 +112,31 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
   margin: var(--login-top) 0 0 var(--login-dock-x);
-  /* Dark glass, like the bubble beside her: when the form panel slides the scene left on a 960–1100px screen her hair
-     passes under this corner, and the words must still read (muted 4.5:1 or more over the brightest hair, 2026-12-03). */
-  border-radius: 14px;
-  background: rgba(15, 14, 23, 0.78);
-  padding: 10px 14px 9px;
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
   -webkit-user-select: none;
   user-select: none;
 }
 .login-scene-logo {
   display: block;
   width: auto;
-  height: 24px;
+  height: clamp(40px, 3.2cqw, 46px);
+  filter: drop-shadow(0 2px 12px rgba(15, 14, 23, 0.55));
 }
+/* The headline: 「화면 너머, / 나만의 AI 메이트」 in two lines, ink, bold. */
 .login-scene-tagline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 8px;
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-  text-shadow: 0 1px 8px rgba(15, 14, 23, 0.7);
+  margin: 18px 0 0;
+  color: var(--color-ink);
+  font-size: clamp(28px, 2.35cqw, 34px);
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  text-shadow:
+    0 1px 2px rgba(15, 14, 23, 0.55),
+    0 2px 20px rgba(15, 14, 23, 0.7);
+  word-break: keep-all;
 }
-.login-scene-sep {
-  color: var(--color-subtle);
+.login-scene-gap {
+  display: none;
 }
 /* 「서비스 소개」 (the landing page, a new tab): quiet, muted → ink and underlined on hover, no outline. */
 .login-variant-service-link {
@@ -133,9 +144,11 @@
   min-height: 24px;
   align-items: center;
   gap: 3px;
+  margin-top: 10px;
   border-radius: 6px;
   color: var(--color-muted);
   font-size: 13px;
+  text-shadow: 0 1px 8px rgba(15, 14, 23, 0.8);
   text-underline-offset: 4px;
   transition: color 150ms ease;
 }
@@ -166,7 +179,7 @@
   left: var(--login-dock-side);
   display: flex;
   align-items: center;
-  min-height: var(--login-dock-height, 176px);
+  min-height: var(--login-dock-height, 184px);
   padding: 40px 32px 16px 36px;
   transition:
     left var(--login-move-duration) var(--login-move-ease),
@@ -179,7 +192,7 @@
 }
 /* The rollback path's terms line under Kakao (KAKAO_SIGNUP_CONSENT_SCREEN false) needs a taller box. */
 .login-dock:has(.login-welcome-terms) {
-  min-height: calc(var(--login-dock-height, 176px) + 48px);
+  min-height: calc(var(--login-dock-height, 184px) + 48px);
 }
 .login-dock .login-dock-box.call-dialogue {
   position: static;
@@ -269,22 +282,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
 }
-/* 「5초 만에 빠른 회원가입」: a plain small line over the button here (no bubble, no bounce: 2026-12-03 feedback). */
-.login-auth .kakao-signup-note {
-  border-radius: 0;
-  background: none;
-  padding: 0;
-  color: var(--color-text-accent);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 18px;
-  animation: none;
-}
-.login-auth .kakao-signup-note::after {
-  display: none;
-}
+/* 「5초 만에 빠른 회원가입」 keeps its own bubble, tail and bounce (index.css `.kakao-signup-note`; 2026-12-03 user
+   decision: back to the original), above the button. */
 .login-auth .kakao-button {
   min-height: 48px;
   font-size: 16px;
@@ -445,18 +446,29 @@
   .login-scene-top {
     position: relative;
     margin: 0;
-    border-radius: 0;
-    background: none;
-    padding: 12px 16px 4px;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    padding: 14px 16px 6px;
   }
   .login-scene-logo {
-    height: 20px;
+    height: 28px;
   }
+  /* One line on a phone (the head / tail join with a space), clear of her head and the bubble: it sits above the stage. */
   .login-scene-tagline {
-    font-size: 13px;
-    line-height: 18px;
+    margin-top: 8px;
+    font-size: clamp(18px, 5cqw, 22px);
+    line-height: 1.3;
+  }
+  .login-scene-break {
+    display: none;
+  }
+  .login-scene-gap {
+    display: inline;
+  }
+  /* 「서비스 소개」 at the top right, level with the logo. */
+  .login-variant-service-link {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    margin: 0;
   }
   .login-stage-slot {
     position: relative;
@@ -464,8 +476,12 @@
     flex: 1 0 auto;
     min-height: clamp(240px, 34dvh, 340px);
   }
+  /* The stage's foot melts into the floor tone below it (`canvas`, the wide screens' dark under the desk). */
   .login-variant-scrim {
-    background: linear-gradient(0deg, rgba(15, 14, 23, 0.5) 0%, rgba(15, 14, 23, 0) 30%);
+    background: linear-gradient(0deg, rgb(15, 14, 23) 0%, rgba(15, 14, 23, 0.6) 12%, rgba(15, 14, 23, 0) 34%);
+  }
+  .login-variant-scrim::after {
+    display: none;
   }
   .login-dock,
   .login-variant-root[data-surface='panel'] .login-dock {
@@ -480,6 +496,10 @@
     padding: 0;
     gap: 16px;
     transition: none;
+    /* Under the stage, from edge to edge and down to the page's end, the same floor tone as under the desk on wide
+       screens (`canvas`), not the room picture behind (2026-12-03: the box's surroundings differed by width). Painted
+       outside the box without taking space (border-image outset; the root clips it). */
+    border-image: linear-gradient(var(--color-canvas), var(--color-canvas)) fill 0 / 0 / 0 100vw 100vh;
   }
   /* First screen: one box, her line → Kakao → email links, in that order. */
   .login-variant-root[data-surface='dialogue'] .login-dock {
@@ -566,6 +586,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .login-variant-scrim::after,
   .login-dock-status-dot,
   .login-dock,
   .login-panel-frame,

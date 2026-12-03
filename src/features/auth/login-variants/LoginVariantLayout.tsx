@@ -142,8 +142,12 @@ function useMateReactions() {
 
 /** The service introduction (landing page). */
 const LANDING_URL = 'https://landing.capsule.ai.kr'
-/** The service in one line, under the logo (no study wording: 2026-12-03 user decision). */
-const SERVICE_LINE = '화면 너머, 나만의 AI 메이트'
+/**
+ * The service in one line, under the logo (no study wording: 2026-12-03 user decision): 「화면 너머, 나만의 AI 메이트」,
+ * set as a two-line headline on wide screens and one line on a phone.
+ */
+const SERVICE_LINE_HEAD = '화면 너머,'
+const SERVICE_LINE_TAIL = '나만의 AI 메이트'
 
 /** Her line typed out at the speech pace; the whole line reserves the box's size first (call-dialogue.css). */
 function TypedLine({ text, reducedMotion }: { text: string; reducedMotion: boolean }) {
@@ -247,21 +251,25 @@ export default function LoginVariantLayout() {
           } as CSSProperties
         }
       >
-        {/* Top left: the logo, the service in one line and the service introduction. First in the DOM, so her
-            button (the stage, next) comes right before the sign-in: Shift+Tab from the heading reaches her. */}
+        {/* Top left: the logo, the service as a headline and the service introduction under it (2026-12-03 feedback: no
+            glass box; large type on a faint shade of the scene). First in the DOM, so her button (the stage, next) comes
+            right before the sign-in: Shift+Tab from the heading reaches her. */}
         <header className="login-scene-top">
           <img src={DESKTOP_LOGIN_ASSETS.logo.lockupWhite} alt="CAPSULE" className="login-scene-logo" draggable={false} />
           <p className="login-scene-tagline">
-            {SERVICE_LINE}
-            <span className="login-scene-sep" aria-hidden="true">·</span>
-            {/* 「서비스 소개」 (the landing page, a new tab), quiet, on every login screen (2026-11-29 user decision). It
-                sits in the logo line so the screen's top right stays free for the form panel. */}
-            <a className="login-variant-service-link" href={LANDING_URL} target="_blank" rel="noopener noreferrer">
-              서비스 소개
-              <Icon name="arrow" size={12} className="-rotate-45" aria-hidden="true" />
-              <span className="sr-only"> (새 탭)</span>
-            </a>
+            {SERVICE_LINE_HEAD}
+            <br className="login-scene-break" />
+            <span className="login-scene-gap"> </span>
+            {SERVICE_LINE_TAIL}
           </p>
+          {/* 「서비스 소개」 (the landing page, a new tab), quiet, on every login screen (2026-11-29 user decision). A small
+              link of its own under the headline (top right on a phone), so the screen's top right stays free for the
+              form panel. */}
+          <a className="login-variant-service-link" href={LANDING_URL} target="_blank" rel="noopener noreferrer">
+            서비스 소개
+            <Icon name="arrow" size={12} className="-rotate-45" aria-hidden="true" />
+            <span className="sr-only"> (새 탭)</span>
+          </a>
         </header>
 
         <div className="login-variant-bg">
