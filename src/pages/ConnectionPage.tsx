@@ -97,7 +97,6 @@ import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
 import { LineActions, MESSAGE_DELETE_COPY, MessageDeleteDialog, ReplyActions, ReportedReply } from '@/features/mates/components/ReplyActions'
 import { callChatClosed, callChatNotice } from '@/features/mates/call-chat-send'
-import { PIP_LAYOUT_KEY, pipLayoutChoice } from '@/features/mates/pip-overlay'
 import { CREDIT_NOTICE_COPY, DAILY_LIMIT_COPY, creditShortage, dailyChatLimit, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
 import { DailyLimitNotice } from '@/features/mates/components/DailyLimitNotice'
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
@@ -273,12 +272,6 @@ export default function ConnectionPage() {
     typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false,
   )
   const pip = useDocumentPip()
-  // The PIP window's layout: `split`; the development build can try the overlay prototype (pip-overlay.ts).
-  const [pipLayout] = useState(() => {
-    let stored: string | null = null
-    try { stored = window.localStorage.getItem(PIP_LAYOUT_KEY) } catch { /* Storage blocked. */ }
-    return pipLayoutChoice({ dev: import.meta.env.DEV, search: location.search, stored })
-  })
   // 미니 모드(보기 전용) — Safari (no Document PiP): the call drawn into a video PiP window (docs/SAFARI_MINI_MODE.md).
   // While it is open the call counts as in sight (voice, presence), like the Document PiP window.
   // (`attachHost` apart: it is a ref callback, and the rest is read while rendering.)
@@ -1877,7 +1870,6 @@ export default function ConnectionPage() {
             noticeTone: pushToTalk.snapshot.noticeTone,
             dismiss: pushToTalk.dismiss,
           }}
-          layout={pipLayout}
           // The call's own chat box: the same text, send and closed rule (what goes is in the chat log as any line).
           chat={{
             text: draft,

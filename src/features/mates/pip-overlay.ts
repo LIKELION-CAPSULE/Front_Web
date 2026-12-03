@@ -1,8 +1,9 @@
 /**
- * The PIP window's 「overlay」 layout (2026-12-03 prototype, DEV · mock only): the stage — the call's background and her —
- * fills the whole window, the head is laid over its top and her line, 누르고 말하기 and the chat box over its bottom.
- * Her face must still never be covered, so she is framed (moved and zoomed) to stand between the two, and a window too
- * small for that gives up UI step by step (`PIP_OVERLAY_STEPS`). Pure: ConnectionPip measures, these decide.
+ * The PIP window's layout (2026-12-03, user decision): the stage — the call's background and her — fills the whole
+ * window, the head lies over its top and her line, 누르고 말하기 and the chat box over its bottom. Her face must never be
+ * covered, so she is framed (moved and zoomed) to stand between the two, and a window too small for that gives up UI step
+ * by step (`PIP_OVERLAY_STEPS`). Her framing depends on the window only: her line opening never moves her (user decision
+ * 2026-12-03); it opens as far as her face allows and scrolls the rest. Pure: ConnectionPip measures, these decide.
  */
 
 /**
@@ -12,40 +13,73 @@
  */
 export const MATE_STILL_FACE = { brow: 0.38, eyes: 0.446, mouth: 0.575, chin: 0.65, left: 0.38, right: 0.62 } as const
 
-/** The part no UI may cover: brows to just under her mouth (eyes and mouth with a margin), cheek to cheek. */
+/** The part no UI may ever cover: brows to just under her mouth (eyes and mouth with a margin), cheek to cheek. */
 export const PIP_FACE_CLEAR = { top: MATE_STILL_FACE.brow, bottom: 0.6, left: MATE_STILL_FACE.left, right: MATE_STILL_FACE.right } as const
 
 /** The still box is 4 : 3. */
 export const PIP_STILL_RATIO = 4 / 3
 /**
- * The usual framing (split layout's): the box 111.9% of the stage's height on its floor, so her eyes sit at 38%. The
- * overlay takes the free band between the head and the bottom UI as that stage (her face the size the split layout
- * shows it), then comes as much closer as her face needs to clear the bottom UI.
+ * Her size by default: the box 111.9% of the free band's height (the band between the head and the bottom UI) — the
+ * size the earlier split layout showed her at (its stage was that band; eyes at 38%).
  */
 export const PIP_HOME_ZOOM = 1.119
+/** …and at least this share of the window's height (a small window's band is thin: she would come out tiny). */
+export const PIP_MIN_ZOOM = 0.65
 /** No closer than this (box height ÷ window height): a face filling the window reads as a mistake. */
 export const PIP_MAX_ZOOM = 2.4
 /** Room kept between her face and the UI over it (px). */
 export const PIP_FACE_GAP = 4
+/** Her line's name tag stands this far over its box. */
+const TAG = 14
 
 /**
- * What a window too small for her face and the overlaid UI gives up, in order (ConnectionPip `data-overlay-step`):
- * 1 the head made small (the relation line and EP tag go), 2 the 친밀도 card goes, 3 the chat box waits behind the dock's
- * 「채팅」 button, 4 her line shows one line, 5 the bottom UI goes (her face and the head with the way back only: Chrome
- * lets the window shrink to 240 × 50, where nothing else fits; ~180px tall needs it).
+ * Air under her chin (2026-12-03 feedback: her face sat right on her line): at least 20% of the free band between her
+ * chin and her line's name tag (32–56px; ~72px in the default window with `PIP_FLOOR_SHARE`); her long line opens up to
+ * 12px under her chin (it rose to just under her mouth before), so the air beyond that is the room it opens into — 32px
+ * leaves at least one more line (23px) of it.
+ */
+export const PIP_CHIN_AIR = { share: 0.2, min: 32, max: 56, open: 12 } as const
+/**
+ * Her box reaches a quarter of the way down the bottom UI (its faded lower edge lies behind her line's box). 0.25 over
+ * 0.5 (2026-12-03): in the default window she comes out about the split layout's size (box 305px, not 364) with her eyes
+ * about where they were (184px, was 191) and ~72px under her chin instead of 56.
+ */
+export const PIP_FLOOR_SHARE = 0.25
+
+/**
+ * What a window too small for her face and the overlaid UI gives up, in order (`pipOverlayUi`): 1 the head made small
+ * (the relation line and EP tag go), 2 the 친밀도 card goes, 3 the chat box waits behind the dock's 「채팅」 button, 4 her
+ * line shows one line, 5 the bottom UI goes (her face and the head with the way back only: Chrome lets the window shrink
+ * to 240 × 50, where nothing else fits; under ~180px tall needs it).
  */
 export const PIP_OVERLAY_STEPS = ['compact-head', 'no-affinity', 'chat-button', 'one-line', 'no-panel'] as const
+/**
+ * A window where her chin gets no air (her face fits only down to under her mouth) also takes steps 1–2 — the small
+ * head and no 친밀도 card — before settling for that: the air under her chin is where her long line opens into.
+ */
+export const PIP_AIR_STEPS = 2
+
+/** What the window shows at a step. */
+export function pipOverlayUi(step: number) {
+  return {
+    head: step >= 1 ? 'compact' as const : undefined,
+    card: step >= 2 ? 'hidden' as const : undefined,
+    chatButton: step >= 3,
+    lines: step >= 4 ? 1 as const : undefined,
+    panel: step >= 5 ? 'hidden' as const : undefined,
+  }
+}
 
 export type PipRect = { top: number; bottom: number; left: number; right: number }
 /** The still box in the window (px). */
 export type PipFraming = { top: number; left: number; width: number; height: number }
 
-export function pipFaceRect(framing: PipFraming, part: { top: number; bottom: number; left: number; right: number } = PIP_FACE_CLEAR): PipRect {
+export function pipFaceRect(framing: PipFraming, bottom: number = PIP_FACE_CLEAR.bottom): PipRect {
   return {
-    top: framing.top + framing.height * part.top,
-    bottom: framing.top + framing.height * part.bottom,
-    left: framing.left + framing.width * part.left,
-    right: framing.left + framing.width * part.right,
+    top: framing.top + framing.height * PIP_FACE_CLEAR.top,
+    bottom: framing.top + framing.height * bottom,
+    left: framing.left + framing.width * PIP_FACE_CLEAR.left,
+    right: framing.left + framing.width * PIP_FACE_CLEAR.right,
   }
 }
 
@@ -54,32 +88,32 @@ export function pipRectsOverlap(a: PipRect, b: PipRect) {
 }
 
 /**
- * Where her still box goes in a window `height` tall so her face (`PIP_FACE_CLEAR`) lies in the `free` band — under
- * the head, over the bottom UI, left of a side panel — and clear of every `blocks` rect (UI laid over the stage, the
- * 친밀도 card). Preferably the usual framing (`PIP_HOME_ZOOM` of the free band's height, centred on the band, the box
- * reaching `floor`: its lower edge fades out there, behind the bottom UI); when that covers her face she comes closer
- * (zoom) and higher, the box still reaching the floor.
- * `fits` false: no framing keeps her face clear (the window gives up a step of UI); the framing returned then is the
- * nearest (her face at the band's top).
+ * Where her still box goes so her face (brows to `clearBottom` of the box: 0.6 under her mouth, 0.65 her chin) lies in
+ * the `free` band and clear of every `blocks` rect (the 친밀도 card): `home` tall if that fits (centred on the band, the
+ * box reaching `floor`; its lower edge fades out there), else as close as needed. `fits` false: no framing keeps her face
+ * clear; the framing returned then is the nearest (her face at the band's top).
  */
-export function pipOverlayFraming({ height, floor = height, free, blocks = [] }: {
+export function pipOverlayFraming({ height, floor = height, free, blocks = [], home, clearBottom = PIP_FACE_CLEAR.bottom }: {
   /** The window's height (how close she may come: `PIP_MAX_ZOOM`). */
   height: number
   /** How low the box must reach (default the window's floor). */
   floor?: number
   free: PipRect
   blocks?: readonly PipRect[]
+  /** Her preferred box height (default `PIP_HOME_ZOOM` of the band). */
+  home?: number
+  clearBottom?: number
 }): { framing: PipFraming; fits: boolean } {
   let top = free.top + PIP_FACE_GAP
   const bottom = free.bottom - PIP_FACE_GAP
   const centre = (free.left + free.right) / 2
   const faceWidth = (PIP_FACE_CLEAR.right - PIP_FACE_CLEAR.left) * PIP_STILL_RATIO
   const widthCap = (free.right - free.left - 2 * PIP_FACE_GAP) / faceWidth
-  const home = PIP_HOME_ZOOM * Math.max(0, free.bottom - free.top)
+  const preferred = home ?? PIP_HOME_ZOOM * Math.max(0, free.bottom - free.top)
   let result = place(top)
   // A block (the 친밀도 card) over her face: the band starts under it.
   for (let i = 0; i < blocks.length && result.fits; i++) {
-    const face = pipFaceRect(result.framing)
+    const face = pipFaceRect(result.framing, clearBottom)
     const over = blocks.filter(block => pipRectsOverlap(face, block))
     if (!over.length) break
     top = Math.max(top, ...over.map(block => block.bottom + PIP_FACE_GAP))
@@ -88,41 +122,50 @@ export function pipOverlayFraming({ height, floor = height, free, blocks = [] }:
   return result
 
   function place(bandTop: number) {
-    const span = PIP_FACE_CLEAR.bottom - PIP_FACE_CLEAR.top
-    // The box down to the floor (top + h ≥ floor) with her mouth over `bottom`: h ≥ (floor − bottom) ÷ (1 − 0.6).
-    const least = (floor - bottom) / (1 - PIP_FACE_CLEAR.bottom)
-    // Her brows under `bandTop` and mouth over `bottom`: h ≤ (bottom − bandTop) ÷ span; and her cheeks inside the band.
+    const span = clearBottom - PIP_FACE_CLEAR.top
+    // The box down to the floor (top + h ≥ floor) with her face over `bottom`: h ≥ (floor − bottom) ÷ (1 − clearBottom).
+    const least = Math.max(0, (floor - bottom) / (1 - clearBottom))
+    // Her brows under `bandTop` and face over `bottom`: h ≤ (bottom − bandTop) ÷ span; and her cheeks inside the band.
     const most = Math.min((bottom - bandTop) / span, widthCap, height * PIP_MAX_ZOOM)
     const fits = least <= most && most > 0
-    const boxHeight = fits ? Math.min(Math.max(home, least), most) : Math.max(1, Math.min(home, most))
+    const boxHeight = fits ? Math.min(Math.max(preferred, least), most) : Math.max(1, Math.min(preferred, most))
     // As high as the floor allows, not over the band's top.
     const boxTop = fits ? Math.max(floor - boxHeight, bandTop - boxHeight * PIP_FACE_CLEAR.top) : bandTop - boxHeight * PIP_FACE_CLEAR.top
     const boxWidth = boxHeight * PIP_STILL_RATIO
     return {
       framing: { top: boxTop, left: centre - boxWidth / 2, width: boxWidth, height: boxHeight },
-      fits: fits && boxTop <= bottom - boxHeight * PIP_FACE_CLEAR.bottom + 0.5,
+      fits: fits && boxTop <= bottom - boxHeight * clearBottom + 0.5,
     }
   }
 }
 
-/**
- * Stacked (the panel under her): room kept under her mouth for her line to open into — two more lines of the box (23px
- * each) and its name tag — when the window has it.
- */
-export const PIP_REVEAL_RESERVE = 2 * 23 + 14 + PIP_FACE_GAP
-/** Stacked: her box reaches halfway down the bottom UI (its faded lower edge lies behind her line's box). */
-export const PIP_FLOOR_SHARE = 0.5
+export type PipOverlayPlace = {
+  framing: PipFraming
+  fits: boolean
+  /** The face's lowest clear line, as a share of the box: her chin (0.65, with air under it) or under her mouth (0.6). */
+  clearBottom: number
+}
 
 /**
- * The overlay's framing for a measured window: stacked, her box reaches halfway down the bottom UI and keeps
- * `PIP_REVEAL_RESERVE` under her mouth if it can (else none); wide (the panel beside her), the window's floor.
+ * The framing for a measured window (never for her line's state). Stacked (the panel under her; `free.bottom` the top of
+ * her line's box, name tag included): her chin with `PIP_CHIN_AIR` under it, her box down a quarter into the bottom UI;
+ * else (a small window) only her eyes and mouth clear. Wide (the panel beside her): her box on the window's floor.
  */
-export function pipOverlayPlace({ height, free, blocks = [], wide }: { height: number; free: PipRect; blocks?: readonly PipRect[]; wide: boolean }) {
-  if (wide) return { ...pipOverlayFraming({ height, free, blocks }), reserve: 0 }
-  const floor = free.bottom + (height - free.bottom) * PIP_FLOOR_SHARE
-  const reserved = pipOverlayFraming({ height, floor, free: { ...free, bottom: free.bottom - PIP_REVEAL_RESERVE }, blocks })
-  if (reserved.fits) return { ...reserved, reserve: PIP_REVEAL_RESERVE }
-  return { ...pipOverlayFraming({ height, floor, free, blocks }), reserve: 0 }
+export function pipOverlayPlace({ height, free, blocks = [], wide }: {
+  height: number
+  free: PipRect
+  blocks?: readonly PipRect[]
+  wide: boolean
+}): PipOverlayPlace {
+  const home = Math.max(PIP_HOME_ZOOM * Math.max(0, free.bottom - free.top), PIP_MIN_ZOOM * height)
+  const chin = MATE_STILL_FACE.chin
+  if (wide) return { ...pipOverlayFraming({ height, free, blocks, home, clearBottom: chin }), clearBottom: chin }
+  const base = free.bottom
+  const floor = base + (height - base) * PIP_FLOOR_SHARE
+  const air = Math.min(PIP_CHIN_AIR.max, Math.max(PIP_CHIN_AIR.min, (base - free.top) * PIP_CHIN_AIR.share))
+  const airy = pipOverlayFraming({ height, floor, free: { ...free, bottom: base - air + PIP_FACE_GAP }, blocks, home, clearBottom: chin })
+  if (airy.fits) return { ...airy, clearBottom: chin }
+  return { ...pipOverlayFraming({ height, floor, free, blocks, home }), clearBottom: PIP_FACE_CLEAR.bottom }
 }
 
 /** Whether none of the `ui` rects lies over her face (eyes and mouth) in this framing. */
@@ -132,22 +175,11 @@ export function pipFaceClear(framing: PipFraming, ui: readonly PipRect[]) {
 }
 
 /**
- * Overlay: the highest her line's box may open to (px from the window's top). Side by side (a wide window) up the panel
- * to under the head; else down from her face only (the face rect's bottom, name tag included).
+ * The highest her line's box may open to (px from the window's top, the box's top edge). Side by side (a wide window) up
+ * the panel to under the head; else under her face — her chin with air under it when the framing made room for that,
+ * else under her mouth.
  */
-export function pipOverlayRevealTop({ wide, faceBottom, headBottom }: { wide: boolean; faceBottom: number; headBottom: number }) {
-  return wide ? headBottom + 8 + 14 : faceBottom + PIP_FACE_GAP + 14
-}
-
-/**
- * Which layout the PIP window uses: `split` (the stage between a head and a panel) unless the development build asks for
- * the overlay prototype — `?pipLayout=overlay` on the page or `localStorage['capsule:pip-layout'] = 'overlay'`.
- */
-export type PipLayout = 'split' | 'overlay'
-export const PIP_LAYOUT_KEY = 'capsule:pip-layout'
-
-export function pipLayoutChoice({ dev, search, stored }: { dev: boolean; search: string; stored: string | null }): PipLayout {
-  if (!dev) return 'split'
-  const asked = new URLSearchParams(search).get('pipLayout') ?? stored
-  return asked === 'overlay' ? 'overlay' : 'split'
+export function pipOverlayRevealTop({ wide, faceBottom, headBottom, chin }: { wide: boolean; faceBottom: number; headBottom: number; chin: boolean }) {
+  if (wide) return headBottom + 8 + TAG
+  return faceBottom + (chin ? PIP_CHIN_AIR.open : PIP_FACE_GAP) + TAG
 }

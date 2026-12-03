@@ -20,10 +20,10 @@ import { ChatComposer } from '@/features/session/components/ChatComposer'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import type { CallChatNotice } from '@/features/mates/call-chat-send'
 import {
-  PIP_LINE_SETTLE_MS, PIP_NOTICE_MS, pipChatCompact, pipDialogueMode, pipLineContinues, pipLineSettled, pipRevealTextHeight, pipRevealTop,
+  PIP_LINE_SETTLE_MS, PIP_NOTICE_MS, pipDialogueMode, pipLineContinues, pipLineSettled, pipRevealTextHeight,
 } from '@/features/mates/pip-dialogue'
 import {
-  PIP_OVERLAY_STEPS, pipFaceRect, pipOverlayPlace, pipOverlayRevealTop, type PipFraming, type PipLayout, type PipRect,
+  MATE_STILL_FACE, PIP_AIR_STEPS, PIP_FACE_CLEAR, PIP_OVERLAY_STEPS, pipOverlayPlace, pipOverlayRevealTop, pipOverlayUi, type PipFraming, type PipRect,
 } from '@/features/mates/pip-overlay'
 // The call screen's own styles (titlebar mate line, 누르고 말하기 bubble, the tap button), then the fit to a small window.
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
@@ -76,8 +76,8 @@ export type PipChat = {
  * the text's lower edge fades). Timers and observers are the PIP window's own (they keep running while the tab is
  * hidden).
  */
-/** Overlay layout: where her face is (px from the window's top), so her opened line stays under it. */
-type OverlayFace = { wide: boolean; faceBottom: number; headBottom: number }
+/** Where her face is (px from the window's top), so her opened line stays under it (pip-overlay.ts `pipOverlayRevealTop`). */
+type OverlayFace = { wide: boolean; faceBottom: number; headBottom: number; chin: boolean }
 
 function usePipDialogue(line: string, { speaking, waiting, view, face }: { speaking: boolean; waiting: boolean; view: Window; face: OverlayFace | null }) {
   const [box, setBox] = useState<HTMLDivElement | null>(null)
@@ -117,18 +117,14 @@ function usePipDialogue(line: string, { speaking, waiting, view, face }: { speak
       const base = parseFloat(style.minHeight) || 0
       const content = text.scrollHeight
       setOverflows(content > base + 1)
-      const root = box.closest('.connection-pip')
-      const stage = root?.querySelector('.connection-pip-stage')?.getBoundingClientRect()
-      const panel = root?.querySelector('.connection-pip-panel')?.getBoundingClientRect()
-      if (stage && panel) {
+      const root = box.closest<HTMLElement>('.connection-pip')
+      const frame = root?.getBoundingClientRect()
+      if (face && root && frame) {
         const rect = box.getBoundingClientRect()
-        const frame = root?.getBoundingClientRect()
-        // Overlay: the window's px → the page's (the review page's box may be zoomed).
-        const top = face && root && frame
-          ? frame.top + pipOverlayRevealTop(face) * (frame.height / (root.clientHeight || 1))
-          : pipRevealTop({ stacked: panel.top >= stage.bottom - 1, stageTop: stage.top, stageHeight: stage.height, panelTop: panel.top })
+        // The window's px → the page's (the review page's box may be zoomed).
+        const top = frame.top + pipOverlayRevealTop(face) * (frame.height / (root.clientHeight || 1))
         setOpenHeight(pipRevealTextHeight({ top, boxBottom: rect.bottom, chrome: rect.height - text.clientHeight, base, content, line: parseFloat(style.lineHeight) || 0 }))
-      }
+      } else setOpenHeight(base)
       setMore(text.scrollTop + text.clientHeight < text.scrollHeight - 1)
     }
     measure()
@@ -140,11 +136,8 @@ function usePipDialogue(line: string, { speaking, waiting, view, face }: { speak
     const Observer = (view as Window & { ResizeObserver?: typeof ResizeObserver }).ResizeObserver
     const observer = Observer ? new Observer(measure) : null
     observer?.observe(text)
-    // The stage changes height without the window doing so (the chat box opened in a very small window).
     const root = box.closest('.connection-pip')
-    const stage = root?.querySelector('.connection-pip-stage')
     if (root) observer?.observe(root)
-    if (stage) observer?.observe(stage)
     return () => { text.removeEventListener('scroll', scrolled); observer?.disconnect() }
   }, [box, line, mode, view, face])
   // Follow: the newest text in sight while she says it. Open: from the line's start.
@@ -161,44 +154,29 @@ function usePipDialogue(line: string, { speaking, waiting, view, face }: { speak
   return { ref: setBox, more: Boolean(box) && more, open: mode === 'open', openHeight }
 }
 
-/** Her window's size: a very small one puts the chat box behind a 「채팅」 button (the stage keeps its room). */
-function usePipCompact(root: HTMLElement | null, view: Window) {
-  const [compact, setCompact] = useState(false)
-  useLayoutEffect(() => {
-    if (!root) return
-    const update = () => setCompact(pipChatCompact(root.clientWidth, root.clientHeight))
-    update()
-    const Observer = (view as Window & { ResizeObserver?: typeof ResizeObserver }).ResizeObserver
-    const observer = Observer ? new Observer(update) : null
-    observer?.observe(root)
-    return () => observer?.disconnect()
-  }, [root, view])
-  return compact
-}
-
 /**
- * The overlay layout's framing (pip-overlay.ts): measures the head, the panel's parts and the 친밀도 card laid over the
- * stage, then places her still box so her face lies between them. A window too small for that gives up a step of UI
- * (`PIP_OVERLAY_STEPS`) and measures again — in layout effects, so no step is ever painted. A new window size starts
- * from the full UI again.
+ * Her framing (pip-overlay.ts): measures the head, the panel's parts and the 친밀도 card laid over the stage, then places
+ * her still box so her face lies between them. A window too small for that gives up a step of UI (`PIP_OVERLAY_STEPS`)
+ * and measures again — in layout effects, so no step is ever painted; a new window size starts from the full UI again.
+ * The window alone decides: her line opening, following or resting never moves her (user decision 2026-12-03).
  */
-function usePipOverlay(root: HTMLElement | null, enabled: boolean, view: Window) {
+function usePipOverlay(root: HTMLElement | null, view: Window) {
   const [size, setSize] = useState('')
   const [step, setStep] = useState(0)
   const [stepFor, setStepFor] = useState('')
-  const [placed, setPlaced] = useState<{ framing: PipFraming; wide: boolean; headBottom: number } | null>(null)
+  const [placed, setPlaced] = useState<{ framing: PipFraming; wide: boolean; headBottom: number; chin: boolean } | null>(null)
   if (size !== stepFor) { setStepFor(size); setStep(0) }
   useLayoutEffect(() => {
-    if (!enabled || !root) return
+    if (!root) return
     const update = () => setSize(`${root.clientWidth}x${root.clientHeight}`)
     update()
     const Observer = (view as Window & { ResizeObserver?: typeof ResizeObserver }).ResizeObserver
     const observer = Observer ? new Observer(update) : null
     observer?.observe(root)
     return () => observer?.disconnect()
-  }, [root, enabled, view])
+  }, [root, view])
   useLayoutEffect(() => {
-    if (!enabled || !root) return
+    if (!root) return
     const head = root.querySelector<HTMLElement>('.connection-pip-head')
     const panel = root.querySelector<HTMLElement>('.connection-pip-panel')
     if (!head || !panel) return
@@ -213,7 +191,7 @@ function usePipOverlay(root: HTMLElement | null, enabled: boolean, view: Window)
       const height = root.clientHeight
       const wide = width / height >= 5 / 4
       const headRect = rel(head)
-      const parts = [...panel.children].filter(element => element.matches('.connection-pip-talk, .connection-pip-dock, .connection-pip-chat')).map(rel)
+      const parts = [...panel.children].filter(element => element.matches('.connection-pip-talk, .connection-pip-dock, .connection-pip-chat') && element.getClientRects().length).map(rel)
       const card = root.querySelector<HTMLElement>('.connection-affinity-card')
       const blocks = card && card.getClientRects().length ? [rel(card)] : []
       const free = {
@@ -222,11 +200,14 @@ function usePipOverlay(root: HTMLElement | null, enabled: boolean, view: Window)
         left: 0,
         right: wide ? rel(panel).left : width,
       }
-      const { framing, fits } = pipOverlayPlace({ height, free, blocks, wide })
-      if (!fits && step < PIP_OVERLAY_STEPS.length) { setStep(step + 1); return }
-      setPlaced(current => current && sameFraming(current.framing, framing) && current.wide === wide && current.headBottom === headRect.bottom
+      const place = pipOverlayPlace({ height, free, blocks, wide })
+      // No framing at all, or her chin has no air while the small head and no card (steps 1–2) could give it some.
+      const airless = place.clearBottom !== MATE_STILL_FACE.chin && step < PIP_AIR_STEPS
+      if ((!place.fits || airless) && step < PIP_OVERLAY_STEPS.length) { setStep(step + 1); return }
+      const next = { framing: place.framing, wide, headBottom: headRect.bottom, chin: place.clearBottom === MATE_STILL_FACE.chin }
+      setPlaced(current => current && sameFraming(current.framing, next.framing) && current.wide === wide && current.headBottom === next.headBottom && current.chin === next.chin
         ? current
-        : { framing, wide, headBottom: headRect.bottom })
+        : next)
     }
     measure()
     const Observer = (view as Window & { ResizeObserver?: typeof ResizeObserver }).ResizeObserver
@@ -234,8 +215,8 @@ function usePipOverlay(root: HTMLElement | null, enabled: boolean, view: Window)
     observer?.observe(head)
     observer?.observe(panel)
     return () => observer?.disconnect()
-  }, [root, enabled, step, size, view])
-  return enabled ? { step, placed } : { step: 0, placed: null }
+  }, [root, step, size, view])
+  return { step, placed }
 }
 
 function sameFraming(a: PipFraming, b: PipFraming) {
@@ -279,9 +260,9 @@ function PipPrivacy({ onShown }: { onShown?: () => void }) {
  *   window), so no state ever covers her eyes or mouth.
  * - Her line: the call's dialogue box (StageDialogueBox: the stepped corners and roof the design system allows on it),
  *   passive here: two lines show (one in a very low window, more beside her in a wide one). A longer line (2026-12-03):
- *   while she says it the box follows the newest text; once she is done the box opens upward over the stage's lower part
- *   (the stage's lower part only, under her chin; in a wide window up the panel) so all of it shows, and only a line
- *   longer still scrolls with its lower edge faded (usePipDialogue). Three dots while her reply is on its way;
+ *   while she says it the box follows the newest text; once she is done the box opens upward over the stage, up to 12px
+ *   under her chin (in a wide window up the panel) — she never moves for it — and the rest scrolls with its lower edge
+ *   faded (usePipDialogue). Three dots while her reply is on its way;
  *   「말하는 중」 on the name tag.
  * - 채팅 (2026-12-03): the call screen's chat box (ChatComposer, one line here) under the line and the dock — the same
  *   text, `send` and closed rule as the call screen's, so what is sent here is in the call's chat log. What the call
@@ -290,15 +271,13 @@ function PipPrivacy({ onShown }: { onShown?: () => void }) {
  * - 「누르고 말하기」: the call dock (GlassDock) with the one button beside the box, held to talk, the same 「듣는 중」
  *   pulse; what is heard, the first-use notice and 다시 보내기 · 지우기 (the call screen's bubbles) take the box's place
  *   while they show.
- *
- * - `layout="overlay"` (2026-12-03 prototype, DEV · mock only: `localStorage['capsule:pip-layout'] = 'overlay'` or
- *   `?pipLayout=overlay`): the stage fills the window, the head and the panel lie over it on gradients, and she is
- *   framed so her eyes and mouth stay between them (usePipOverlay, pip-overlay.ts); a window too small for that gives up
- *   UI in `PIP_OVERLAY_STEPS` order.
+ * - The stage fills the window (2026-12-03, user decision): the head and the panel lie over it on gradients of the
+ *   canvas, and she is framed by the window's size alone so her eyes and mouth stay between them, with air under her chin
+ *   (usePipOverlay, pip-overlay.ts); a window too small gives up UI in `PIP_OVERLAY_STEPS` order.
  *
  * `host`: where it is drawn (default the PIP window's body); the UI review draws it into a box of a PIP window's size.
  */
-export function ConnectionPip({ target, host, mate, stage, still, speech, speaking = false, waiting = false, background, world = null, affinity = null, time, talk, chat, layout = 'split', onTapMate, onReturn }: {
+export function ConnectionPip({ target, host, mate, stage, still, speech, speaking = false, waiting = false, background, world = null, affinity = null, time, talk, chat, onTapMate, onReturn }: {
   target: Window
   host?: Element | null
   mate: AvailableMate
@@ -322,11 +301,6 @@ export function ConnectionPip({ target, host, mate, stage, still, speech, speaki
   talk?: PipTalk
   /** The call's chat box (typed lines); a very small window keeps it behind the dock's 「채팅」 button. */
   chat?: PipChat
-  /**
-   * `split` (the stage between the head and the panel) or the `overlay` prototype (DEV · mock only, pip-overlay.ts): the
-   * stage fills the window, the head and the panel lie over it, and she is framed so her face stays between them.
-   */
-  layout?: PipLayout
   /** A tap on the mate (the same short reaction as on the call screen). */
   onTapMate?: () => void
   onReturn: () => void
@@ -339,16 +313,22 @@ export function ConnectionPip({ target, host, mate, stage, still, speech, speaki
   const canTalk = Boolean(talk?.supported && !talk.disabled)
   // Talking (누르고 말하기 under way) puts the box back like her next reply on its way.
   const [root, setRoot] = useState<HTMLElement | null>(null)
-  const overlay = usePipOverlay(root, layout === 'overlay', target)
+  // Her framing (the window's size alone) tells her line how high it may open (`face`).
+  const overlay = usePipOverlay(root, target)
   const placed = overlay.placed
-  const face = useMemo<OverlayFace | null>(() => placed && { wide: placed.wide, faceBottom: pipFaceRect(placed.framing).bottom, headBottom: placed.headBottom }, [placed])
+  const face = useMemo<OverlayFace | null>(() => placed && {
+    wide: placed.wide,
+    faceBottom: placed.framing.top + placed.framing.height * (placed.chin ? MATE_STILL_FACE.chin : PIP_FACE_CLEAR.bottom),
+    headBottom: placed.headBottom,
+    chin: placed.chin,
+  }, [placed])
   const dialogue = usePipDialogue(line, { speaking, waiting: waiting || status !== 'idle', view: target, face })
+  const ui = pipOverlayUi(overlay.step)
   // Enter while sending is closed says why again (the day's cap stays; its notice showed only a few seconds).
   const [nudge, setNudge] = useState(0)
   const notice = usePipNotice(chat?.notice ? { ...chat.notice, key: `${chat.notice.key}:${nudge}` } : null, target)
-  const compactBySize = usePipCompact(root, target)
-  // The overlay's steps decide there (its third step is this 「채팅」 button); the window's size decides in `split`.
-  const compact = layout === 'overlay' ? overlay.step >= 3 : compactBySize
+  // A window too small for the chat box under her line (its third step): the dock's 「채팅」 button.
+  const compact = ui.chatButton
   const [chatShown, setChatShown] = useState(false)
   const chatId = useId()
   const chatOpen = Boolean(chat) && (!compact || chatShown)
@@ -393,8 +373,11 @@ export function ConnectionPip({ target, host, mate, stage, still, speech, speaki
     <main
       ref={setRoot}
       className="connection-pip"
-      data-layout={layout}
-      data-overlay-step={layout === 'overlay' ? overlay.step : undefined}
+      data-overlay-step={overlay.step}
+      data-head={ui.head}
+      data-card={ui.card}
+      data-lines={ui.lines}
+      data-panel={ui.panel}
       aria-label={`${mate.name} 연결 중`} style={mateColorStyle(mate.id, mate.name) as CSSProperties}>
       <header className="connection-pip-head">
         <div className="connection-pip-title">

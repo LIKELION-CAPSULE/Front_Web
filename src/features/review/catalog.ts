@@ -272,7 +272,7 @@ export const reviewScenarios: ReviewScenario[] = [
   { id: 'not-found-guest', group: '계정·공통', title: '없는 주소 · 404 화면(로그아웃)', path: '/review-not-found', guest: true, note: '로그인으로 보내지 않고 같은 404 화면: 버튼은 「로그인」과 「서비스 소개」(랜딩)' },
   { id: 'mate-not-found', group: '계정·공통', title: '없는 메이트 · 404 화면', path: '/mates/review-missing', note: '/home에 없는 메이트(/mates/:id·/connect/:id)도 없는 주소와 같은 404 화면(헤더·푸터 없음, 주소 유지). 로그아웃 상태는 로그인으로' },
   { id: 'record-not-found', group: '계정·공통', title: '없는 연결 기록 · 404 화면', path: '/connections/999999', note: '이 계정에 없는 연결 기록(서버 404)도 같은 404 화면. 진행 중인 연결의 기록 주소는 전처럼 연결 화면으로' },
-  { id: 'pip-preview', group: '메이트·연결', title: '연결 · 미니 모드 창 미리보기', path: '/', pipPreview: true, note: '실제 ConnectionPip을 미니 모드 창 크기(기본 360×554) 상자에 상태별로: 기본·말하는 중·듣는 중·긴 대사(대사창 안 스크롤)·첫 사용 안내·다시 보내기·답장 기다리는 중·정지 그림과 배경 없음. 통화 화면처럼 머리(7px 단색 점·이름·같은 반 짝꿍·연결 시간·돌아가기)·관계 줄 옆 짧은 EP.01 태그·무대 왼쪽 위 친밀도 카드(단계·게이지·%)·흐린 배경·대사창·도크. ?pipSize=300x460처럼 크기, ?pipState=listening처럼 한 상태만. 메이트는 정지 그림' },
+  { id: 'pip-preview', group: '메이트·연결', title: '연결 · 미니 모드 창 미리보기', path: '/', pipPreview: true, note: '실제 ConnectionPip을 미니 모드 창 크기(기본 360×554) 상자에 상태별로: 기본·말하는 중·듣는 중·긴 대사(말하는 동안 따라 내려감)·첫 사용 안내·다시 보내기·답장 기다리는 중·대기(채팅 있음)·긴 답장 펼침(턱 아래까지, 모델 고정)·채팅 입력 포커스·정지 그림과 배경 없음. 2026-12-03부터 무대가 창 전체를 채우고 머리·대사·도크·채팅은 그라데이션 위에 겹치며, 메이트는 창 크기에 맞춰 얼굴(눈·입)이 UI 사이에 오게 놓여요. ?pipSize=300x460처럼 크기, ?pipState=listening처럼 한 상태만. 메이트는 정지 그림' },
   { id: 'component-showcase', group: '공용 컴포넌트', title: '공용 컴포넌트 · 확인 창·알림', path: '/', showcase: true, note: '실제 공용 Dialog(톤 없음·danger·info·credit·celebrate)와 NotificationStack(성공·안내·주의·오류)을 한 화면에서. 버튼으로 창을 열고, ?dialog=plain|danger|info|credit|celebrate로 처음부터 연 상태로 공유. 2026-11-28 모달 시안(dialog-design-*)·토스트 후보를 대신함' },
   { id: 'mobile-notice', group: '계정·공통', title: '모바일 접속 안내 (SCR-40) · 초대 링크', path: '/?ref=CAP-7K2Q', defaultWidth: 'mobile', note: '휴대폰 접속 시 안내(시안 M2 「스크롤 소개」 적용, 2026-11-27). 초대 링크로 들어온 상태: 첫 화면 버튼 위 초대 카드 「초대 코드 CAP-7K2Q가 저장됐어요 · PC에서 가입하고 첫 연결을 마치면 둘 다 1,000 크레딧」. 내려서 첫 화면 버튼이 사라지면 아래 고정 막대(PC로 링크 보내기·복사 아이콘). 기능 카드 아래 「PC에서 이렇게 시작해요」 3단계, 초대 링크라 3단계에 「초대 코드는 자동으로 들어가요」' },
   { id: 'mobile-notice-plain', group: '계정·공통', title: '모바일 접속 안내 (SCR-40)', path: '/', defaultWidth: 'mobile', note: '휴대폰 접속 시 안내: 조는 채린 장면·헤드라인·소개·「PC로 링크 보내기」·「링크 복사」, 「캡슐 둘러보기」로 기능 카드 3장·「PC에서 이렇게 시작해요」 3단계(초대 문구 없음)·약관(모달)·AI 고지. 스크롤하면 아래 고정 막대. 공유 기능이 없는 브라우저는 「링크 복사」만' },
@@ -343,7 +343,7 @@ export function findReviewScenario(id: string | null) {
  * Preview state a workbench link may carry into its preview frame (`/__review?case=…&dialog=danger`): the showcase's open
  * dialog, the slow chat history (`chatDelay`, fixtures.ts) and slow records (`recordsDelay`). Other workbench parameters stay with the workbench.
  */
-export const reviewStateParams = ['dialog', 'chatDelay', 'recordsDelay', 'pipSize', 'pipState', 'pipLayout', 'pipEpisode'] as const
+export const reviewStateParams = ['dialog', 'chatDelay', 'recordsDelay', 'pipSize', 'pipState'] as const
 
 export function reviewPreviewUrl(scenario: ReviewScenario, state?: URLSearchParams) {
   const url = new URL(scenario.path, 'http://review.local')
