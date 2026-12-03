@@ -122,3 +122,27 @@ test('credits exhausted: only the server balance at 0 says so; no summary yet is
   assert.equal(creditsExhausted({ todayRemaining: Number.NaN }), false)
   clearServerCredits()
 })
+
+test('409 CREDIT_INSUFFICIENT: the balance shown is replaced by detail.credits at once and by 33 when it is read; a failed read or a gone account changes nothing more', async () => {
+  const { refreshServerCreditsAfterShortage } = await import('../src/features/backend/server-credits.ts')
+  clearServerCredits()
+  noteServerCredits({ todayRemaining: 3500, attendanceRemaining: 3500, inviteBalance: 0 }, 9)
+  // The server's number goes in before the read lands; the read then brings the whole summary.
+  let resolve!: (value: { todayRemaining: number; attendanceRemaining: number; inviteBalance: number }) => void
+  const pending = refreshServerCreditsAfterShortage(10, () => new Promise((done) => { resolve = done }))
+  assert.equal(serverCreditsFor(9)?.todayRemaining, 10)
+  resolve({ todayRemaining: 12, attendanceRemaining: 2, inviteBalance: 10 })
+  await pending
+  assert.deepEqual(serverCreditsFor(9), { todayRemaining: 12, attendanceRemaining: 2, inviteBalance: 10 })
+  // No number in the 409: only the read. A failed read keeps what is there.
+  await refreshServerCreditsAfterShortage(null, () => Promise.reject(new Error('offline')))
+  assert.equal(serverCreditsFor(9)?.todayRemaining, 12)
+  await refreshServerCreditsAfterShortage(null, () => Promise.resolve({ todayRemaining: 5 }))
+  assert.equal(serverCreditsFor(9)?.todayRemaining, 5)
+  // The account went before the read came back: it is not written to the next one.
+  const late = refreshServerCreditsAfterShortage(7, () => new Promise((done) => setTimeout(() => done({ todayRemaining: 7 }), 5)))
+  clearServerCredits()
+  noteServerCredits({ todayRemaining: 900 }, 4)
+  await late
+  assert.equal(serverCreditsFor(4)?.todayRemaining, 900)
+})

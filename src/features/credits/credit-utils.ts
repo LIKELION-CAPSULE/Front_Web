@@ -11,29 +11,6 @@ export const CREDIT_PRICING = {
   voiceAndAdvanced: 50,
 } as const
 
-/** What ran short on a call: the voice only (text still comes), 고급 대화 only (the server refuses), or both. */
-export type CallCreditShortage = 'voice' | 'advanced' | 'both'
-
-/**
- * What the call screen's short-credits notice is about: only what this call actually spends can run short — 메이트 음성
- * when it is really on (`mateVoiceOn`: the server default alone does not speak) and 고급 대화. The free basic chat with
- * the voice off never warns. The server's rules (28 `음성`): 고급 needs 30 (below it, 409 `CREDIT_INSUFFICIENT`, even with
- * the voice on); a voice turn needs 20 (50 with 고급) — below it no error, the reply just comes as text.
- * So with both on: under 30 both fail; from 30 to 49 only the voice does.
- */
-export function callCreditsShortage({ voiceOn, advanced, balance }: { voiceOn: boolean; advanced: boolean; balance: number | null }): CallCreditShortage | null {
-  if (balance === null || (!voiceOn && !advanced)) return null
-  const advancedShort = advanced && balance < CREDIT_PRICING.advanced
-  const voiceShort = voiceOn && balance < (advanced ? CREDIT_PRICING.voiceAndAdvanced : CREDIT_PRICING.voice)
-  if (advancedShort) return voiceOn ? 'both' : 'advanced'
-  return voiceShort ? 'voice' : null
-}
-
-/** Whether the call screen's short-credits notice shows (`callCreditsShortage`). */
-export function callCreditsShort(input: { voiceOn: boolean; advanced: boolean; balance: number | null }): boolean {
-  return callCreditsShortage(input) !== null
-}
-
 /**
  * Returns the remaining attendance credit ratio in [0, 1] against the daily cap (1,500).
  */

@@ -760,6 +760,25 @@
   padding: 0 4px;
 }
 .connection-settings-sections > .connection-settings-save-error { margin: 0; }
+/* Short of credits (credit-gate.ts): a line that stays at the bottom of the visible tab for ~3 s. */
+.connection-settings-credit-notice {
+  position: sticky;
+  bottom: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: center;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: var(--color-canvas);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+}
 /* One line under a section's title when this browser cannot use it (PIP outside Chrome · Edge); its rows go disabled. */
 .connection-settings-note {
   margin: 0;
