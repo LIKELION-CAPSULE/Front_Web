@@ -1,0 +1,826 @@
+/*
+ * Login screen concepts (/dev/login-concepts, development only). Existing tokens and assets only; anything an asset is
+ * missing for is drawn here (capsule glass, dust, the stand-in for other work) and listed in the PR as a final asset.
+ * Motion: transform / opacity, soft; under reduced motion the dives become fades and nothing floats.
+ */
+
+.lc-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+/* ---------- Shared pieces ---------- */
+
+.lc-logo { display: block; width: auto; height: 28px; }
+.lc-ai-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: rgb(15 14 23 / 0.66);
+  padding: 4px 10px;
+  backdrop-filter: blur(12px);
+  color: var(--color-subtle);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.lc-name-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 999px;
+  background: rgb(15 14 23 / 0.66);
+  padding: 5px 12px;
+  backdrop-filter: blur(12px);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.lc-name-chip::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mate-glow, var(--color-text-accent));
+}
+
+/* Kakao's official button (index.css `.kakao-button` values; see ConceptKakaoButton for why it has its own class). */
+.lc-kakao,
+.lc-kakao:enabled:is(:hover, :active) {
+  border-color: transparent;
+  background: #FEE500;
+  box-shadow: none;
+  color: rgb(0 0 0 / 0.85);
+}
+
+.lc-email-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 14px;
+  line-height: 22px;
+}
+.lc-link {
+  min-height: 32px;
+  border-radius: 4px;
+  color: var(--color-muted);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 5px;
+  transition: color 150ms ease;
+}
+.lc-link:hover { color: var(--color-ink); }
+.lc-link--accent { color: var(--color-text-accent); }
+.lc-link--accent:hover { color: var(--color-text-accent-hover); }
+.lc-link-sep { color: var(--color-divider); }
+
+/* The welcome panel (LoginPage `welcome`), as a card. */
+.lc-auth-card {
+  width: min(440px, 100%);
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--color-panel) 92%, transparent);
+  padding: 44px 40px 36px;
+  backdrop-filter: blur(18px);
+}
+.lc-auth-card-logo { height: 32px; }
+.lc-auth-card-title { margin-top: 28px; }
+.lc-auth-card-lead { margin-top: 12px; }
+.lc-auth-card-kakao { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 28px; }
+.lc-auth-card-or { display: flex; align-items: center; gap: 12px; margin-top: 32px; }
+.lc-auth-card-or span { height: 1px; flex: 1; background: var(--color-divider); }
+.lc-auth-card .lc-email-links { margin-top: 16px; }
+
+/* A typed line: the full line reserves the size, the typed part is drawn over it. */
+.lc-typed { position: relative; display: block; }
+.lc-typed-measure { visibility: hidden; }
+.lc-typed-text { position: absolute; inset: 0; }
+
+/* The call dialogue box (StageDialogueBox) used outside the call stage. */
+.lc-stage-box.call-dialogue { width: 100%; cursor: default; pointer-events: auto; }
+
+.lc-mate-switch { display: inline-flex; gap: 4px; border-radius: 999px; background: rgb(15 14 23 / 0.66); padding: 4px; backdrop-filter: blur(12px); }
+.lc-mate-switch-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  border-radius: 999px;
+  padding: 3px 12px 3px 3px;
+  color: var(--color-subtle);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.lc-mate-switch-item img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: var(--color-surface); }
+.lc-mate-switch-item:hover { color: var(--color-ink); }
+.lc-mate-switch-item[aria-pressed='true'] { background: var(--color-selected); color: var(--color-selected-text); }
+
+/* The concept picker (development). */
+.lc-devbar {
+  position: fixed;
+  z-index: 60;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  background: rgb(15 14 23 / 0.78);
+  padding: 4px;
+  backdrop-filter: blur(12px);
+  font-size: 12px;
+  translate: -50% 0;
+}
+.lc-devbar-label { padding: 0 8px 0 10px; color: var(--color-subtle); font-weight: 600; }
+.lc-devbar-tab { min-height: 28px; border-radius: 999px; padding: 0 12px; color: var(--color-muted); white-space: nowrap; }
+.lc-devbar-tab:hover { color: var(--color-ink); }
+.lc-devbar-tab[aria-pressed='true'] { background: var(--color-primary-soft); color: var(--color-text-accent); }
+.lc-devbar-fold { width: 28px; height: 28px; border-radius: 50%; color: var(--color-subtle); }
+
+/* ---------- a · 캡슐 / 카드를 고르는 문 ---------- */
+
+.lc-a { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse 70% 55% at 50% 58%, #1C1733 0%, var(--color-canvas) 70%); }
+
+.lc-a-space {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  justify-items: center;
+  transform-origin: var(--dive-x, 50%) var(--dive-y, 50%);
+  will-change: transform;
+}
+.lc-a-space[data-returning] { animation: lc-space-return 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes lc-space-return {
+  from { opacity: 0; transform: scale(1.35); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Dust drifting in the dark: two layers of dots (box-shadow), the far one slower and dimmer. */
+.lc-a-dust {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow:
+    8vw 12vh 0 0 rgb(196 185 243 / 0.5), 22vw 68vh 0 0 rgb(196 185 243 / 0.35), 31vw 30vh 0 0 rgb(250 250 253 / 0.4),
+    44vw 84vh 0 0 rgb(196 185 243 / 0.3), 57vw 18vh 0 0 rgb(250 250 253 / 0.45), 66vw 54vh 0 0 rgb(196 185 243 / 0.3),
+    78vw 26vh 0 0 rgb(196 185 243 / 0.5), 88vw 72vh 0 0 rgb(250 250 253 / 0.35), 94vw 40vh 0 0 rgb(196 185 243 / 0.4),
+    14vw 46vh 0 0 rgb(250 250 253 / 0.3), 50vw 6vh 0 0 rgb(196 185 243 / 0.35), 72vw 90vh 0 0 rgb(196 185 243 / 0.3);
+  animation: lc-dust 26s linear infinite;
+  pointer-events: none;
+}
+.lc-a-dust--far {
+  width: 1px;
+  height: 1px;
+  box-shadow:
+    4vw 80vh 0 0 rgb(196 185 243 / 0.4), 18vw 22vh 0 0 rgb(250 250 253 / 0.3), 27vw 58vh 0 0 rgb(196 185 243 / 0.3),
+    38vw 12vh 0 0 rgb(250 250 253 / 0.35), 62vw 36vh 0 0 rgb(196 185 243 / 0.3), 70vw 8vh 0 0 rgb(250 250 253 / 0.3),
+    83vw 48vh 0 0 rgb(196 185 243 / 0.35), 91vw 16vh 0 0 rgb(250 250 253 / 0.3), 97vw 88vh 0 0 rgb(196 185 243 / 0.3),
+    53vw 64vh 0 0 rgb(196 185 243 / 0.25), 9vw 34vh 0 0 rgb(250 250 253 / 0.25), 35vw 92vh 0 0 rgb(196 185 243 / 0.3);
+  animation-duration: 44s;
+}
+@keyframes lc-dust {
+  from { transform: translateY(0); }
+  to { transform: translateY(-6vh); }
+}
+
+.lc-a-head { justify-self: start; padding: 28px 32px 0; }
+.lc-a-logo { height: 26px; }
+.lc-a-intro { margin-top: 8px; text-align: center; }
+.lc-a-title { font-size: 28px; font-weight: 700; line-height: 38px; letter-spacing: -0.01em; }
+.lc-a-lead { margin-top: 8px; color: var(--color-subtle); font-size: 15px; line-height: 24px; }
+
+.lc-a-doors {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(40px, 9vw, 140px);
+  align-self: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  perspective: 1200px;
+}
+.lc-door {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  border-radius: 28px;
+  background: none;
+  cursor: pointer;
+  outline: none;
+}
+.lc-door:focus-visible .lc-door-body { outline: 3px solid var(--color-focus-ring); outline-offset: 10px; }
+.lc-door-bob { display: block; animation: lc-bob 5.6s ease-in-out infinite; animation-delay: var(--bob-delay, 0s); }
+@keyframes lc-bob {
+  0%, 100% { transform: translateY(-7px); }
+  50% { transform: translateY(7px); }
+}
+.lc-door-body {
+  position: relative;
+  display: block;
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 420ms ease;
+  filter: saturate(0.82) brightness(0.86);
+}
+/* Hover / focus: the door comes a little closer and brightens. */
+.lc-door:is(:hover, :focus-visible) .lc-door-body { transform: translateZ(70px) scale(1.04); filter: none; }
+.lc-a-doors:has(.lc-door:is(:hover, :focus-visible)) .lc-door:not(:is(:hover, :focus-visible)) .lc-door-body { filter: saturate(0.6) brightness(0.62); }
+
+.lc-door-plate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.55;
+  transform: translateY(-4px);
+  transition: opacity 260ms ease, transform 260ms ease;
+}
+.lc-door-plate-row { display: inline-flex; align-items: center; gap: 8px; }
+.lc-door-name { font-size: 20px; font-weight: 700; line-height: 28px; }
+.lc-door-relation { color: var(--color-muted); font-size: 14px; line-height: 20px; opacity: 0; transition: opacity 260ms ease; }
+.lc-door:is(:hover, :focus-visible) .lc-door-plate { opacity: 1; transform: none; }
+.lc-door:is(:hover, :focus-visible) .lc-door-relation { opacity: 1; }
+
+/* The capsule: a tall pill, clear on top (the mate's face), the mate colour below the seam. */
+.lc-capsule { width: 236px; height: 452px; }
+.lc-capsule-halo {
+  position: absolute;
+  inset: -22% -40%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 52%, color-mix(in srgb, var(--mate-glow) 34%, transparent) 0%, transparent 62%);
+  opacity: 0.55;
+  transition: opacity 420ms ease;
+  pointer-events: none;
+}
+.lc-door:is(:hover, :focus-visible) .lc-capsule-halo { opacity: 1; }
+.lc-capsule-shell {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 999px;
+  isolation: isolate;
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 255 255 / 0.28),
+    inset 0 -24px 48px color-mix(in srgb, var(--mate-tint) 55%, transparent),
+    0 24px 60px rgb(0 0 0 / 0.45);
+}
+/* The glass behind her: frosted white above, the mate colour below. */
+.lc-capsule-back {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 28%, rgb(255 255 255 / 0.22), transparent 70%),
+    linear-gradient(180deg, rgb(234 232 243 / 0.18) 0%, rgb(217 213 241 / 0.1) 55%, color-mix(in srgb, var(--mate-tint) 30%, #0F0E17) 56%, color-mix(in srgb, var(--mate-tint) 22%, #0F0E17) 100%);
+}
+.lc-capsule-mate {
+  position: absolute;
+  top: 7%;
+  left: -14%;
+  width: 128%;
+  max-width: none;
+  height: auto;
+  -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 92%);
+  mask-image: linear-gradient(180deg, #000 62%, transparent 92%);
+}
+/* The tinted lower half in front of her (she shows through the coloured glass). */
+.lc-capsule-tint {
+  position: absolute;
+  inset: 56% 0 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mate-tint) 34%, transparent) 0%, color-mix(in srgb, var(--mate-tint) 62%, transparent) 100%);
+  -webkit-backdrop-filter: blur(3px) saturate(1.1);
+  backdrop-filter: blur(3px) saturate(1.1);
+}
+.lc-capsule-seam {
+  position: absolute;
+  top: calc(56% - 2px);
+  right: 0;
+  left: 0;
+  height: 4px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mate-glow) 80%, #fff) 50%, transparent);
+  opacity: 0.85;
+}
+/* Glass highlights: a long streak on the left, a soft rim on the right. */
+.lc-capsule-shine {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background:
+    linear-gradient(100deg, transparent 8%, rgb(255 255 255 / 0.34) 13%, rgb(255 255 255 / 0.06) 20%, transparent 27%),
+    linear-gradient(260deg, rgb(255 255 255 / 0.14) 0%, transparent 12%),
+    linear-gradient(90deg, rgb(15 14 23 / 0.38) 0%, transparent 18%, transparent 82%, rgb(15 14 23 / 0.42) 100%),
+    radial-gradient(ellipse 60% 14% at 50% 5%, rgb(255 255 255 / 0.2), transparent 70%);
+  pointer-events: none;
+}
+.lc-capsule-core {
+  position: absolute;
+  top: 56%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 18px 6px var(--mate-glow), 0 0 60px 18px color-mix(in srgb, var(--mate-glow) 50%, transparent);
+  translate: -50% -50%;
+  animation: lc-core 3.4s ease-in-out infinite;
+}
+@keyframes lc-core {
+  0%, 100% { opacity: 0.75; scale: 0.9; }
+  50% { opacity: 1; scale: 1.08; }
+}
+.lc-capsule-floor {
+  position: absolute;
+  bottom: -44px;
+  left: 50%;
+  width: 70%;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--mate-glow) 40%, transparent), transparent 70%);
+  translate: -50% 0;
+  pointer-events: none;
+}
+/* Her greeting in her own hand, a tag on the glass (shown on hover). */
+.lc-capsule-tag {
+  position: absolute;
+  top: 66%;
+  left: 50%;
+  width: 84%;
+  color: rgb(255 255 255 / 0.92);
+  font-size: 17px;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  translate: -50% 6px;
+  transition: opacity 300ms ease 80ms, translate 300ms ease 80ms;
+}
+.lc-capsule-tag[data-hand] { font-family: var(--hand-family), var(--font-sans); font-weight: 400; }
+.lc-capsule-tag[data-hand-pending] { color: transparent; text-shadow: none; }
+.lc-door:is(:hover, :focus-visible) .lc-capsule-tag { opacity: 1; translate: -50% 0; }
+
+/* a-2: the character card. */
+.lc-card {
+  width: 288px;
+  height: 452px;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-panel);
+  box-shadow: 0 28px 70px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.lc-card-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.78) saturate(0.9); }
+.lc-card-mate { position: absolute; bottom: 0; left: 50%; width: auto; max-width: none; height: 88%; translate: -50% 3%; }
+.lc-card-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 52%, color-mix(in srgb, var(--mate-tint) 26%, rgb(15 14 23 / 0.9)) 100%);
+}
+.lc-card-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.14) 44%, transparent 56%);
+  opacity: 0;
+  transform: translateX(-30%);
+  transition: opacity 400ms ease, transform 700ms ease;
+}
+.lc-door:is(:hover, :focus-visible) .lc-card-shine { opacity: 1; transform: translateX(30%); }
+.lc-card-ep {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  border-radius: 999px;
+  background: rgb(15 14 23 / 0.66);
+  padding: 4px 10px;
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+}
+.lc-a[data-variant='card'] .lc-door:is(:hover, :focus-visible) .lc-door-body { transform: translateZ(80px) rotateX(2deg) scale(1.04); }
+
+/* 바로 로그인: always there, no mate needed. */
+.lc-a-quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 20px;
+  margin-bottom: 28px;
+  border-radius: 20px;
+  background: rgb(25 24 35 / 0.72);
+  padding: 10px 12px 10px 22px;
+  backdrop-filter: blur(14px);
+}
+.lc-a-quick-label { color: var(--color-subtle); font-size: 13px; }
+.lc-a-quick-kakao { min-width: 200px; }
+
+/* The dive. The room flies toward the chosen door; the other door and the UI fade out first. */
+.lc-a[data-phase='diving'] .lc-a-space {
+  transform: scale(var(--dive-scale, 8));
+  transition: transform 1000ms cubic-bezier(0.62, 0, 0.84, 0.36);
+}
+.lc-a[data-phase='diving'] :is(.lc-a-head, .lc-a-intro, .lc-a-quick, .lc-door-plate, .lc-door:not([data-chosen]), .lc-a-dust) {
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+.lc-a[data-phase='diving'] .lc-door[data-chosen] .lc-door-bob { animation-play-state: paused; }
+.lc-a[data-phase='diving'] .lc-door[data-chosen] .lc-door-body { filter: none; }
+.lc-a[data-phase='inside'] .lc-a-space { visibility: hidden; }
+
+/* The light at the end: the mate's glow floods in over the last part of the dive, then gives way to the inside. */
+.lc-a-flash {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, #fff 0%, color-mix(in srgb, var(--mate-glow, #C4B9F3) 85%, #fff) 30%, var(--mate-tint, #7E54F6) 100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.lc-a[data-phase='diving'] .lc-a-flash { animation: lc-flash-in 1000ms ease-in both; }
+.lc-a[data-phase='inside'] .lc-a-flash { animation: lc-flash-out 560ms ease-out both; }
+@keyframes lc-flash-in {
+  0%, 58% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes lc-flash-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+/* a-2: the room only fades; a copy of the card grows to the whole screen (CardExpand), then the inside fades in. */
+.lc-a[data-variant='card'] .lc-a-flash { display: none; }
+.lc-a[data-variant='card'][data-phase='diving'] .lc-a-space { transform: none; opacity: 0; transition: opacity 420ms ease; }
+.lc-card-expand { position: absolute; z-index: 3; box-shadow: none; }
+.lc-a[data-variant='card'] .lc-inside { background: transparent; }
+.lc-a[data-variant='card'] .lc-inside-stage { animation: lc-fade-in 420ms ease both; }
+
+/* Reduced motion: no flight, a fade out and in. */
+.lc-a[data-reduced][data-phase='diving'] .lc-a-space { transform: none; opacity: 0; transition: opacity 260ms ease; }
+.lc-a[data-reduced] .lc-a-flash { display: none; }
+.lc-a[data-reduced] .lc-a-space[data-returning] { animation: lc-fade-in 260ms ease both; }
+
+/* Inside: today's split login with the chosen mate's scene. */
+.lc-inside {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  --panel-w: clamp(440px, 38vw, 580px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--panel-w);
+  background: var(--color-canvas);
+}
+/* The scene runs under the panel too (as on today's login), darkened on the right. */
+.lc-inside-stage { position: relative; grid-row: 1; grid-column: 1 / -1; overflow: hidden; animation: lc-settle 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes lc-settle {
+  from { transform: scale(1.14); }
+  to { transform: none; }
+}
+.lc-inside-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lc-inside-mate {
+  position: absolute;
+  bottom: 0;
+  left: calc((100% - var(--panel-w)) / 2);
+  width: auto;
+  max-width: none;
+  height: min(88%, 800px);
+  translate: -50% 3%;
+}
+.lc-inside-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, transparent 42%, rgb(15 14 23 / 0.82) 72%),
+    linear-gradient(180deg, rgb(15 14 23 / 0.42) 0%, transparent 22%, transparent 60%, rgb(15 14 23 / 0.72) 100%);
+}
+.lc-inside-caption { position: absolute; top: 24px; left: 24px; display: flex; align-items: center; gap: 8px; }
+.lc-inside-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  border-radius: 999px;
+  background: rgb(15 14 23 / 0.66);
+  padding: 0 14px 0 10px;
+  backdrop-filter: blur(12px);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 150ms ease;
+}
+.lc-inside-back:hover { background: rgb(41 39 51 / 0.9); }
+.lc-inside-dialogue { position: absolute; right: calc(var(--panel-w) + 8px); bottom: 32px; left: 32px; display: flex; justify-content: center; }
+.lc-inside-dialogue .lc-stage-box { width: min(640px, 100%); }
+.lc-inside-panel {
+  position: relative;
+  grid-row: 1;
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 40px 32px 0;
+  animation: lc-panel-in 700ms 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes lc-panel-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lc-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.lc-a[data-reduced] :is(.lc-inside-stage, .lc-inside-panel) { animation: lc-fade-in 260ms ease both; }
+
+/* ---------- b · 세계관 장면 + 대사창 ---------- */
+
+.lc-b { position: absolute; inset: 0; overflow: hidden; }
+.lc-b-scene { position: absolute; inset: 0; animation: lc-fade-in 600ms ease both; }
+.lc-b-scene picture { position: absolute; inset: 0; }
+.lc-b-bg { width: 100%; height: 100%; object-fit: cover; filter: brightness(0.86); animation: lc-b-drift 24s ease-in-out infinite alternate; }
+@keyframes lc-b-drift {
+  from { transform: scale(1.04) translateX(-0.6%); }
+  to { transform: scale(1.04) translateX(0.6%); }
+}
+/* The mate faces you, left of centre so the dialogue's reply column stays clear. */
+.lc-b-mate {
+  position: absolute;
+  bottom: 0;
+  left: 38%;
+  width: auto;
+  max-width: none;
+  height: 92%;
+  translate: -50% 6%;
+  transform-origin: 50% 100%;
+  animation: lc-b-breathe 5.2s ease-in-out infinite;
+}
+@keyframes lc-b-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.008) translateY(-2px); }
+}
+.lc-b-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(15 14 23 / 0.6) 0%, transparent 20%, transparent 52%, rgb(15 14 23 / 0.8) 100%),
+    radial-gradient(ellipse 80% 70% at 40% 50%, transparent 55%, rgb(15 14 23 / 0.45) 100%);
+  pointer-events: none;
+}
+.lc-b-top { position: absolute; top: 0; right: 0; left: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 28px; }
+.lc-b-brand { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.lc-b-logo { height: 26px; }
+.lc-b-tagline { color: var(--color-muted); font-size: 14px; line-height: 20px; text-shadow: 0 1px 8px rgb(0 0 0 / 0.6); }
+.lc-b-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 52px; }
+.lc-b-ep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  background: rgb(15 14 23 / 0.66);
+  padding: 5px 12px;
+  backdrop-filter: blur(12px);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.lc-b-ep-no { color: var(--color-text-accent); }
+.lc-b-dialogue { position: absolute; right: 32px; bottom: 32px; left: 32px; display: flex; justify-content: center; }
+.lc-b-box.call-dialogue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 40px;
+  width: min(1080px, 100%);
+  min-height: 168px;
+  padding: 40px 32px 28px 36px;
+}
+.lc-b-box .call-dialogue-text { font-size: 22px; line-height: 34px; }
+.lc-b-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 300px; }
+.lc-b-kakao { width: 100%; }
+
+/* ---------- c · 통화·미니 모드 미리보기 ---------- */
+
+.lc-c { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse 60% 50% at 50% 38%, #1A1630 0%, var(--color-canvas) 72%); }
+.lc-c-head { position: absolute; z-index: 3; top: 0; right: 0; left: 0; display: flex; align-items: center; justify-content: space-between; padding: 22px 28px; }
+.lc-c-logo { height: 26px; }
+
+/* The call window: centred, then (mini) docked in the corner at the mini mode's 4:5 shape. */
+.lc-c {
+  --call-w: min(940px, calc(100vw - 48px));
+  --call-h: calc(var(--call-w) * 0.5625);
+  --call-top: 84px;
+  --mini-w: 240px;
+  --mini-h: 300px;
+}
+.lc-c-call {
+  position: absolute;
+  z-index: 2;
+  top: var(--call-top);
+  left: calc(50% - var(--call-w) / 2);
+  width: var(--call-w);
+  height: var(--call-h);
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: var(--color-panel);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.5);
+  transition:
+    top 720ms cubic-bezier(0.3, 0.7, 0.1, 1),
+    left 720ms cubic-bezier(0.3, 0.7, 0.1, 1),
+    width 720ms cubic-bezier(0.3, 0.7, 0.1, 1),
+    height 720ms cubic-bezier(0.3, 0.7, 0.1, 1),
+    border-radius 720ms ease;
+}
+.lc-c[data-mini] .lc-c-call {
+  top: calc(100% - var(--mini-h) - 24px);
+  left: calc(100% - var(--mini-w) - 24px);
+  width: var(--mini-w);
+  height: var(--mini-h);
+  border-radius: 16px;
+}
+.lc-c-call-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.8); animation: lc-fade-in 400ms ease both; }
+.lc-c-call-mate {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: auto;
+  max-width: none;
+  height: 108%;
+  translate: -50% 12%;
+  animation: lc-fade-in 400ms ease both;
+  transition: height 720ms cubic-bezier(0.3, 0.7, 0.1, 1);
+}
+.lc-c[data-mini] .lc-c-call-mate { height: 96%; }
+.lc-c-call::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(15 14 23 / 0.42) 0%, transparent 24%, transparent 62%, rgb(15 14 23 / 0.6) 100%);
+  pointer-events: none;
+}
+.lc-c-call-top { position: absolute; z-index: 1; top: 16px; left: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; transition: opacity 300ms ease; }
+.lc-c-preview-tag {
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  padding: 4px 10px;
+  color: var(--color-text-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.lc-c-relation { color: var(--color-muted); font-size: 12px; text-shadow: 0 1px 6px rgb(0 0 0 / 0.6); }
+.lc-c[data-mini] :is(.lc-c-relation, .lc-c-call-top .lc-ai-badge) { display: none; }
+/* Where you will be: the default avatar, no camera. */
+.lc-c-self {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  right: 16px;
+  width: 168px;
+  height: 126px;
+  overflow: hidden;
+  margin: 0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #292733 0%, #191823 100%);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.4);
+  transition: opacity 260ms ease, scale 260ms ease;
+}
+.lc-c-self img { position: absolute; top: -14px; left: 50%; width: 330px; height: auto; max-width: none; translate: -50% 0; }
+.lc-c-self figcaption {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  background: rgb(15 14 23 / 0.72);
+  padding: 3px 9px;
+  color: var(--color-subtle);
+  font-size: 11px;
+}
+.lc-c-self-name { color: var(--color-ink); font-weight: 700; }
+.lc-c-line { position: absolute; z-index: 1; right: 20px; bottom: 20px; left: 20px; display: flex; justify-content: center; transition: opacity 260ms ease; }
+.lc-c-line .lc-stage-box { width: min(560px, 100%); }
+.lc-c[data-mini] :is(.lc-c-self, .lc-c-line) { opacity: 0; scale: 0.9; pointer-events: none; }
+.lc-c-size {
+  position: absolute;
+  z-index: 2;
+  right: 16px;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  border-radius: 999px;
+  background: rgb(15 14 23 / 0.72);
+  padding: 0 14px 0 11px;
+  backdrop-filter: blur(12px);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.lc-c-size:hover { background: rgb(41 39 51 / 0.92); }
+.lc-c:not([data-mini]) .lc-c-size { bottom: auto; top: 152px; }
+.lc-c[data-mini] .lc-c-size { right: 50%; bottom: 12px; translate: 50% 0; }
+
+/* The user's other work, behind the mini window. */
+.lc-c-desk {
+  position: absolute;
+  z-index: 1;
+  top: var(--call-top);
+  left: calc(50% - var(--call-w) / 2);
+  width: var(--call-w);
+  height: var(--call-h);
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: var(--color-panel);
+  opacity: 0;
+  scale: 0.97;
+  transition: opacity 500ms ease 260ms, scale 500ms ease 260ms;
+}
+.lc-c[data-mini] .lc-c-desk { opacity: 1; scale: 1; }
+.lc-c-desk-bar { display: flex; gap: 6px; padding: 14px 16px; background: var(--color-surface); }
+.lc-c-desk-bar span { width: 10px; height: 10px; border-radius: 50%; background: var(--color-control-hover); }
+.lc-c-desk-body { display: flex; flex-direction: column; gap: 14px; padding: 32px 40px; }
+.lc-c-desk-title { width: 42%; height: 20px; margin-bottom: 8px; border-radius: 6px; background: var(--color-surface-hover); }
+.lc-c-desk-line { height: 10px; border-radius: 5px; background: var(--color-surface); }
+.lc-c-desk-note { position: absolute; right: 24px; bottom: 20px; color: var(--color-subtle); font-size: 13px; }
+
+.lc-c-auth {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--call-top) + var(--call-h) + 36px);
+  left: 50%;
+  display: flex;
+  width: min(640px, calc(100vw - 32px));
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  translate: -50% 0;
+}
+.lc-c-title { font-size: 26px; font-weight: 700; line-height: 36px; letter-spacing: -0.01em; }
+.lc-c-lead { margin-top: 6px; color: var(--color-subtle); font-size: 14px; line-height: 22px; }
+.lc-c-auth-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 24px; margin-top: 22px; }
+.lc-c-kakao { width: 300px; }
+
+/* ---------- Narrow screens (phone width: readable, desktop first) ---------- */
+
+@media (max-width: 760px) {
+  .lc-devbar { top: auto; bottom: 8px; max-width: calc(100vw - 16px); overflow-x: auto; }
+  .lc-devbar-label { display: none; }
+
+  .lc-a-head { padding: 18px 16px 0; }
+  .lc-a-title { font-size: 22px; line-height: 30px; }
+  .lc-a-lead { font-size: 13px; }
+  .lc-a-doors { gap: 20px; }
+  .lc-capsule { width: 132px; height: 260px; }
+  .lc-card { width: 156px; height: 260px; }
+  .lc-capsule-tag { font-size: 13px; }
+  .lc-door-name { font-size: 16px; }
+  .lc-door-relation { opacity: 1; font-size: 12px; }
+  .lc-door-plate { opacity: 1; }
+  .lc-a-quick { width: calc(100% - 32px); margin-bottom: 56px; padding: 14px; }
+  .lc-a-quick-kakao { width: 100%; }
+  .lc-inside { grid-template-columns: 1fr; grid-template-rows: 46vh auto; overflow-y: auto; }
+  .lc-inside-stage { grid-column: 1; }
+  .lc-inside-mate { left: 50%; height: 96%; }
+  .lc-inside-dialogue { right: 12px; bottom: 12px; left: 12px; }
+  .lc-inside-panel { grid-row: 2; grid-column: 1; padding: 16px 16px 72px; }
+  .lc-inside-caption { top: 12px; left: 12px; flex-wrap: wrap; }
+  .lc-auth-card { padding: 28px 22px; }
+
+  .lc-b-top { flex-direction: column; padding: 16px; }
+  .lc-b-meta { justify-content: flex-start; margin-top: 0; }
+  .lc-b-mate { left: 50%; height: 62%; translate: -50% -26%; }
+  .lc-b-dialogue { right: 12px; bottom: 56px; left: 12px; }
+  .lc-b-box.call-dialogue { grid-template-columns: 1fr; padding: 32px 18px 18px; }
+  .lc-b-box .call-dialogue-text { font-size: 17px; line-height: 26px; }
+  .lc-b-actions { width: 100%; }
+
+  .lc-c { --call-w: calc(100vw - 24px); --call-h: calc(var(--call-w) * 1.05); --call-top: 68px; --mini-w: 144px; --mini-h: 180px; }
+  .lc-c-head { padding: 16px 12px; }
+  .lc-c-self { width: 96px; height: 120px; }
+  .lc-c-self img { width: 250px; top: -10px; }
+  .lc-c-line { right: 10px; bottom: 56px; left: 10px; }
+  .lc-c:not([data-mini]) .lc-c-size { top: auto; bottom: 12px; }
+  .lc-c-auth { top: calc(var(--call-top) + var(--call-h) + 20px); }
+  .lc-c-title { font-size: 20px; line-height: 28px; }
+  .lc-c-kakao { width: 100%; }
+  .lc-c[data-mini] .lc-c-call { top: calc(var(--call-top) + 12px); left: calc(100% - var(--mini-w) - 24px); }
+  .lc-c-relation { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The global reduce rule (index.css) shortens every transition to 0.01ms; the concept's swap stays a short fade. */
+  .lc-a[data-reduced][data-phase='diving'] .lc-a-space { transition-duration: 260ms !important; }
+  .lc-a[data-reduced] :is(.lc-inside-stage, .lc-inside-panel, .lc-a-space[data-returning]) { animation-duration: 260ms !important; }
+  .lc-a-dust, .lc-door-bob, .lc-capsule-core, .lc-b-bg, .lc-b-mate { animation: none; }
+  .lc-door-body, .lc-card-shine { transition: none; }
+  .lc-c-call, .lc-c-call-mate, .lc-c-desk { transition: opacity 200ms ease; }
+}

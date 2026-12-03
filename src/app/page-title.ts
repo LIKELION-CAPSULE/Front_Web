@@ -21,6 +21,9 @@ const titles: Record<string, string> = {
   '/reset-password': '비밀번호 재설정',
   '/oauth/kakao': '카카오 로그인',
   '/login/kakao-terms': '약관 동의',
+  // Development only (App.tsx registers it behind import.meta.env.DEV): the login screen concepts. A production build
+  // (DEV false) drops the entry; plain Node (the unit tests, no Vite env) keeps it so the route check sees a title.
+  ...(import.meta.env?.DEV !== false ? { '/dev/login-concepts': '로그인 시안' } : {}),
 }
 
 /** The 404 screen's title: unknown addresses here, and the pages that show the 404 screen set it themselves (NotFoundPage). */

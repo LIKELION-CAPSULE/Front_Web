@@ -29,6 +29,8 @@ const OnboardingPage = lazy(() => import('@/pages/OnboardingPage'))
 const KakaoCallbackPage = lazy(() => import('@/pages/KakaoCallbackPage'))
 const KakaoTermsPage = lazy(() => import('@/pages/KakaoTermsPage'))
 const PasswordResetPage = lazy(() => import('@/pages/PasswordResetPage'))
+// Development only: login screen concepts (/dev/login-concepts). A production build drops the route and its chunk.
+const LoginConceptsPage = import.meta.env.DEV ? lazy(() => import('@/pages/dev/LoginConceptsPage')) : null
 
 /** Captures ?ref=<code> on any route entry, stores for 7 days in localStorage, and strips ref from URL. */
 function ReferralLinkCapture() {
@@ -73,6 +75,7 @@ export function App() {
             <Route path="reset-password" element={<PasswordResetPage />} />
           </Route>
           <Route path="oauth/kakao" element={<KakaoCallbackPage />} />
+          {LoginConceptsPage && <Route path="dev/login-concepts" element={<LoginConceptsPage />} />}
           <Route element={<RequireDemo />}>
             <Route element={<AuthPanelLayout appHeader />}>
               <Route path="onboarding" element={<OnboardingPage />} />
