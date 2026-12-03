@@ -5,7 +5,9 @@ import { useLocation, useNavigate, useParams } from 'react-router'
 import { useBackend } from '@/features/backend/backend-context'
 import { useSessionSync } from '@/features/backend/use-session-sync'
 import { StageUpLine, StageUpNotice } from '@/features/mates/components/StageUpNotice'
-import type { EndType, MessageStreamAudioEnd, StageUp } from '@/shared/api/types'
+import { WorldIntroNarration } from '@/features/mates/components/WorldIntroNarration'
+import { introPlayed, markIntroPlayed } from '@/features/mates/world-intro'
+import type { EndType, MessageStreamAudioEnd } from '@/shared/api/types'
 import { useMinorLimit } from '@/features/mates/minor-limit'
 import { ConnectionNotice } from '@/features/mates/components/ConnectionNotice'
 import { useDemo } from '@/features/demo/demo-context'
@@ -86,16 +88,17 @@ import { CallAffinityCard } from '@/features/mates/components/CallAffinityCard'
 import { affinityStart, callAffinityView } from '@/features/mates/call-affinity-live'
 import { useMyMates } from '@/features/mates/use-my-mates'
 import { CallMateTitle } from '@/features/mates/components/CallMateTitle'
-import { callWorld } from '@/features/mates/call-world'
-import { episodeLabel, serverItemsFromUnlocked, worldContentFromServer } from '@/features/mates/mate-worlds'
+import { callWorld, keepCallWorldStage } from '@/features/mates/call-world'
+import { episodeLabel } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
-import { connectionBackground, connectionBackgroundName, connectionEpisode, connectionOutfitCode } from '@/features/backend/adapters'
+import { connectionBackground, connectionBackgroundName, connectionEpisode, connectionIntro, connectionOutfitCode } from '@/features/backend/adapters'
 import { callIntimacy, callIntimacyStart, recallCallIntimacy, rememberCallIntimacy } from '@/features/mates/call-intimacy'
 import { pickStageLine } from '@/features/mates/call-dialogue'
 import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
 import { LineActions, MESSAGE_DELETE_COPY, MessageDeleteDialog, ReplyActions, ReportedReply } from '@/features/mates/components/ReplyActions'
+import { callChatClosed, callChatNotice } from '@/features/mates/call-chat-send'
 import { CREDIT_NOTICE_COPY, DAILY_LIMIT_COPY, creditShortage, dailyChatLimit, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
 import { DailyLimitNotice } from '@/features/mates/components/DailyLimitNotice'
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
@@ -135,7 +138,7 @@ function SttPrivacy({ onShown }: { onShown: () => void }) {
 }
 
 /** A stage-up of this call, logged as a chat note where it arrived (StageUpLine). */
-type StageNote = { id: string; at: number; stage: number; stageName: string; unlocked?: StageUp['unlocked'] }
+type StageNote = { id: string; at: number; stage: number; stageName: string }
 
 /** Connections whose starting mode (T-7) was applied in this page load (a reload or remount keeps the call's mode). */
 /** 메이트 음성 when this browser could not prepare the audio (the dock's tooltip and the call's notice). */
@@ -199,6 +202,20 @@ export default function ConnectionPage() {
   // With the connection's own server mate id (the other entry of a persona listed twice): messages go to that mate.
   const mate = withConnectionCharacter(availableMates(backend.home).find(value => value.id === mateId), shown)
   const pageRef = useRef<HTMLElement>(null)
+  // 세계관 도입 나레이션 (2026-12-03): 16 `intro` — only on the first connection of this mate in this scene; never 17 —
+  // plays once on a black screen before her first words (WorldIntroNarration). Meanwhile her first words (the greeting
+  // line), her reactions and 먼저 말 걸기, the chat input, 「누르고 말하기」 (Space is the narration's 2×) and 미니 모드 wait:
+  // the call behind is inert. The connection's time and heartbeats are the server's and go on as usual.
+  const startIntro = active && backend.visuals && String(backend.visuals.connectionId) === active.id ? connectionIntro(backend.visuals) : null
+  const [introDoneFor, setIntroDoneFor] = useState<string | null>(null)
+  const narrating = Boolean(active && startIntro && !ending && introDoneFor !== active.id && !introPlayed(active.id))
+  const narratingRef = useRef(narrating)
+  useLayoutEffect(() => { narratingRef.current = narrating })
+  const finishIntro = useCallback((connectionId: string) => {
+    markIntroPlayed(connectionId)
+    setIntroDoneFor(connectionId)
+    pageRef.current?.focus({ preventScroll: true })
+  }, [])
   // Arriving from "공부 시작하기": the pickup overlay is still on screen; open the call screen from its line of light
   // before the first paint (the TV switching on), then let the overlay go.
   const callShown = Boolean(shown)
@@ -366,7 +383,7 @@ export default function ConnectionPage() {
     if (!active) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return
-      if (document.querySelector('dialog:modal')) return
+      if (document.querySelector('dialog:modal') || narratingRef.current) return
       const target = event.target
       const editing = target instanceof HTMLElement &&
         (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
@@ -453,6 +470,8 @@ export default function ConnectionPage() {
   }, [dailyLimit])
   // The cap shuts 기본 모드 only (고급 모드 is not counted): the chat box, quick replies and 누르고 말하기 wait for 00:00 or 고급 모드.
   const dailyCapped = dailyLimit !== null && backend.connectionMode !== 'advanced'
+  // The chat box's send waits (the call screen's and the PIP window's alike; typing goes on).
+  const chatClosed = callChatClosed({ sending, speaking, finishing, resetting: chatResetting, dailyCapped })
   // 「누르고 말하기」: browser speech recognition while the mic button or Space (T-8) is held; the sentence goes out
   // as a chat message (same API and credit rule). Same rule as the chat box: not while a reply is on its way.
   const pushToTalk = usePushToTalk({
@@ -460,7 +479,7 @@ export default function ConnectionPage() {
     windows: [typeof window === 'undefined' ? null : window, pip.window],
     userId: state.profile.userId,
     send: (text) => send(text),
-    canListen: () => !sending && !speaking && !finishing && !chatResetting && Boolean(active) && !dailyCapped,
+    canListen: () => !sending && !speaking && !finishing && !chatResetting && Boolean(active) && !dailyCapped && !narratingRef.current,
   })
   // The connection ending stops a press and drops what was being heard.
   const cancelTalk = pushToTalk.cancel
@@ -602,12 +621,12 @@ export default function ConnectionPage() {
   }, [active, state.profile.userId, flushFocus, backend, controller, pip, navigateToRecord])
   const sync = useSessionSync({
     // Her voice still playing counts as talking: a reaction line waits for it instead of cutting it off.
-    active, userId: state.profile.userId, getObservation, camera: !!camera, busy: sending || speaking || voicePlaying, talk: settings.talk, tts: ttsWanted,
+    active, userId: state.profile.userId, getObservation, camera: !!camera, busy: sending || speaking || voicePlaying || narrating, talk: settings.talk, tts: ttsWanted,
     voiceTicket: () => voice.player.ticket(),
     // 「먼저 말 걸기」 (idle-talk.ts): quiet counts from the end of the last talk; the event line typing, the user's voice
     // and the hang-up also hold it.
     idleTalk: true,
-    holdIdleTalk: lineTyping || finishing || (pushToTalk.snapshot.status !== 'idle' && pushToTalk.snapshot.status !== 'unsent'),
+    holdIdleTalk: lineTyping || finishing || narrating || (pushToTalk.snapshot.status !== 'idle' && pushToTalk.snapshot.status !== 'unsent'),
     onExpression: cue,
     onReaction: (result, event, voiceTicket) => {
       const reply = result.characters?.find(value => String(value.characterId) === mate?.characterId)
@@ -650,7 +669,7 @@ export default function ConnectionPage() {
       mate,
       camera: Boolean(camera),
       talk: settings.talk,
-      busy: sending || talking || voicePlaying || finishing || Boolean(ending) || pttActive,
+      busy: sending || talking || voicePlaying || finishing || Boolean(ending) || pttActive || narratingRef.current,
       stage: backend.live2dStage,
       cue,
     }
@@ -760,7 +779,7 @@ export default function ConnectionPage() {
   const reachedNow = active && sync.stageUp ? normalizeAffinityStage(sync.stageUp.stage, sync.stageUp.stageName) : null
   const reachedId = active && reachedNow ? `stage:${active.id}:${reachedNow.stage}` : null
   if (reachedId && reachedNow && !stageNotes.some(note => note.id === reachedId)) {
-    setStageNotes([...stageNotes, { id: reachedId, at: now, stage: reachedNow.stage, stageName: reachedNow.stageName, unlocked: sync.stageUp?.unlocked }])
+    setStageNotes([...stageNotes, { id: reachedId, at: now, stage: reachedNow.stage, stageName: reachedNow.stageName }])
   }
   const callNotes = active ? stageNotes.filter(note => note.id.startsWith(`stage:${active.id}:`)) : []
   // The card's short emphasis for a few seconds after a stage went up in this call (a remembered stage after a reload gets none).
@@ -773,13 +792,14 @@ export default function ConnectionPage() {
   // 16 `greeting.line` (her first words, when the server writes one): in the log at once, taken over by the server's line later.
   const greetingLogged = useRef(new Set<string>())
   useEffect(() => {
-    if (!active || !visuals || String(visuals.connectionId) !== active.id || !('greeting' in visuals)) return
+    // After the world's narration, when there is one.
+    if (!active || narrating || !visuals || String(visuals.connectionId) !== active.id || !('greeting' in visuals)) return
     const line = visuals.greeting?.line?.trim()
     if (!line || greetingLogged.current.has(active.id)) return
     greetingLogged.current.add(active.id)
     const at = Date.now(), connectionId = active.id
     setEventNotes(previous => addEventNote(previous, { id: `event:${connectionId}:${at}:greeting`, at, connectionId, kind: 'greeting', text: line }))
-  }, [active, visuals])
+  }, [active, visuals, narrating])
   const startRelation = active && visuals && 'relation' in visuals && String(visuals.connectionId) === active.id ? visuals.relation : null
   const settledMates = useMyMates()
   const settledRelation = mate ? settledMates.byMate.get(mate.id)?.relation : undefined
@@ -815,15 +835,20 @@ export default function ConnectionPage() {
   }
   const scene = liveScene ?? (keptScene && keptScene.id === shown?.id ? keptScene : null)
   // The titlebar's world chip (call-world.ts): the server's episode, named with 50's content (the local mock's examples
-  // in development); without a server episode, the newest world the stage has opened (in api/production a 21 stageUp's
-  // `unlocked` when 50 has nothing).
+  // in development); without a server episode, the newest world the stage the call started with has opened. A 21
+  // stageUp's `unlocked` is not read here any more (2026-12-03: a world opened during the call is the next call's).
   const worldsOn = resolveMateFeatures(import.meta.env.DEV, null).world
   const worldSamples = useMateWorldContent({ enabled: worldsOn, mateId: mate?.id, mateName: mate?.name, mateImage: mate?.image })
   const episodes = useMateEpisodes({ enabled: worldsOn, mateId: mate?.characterId })
+  // The fallback (no server episode) follows the stage the call started with, kept for the connection: a 21 stageUp
+  // never moves the chip into the new world during the call (2026-12-03: the new world is the next call's).
+  const [worldStage, setWorldStage] = useState<{ id: string; stage: number } | null>(null)
+  const keptWorldStage = keepCallWorldStage(worldStage, shown?.id, relation?.stage)
+  if (keptWorldStage !== worldStage) setWorldStage(keptWorldStage)
   const headerWorld = worldsOn
     ? callWorld({
-        episode: scene?.episode, place: scene?.place, stage: relation?.stage,
-        content: episodes ?? worldSamples ?? worldContentFromServer(serverItemsFromUnlocked(sync.stageUp?.unlocked)),
+        episode: scene?.episode, place: scene?.place, stage: keptWorldStage?.id === shown?.id ? keptWorldStage?.stage : undefined,
+        content: episodes ?? worldSamples ?? [],
       })
     : null
   const activeId = active?.id
@@ -1343,7 +1368,7 @@ export default function ConnectionPage() {
       <ConnectionNotice />
       {/* The call "screen": the hang-up switches it off like a TV, so the titlebar and stage collapse as one. */}
       <div className="connection-screen" inert={Boolean(ending)}>
-      <header className="desktop-window-titlebar mate-window-titlebar-static connection-titlebar">
+      <header className="desktop-window-titlebar mate-window-titlebar-static connection-titlebar" inert={narrating}>
         {/* Left: the CAPSULE logo | the mate. The logo is where one goes "home": leaving ends the call, so it asks first
             with the same 「연결 끊기」 popup as the dock's button. */}
         <div className="connection-titlebar-left">
@@ -1456,7 +1481,7 @@ export default function ConnectionPage() {
         </div>
       </header>
 
-      <div className="connection-content" data-chat={chatOpen || undefined}>
+      <div className="connection-content" data-chat={chatOpen || undefined} inert={narrating}>
         <div ref={stageWrapRef} className="connection-stage-wrap">
           <div ref={stageRef} className="connection-stage" data-layout="mate" onClick={onStageClick} onPointerMove={onStagePointerMove} onPointerLeave={(event) => event.currentTarget.removeAttribute('data-over-mate')}>
             {/* The stage's top-left column: the 친밀도 card (where 「말 걸기」 used to be: the stage and its gauge, moving with
@@ -1650,7 +1675,7 @@ export default function ConnectionPage() {
                 </button>
               )}
               {/* With the chat open, the log's stage-up line says it (the card would repeat it next to the panel). */}
-              {showAffinity && <StageUpNotice stageUp={sync.stageUp} world={mateFeatures.world} mateId={mate.id} episodes={episodes} mateName={mate.name} inLog={chatOpen} />}
+              {showAffinity && <StageUpNotice stageUp={sync.stageUp} inLog={chatOpen} />}
               {dailyCapped && !chatOpen && (
                 <div className="connection-notice-card">
                   <FeedbackMessage tone="warning">{DAILY_LIMIT_COPY.title}. {DAILY_LIMIT_COPY.body}</FeedbackMessage>
@@ -1744,7 +1769,7 @@ export default function ConnectionPage() {
                 notes={showAffinity ? [...callNotes, ...eventLines] : eventLines}
                 renderNote={note => 'kind' in note
                   ? <EventLineNote note={note} mateName={mate.name} onDelete={note.messageId && state.profile.userId !== undefined ? () => askDelete({ id: note.id, messageId: note.messageId }, note) : undefined} />
-                  : <StageUpLine stage={note.stage} stageName={note.stageName} unlocked={note.unlocked} world={mateFeatures.world} mateId={mate.id} episodes={episodes} mateName={mate.name} />}
+                  : <StageUpLine stage={note.stage} stageName={note.stageName} />}
                 typing={sending && messages.at(-1)?.sender !== 'character'}
                 renderText={message => (
                   message.sender === 'character' && message.requestId && chat.room.reported.has(message.requestId) ? (
@@ -1804,7 +1829,7 @@ export default function ConnectionPage() {
               text={draft}
               onChange={setDraft}
               onSend={sendTyped}
-              sendDisabled={sending || speaking || finishing || chatResetting || dailyCapped}
+              sendDisabled={chatClosed}
               placeholder={dailyCapped ? DAILY_LIMIT_COPY.placeholder : undefined}
               waiting={sending}
               hint
@@ -1823,6 +1848,8 @@ export default function ConnectionPage() {
           </aside>
         )}
       </div>
+      {/* 세계관 도입 나레이션: in the screen, so the pickup's 「TV on」 opens on it; the call behind stays inert meanwhile. */}
+      {narrating && active && startIntro && <WorldIntroNarration key={active.id} intro={startIntro} onDone={() => finishIntro(active.id)} />}
       </div>
 
       {/* Hang-up stage (always mounted so the motion can start on the click's frame). */}
@@ -1866,6 +1893,16 @@ export default function ConnectionPage() {
             status: pushToTalk.snapshot.status,
             noticeTone: pushToTalk.snapshot.noticeTone,
             dismiss: pushToTalk.dismiss,
+          }}
+          // The call's own chat box: the same text, send and closed rule (what goes is in the chat log as any line).
+          chat={{
+            text: draft,
+            onChange: setDraft,
+            onSend: sendTyped,
+            sendDisabled: chatClosed,
+            waiting: sending,
+            placeholder: dailyCapped ? DAILY_LIMIT_COPY.placeholder : undefined,
+            notice: callChatNotice({ credit: creditNotice.notice, error, dailyCapped }),
           }}
           speech={showPipSpeech ? (latestReply && (latestReply.createdAt ?? 0) >= speech.at ? latestReply.text : speech.text) : undefined}
           // The call stage's own parts, small: the same background and 친밀도, the call time, 말하는 중 / her reply on its way.

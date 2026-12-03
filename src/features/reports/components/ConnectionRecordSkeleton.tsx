@@ -20,34 +20,36 @@ export function ConnectionRecordLoadingActions() {
 
 /**
  * The connection record card while the record loads, row for row on the card's own classes (a bar where each text goes,
- * so every row has the real row's height): the brand row, the title and the mate, the connection time with its chip,
- * the 친밀도 line (label · stage · bar · time left) and the two actions. Used inside the page's own loading card and by
- * the route's loading screen (PageSkeleton), so the card keeps its height when the record arrives.
+ * so every row has the real row's height): the eyebrow, the title and the date, the connection time with its list, the
+ * 친밀도 head and bar with its caption, and the two actions. Used inside the page's own loading card and by the route's
+ * loading screen (PageSkeleton), so the card keeps its height when the record arrives.
  */
 export function ConnectionRecordCardSkeleton({ actions }: { actions?: ReactNode } = {}) {
   return (
     <>
       <div aria-hidden="true">
-        <div className="capsule-record-brand-row"><span className="capsule-record-brand"><SkeletonLine raised className="h-[26px] w-44" /></span></div>
+        <div className="capsule-record-eyebrow"><SkeletonLine raised className="h-[24px] w-48" /></div>
         <header className="capsule-record-head">
           <div className="capsule-record-title"><SkeletonText raised className="w-[8em]" /></div>
-          <p className="capsule-record-meta-mate"><SkeletonText raised className="w-14" /></p>
+          <p className="capsule-record-date"><SkeletonText raised className="w-44" /></p>
         </header>
         <div className="capsule-record-time">
-          <p className="capsule-record-hero">
-            <span className="capsule-record-hero-value"><SkeletonText raised className="w-[3.4em]" /></span>
-            <span className="capsule-record-hero-text"><SkeletonText raised className="w-28" /></span>
-          </p>
-          <ul className="capsule-record-chips">
-            <li className="capsule-record-chip capsule-skeleton-chip"><SkeletonText raised className="w-32" /></li>
-            <li className="capsule-record-chip capsule-skeleton-chip"><SkeletonText raised className="w-20" /></li>
-          </ul>
+          <div className="capsule-record-hero">
+            <p className="capsule-record-hero-label"><SkeletonText raised className="w-16" /></p>
+            <p className="capsule-record-hero-value"><SkeletonText raised className="w-[2.4em]" /></p>
+          </div>
+          <div className="capsule-record-stats">
+            <SkeletonText raised className="w-14" /><SkeletonText raised className="w-10" />
+            <SkeletonText raised className="w-16" /><SkeletonText raised className="w-16" />
+          </div>
         </div>
         <section className="capsule-record-affinity">
-          <h2 className="capsule-record-affinity-label"><SkeletonText raised className="w-10" /></h2>
-          <p className="capsule-record-stage-text"><SkeletonText raised className="w-12" /></p>
+          <div className="capsule-record-affinity-head">
+            <h2 className="capsule-record-affinity-label"><SkeletonText raised className="w-10" /></h2>
+            <SkeletonText raised className="w-16" />
+          </div>
           <div className="capsule-record-progress" />
-          <p className="capsule-record-next"><SkeletonText raised className="w-28" /></p>
+          <p className="capsule-record-gauge-caption"><SkeletonText raised className="w-52" /></p>
         </section>
         {!actions && (
           <div className="capsule-record-actions">

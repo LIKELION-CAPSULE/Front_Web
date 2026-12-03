@@ -4,6 +4,7 @@ import type { IntimacyView, MateCard, MateRelation, MeResponse, OutfitView, Repo
 import { ApiError } from '../../shared/api/client.ts'
 import { mateProfileByName } from '../mates/catalog.ts'
 import { episodeFromCode } from '../mates/mate-worlds.ts'
+import { parseWorldIntro, type WorldIntro } from '../mates/world-intro.ts'
 import { MAX_CALL_TAPS } from '../mates/call-tap-count.ts'
 import { closingAudioUrl } from '../mates/closing-audio.ts'
 import type { AllowlistOptions } from '../mate-render/mate-source.ts'
@@ -184,6 +185,14 @@ export function connectionBackgroundName(dto: ConnectionVisuals) {
 /** The episode the server picked for this connection (16 · 17 `episode`, `EP01` → 1); null when absent or unreadable. */
 export function connectionEpisode(dto: ConnectionVisuals): number | null {
   return episodeFromCode(dto?.episode)
+}
+
+/**
+ * 16 `intro` (requested 2026-12-03, not on the server yet): the scene's narration, sent only on the first connection of
+ * this mate in this scene. Null when absent (17, an older server) or malformed: no narration then (world-intro.ts).
+ */
+export function connectionIntro(dto: object | null | undefined): WorldIntro | null {
+  return dto && typeof dto === 'object' && 'intro' in dto ? parseWorldIntro((dto as { intro?: unknown }).intro) : null
 }
 
 /**

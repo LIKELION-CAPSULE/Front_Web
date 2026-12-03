@@ -255,11 +255,19 @@ export type EpisodeItem = {
   summary?: string | null
   sampleLine?: string | null
   unlockedAt?: string | null
+  /**
+   * Requested 2026-12-03 (not on the server yet): whether 51 takes this episode now. Absent: the response's `selectable`
+   * stands for every open episode (mate-worlds.ts `worldContentFromEpisodes`).
+   */
+  selectable?: boolean | null
 }
-/** 50 `GET /mates/{mateId}/episodes`. `current`: the episode the next connection uses. */
+/** 50 `GET /mates/{mateId}/episodes` (51 answers the same). `current`: the episode the next connection uses. */
 export type EpisodesResponse = {
   current?: string | null
-  /** True once every episode is open (51 can pick one then). */
+  /**
+   * Today: true once every episode is open (51 can pick one then). Requested 2026-12-03: true once any is open (51 takes
+   * any open episode). The screens go by each episode's `unlocked` and handle 51's 409.
+   */
   selectable?: boolean
   stage?: number | null
   episodes?: EpisodeItem[]
@@ -326,7 +334,15 @@ export type StartResponse = {
   /** The episode (scene) the server picked at the start, e.g. `EP01`; it stays until the connection ends. */
   episode?: string | null
   outfit?: OutfitView | null
+  /**
+   * Requested 2026-12-03 (name provisional, not on the server yet): the scene's narration, only on the first connection
+   * of this mate in this scene (paragraphs split by `\n\n`); null otherwise. 17 has none (adapters.ts `connectionIntro`).
+   */
+  intro?: WorldIntroView | null
 }
+
+/** 16 `intro` (requested 2026-12-03). */
+export type WorldIntroView = { text?: string }
 
 /** 17: the same figures plus the last heartbeat totals (no startedAt · greeting · settings · relation · credits). */
 export type ResumeResponse = {

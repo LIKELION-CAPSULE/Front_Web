@@ -1,7 +1,7 @@
 /*
- * The PIP window (ConnectionPip, 2026-11-29 redesign): the call screen made small. Everything it shows is the call
- * screen's own parts (titlebar mate line, stage background, dialogue box, dock, 누르고 말하기 bubble); this file only
- * fits them to a small window. The window is the `pip` container, so the same rules hold in the UI review's box of a
+ * The PIP window (ConnectionPip, 2026-11-29 redesign; 2026-12-03 the stage fills the window and the rest lies over it):
+ * the call screen made small. Everything it shows is the call screen's own parts (titlebar mate line, stage background,
+ * dialogue box, dock, 누르고 말하기 bubble); this file only fits them to a small window. The window is the `pip` container, so the same rules hold in the UI review's box of a
  * PIP window's size, and any size the user drags the window to.
  */
 html[data-connection-pip],
@@ -20,17 +20,39 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
   background: var(--color-canvas);
 }
 
-/* Head: the call titlebar's look (panel, the quiet rule under it), one line. */
+/*
+ * Head over the stage's top (2026-12-03, user decision: the stage fills the window): no band, a gradient of the canvas
+ * behind its text instead (≥ 78% under the text rows: ink and muted text keep ≥ 4.5 : 1 on the brightest background,
+ * measured 7.5 : 1 or more). `data-head="compact"` (a small window): the relation line and the EP tag go and the row
+ * tightens.
+ */
 .connection-pip-head {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  left: 0;
   display: flex;
-  flex: none;
   align-items: center;
   gap: 8px;
   min-width: 0;
   padding: 6px 6px 6px 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 9%, transparent);
-  background: color-mix(in srgb, var(--color-panel) 94%, transparent);
 }
+.connection-pip-head::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -18px;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--color-canvas) 86%, transparent) 0%,
+    color-mix(in srgb, var(--color-canvas) 79%, transparent) 58%,
+    color-mix(in srgb, var(--color-canvas) 30%, transparent) 84%,
+    transparent 100%);
+  pointer-events: none;
+  content: '';
+}
+.connection-pip[data-head='compact'] .connection-pip-head { gap: 6px; padding: 2px 2px 2px 10px; }
+.connection-pip[data-head='compact'] .connection-titlebar-tag,
+.connection-pip[data-head='compact'] .connection-pip-episode { display: none; }
 .connection-pip-title { display: flex; flex: 1 1 0; align-items: center; gap: 10px; min-width: 0; }
 .connection-pip-title h1 {
   display: inline-flex;
@@ -44,14 +66,13 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
   white-space: nowrap;
 }
 /* Her status dot: the login screen's and the home card's 「연결 가능」 dot (login-variants.css `.login-variant-mate-dot`):
-   7px, one flat colour, no glow and no blink (2026-12-01 user feedback; the shared `.desktop-mate-dot` is 8px with a glow
-   and a pulse). */
+   7px, one flat colour, no glow (2026-12-01 user feedback; the shared `.desktop-mate-dot` is 8px with a glow; no status
+   dot blinks anywhere). */
 .connection-pip .desktop-mate-dot {
   width: 7px;
   height: 7px;
   background: var(--color-success);
   box-shadow: none;
-  animation: none;
 }
 /* 「EP.01」 after the relation line: the 세계관 EP label (pixel font, `.world-episode`) in the world chip's tint, short enough
    for a small window; a narrow window drops it with the relation line. */
@@ -65,12 +86,13 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
   line-height: 16px;
   white-space: nowrap;
 }
-/* The call screen hides the relation line in narrow windows; here the container decides (below). */
-.connection-pip .connection-titlebar-tag { display: inline; }
+/* The call screen hides the relation line in narrow windows; here the container decides (below). Muted (not the
+   titlebar's subtle): it lies over her room. */
+.connection-pip .connection-titlebar-tag { display: inline; color: var(--color-muted); }
 .connection-pip-time {
   flex: none;
   padding-left: 8px;
-  border-left: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--color-ink) 22%, transparent);
   color: var(--color-ink);
   font-size: 14px;
   font-weight: 600;
@@ -80,11 +102,11 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
 }
 .connection-pip-return { flex: none; width: 32px; min-width: 32px; padding: 0; }
 
-/* Body: the stage over the panel (side by side in a wide window, below). */
-.connection-pip-body { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; }
+/* Body: the stage fills the window; the panel lies over its bottom (its right side in a wide window, below). */
+.connection-pip-body { position: absolute; inset: 0; }
 
-/* Stage: her face alone (and the 친밀도 card), the call's room behind her a little dimmer and softer. */
-.connection-pip-stage { container: pip-stage / size; position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; }
+/* Stage: the call's room behind her a little dimmer and softer, her and the 친밀도 card. */
+.connection-pip-stage { container: pip-stage / size; position: absolute; inset: 0; overflow: hidden; }
 /* 「말하는 중」: the call stage's green inner line + soft glow, with the name tag's mark (connections.css has the why). */
 .connection-pip-stage::after {
   position: absolute;
@@ -111,9 +133,9 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
   pointer-events: none;
 }
 /*
- * Her framing: the card still (4 : 3, her eyes at 44.6% of its height) stands on the stage's floor at 111.9% of the
- * stage's height, so her eyes sit at 38% of it at any window size (0.381 = 1 − 1.119 × (1 − 0.446)); the stage clips
- * the sides. The live model frames itself on the same box (computeCallView), so the two match.
+ * Her framing (ConnectionPip usePipOverlay, pip-overlay.ts): her still box (4 : 3; the live model frames itself on the
+ * same box, computeCallView) is placed in px so her face lies between the head and the bottom UI. Its lower edge ends
+ * behind the bottom UI and fades out there (no cut shows). Until measured: the box on the window's floor.
  */
 .connection-pip-mate {
   position: absolute;
@@ -122,17 +144,15 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
   left: calc(50% - 74.6cqh);
   width: 149.2cqh;
   height: 111.9cqh;
-}
-/* A tall stage (a tall window): eyes at 41%, so a little less close — the crown is not cut off (1.065 = 0.59 / 0.554). */
-@container pip-stage (max-aspect-ratio: 19 / 20) {
-  .connection-pip-mate { left: calc(50% - 71cqh); width: 142cqh; height: 106.5cqh; }
+  -webkit-mask-image: linear-gradient(180deg, #000 86%, transparent);
+  mask-image: linear-gradient(180deg, #000 86%, transparent);
 }
 .connection-pip-mate .live2d-host { background: transparent; }
 .connection-pip-still { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
 .connection-pip .connection-mate-pet:focus-visible { top: 44px; left: 10px; }
-/* 친밀도 (CallAffinityCard `compact`, the call screen's card made small): the stage's top left, where the world chip was. */
+/* 친밀도 (CallAffinityCard `compact`, the call screen's card made small): under the head on the left. */
 .connection-pip .connection-affinity-card[data-compact] {
-  top: 10px;
+  top: 50px;
   left: 10px;
   z-index: 3;
   gap: 5px;
@@ -141,29 +161,43 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
   padding: 7px 10px 8px;
 }
 .connection-pip .connection-affinity-card[data-compact] .connection-affinity-head { font-size: 12px; line-height: 16px; }
+.connection-pip[data-head='compact'] .connection-affinity-card[data-compact] { top: 42px; }
+.connection-pip[data-card='hidden'] .connection-affinity-card[data-compact] { display: none; }
 .connection-pip .connection-affinity-head-percent { margin-left: auto; flex: none; font-size: var(--text-caption); font-weight: 700; font-variant-numeric: tabular-nums; }
 
-/* Panel: the titlebar's surface under the stage; her line (or what is heard) and the dock side by side. */
+/* Panel over the stage's bottom, on a gradient of the canvas (darker at the bottom) instead of a band: her line (or what
+   is heard) and the dock side by side, the chat box under them. `data-panel="hidden"`: a window too small for it. */
 .connection-pip-panel {
+  position: absolute;
+  z-index: 4;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
-  flex: none;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px;
   min-width: 0;
-  padding: 8px 10px 10px;
-  border-top: 1px solid color-mix(in srgb, var(--color-ink) 9%, transparent);
-  background: color-mix(in srgb, var(--color-panel) 94%, transparent);
+  padding: 16px 10px 10px;
+  background: linear-gradient(0deg,
+    color-mix(in srgb, var(--color-canvas) 88%, transparent) 0%,
+    color-mix(in srgb, var(--color-canvas) 62%, transparent) 55%,
+    transparent 100%);
 }
+.connection-pip[data-panel='hidden'] .connection-pip-panel { display: none; }
 /* The line's place keeps the box's height, so the stage does not jump when a line comes or goes. */
 .connection-pip-talk {
   --pip-dialogue-lines: 2;
+  position: relative;
   display: flex;
-  flex: 1 1 auto;
+  /* No width of its own (a long notice wraps inside), so the dock stays beside it and the chat box alone goes under. */
+  flex: 1 1 0;
   flex-direction: column;
   justify-content: flex-end;
   min-width: 0;
   min-height: calc(var(--pip-dialogue-lines) * 23px + 48px);
 }
+.connection-pip[data-lines='1'] .connection-pip-talk { --pip-dialogue-lines: 1; }
 /* What is heard takes the box's place: it and the dock center in the same height (no empty band over a short line). */
 .connection-pip-panel:has(.connection-pip-stt) { align-items: center; }
 .connection-pip-talk:has(> .connection-pip-stt) { justify-content: center; }
@@ -190,6 +224,15 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--color-ink) 28%, transparent) transparent;
 }
+/* Her line's box stands on the bottom of its place (which keeps the usual size), so opening it upward (below) moves
+   nothing else: the panel and the stage keep their heights. */
+.connection-pip .call-dialogue.connection-pip-dialogue:not([data-phase='waiting']) { position: absolute; bottom: 0; left: 0; margin: 0; }
+/* Her line is over and longer than the box: the box opens upward to show all of it (ConnectionPip usePipDialogue sets
+   the height: up to under her chin, pip-overlay.ts `pipOverlayRevealTop`). */
+.connection-pip-dialogue[data-open] .call-dialogue-text { max-height: var(--pip-open-text); }
+@media (prefers-reduced-motion: no-preference) {
+  .connection-pip-dialogue .call-dialogue-text { transition: max-height 220ms cubic-bezier(.2, 0, 0, 1); }
+}
 /* Her reply on its way keeps the box's width and height. */
 .connection-pip .call-dialogue.connection-pip-dialogue[data-phase='waiting'] { width: 100%; min-width: 0; }
 /* More of a long line below: its lower edge fades (only while it overflows and is not scrolled to the end). */
@@ -201,27 +244,46 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
 /* The dock with 누르고 말하기 alone, beside the box: the call dock's glass and button, a little tighter. */
 .connection-pip .glass-dock.connection-pip-dock { flex: none; max-width: none; margin-bottom: 2px; padding: 6px; pointer-events: auto; }
 
-/* A low window: one line of hers (the face keeps its room). */
-@container pip (max-height: 400px) {
-  .connection-pip-talk { --pip-dialogue-lines: 1; }
+/* The call's chat box (ChatComposer) under the line and the dock, made small: one line (a longer text scrolls in it),
+   the send button and the field a little tighter. */
+.connection-pip-chat { flex: 1 0 100%; min-width: 0; }
+.connection-pip .session-chat-composer { border-radius: 18px; padding: 2px; box-shadow: none; }
+.connection-pip .session-chat-composer:has(button:focus-visible) { box-shadow: none; }
+.connection-pip .session-chat-composer > textarea {
+  height: 20px;
+  min-height: 20px;
+  max-height: 20px;
+  margin: 7px 4px 7px 12px;
+  font-size: 14px;
+  line-height: 20px;
 }
-/* A wide window: her on the left, the panel on the right (the line has room for more lines there). */
+.connection-pip .session-chat-composer > textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.connection-pip .session-chat-composer-tools > button { width: 30px; height: 30px; }
+.connection-pip .session-chat-send-spinner { width: 16px; height: 16px; }
+
+/* A wide window: the panel is a column on the right over her room, the gradient from the right; she stands left of it.
+   Her line over the chat box and 누르고 말하기 side by side (without the chat box, the button alone under it). */
 @container pip (min-aspect-ratio: 5 / 4) {
-  .connection-pip-body { flex-direction: row; }
   .connection-pip-panel {
-    flex: 0 0 clamp(220px, 40%, 320px);
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-end;
-    gap: 10px;
-    border-top: 0;
-    border-left: 1px solid color-mix(in srgb, var(--color-ink) 9%, transparent);
+    top: 0;
+    left: auto;
+    display: grid;
+    width: clamp(220px, 40%, 320px);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px 6px;
+    padding-top: 52px;
+    background: linear-gradient(270deg,
+      color-mix(in srgb, var(--color-canvas) 88%, transparent) 0%,
+      color-mix(in srgb, var(--color-canvas) 72%, transparent) 70%,
+      transparent 100%);
   }
-  .connection-pip-talk { --pip-dialogue-lines: 4; flex: 0 1 auto; }
-  .connection-pip .glass-dock.connection-pip-dock { align-self: center; }
-}
-@container pip (min-aspect-ratio: 5 / 4) and (max-height: 400px) {
-  .connection-pip-talk { --pip-dialogue-lines: 3; }
+  .connection-pip-panel:has(.connection-pip-stt) { align-items: end; }
+  .connection-pip-talk { --pip-dialogue-lines: 4; grid-column: 1 / -1; }
+  .connection-pip .glass-dock.connection-pip-dock { grid-row: 2; grid-column: 2; align-self: center; margin-bottom: 0; }
+  .connection-pip-panel:not(:has(> .connection-pip-chat)) > .connection-pip-dock { grid-column: 1 / -1; justify-self: center; }
+  .connection-pip-chat { grid-row: 2; grid-column: 1; align-self: center; }
 }
 /* Small windows: the relation line goes; the name, time and the way back stay. A stage too small for the card drops it. */
 @container pip (max-width: 279px) {
@@ -229,9 +291,6 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
 }
 @container pip (max-width: 239px) {
   .connection-pip-episode { display: none; }
-}
-@container pip-stage (max-width: 169px) or (max-height: 159px) {
-  .connection-pip .connection-affinity-card[data-compact] { display: none; }
 }
 @container pip (min-width: 440px) and (max-aspect-ratio: 5 / 4) {
   .connection-pip-dialogue .call-dialogue-text { font-size: 16px; }

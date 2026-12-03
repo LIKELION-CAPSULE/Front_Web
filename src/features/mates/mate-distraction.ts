@@ -35,69 +35,73 @@ export const DISTRACTION_COOLDOWN_BY_TALK: Readonly<Record<TalkFrequency, { glob
 
 type DistractionLine = readonly [face: V2ExpressionName, line: string]
 
+// Written from each mate's persona (backend `characters/<code>/profile.yml` bible): 채린 short blunt 반말 that hides the
+// care (「~거든?」, 딸기우유), never opening on 「…」 (profile v24); 도현 plain and dry, teases (「또 그러네」), suggests
+// rather than orders (he hates being made to do things). No study premise (채린 profile v15 · v25): the user may be
+// working. A nudge, never a scolding: one short beat, no 「집중해!」 on every line.
 const DISTRACTION_LINES: Readonly<Record<MateId, Readonly<Record<DistractionKind, readonly DistractionLine[]>>>> = {
   chaerin: {
     headTurn: [
-      ['sulky', '야, 어디 봐? 딴 데 보지 말고 책이나 봐!'],
-      ['contempt', '고개 돌리지 마. 딴짓하는 거 다 보이거든?'],
-      ['focus', '어딜 그렇게 봐? 지금 집중할 시간이잖아.'],
+      ['sulky', '어디 봐? …거기 뭐 있는데. 책이나 봐!'],
+      ['contempt', '고개 돌린 거 다 보이거든? 딴짓 금지.'],
+      ['shy', '야, 이쪽. …아니, 나 보라는 거 아니거든?'],
     ],
     drowsy: [
-      ['angry', '야! 눈 감고 있지 마! 일어나, 집중해!'],
-      ['sulky', '너 지금 졸지? 딱 걸렸거든? 얼른 정신 차려!'],
-      ['focus', '눈 떠, 눈! 조금만 더 힘내서 집중하자.'],
+      ['angry', '야! 자지 마! …진짜 깨운다?'],
+      ['sulky', '눈 감겼거든? 졸 거면 세수라도 하고 와.'],
+      ['focus', '졸려? 조금만 버텨. 나도 안 자고 있잖아.'],
     ],
     phone: [
-      ['angry', '야, 핸드폰 내려놔! 딴짓하지 말고 집중해!'],
-      ['sulky', '폰 보는 거 다 보이거든? 잠깐만 내려놓고 하자.'],
-      ['contempt', '핸드폰은 이따 쉬는 시간에 봐. 지금 집중해야지!'],
+      ['angry', '폰 내려놔. 하던 거 아직 안 끝났거든?'],
+      ['contempt', '뭘 그렇게 봐? …됐고, 폰 엎어 놔.'],
+      ['shy', '폰은 쉬는 시간에 봐. …나랑 같이 보든가.'],
     ],
     yawn: [
-      ['sulky', '하품 크게 하네… 졸려도 조금만 더 집중해 봐!'],
-      ['focus', '물 한 모금 마시고 정신 차려. 나도 같이 하고 있잖아.'],
-      ['laugh', '벌써 졸리면 어떡해. 기지개 한 번 펴고 다시 집중!'],
+      ['laugh', '하품 진짜 크게 하네. …다 봤거든?'],
+      ['sulky', '졸리면 딸기우유라도 마셔. …사다 줄 생각은 없지만.'],
+      ['focus', '기지개 한 번 펴. 그리고 하던 거 마저 해!'],
     ],
     away: [
-      ['sulky', '어디 가? 딴짓하지 말고 빨리 돌아와서 집중해!'],
-      ['contempt', '잠깐, 자리 비운 거야? 금방 돌아와, 알았지?'],
-      ['focus', '야, 어디 갔어? 빨리 와서 하던 거 마저 하자!'],
+      ['sulky', '어디 갔어? …빨리 와. 기다리는 거 아니거든?'],
+      ['contempt', '말도 없이 자리 비웠네. 오면 딸기우유 쏘는 거다.'],
+      ['focus', '야, 어디 갔냐고. 하던 거 마저 해야지.'],
     ],
   },
   dohyun: {
     headTurn: [
-      ['focus', '야, 어디 보냐. 딴 데 보지 말고 다시 집중해.'],
-      ['contempt', '고개 그만 돌리고 앞 봐. 금방 흐트러진다.'],
-      ['sulky', '뭐가 그렇게 신경 쓰여. 일단 이거부터 끝내자.'],
+      ['focus', '어디 보냐. …뭐 있으면 말하고.'],
+      ['laugh', '또 그러네. 고개 돌아가는 거 다 보여.'],
+      ['sulky', '자꾸 딴 데 보네. 무슨 일 있냐?'],
     ],
     drowsy: [
-      ['angry', '야, 졸지 마. 눈 뜨고 조금만 더 집중하자.'],
-      ['focus', '졸린 거 다 티 나. 허리 펴고 정신 차려.'],
-      ['sulky', '지금 자면 아깝잖아. 잠깐 물 마시고 다시 해.'],
+      ['focus', '졸리면 10분만 엎드려 있어. 깨워 줄게.'],
+      ['sulky', '눈 감긴다. 세수라도 한 번 하고 오든가.'],
+      ['focus', '어제 늦게 잤냐. …조금만 더 버티자.'],
     ],
     phone: [
-      ['contempt', '폰 내려놔. 한 번 보기 시작하면 끝도 없잖아.'],
-      ['focus', '핸드폰은 뒤집어 둬. 지금 집중할 때야.'],
-      ['sulky', '야, 폰 만지는 거 다 보여. 이따가 보고 지금 하자.'],
+      ['contempt', '폰 보기 시작하면 끝도 없잖아. 잠깐 엎어 둬.'],
+      ['laugh', '또 폰이냐. …급한 거 아니면 이따 봐.'],
+      ['focus', '폰은 이거 끝내고 봐. 나도 안 볼게.'],
     ],
     yawn: [
-      ['focus', '하품 나오냐. 기지개 한 번 켜고 다시 집중해 봐.'],
-      ['laugh', '졸리면 잠깐 숨 고르고 와. 대신 딴짓은 말고.'],
-      ['focus', '피곤해도 조금만 더 버텨 보자. 나도 옆에 있잖아.'],
+      ['laugh', '하품 크게도 한다. 졸리냐?'],
+      ['focus', '나 아아 한 잔 더 해야겠다. 너도 뭐 마시고 와.'],
+      ['sulky', '피곤하지. …그래도 이거까진 하자. 나도 할게.'],
     ],
     away: [
-      ['focus', '어디 가냐. 딴짓하지 말고 금방 돌아와서 집중해.'],
-      ['sulky', '자리 비웠네… 빨리 와서 마저 하자.'],
-      ['contempt', '어디 갔어. 흐름 끊기기 전에 얼른 돌아와.'],
+      ['focus', '어디 갔냐. …금방 오겠지.'],
+      ['sulky', '자리 비웠네. 네 자리는 맡아 둘게.'],
+      ['contempt', '말도 없이 가냐. …빨리 와.'],
     ],
   },
 }
 
 const FALLBACK_LINES: Readonly<Record<DistractionKind, DistractionLine>> = {
-  headTurn: ['focus', '잠깐 딴 데 본 거 아니지? 다시 집중해 보자!'],
-  drowsy: ['angry', '졸리지? 기지개 한 번 펴고 다시 집중하자!'],
-  phone: ['sulky', '핸드폰은 잠깐 내려놓고 지금 일에 집중해 보자!'],
-  yawn: ['focus', '하품 나오네! 물 한 모금 마시고 다시 집중하자.'],
-  away: ['sulky', '잠깐 자리 비웠네! 빨리 돌아와서 마저 집중하자.'],
+  headTurn: ['focus', '잠깐 딴 데 봤지? 다시 해 보자.'],
+  drowsy: ['sulky', '졸리지? 기지개 한 번 켜고 다시 하자.'],
+  phone: ['sulky', '휴대폰은 잠깐 내려놓고, 하던 거 마저 하자.'],
+  yawn: ['focus', '하품 나오네. 물 한 모금 마시고 다시 해 보자.'],
+  away: ['sulky', '자리 비웠네? 오면 이어서 하자.'],
 }
 
 export type DistractionReaction = {

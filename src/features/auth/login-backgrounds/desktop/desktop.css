@@ -126,19 +126,6 @@
   border-radius: 999px;
   background: var(--color-success);
   box-shadow: 0 0 8px color-mix(in srgb, var(--color-success) 75%, transparent);
-  animation: desktop-dot-pulse 2.4s ease-in-out infinite;
-}
-
-@keyframes desktop-dot-pulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.48;
-    transform: scale(0.86);
-  }
 }
 
 .desktop-mate-stage {
@@ -204,9 +191,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .desktop-mate-dot {
-    animation: none;
-  }
   .desktop-window-dot {
     transition: none;
   }

@@ -14,7 +14,8 @@
     "Heart artwork optionally auto-repeats its original heartbeat (0.8s motion + 0.7s delay). The current-affection Icon opts in and skips interaction triggers; reduced motion sets the normal pose.",
     "X (close) artwork does not move on hover/focus: its 90° rotation (2026-11-27) and its scale pulse (2026-11-28) are removed, so its unused duration prop is dropped.",
     "2026-11-29 icon cleanup: added phone, bell, volume-2, volume-x, circle-alert, link and users with the same local changes as the others (span root, typed events, local cn and live reduced motion; no other edits). Removed book-open, play, headphones and camera, which no screen used any more.",
-    "2026-11-29 pipExit: copy of picture-in-picture with the arrow reversed (chevron M8 4H2v6, hover nudge toward the upper left); rects unchanged."
+    "2026-11-29 pipExit: copy of picture-in-picture with the arrow reversed (chevron M8 4H2v6, hover nudge toward the upper left); rects unchanged.",
+    "target: ring peak lookup falls back to 1 (peaks[i] ?? 1) for strict index access."
   ],
   "icons": [
     {
@@ -305,6 +306,24 @@
       "icon": "trash",
       "path": "icons/lucide/trash-icon.tsx",
       "originalSha256": "9b91305a9da91f965b53140c636357f71fbed43f5882b8a60202a0510a076619"
+    },
+    {
+      "name": "download",
+      "icon": "download",
+      "path": "icons/lucide/download-icon.tsx",
+      "originalSha256": "b76c2b7abf736069ed395b778a779ad3664d573b003f48bf7b6b740a3db34dba"
+    },
+    {
+      "name": "focus",
+      "icon": "target",
+      "path": "icons/lucide/target-icon.tsx",
+      "originalSha256": "495a22080314afe56f0bbb9b118fb85497e777fabfad2a5af25eab9d284a21b2"
+    },
+    {
+      "name": "hand",
+      "icon": "hand",
+      "path": "icons/lucide/hand-icon.tsx",
+      "originalSha256": "1a23f8d04d2a8f85d6691b41f18759ab1e6878c82f512d0482c6eaa2fd10c7f2"
     }
   ]
 }

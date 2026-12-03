@@ -6,7 +6,7 @@ import {
   WAKE_EXPRESSION_CUES,
   dozePose,
   fallAsleepPose,
-  dozeCallLine,
+  dozeHint,
   parseDozeDevQuery,
   PASSWORD_SHUT,
   passwordShutPose,
@@ -28,6 +28,7 @@ import {
   computeDozeCamera,
   computeDozeScene,
   computeStillBox,
+  dozeBubbleAnchor,
   isPointerNearFace,
 } from '../src/features/auth/login-variants/doze/doze-view.ts'
 import { CHAERIN_V2_LANDMARKS, modelPointToScreen } from '../src/features/mate-render/aliving-view.ts'
@@ -90,7 +91,7 @@ test('DEV query: static=1 forces the still path, doze=awake starts awake', () =>
   assert.deepEqual(parseDozeDevQuery('?mode=login'), { forceStatic: false, forceAwake: false })
 })
 
-test('camera: head below the top margin, desk edge leaves the dialogue room at the bottom', () => {
+test('camera: head below the top margin, desk edge leaves the dialogue dock\'s room at the bottom', () => {
   for (const [cw, ch] of [
     [893, 900],
     [794, 720],
@@ -130,16 +131,16 @@ test('scene: laptop lid between chest and desk, tap target over head and chest, 
   assert.ok(!isPointerNearFace({ x: scene.face.x + 300, y: scene.face.y }, scene.face, 120))
 })
 
-test('the tap bubble names her with the right particle, and sits on her chest below the face', () => {
-  assert.equal(dozeCallLine('채린'), '채린을 눌러 깨워 보세요')
-  assert.equal(dozeCallLine('도하'), '도하를 눌러 깨워 보세요')
+test('the dozing bubble names her with the right particle; z z Z beside her head, the head top above her face', () => {
+  assert.deepEqual(dozeHint('채린', false), { title: '채린이 졸고 있어요', action: '눌러서 깨워 보세요' })
+  assert.deepEqual(dozeHint('도하', true), { title: '도하가 졸고 있어요', action: 'Enter 키로 깨워 보세요' })
   const scene = computeDozeScene(893, 900)
-  assert.ok(scene.call.y > scene.face.y + 80 * scene.k, 'below the face')
-  assert.ok(scene.call.y < scene.lid.top - 40, 'above the laptop')
   assert.ok(scene.zz.x > scene.face.x, 'z z Z on the side of her head')
+  assert.ok(scene.head.y < scene.face.y - 100 * scene.k, 'head top well above the eyes')
+  close(scene.head.x, scene.face.x)
 })
 
-test('half screen (compact): the desk front shrinks to a sliver, so she is drawn larger; bubbles centre on her', () => {
+test('half screen (compact): the desk front shrinks to a sliver, so she is drawn larger, centred', () => {
   const [cw, ch] = [900, 540]
   const wide = computeDozeCamera(cw, ch)
   const compact = computeDozeCamera(cw, ch, true)
@@ -149,7 +150,6 @@ test('half screen (compact): the desk front shrinks to a sliver, so she is drawn
   assert.ok(front >= DOZE_COMPACT_FRAMING.deskFrontMin - 1e-6 && front <= DOZE_COMPACT_FRAMING.deskFrontMax + 1e-6, `front ${front}`)
   const scene = computeDozeScene(cw, ch, compact)
   close(scene.mate.cx, scene.still.left + scene.still.width / 2)
-  close(scene.call.x, scene.mate.cx)
   close(scene.mate.cx, cw / 2, 1e-6)
 })
 
@@ -289,4 +289,31 @@ test('password pose turns from where her head was and back there, so neither end
   assert.equal('bodyX' in passwordShutPose(1, { angleX: 0, angleY: 0 }, turn), false)
   // No reading (the player does not expose its parameters): eyes and tilt only.
   assert.deepEqual(Object.keys(passwordShutPose(1, null, turn)).sort(), ['ParamAngleZ', 'ParamEyeLOpen', 'ParamEyeROpen'])
+})
+
+test('the dozing bubble sits beside her face when there is room, else above her head, else in the top right corner', () => {
+  const wide = computeDozeScene(1440, 900)
+  const right = dozeBubbleAnchor(wide, 1440)
+  assert.equal(right.side, 'right')
+  assert.ok(right.x > wide.face.x && right.y > wide.face.y, 'right of and a little below the eyes (under the z z Z)')
+  const phone = { width: 200, height: 56 }
+  // A 390 × 844 phone's stage (about 520 tall): room is kept above her head, so the bubble never covers her chest.
+  const tall = computeDozeScene(390, 520, computeDozeCamera(390, 520, true))
+  const top = dozeBubbleAnchor(tall, 390, phone)
+  assert.equal(top.side, 'top')
+  assert.ok(top.y - phone.height >= 0, 'inside the stage')
+  // A really short stage keeps her size; the bubble goes to the corner, above her eyes.
+  const short = computeDozeScene(390, 340, computeDozeCamera(390, 340, true))
+  const corner = dozeBubbleAnchor(short, 390, phone)
+  assert.equal(corner.side, 'corner')
+  assert.ok(corner.y + phone.height < short.face.y - 10, 'above her eyes')
+})
+
+test('phone stage: room above her head for the bubble only when it costs her little size', () => {
+  const roomy = computeDozeCamera(390, 520, true)
+  const short = computeDozeCamera(390, 340, true)
+  const head = (cam: { view: { zoom: number; cx: number; cy: number }; k: number }, h: number) =>
+    modelPointToScreen(CHAERIN_V2_LANDMARKS.centerX, CHAERIN_V2_LANDMARKS.headTopY, 390, h, cam.view).y
+  assert.ok(head(roomy, 520) >= DOZE_COMPACT_FRAMING.bubbleRoom - 1e-6)
+  assert.ok(head(short, 340) < DOZE_COMPACT_FRAMING.bubbleRoom)
 })

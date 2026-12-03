@@ -37,7 +37,8 @@ test('local transport covers the real client boundary and never forwards API or 
     assert.match(data.backgrounds.find((value: { code: string }) => value.code === data.background).imageUrl, /worlds\/chaerin\/ep03-landscape\.webp/)
     assert.deepEqual([data.outfit.code, data.outfit.name], ['CHAERIN_EP03_OUTFIT', '연회색 후드티, 연청 데님'])
     const list = await (await request(`/mates/${LOCAL_CHARACTER_ID}/episodes`)).json()
-    assert.deepEqual([list.data.current, list.data.stage, list.data.selectable], ['EP03', 3, false])
+    // `selectable` (requested 2026-12-03): true once a scene is open (51 takes any open scene).
+    assert.deepEqual([list.data.current, list.data.stage, list.data.selectable], ['EP03', 3, true])
     assert.deepEqual(list.data.episodes.map((item: { code: string; unlocked: boolean }) => [item.code, item.unlocked]),
       [['EP01', true], ['EP02', true], ['EP03', true], ['EP04', false], ['EP05', false]])
     assert.equal(list.data.episodes[0].place, '교실')

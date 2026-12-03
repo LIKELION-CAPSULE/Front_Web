@@ -22,7 +22,6 @@ import { legalTermsReady } from '@/features/auth/legal-terms-ready'
 import { consentSubject, consentTerms } from '@/features/auth/consent-terms'
 import { birthDateError } from '@/features/auth/birth-date'
 import { clearStoredReferralCode } from '@/features/auth/referral-code'
-import DesktopBrand from '@/features/auth/login-backgrounds/desktop/DesktopBrand'
 import { useDesktopShell } from '@/features/auth/login-backgrounds/desktop/desktop-shell-context'
 
 /** Text links in the login form: one neutral tone; only 회원가입 keeps the accent color. Focus uses the global ring. */
@@ -174,11 +173,6 @@ export default function LoginPage() {
 
   const formContent = (
     <div key={view} ref={panel} className="my-auto w-full shrink-0">
-      {view === 'welcome' && (
-        <Link to={authPath()} className="block w-fit" aria-label="CAPSULE 시작 화면" onClick={() => setSignupDraft(null)}>
-          <DesktopBrand />
-        </Link>
-      )}
       {verifying && (
         <EmailVerificationForm
           email={signupDraft.email}
@@ -225,14 +219,14 @@ export default function LoginPage() {
             onBack={() => navigate(authPath('login'), { replace: true })}
           />
         ) : view === 'welcome' ? (
-          <>
-            <h1 tabIndex={-1} className="mt-6 focus:outline-none type-page-title">
-              나만의 메이트가
-              <br />
-              기다리고 있어요
+          // The first screen sits in the right column of the dialogue box (LoginVariantLayout): her line is the
+          // greeting, so the heading is for screen readers (it still takes focus on arriving here).
+          <div className="login-welcome">
+            {/* The same words as the headline over the scene (LoginVariantLayout, hidden from screen readers there). */}
+            <h1 tabIndex={-1} className="sr-only">
+              화면 너머, 나만의 AI 메이트
             </h1>
-            <p className="mt-4 text-subtle">노트북 앞의 시간을 함께 보내요.</p>
-            <div className="mt-7 flex flex-col items-center gap-3">
+            <div className="login-welcome-kakao">
               <span id="kakao-signup-note" className="kakao-signup-note">
                 5초 만에 빠른 회원가입
               </span>
@@ -248,7 +242,7 @@ export default function LoginPage() {
                 consent screen Kakao signs a new user up on the callback, so
                 this notice is where they see the terms. With the consent screen it goes away. */}
             {!consentScreen && (
-              <p className="mt-3 text-center text-caption leading-6 text-subtle">
+              <p className="login-welcome-terms text-center text-caption text-subtle">
                 시작하면{' '}
                 {noticeTerms.map((term, index) => (
                   <Fragment key={term.code}>
@@ -266,17 +260,12 @@ export default function LoginPage() {
                 에 동의해요.
               </p>
             )}
-            <div className="mt-9 flex items-center gap-3 text-caption text-subtle">
-              <span className="h-px flex-1 bg-divider" />
-              또는
-              <span className="h-px flex-1 bg-divider" />
-            </div>
             <nav
               aria-label="이메일 계정 메뉴"
-              className="mt-5 flex items-center justify-center gap-4 text-body-compact"
+              className="login-welcome-links flex items-center justify-center gap-4 text-body-compact"
             >
               <Link to={authPath('login')} className={neutralLinkClass}>
-                로그인
+                이메일 로그인
               </Link>
               <span aria-hidden="true" className="text-divider">
                 |
@@ -285,7 +274,7 @@ export default function LoginPage() {
                 회원가입
               </Link>
             </nav>
-          </>
+          </div>
         ) : (
           <>
             <Link

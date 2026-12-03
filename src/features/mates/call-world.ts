@@ -15,9 +15,9 @@ function shown(world: CallWorld | null | undefined): CallWorld | null {
  * - `episode` (2026-11-29): the episode the server picked when the connection started (16 · 17 `episode`, the same for
  *   the whole connection). It wins: the chip names that world with `content` (50's, or the local mock's planning
  *   examples), else by `place` (the background's own name); with neither, no chip. The stage never moves it.
- * - No server episode (an older server): the newest world the mate's current intimacy stage has opened (Lv.N → EP.0N,
- *   mate-worlds.ts) with the same content. The page passes the stage the titlebar's intimacy chip shows, so a 21
- *   `stageUp` during the call moves the world chip with it.
+ * - No server episode (an older server): the newest world the intimacy stage the call started with has opened (Lv.N →
+ *   EP.0N, mate-worlds.ts) with the same content. A 21 `stageUp` during the call does not move it (2026-12-03: the
+ *   world it opened is the next call's): the page keeps that stage for the connection (`keepCallWorldStage`).
  * - No content for that world (「준비 중」), no stage, or nothing opened yet: no chip.
  */
 export function callWorld({ episode, place, stage, content = [] }: {
@@ -38,3 +38,18 @@ export function callWorld({ episode, place, stage, content = [] }: {
 
 /** 「EP.05 하얀 채린의 방」 */
 export const callWorldLabel = (world: CallWorld) => worldLabel(world, ' ')
+
+/**
+ * The stage the world chip's fallback (no server episode) goes by, kept for the connection (2026-12-03: a world opened
+ * during a call is the next call's; nothing of the call moves into it). The first stage seen for the connection stays
+ * until another connection; `previous` is returned as is when nothing changes (a React state can compare it).
+ */
+export function keepCallWorldStage(
+  previous: { id: string; stage: number } | null,
+  connectionId: string | null | undefined,
+  stage: number | null | undefined,
+): { id: string; stage: number } | null {
+  if (!connectionId) return previous
+  if (previous?.id === connectionId) return previous
+  return typeof stage === 'number' && Number.isInteger(stage) && stage >= 1 ? { id: connectionId, stage } : previous
+}

@@ -1,5 +1,7 @@
 import { mateArtwork } from '../mates/artwork'
 import { sampleMateWorlds } from '../mates/mate-world-samples'
+import { AFFINITY_STAGES } from '../mates/affinity-stages'
+import { localWorldIntro } from './world-intros'
 import { businessDay, nextSeoulMidnight } from '../../shared/lib/format'
 import { mateLine } from '../mates/mate-lines'
 import { BRAND_MATE_ID, byMate } from '../mates/mate-registry'
@@ -131,7 +133,13 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
    * `capsule-local-notifications` = `empty` | `error` empties 43 or makes it fail; `capsule-local-chat-delay` (ms) slows
    * 32 and `capsule-local-chat-fail` (N) fails its next N reads; `capsule-local-records-delay` (ms) slows 38;
    * `capsule-local-reply-delay` (ms) holds a reply's `done` back (a reply on its way, for the chat's 「대화 초기화」);
-   * `capsule-local-reset-conflict` = `1` makes 47 answer 409 `CONNECTION_IN_PROGRESS` while that mate is connected (an older server).
+   * `capsule-local-reset-conflict` = `1` makes 47 answer 409 `CONNECTION_IN_PROGRESS` while that mate is connected (an older server);
+   * `capsule-local-episode-locked` = `1` makes 51 answer 409 `EPISODE_LOCKED` to every pick;
+   * `capsule-local-episode-contract` = `old` answers 50 · 51 as today's server: `selectable` true only once all five are
+   * open (no per-episode value) and 51 409 `EPISODE_LOCKED` before that;
+   * `capsule-local-intro` = `off` leaves 16 `intro` out (an older server: no narration);
+   * `capsule-local-stage-up` = a stage (e.g. `4`) makes the next 21 of a connection answer `stageUp` to that stage, once,
+   * and its 22 settle it (`relation.stageUp`): a stage-up during a call.
    */
   const qa = (key: string) => { try { return globalThis.sessionStorage?.getItem(key) ?? null } catch { return null } }
   const comingSoon = (mate: LocalMate) => qa('capsule-local-coming-soon') === mate.mateId
@@ -155,9 +163,12 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
   /**
    * 50 by the server's rules (2026-11-29): the mate's five scenes from the planning examples (mate-world-samples.ts;
    * this whole module is development only), each with its background and outfit; EP.N opens at the stage N once met.
-   * `current` is the newest open one. QA: `sessionStorage['capsule-local-episode'] = 'EP01'` makes that one current
-   * when it is open (what 51 would pick); `capsule-local-outfit` = a code replaces every outfit code (e.g. the local
-   * 채린 model's label `네이비 가디건`, to see `setOutfit` work).
+   * `current` is the scene 51 picked while it is open, else the newest open one; `selectable` (requested 2026-12-03):
+   * each open scene's own `selectable` true and the response's true once a scene is open (51 takes any open one); QA
+   * `capsule-local-episode-contract` = `old`: today's server (the response's only, true once all five are open).
+   * QA: `sessionStorage['capsule-local-episode'] = 'EP01'` makes that
+   * one current when it is open and nothing was picked; `capsule-local-outfit` = a code replaces every outfit code (e.g.
+   * the local 채린 model's label `네이비 가디건`, to see `setOutfit` work).
    */
   const episodes = (mate: LocalMate): EpisodesResponse => {
     const met = store.data.records.some(record => record.characterIds[0] === String(mate.characterId)) || store.data.active?.characterId === mate.characterId
@@ -168,6 +179,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       const unlocked = met && world.episode <= stage
       return {
         code, title: world.title ?? null, unlockStage: world.episode, unlocked, place: world.place ?? null, summary: world.summary ?? null,
+        ...(oldContract() ? {} : { selectable: unlocked }),
         sampleLine: world.sampleLine ?? null,
         background: world.backgroundUrl ? { code: `${mate.mateId.toUpperCase()}_${code}`, name: world.place, imageUrl: world.backgroundUrl } : null,
         outfit: world.outfit ? { code: outfitCode || `${mate.mateId.toUpperCase()}_${code}_OUTFIT`, name: world.outfit, imageUrl: world.outfitPreviewUrl ?? null } : null,
@@ -175,9 +187,38 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       }
     })
     const open = items.filter(item => item.unlocked)
+    const picked = store.data.episodePicks?.[String(mate.characterId)]
     const wanted = qa('capsule-local-episode')?.trim().toUpperCase()
-    const current = open.find(item => item.code === wanted)?.code ?? open.at(-1)?.code ?? items[0]?.code ?? null
-    return { current, selectable: open.length === items.length && items.length > 0, stage, episodes: items }
+    const current = open.find(item => item.code === picked)?.code ?? open.find(item => item.code === wanted)?.code ?? open.at(-1)?.code ?? items[0]?.code ?? null
+    return { current, selectable: oldContract() ? open.length === items.length && items.length > 0 : open.length > 0, stage, episodes: items }
+  }
+  /** QA `capsule-local-episode-contract` = `old`: 50 · 51 as today's server (picking only once every scene is open). */
+  const oldContract = () => qa('capsule-local-episode-contract') === 'old'
+  /**
+   * 51 `PUT /mates/{id}/episode` `{ code }` as requested (2026-12-03): any open scene is picked for the next connection;
+   * a locked one is 409 `EPISODE_LOCKED` (QA `capsule-local-episode-locked` = `1`: every pick, as today's server before
+   * all five are open), an unknown code 404 `EPISODE_NOT_FOUND`. Answers 50's shape.
+   */
+  const pickEpisode = (mate: LocalMate, code: unknown): { status: number; code?: string; data?: EpisodesResponse } => {
+    if (typeof code !== 'string' || !code.trim()) return { status: 400, code: 'INVALID_REQUEST' }
+    const item = episodes(mate).episodes?.find(value => value.code === code.trim().toUpperCase())
+    if (!item) return { status: 404, code: 'EPISODE_NOT_FOUND' }
+    if (!item.unlocked || qa('capsule-local-episode-locked') === '1' || (oldContract() && !episodes(mate).selectable)) return { status: 409, code: 'EPISODE_LOCKED' }
+    store.data.episodePicks = { ...store.data.episodePicks, [String(mate.characterId)]: item.code! }
+    store.changed()
+    return { status: 200, data: episodes(mate) }
+  }
+  /**
+   * 16 `intro` (requested 2026-12-03; the name is provisional): the scene's narration on the first connection of this
+   * mate in this scene only (then remembered), paragraphs split by a blank line; null otherwise. 17 never sends it.
+   */
+  const firstIntro = (mate: LocalMate, episode: string | undefined) => {
+    const text = localWorldIntro(mate.mateId, episode)
+    if (!text || !episode || qa('capsule-local-intro') === 'off') return null
+    const key = `${mate.characterId}:${episode}`
+    if (store.data.introsSeen?.includes(key)) return null
+    store.data.introsSeen = [...(store.data.introsSeen ?? []), key]
+    return { text }
   }
   /** 16 · 17 scene fields: the episode kept on the connection, its background (among the mate's) and outfit. */
   const scene = (mate: LocalMate, episode: string | undefined) => {
@@ -521,6 +562,10 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       const rest = mateMatch[2] ?? ''
       if (!rest) return reply(detail(mate))
       if (rest === '/episodes' && method === 'GET') return reply(episodes(mate))
+      if (rest === '/episode' && method === 'PUT') {
+        const picked = pickEpisode(mate, body.code)
+        return picked.code ? error(picked.code, picked.status) : reply(picked.data)
+      }
       // 46: 204 while the mate is coming soon (again on a second request), 409 once it is open.
       if (rest === '/alert') return comingSoon(mate) ? reply(null, 204) : error('MATE_ALREADY_OPEN', 409)
       if (rest === '/conversation/reset') {
@@ -581,6 +626,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       const picked = episodes(mate).current ?? undefined
       store.start(mate.characterId)
       store.data.active!.episode = picked
+      const intro = firstIntro(mate, picked)
       store.changed()
       const firstMeet = !store.data.records.some(record => record.characterIds[0] === String(mate.characterId))
       // Backend #353 · #354: her first words come with 16 (`greeting.line`) and are kept for 32 as a line with `trigger: GREETING`.
@@ -590,7 +636,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
           text: greetingLine, voice: false, delivery: 'confirmed', createdAt: Date.now(), trigger: 'GREETING' })
         store.changed()
       }
-      return reply({ ...figures(), startedAt: new Date(store.data.active!.startedAt).toISOString(), settings: { ...settings }, firstMeet,
+      return reply({ ...figures(), startedAt: new Date(store.data.active!.startedAt).toISOString(), settings: { ...settings }, firstMeet, intro,
         greeting: { trigger: 'GREETING', intensity: null, line: greetingLine, expression: '웃음', audio: null },
         relation: { stage: LOCAL_AFFINITY.stage, stageName: LOCAL_AFFINITY.stageName }, credits: store.credits() }, 201)
     }
@@ -618,7 +664,15 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       const tapCount = validTapCount(body)
       if (tapCount === null) return error('INVALID_CONNECTION_TIME', 400)
       const totals = { connectedSeconds: body.connectedSeconds, presentSeconds: body.presentSeconds, cameraOnSeconds: body.cameraOnSeconds, pipSeconds: body.pipSeconds }
-      if (operation === 'heartbeat') { store.heartbeat(totals, tapCount); return reply({ minorRemainingSeconds: minorRemaining(), serverTime: new Date().toISOString(), stageUp: null }) }
+      if (operation === 'heartbeat') {
+        store.heartbeat(totals, tapCount)
+        // QA `capsule-local-stage-up`: once per connection, the stage-up a heartbeat previews (22 settles it).
+        const raised = Number(qa('capsule-local-stage-up'))
+        const stageUp = !active.stageUpTo && Number.isInteger(raised) && raised > LOCAL_AFFINITY.stage && raised <= 5
+          ? { stage: raised, stageName: AFFINITY_STAGES.find(value => value.stage === raised)?.name, unlocked: [] } : null
+        if (stageUp) { active.stageUpTo = raised; store.changed() }
+        return reply({ minorRemainingSeconds: minorRemaining(), serverTime: new Date().toISOString(), stageUp })
+      }
       const endType = (body.endType ?? 'NORMAL') as EndType
       if (!END_TYPES.has(endType)) return error('INVALID_REQUEST', 400)
       return reply(store.finish(totals, endType, tapCount))
