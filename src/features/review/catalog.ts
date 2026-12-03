@@ -343,7 +343,7 @@ export function findReviewScenario(id: string | null) {
  * Preview state a workbench link may carry into its preview frame (`/__review?case=…&dialog=danger`): the showcase's open
  * dialog, the slow chat history (`chatDelay`, fixtures.ts) and slow records (`recordsDelay`). Other workbench parameters stay with the workbench.
  */
-export const reviewStateParams = ['dialog', 'chatDelay', 'recordsDelay', 'pipSize', 'pipState'] as const
+export const reviewStateParams = ['dialog', 'chatDelay', 'recordsDelay', 'pipSize', 'pipState', 'pipLayout', 'pipEpisode'] as const
 
 export function reviewPreviewUrl(scenario: ReviewScenario, state?: URLSearchParams) {
   const url = new URL(scenario.path, 'http://review.local')

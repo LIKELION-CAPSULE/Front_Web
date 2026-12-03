@@ -274,3 +274,85 @@ html[data-connection-pip] body { width: 100%; height: 100%; min-width: 0; margin
 @container pip (min-width: 440px) and (max-aspect-ratio: 5 / 4) {
   .connection-pip-dialogue .call-dialogue-text { font-size: 16px; }
 }
+
+/*
+ * The overlay layout (prototype, DEV · mock only; pip-overlay.ts): the stage fills the window, the head lies over its
+ * top and the panel over its bottom, each on a gradient of the canvas instead of a band (text over her keeps ≥ 4.5 : 1
+ * on the brightest background: the scrim is ≥ 78% under the head's text, which is ink or muted). Her still box is
+ * placed by ConnectionPip (inline px) so her eyes and mouth lie between them; `data-overlay-step` is what a small
+ * window gave up (PIP_OVERLAY_STEPS: 1 a small head, 2 no 친밀도 card, 3 the 「채팅」 button, 4 one line, 5 no panel).
+ */
+.connection-pip[data-layout='overlay'] .connection-pip-head {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  left: 0;
+  border-bottom: 0;
+  background: none;
+}
+.connection-pip[data-layout='overlay'] .connection-pip-head::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -18px;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--color-canvas) 86%, transparent) 0%,
+    color-mix(in srgb, var(--color-canvas) 79%, transparent) 58%,
+    color-mix(in srgb, var(--color-canvas) 30%, transparent) 84%,
+    transparent 100%);
+  pointer-events: none;
+  content: '';
+}
+.connection-pip[data-layout='overlay'] .connection-titlebar-tag { color: var(--color-muted); }
+.connection-pip[data-layout='overlay'] .connection-pip-time { border-left-color: color-mix(in srgb, var(--color-ink) 22%, transparent); }
+.connection-pip[data-layout='overlay'] .connection-pip-body { position: absolute; inset: 0; }
+.connection-pip[data-layout='overlay'] .connection-pip-stage { position: absolute; inset: 0; }
+/* Her box ends behind the bottom UI (pip-overlay.ts `PIP_FLOOR_SHARE`): its lower edge fades out, no cut shows. */
+.connection-pip[data-layout='overlay'] .connection-pip-mate {
+  -webkit-mask-image: linear-gradient(180deg, #000 86%, transparent);
+  mask-image: linear-gradient(180deg, #000 86%, transparent);
+}
+.connection-pip[data-layout='overlay'] .connection-affinity-card[data-compact] { top: 50px; }
+.connection-pip[data-layout='overlay'] .connection-pip-panel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding-top: 16px;
+  border-top: 0;
+  background: linear-gradient(0deg,
+    color-mix(in srgb, var(--color-canvas) 88%, transparent) 0%,
+    color-mix(in srgb, var(--color-canvas) 62%, transparent) 55%,
+    transparent 100%);
+}
+/* Two lines of hers until the last step (the split layout's low window shows one). */
+.connection-pip[data-layout='overlay'] .connection-pip-talk { --pip-dialogue-lines: 2; }
+.connection-pip[data-layout='overlay'][data-overlay-step='4'] .connection-pip-talk,
+.connection-pip[data-layout='overlay'][data-overlay-step='5'] .connection-pip-talk { --pip-dialogue-lines: 1; }
+/* Step 1: a small head — the relation line and the EP tag go, the row tightens. */
+.connection-pip[data-layout='overlay']:not([data-overlay-step='0']) .connection-pip-head { gap: 6px; padding: 2px 2px 2px 10px; }
+.connection-pip[data-layout='overlay']:not([data-overlay-step='0']) .connection-titlebar-tag,
+.connection-pip[data-layout='overlay']:not([data-overlay-step='0']) .connection-pip-episode { display: none; }
+.connection-pip[data-layout='overlay']:not([data-overlay-step='0']) .connection-affinity-card[data-compact] { top: 42px; }
+/* Step 5 (a window under ~180px tall): her face and the head only. */
+.connection-pip[data-layout='overlay'][data-overlay-step='5'] .connection-pip-panel { display: none; }
+/* Step 2: no 친밀도 card. */
+.connection-pip[data-layout='overlay'][data-overlay-step='2'] .connection-affinity-card[data-compact],
+.connection-pip[data-layout='overlay'][data-overlay-step='3'] .connection-affinity-card[data-compact],
+.connection-pip[data-layout='overlay'][data-overlay-step='4'] .connection-affinity-card[data-compact],
+.connection-pip[data-layout='overlay'][data-overlay-step='5'] .connection-affinity-card[data-compact] { display: none; }
+/* A wide window: the panel is a column on the right over her room, the gradient from the right; she stands left of it. */
+@container pip (min-aspect-ratio: 5 / 4) {
+  .connection-pip[data-layout='overlay'] .connection-pip-panel {
+    top: 0;
+    left: auto;
+    width: clamp(220px, 40%, 320px);
+    padding-top: 52px;
+    border-left: 0;
+    background: linear-gradient(270deg,
+      color-mix(in srgb, var(--color-canvas) 88%, transparent) 0%,
+      color-mix(in srgb, var(--color-canvas) 72%, transparent) 70%,
+      transparent 100%);
+  }
+  .connection-pip[data-layout='overlay'] .connection-pip-talk { --pip-dialogue-lines: 4; }
+}
