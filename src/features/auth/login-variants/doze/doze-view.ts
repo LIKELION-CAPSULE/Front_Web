@@ -23,14 +23,17 @@ export const LOGIN_DOCK = {
   /** Gap under the box, px. */
   bottom: 24,
   /** The box's height without its name tag, px (its min-height; the sign-in column is laid out to fit). */
-  height: 190,
+  height: 176,
   /** Desk top visible between the props' feet and the box's roof, px. */
-  clearance: 36,
+  clearance: 30,
 } as const
 
 export const DOZE_FRAMING = {
-  /** Stage height left above the head (room for the small "zZ"). */
-  headMarginRatio: 0.05,
+  /**
+   * Stage height left above the head. Small (2026-12-03 feedback: she had shrunk 12 % for the dialogue box): the zZ and
+   * the "she is dozing" bubble sit beside her head, not above it, and the logo line is at the screen's left.
+   */
+  headMarginRatio: 0.03,
   /**
    * Front of the desk below the laptop, from the bottom of the stage: the dialogue dock (LOGIN_DOCK) and a strip of desk
    * above it. Share of the stage height, clamped in px (both bounds are the dock's reserve: the dock does not scale).
@@ -111,8 +114,10 @@ export interface DozeSceneLayout {
   deskTop: number
   /** Tap / click target over the head and upper body. */
   hit: ScreenBox
-  /** Where the big "z z Z" rise from (right of her head, over the hair). */
+  /** Where the "z z Z" rise from (right of her head, over the hair). */
   zz: { x: number; y: number }
+  /** Top of her head (centre line), for the "she is dozing" bubble when there is no room beside her. */
+  head: { x: number; y: number }
   /** Where she is actually drawn, horizontally: the still's box (the live model uses the same projection). */
   mate: { cx: number; width: number }
   k: number
@@ -129,6 +134,7 @@ export function computeDozeScene(cw: number, ch: number, camera: DozeCamera = co
   const hitTop = at(centerX - 230, 40)
   const hitBottom = at(centerX + 230, lidTopModelY)
   const zz = at(centerX + 150, 250)
+  const head = at(centerX, CHAERIN_V2_LANDMARKS.headTopY)
   const still = computeStillBox(DOZE_STILL_RENDER, cw, ch, view)
   return {
     still,
@@ -137,9 +143,29 @@ export function computeDozeScene(cw: number, ch: number, camera: DozeCamera = co
     deskTop,
     hit: { left: hitTop.x, top: hitTop.y, width: hitBottom.x - hitTop.x, height: hitBottom.y - hitTop.y },
     zz: { x: zz.x, y: zz.y },
+    head: { x: head.x, y: head.y },
     mate: { cx: still.left + still.width / 2, width: still.width * 0.92 },
     k,
   }
+}
+
+/**
+ * Where the "she is dozing" bubble goes (stage px): beside her face, right of it under the rising z z Z, with its tail
+ * pointing back at her; on a stage too narrow for that, above her head (tail down); with no room above either (a short
+ * phone stage), on her chest below the chin (tail up).
+ */
+export interface DozeBubbleAnchor {
+  side: 'right' | 'top' | 'chest'
+  x: number
+  y: number
+}
+
+export function dozeBubbleAnchor(scene: DozeSceneLayout, stageWidth: number, bubble = { width: 236, height: 64 }): DozeBubbleAnchor {
+  const { face, head, k } = scene
+  const right = { x: face.x + 175 * k, y: face.y + 92 * k }
+  if (stageWidth - right.x >= bubble.width + 12) return { side: 'right', ...right }
+  if (head.y >= bubble.height + 20) return { side: 'top', x: head.x, y: head.y - 12 }
+  return { side: 'chest', x: face.x, y: face.y + 214 * k }
 }
 
 /** True when the pointer is within `radius` px of the face (the "다가옴" wake trigger). */

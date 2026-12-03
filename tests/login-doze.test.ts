@@ -6,7 +6,7 @@ import {
   WAKE_EXPRESSION_CUES,
   dozePose,
   fallAsleepPose,
-  dozeNarration,
+  dozeHint,
   parseDozeDevQuery,
   PASSWORD_SHUT,
   passwordShutPose,
@@ -28,6 +28,7 @@ import {
   computeDozeCamera,
   computeDozeScene,
   computeStillBox,
+  dozeBubbleAnchor,
   isPointerNearFace,
 } from '../src/features/auth/login-variants/doze/doze-view.ts'
 import { CHAERIN_V2_LANDMARKS, modelPointToScreen } from '../src/features/mate-render/aliving-view.ts'
@@ -130,13 +131,13 @@ test('scene: laptop lid between chest and desk, tap target over head and chest, 
   assert.ok(!isPointerNearFace({ x: scene.face.x + 300, y: scene.face.y }, scene.face, 120))
 })
 
-test('the dialogue box narration names her with the right particle; z z Z beside her head', () => {
-  assert.equal(dozeNarration('채린', 'pointer'), '채린이 졸고 있어요 · 눌러서 깨워 보세요')
-  assert.equal(dozeNarration('도하', 'pointer'), '도하가 졸고 있어요 · 눌러서 깨워 보세요')
-  assert.equal(dozeNarration('채린', 'keyboard'), '채린이 졸고 있어요 · Enter 키로 깨워 보세요')
-  assert.equal(dozeNarration('채린', 'waking'), '채린이 깨어나고 있어요')
+test('the dozing bubble names her with the right particle; z z Z beside her head, the head top above her face', () => {
+  assert.deepEqual(dozeHint('채린', false), { title: '채린이 졸고 있어요', action: '눌러서 깨워 보세요' })
+  assert.deepEqual(dozeHint('도하', true), { title: '도하가 졸고 있어요', action: 'Enter 키로 깨워 보세요' })
   const scene = computeDozeScene(893, 900)
   assert.ok(scene.zz.x > scene.face.x, 'z z Z on the side of her head')
+  assert.ok(scene.head.y < scene.face.y - 100 * scene.k, 'head top well above the eyes')
+  close(scene.head.x, scene.face.x)
 })
 
 test('half screen (compact): the desk front shrinks to a sliver, so she is drawn larger, centred', () => {
@@ -288,4 +289,17 @@ test('password pose turns from where her head was and back there, so neither end
   assert.equal('bodyX' in passwordShutPose(1, { angleX: 0, angleY: 0 }, turn), false)
   // No reading (the player does not expose its parameters): eyes and tilt only.
   assert.deepEqual(Object.keys(passwordShutPose(1, null, turn)).sort(), ['ParamAngleZ', 'ParamEyeLOpen', 'ParamEyeROpen'])
+})
+
+test('the dozing bubble sits beside her face when there is room, else above her head, else on her chest', () => {
+  const wide = computeDozeScene(1440, 900)
+  const right = dozeBubbleAnchor(wide, 1440)
+  assert.equal(right.side, 'right')
+  assert.ok(right.x > wide.face.x && right.y > wide.face.y, 'right of and a little below the eyes (under the z z Z)')
+  const tall = computeDozeScene(390, 540, computeDozeCamera(390, 540, true))
+  const top = dozeBubbleAnchor(tall, 390)
+  assert.equal(top.side, 'top')
+  assert.ok(top.y < tall.head.y)
+  const short = computeDozeScene(390, 300, computeDozeCamera(390, 300, true))
+  assert.equal(dozeBubbleAnchor(short, 390).side, 'chest')
 })

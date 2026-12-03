@@ -1,7 +1,8 @@
 /* /login (2026-12-03 user decision, concept b 「세계관 장면 + 대사창」): her night room fills the screen, the call
    screen's dialogue box (StageDialogueBox, call-dialogue.css) runs along the bottom with her line on the left and the
-   sign-in on the right, and the email forms open in a panel from the right (`data-surface='panel'`, login-surface.ts).
-   Stage styles live in doze/doze.css; this file holds the shell, the top line, the dialogue dock and the form panel. */
+   sign-in on the right, and the email forms open in a panel at the right in the same frame (`data-surface='panel'`,
+   login-surface.ts). Stage styles live in doze/doze.css; this file holds the shell, the top line, the dialogue dock
+   and the form panel. */
 
 .login-variant-root {
   position: relative;
@@ -14,33 +15,41 @@
   /* --login-dock-bottom / --login-dock-height come from doze-view.ts LOGIN_DOCK (set inline by the layout), so the box
      and the camera's desk front agree. */
   --login-dock-x: clamp(20px, 2.8cqw, 40px);
+  /* The box on the first screen: at most 1120px, centred. */
+  --login-dock-side: max(var(--login-dock-x), calc((100cqw - 1120px) / 2));
   --login-auth-col: clamp(296px, 26cqw, 344px);
-  --login-panel-width: clamp(384px, 31cqw, 452px);
-  --login-panel-gutter: clamp(20px, 2.8cqw, 40px);
-  --login-panel-top: 76px;
+  /* The scene's top margin: the logo line, and the form panel's top edge. */
+  --login-top: 24px;
+  /* Form panel: 440px at 960–1150 wide, 38 % of the width above, at most 560 (1440: 547). Wide enough for a 400px+
+     field row (email, the three birth-date boxes) at the panel's 17px form type, and her face still clear of it. */
+  --login-panel-width: clamp(440px, 38cqw, 560px);
+  --login-panel-gutter: var(--login-dock-x);
+  --login-panel-gap: 20px;
   /* 「다시 보기」 at the screen's left, just above the desk (clear of the workbook and the box's name tag). */
   --login-stage-corner-x: var(--login-dock-x);
-  --login-stage-corner-y: calc(var(--login-dock-bottom, 24px) + var(--login-dock-height, 190px) + 72px);
+  --login-stage-corner-y: calc(var(--login-dock-bottom, 24px) + var(--login-dock-height, 176px) + 72px);
   --login-replay-width: 76px;
-  /* The form panel opens from the right; the scene slides left by half of it, so she is centred in what is left. */
+  /* One move for opening and closing the form panel: the panel (frame and form), the scene sliding left by half the
+     panel and the box narrowing share this duration and easing, both ways. */
+  --login-move-duration: 460ms;
+  --login-move-ease: cubic-bezier(0.4, 0, 0.2, 1);
   --login-scene-shift: 0px;
 }
 .login-variant-root[data-surface='panel'] {
-  --login-scene-shift: calc((var(--login-panel-width) + var(--login-panel-gutter)) / -2);
+  --login-scene-shift: calc((var(--login-panel-width) + var(--login-panel-gap)) / -2);
 }
 
-/* ---------- Background layer ---------- */
+/* ---------- Background: the room ---------- */
 .login-variant-bg {
   position: fixed;
   -webkit-user-select: none;
   user-select: none;
   inset: 0;
   z-index: 0;
-  /* clip, not a scroll container: the room is scaled 1.06 (43 × 27px over at 1440 × 900), and a hidden-overflow box
-     can still be scrolled by scrollIntoView, find-in-page or assistive focus. That shifted the whole stage (2026-11-29). */
+  /* clip, not a scroll container: the room is scaled 1.06, and a hidden-overflow box can still be scrolled by
+     scrollIntoView, find-in-page or assistive focus (2026-11-29). */
   overflow: clip;
 }
-
 .login-variant-bg-media {
   position: absolute;
   inset: 0;
@@ -51,16 +60,23 @@
   -webkit-user-select: none;
   user-select: none;
 }
-
-/* Room behind the stage: blurred and dimmed so the mate and the dialogue box read first. */
+/* Blurred and dimmed so she and the dialogue box read first. */
 .login-variant-room {
   filter: blur(6px) brightness(0.62) saturate(1.1);
   transform: scale(1.06);
 }
 
-/* Shade for the words over the scene: a little at the top (the logo line) and more at the bottom (the dialogue box
- * sits on it). With the form panel open, the right side darkens too, under the panel's glass (its contrast was checked
- * on this, 2026-11-28 · 12-03). */
+/* ---------- The stage slot: her desk and her ---------- */
+/* Wide: the whole screen (the desk runs past the stage's edges, clipped here at the screen). */
+.login-stage-slot {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: clip;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Shade for the words over the scene: a little at the top (the logo line), more at the bottom (the box sits on it). */
 .login-variant-scrim {
   position: absolute;
   inset: 0;
@@ -69,50 +85,38 @@
     linear-gradient(180deg, rgba(15, 14, 23, 0.6) 0%, rgba(15, 14, 23, 0) 16%),
     linear-gradient(0deg, rgba(15, 14, 23, 0.7) 0%, rgba(15, 14, 23, 0) 24%);
 }
-.login-variant-scrim::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(15, 14, 23, 0) 42%, rgba(15, 14, 23, 0.55) 62%, rgba(15, 14, 23, 0.86) 100%);
-  opacity: 0;
-  transition: opacity 420ms ease;
-}
-.login-variant-root[data-surface='panel'] .login-variant-scrim::after {
-  opacity: 1;
-}
 
-/* ---------- Top: logo · service line (left), 서비스 소개 (right) ---------- */
+/* ---------- Top left: logo, the service in one line, 서비스 소개 ---------- */
 .login-scene-top {
   position: absolute;
   z-index: 3;
   top: 0;
-  right: 0;
   left: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 24px var(--login-dock-x) 0;
-  pointer-events: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-.login-scene-top > * {
-  pointer-events: auto;
-}
-.login-scene-brand {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
+  margin: var(--login-top) 0 0 var(--login-dock-x);
+  /* Dark glass, like the bubble beside her: when the form panel slides the scene left on a 960–1100px screen her hair
+     passes under this corner, and the words must still read (muted 4.5:1 or more over the brightest hair, 2026-12-03). */
+  border-radius: 14px;
+  background: rgba(15, 14, 23, 0.78);
+  padding: 10px 14px 9px;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  -webkit-user-select: none;
+  user-select: none;
 }
 .login-scene-logo {
   display: block;
   width: auto;
   height: 24px;
 }
-/* muted on the shaded top of the room: 4.5:1 or more over its lightest pixels (checked 2026-12-03). */
 .login-scene-tagline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
   margin: 0;
   color: var(--color-muted);
   font-size: 14px;
@@ -120,18 +124,18 @@
   line-height: 20px;
   text-shadow: 0 1px 8px rgba(15, 14, 23, 0.7);
 }
-
-/* 「서비스 소개」 (the landing page, a new tab): quiet caption type, subtle → muted on hover, no outline. */
+.login-scene-sep {
+  color: var(--color-subtle);
+}
+/* 「서비스 소개」 (the landing page, a new tab): quiet, muted → ink and underlined on hover, no outline. */
 .login-variant-service-link {
   display: inline-flex;
   min-height: 24px;
   align-items: center;
-  gap: 4px;
-  margin-top: 2px;
-  padding: 0 4px;
+  gap: 3px;
   border-radius: 6px;
   color: var(--color-muted);
-  text-shadow: 0 1px 8px rgba(15, 14, 23, 0.7);
+  font-size: 13px;
   text-underline-offset: 4px;
   transition: color 150ms ease;
 }
@@ -147,27 +151,42 @@
 /* ---------- The dialogue dock ---------- */
 /* First screen: one box along the bottom. The box element gives up its own frame box (static, no containment), so its
  * pixel frame and name tag (call-dialogue.css: absolute, inset 0) span the whole dock: her line on the left, the
- * sign-in (`.login-auth`) on the right, under one roof. */
+ * sign-in (`.login-auth`) on the right, under one roof. On a form screen the sign-in leaves for the panel and the same
+ * box narrows to the room left of it (left / right move with the panel).
+ * Nothing inside reflows while the box moves: her line is laid out at the width it will have at the end
+ * (`--login-line-width`), and the sign-in column is pinned to the box's right edge, so it rides in with the edge. */
 .login-dock {
+  --login-dock-pad-x: 68px;
+  --login-dock-col-gap: clamp(24px, 3.4cqw, 56px);
+  --login-line-width: calc(100cqw - 2 * var(--login-dock-side) - var(--login-dock-pad-x) - var(--login-auth-col) - var(--login-dock-col-gap));
   position: fixed;
   z-index: 4;
-  right: var(--login-dock-x);
+  right: var(--login-dock-side);
   bottom: var(--login-dock-bottom, 24px);
-  left: var(--login-dock-x);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--login-auth-col);
+  left: var(--login-dock-side);
+  display: flex;
   align-items: center;
-  column-gap: clamp(24px, 3.4cqw, 56px);
-  max-width: 1120px;
-  min-height: var(--login-dock-height, 190px);
-  margin-inline: auto;
-  padding: 40px 32px 18px 36px;
+  min-height: var(--login-dock-height, 176px);
+  padding: 40px 32px 16px 36px;
+  transition:
+    left var(--login-move-duration) var(--login-move-ease),
+    right var(--login-move-duration) var(--login-move-ease);
+}
+.login-variant-root[data-surface='panel'] .login-dock {
+  --login-line-width: calc(100cqw - var(--login-dock-x) - var(--login-panel-width) - var(--login-panel-gutter) - var(--login-panel-gap) - var(--login-dock-pad-x));
+  right: calc(var(--login-panel-width) + var(--login-panel-gutter) + var(--login-panel-gap));
+  left: var(--login-dock-x);
+}
+/* The rollback path's terms line under Kakao (KAKAO_SIGNUP_CONSENT_SCREEN false) needs a taller box. */
+.login-dock:has(.login-welcome-terms) {
+  min-height: calc(var(--login-dock-height, 176px) + 48px);
 }
 .login-dock .login-dock-box.call-dialogue {
   position: static;
   contain: none;
   isolation: auto;
-  width: auto;
+  flex: none;
+  width: var(--login-line-width);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -181,34 +200,10 @@
   line-height: 32px;
   text-align: left;
 }
-/* Before she is awake the box narrates (how to wake her, that she is waking): muted, with a small tapping hand. */
-.login-dock-narration {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--color-muted);
-  font-size: 17px;
-  line-height: 28px;
-}
-.login-dock-hand {
-  flex: none;
-  color: var(--color-text-accent);
-  transform-origin: 50% 90%;
-  animation: login-dock-tap 1.2s ease-in-out infinite;
-}
-.login-dock-box[data-narration] .call-dialogue-text {
-  display: flex;
-  align-items: center;
-}
-@keyframes login-dock-tap {
-  0%,
-  60%,
-  100% {
-    transform: translateY(0) rotate(0);
-  }
-  30% {
-    transform: translateY(-3px) rotate(-6deg);
-  }
+/* Before she is awake: a quiet 「…」 (the bubble beside her in the scene says how to wake her). */
+.login-dock-quiet {
+  color: var(--color-subtle);
+  letter-spacing: 0.1em;
 }
 
 /* Name tag: 채린 | ● 자는 중 · AI 캐릭터. The status dot is lavender (`text-accent`) while she dozes or wakes (red read as
@@ -252,100 +247,136 @@
 
 /* ---------- The sign-in ---------- */
 .login-auth {
-  position: relative;
-  min-width: 0;
+  position: absolute;
+  top: 40px;
+  right: 32px;
+  bottom: 16px;
+  display: flex;
+  width: var(--login-auth-col);
+  align-items: center;
+  animation: login-auth-in var(--login-move-duration) var(--login-move-ease) both;
 }
-/* First screen: Kakao (official yellow, symbol, 「카카오 로그인」) with its note, then 이메일 로그인 | 회원가입. */
+.login-auth > .login-variant-panel {
+  width: 100%;
+}
+@keyframes login-auth-in {
+  from {
+    opacity: 0;
+  }
+}
+/* First screen: a small static note, Kakao (official yellow, symbol, 「카카오 로그인」), then 이메일 로그인 | 회원가입. */
 .login-welcome-kakao {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+/* 「5초 만에 빠른 회원가입」: a plain small line over the button here (no bubble, no bounce: 2026-12-03 feedback). */
+.login-auth .kakao-signup-note {
+  border-radius: 0;
+  background: none;
+  padding: 0;
+  color: var(--color-text-accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  animation: none;
+}
+.login-auth .kakao-signup-note::after {
+  display: none;
 }
 .login-auth .kakao-button {
-  min-height: 52px;
+  min-height: 48px;
   font-size: 16px;
 }
 .login-welcome-terms {
   margin-top: 8px;
 }
 .login-welcome-links {
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
-/* Form screens (`panel`): the sign-in leaves the box for a panel at the right of the scene. The box keeps her line,
- * centred under her in what is left of the width, at the same height (so the line does not move). */
-.login-variant-root[data-surface='panel'] .login-dock {
-  right: calc(var(--login-panel-width) + var(--login-panel-gutter) + var(--login-dock-x));
-  display: block;
-  max-width: 760px;
-  padding: 0;
+/* ---------- The form panel (wide screens) ---------- */
+/* Its frame: the dialogue box's (stepped corners, dithered roof with the capsule, `dialog-surface` → `panel` tone).
+ * Top at the scene's top margin, bottom on the box's bottom edge, right on the box's side margin. */
+.login-panel-frame {
+  position: fixed;
+  z-index: 4;
+  top: var(--login-top);
+  right: var(--login-panel-gutter);
+  bottom: var(--login-dock-bottom, 24px);
+  width: var(--login-panel-width);
+  overflow: hidden;
+  background: var(--login-frame-fill);
+  clip-path: var(--login-frame-steps);
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(40px);
+  transition:
+    opacity var(--login-move-duration) var(--login-move-ease),
+    transform var(--login-move-duration) var(--login-move-ease),
+    visibility 0s linear var(--login-move-duration);
 }
-.login-variant-root[data-surface='panel'] .login-dock-box.call-dialogue {
-  position: relative;
-  contain: layout;
-  isolation: isolate;
-  display: flex;
-  min-height: var(--login-dock-height, 190px);
-  align-items: center;
-  margin: 0;
-  padding: 40px 32px 18px 36px;
+.login-variant-root[data-surface='panel'] .login-panel-frame {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--login-move-duration) var(--login-move-ease),
+    transform var(--login-move-duration) var(--login-move-ease),
+    visibility 0s;
 }
-.login-variant-root[data-surface='panel'] .login-dock-box .call-dialogue-text {
-  flex: 1 1 auto;
+/* The dialogue box's frame, shared by the panel (wide: `.login-panel-frame`; narrow: `.login-panel-bg`). Same polygon
+   and fill as call-dialogue.css `.call-dialogue-frame`. */
+.login-variant-root {
+  --login-frame-fill: linear-gradient(180deg, color-mix(in srgb, var(--color-dialog-surface) 96%, transparent) 0%, color-mix(in srgb, var(--color-panel) 94%, transparent) 100%);
+  --login-frame-steps: polygon(
+    0 12px, 4px 12px, 4px 8px, 8px 8px, 8px 4px, 12px 4px, 12px 0,
+    calc(100% - 12px) 0, calc(100% - 12px) 4px, calc(100% - 8px) 4px, calc(100% - 8px) 8px, calc(100% - 4px) 8px, calc(100% - 4px) 12px, 100% 12px,
+    100% calc(100% - 12px), calc(100% - 4px) calc(100% - 12px), calc(100% - 4px) calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) calc(100% - 4px), calc(100% - 12px) calc(100% - 4px), calc(100% - 12px) 100%,
+    12px 100%, 12px calc(100% - 4px), 8px calc(100% - 4px), 8px calc(100% - 8px), 4px calc(100% - 8px), 4px calc(100% - 12px), 0 calc(100% - 12px)
+  );
 }
+/* The form sits on the frame, moving in with it (same distance, time and easing). */
 .login-variant-root[data-surface='panel'] .login-auth {
   position: fixed;
-  top: var(--login-panel-top);
+  top: var(--login-top);
   right: var(--login-panel-gutter);
   bottom: var(--login-dock-bottom, 24px);
   display: flex;
   width: var(--login-panel-width);
-  align-items: center;
-  pointer-events: none;
+  animation-name: login-panel-in;
 }
-.login-variant-root[data-surface='panel'] .login-auth > * {
-  pointer-events: auto;
+@keyframes login-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
 }
-
-/* The panel: frosted glass over the scene (2026-11-28 user decision; her hair shows through softly where they meet),
- * opaque `panel` where backdrop-filter is missing (DESIGN_SYSTEM.md, 반투명 표면 예외). No outline (§4.2). */
 .login-variant-root[data-surface='panel'] .login-variant-panel {
   position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-height: 100%;
-  overflow: hidden;
-  border: 0;
-  border-radius: 20px;
-  background: var(--color-panel);
+  height: 100%;
   -webkit-user-select: text;
   user-select: text;
-  animation: login-panel-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .login-variant-root[data-surface='panel'] .login-variant-panel {
-    background: var(--frosted-glass);
-    -webkit-backdrop-filter: var(--frosted-glass-filter);
-    backdrop-filter: var(--frosted-glass-filter);
-  }
-}
-@keyframes login-panel-in {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
+/* The narrow screens' own copy of the frame (inside the panel). */
+.login-panel-bg {
+  display: none;
 }
 
-/* The scroller sits inside the panel so the panel's own shape never scrolls (or fades) with the content.
+/* The scroller sits inside the panel so the frame never scrolls with the content; the form starts under the roof.
  * Long forms scroll under soft edges instead of being cut off. */
 .login-variant-root[data-surface='panel'] .login-variant-panel-scroll {
   min-height: 0;
   flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 34px 38px 36px;
+  margin-top: 30px;
+  padding: 18px 40px 32px;
   /* Soft edges only where content is out of view (useScrollHint marks them); below, a deeper fade with the
      「아래로 더 있어요」 pill (ScrollMoreHint), so a long form never looks finished at its first fields (UX review 1-4). */
   --fade-top: 0px;
@@ -392,30 +423,33 @@
   min-height: var(--login-control-height);
 }
 
-/* ---------- Narrow (container ≤ 959px): scene on top, the box below, the forms under it ---------- */
+/* ---------- Narrow (≤ 959px): logo line, scene, box (and forms) stacked, filling the screen ---------- */
+/* The column: the scene takes whatever the logo line and the box leave (never less than about a third of the screen),
+ * so the box sits on the bottom edge with no empty band under it. On a form screen the page is taller than the screen
+ * and the scene keeps that minimum. The root is the query container, so its own layout is a plain media query on the
+ * same width (the root spans the window). */
+@media (max-width: 959px) {
+  .login-variant-root {
+    display: flex;
+    flex-direction: column;
+  }
+}
 @container login-variant (max-width: 959px) {
-  /* The stage is kept short enough that 카카오 로그인 shows in the first screen at 900×800, 768 and 390 wide (UX
-   * review 1-2); the mate still reads at this size. (Descendants: a container query cannot style the container.) */
   .login-variant-root > * {
-    --login-top-h: 64px;
-    --login-stage-height: clamp(240px, 34dvh, 340px);
     --login-scene-shift: 0px;
     --login-dock-x: 16px;
-  }
-  .login-variant-scrim {
-    background:
-      linear-gradient(180deg, rgba(15, 14, 23, 0.7) 0%, rgba(15, 14, 23, 0) 12%),
-      linear-gradient(0deg, rgba(15, 14, 23, 0.94) 0%, rgba(15, 14, 23, 0.72) 42%, rgba(15, 14, 23, 0) 64%);
-  }
-  .login-variant-scrim::after {
-    display: none;
   }
   .login-variant-bg-media {
     object-position: center 30%;
   }
   .login-scene-top {
-    height: var(--login-top-h);
-    padding: 12px 16px 0;
+    position: relative;
+    margin: 0;
+    border-radius: 0;
+    background: none;
+    padding: 12px 16px 4px;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   .login-scene-logo {
     height: 20px;
@@ -424,7 +458,15 @@
     font-size: 13px;
     line-height: 18px;
   }
-  /* In the page's flow: it straddles the stage's faded bottom edge, and the page scrolls. */
+  .login-stage-slot {
+    position: relative;
+    inset: auto;
+    flex: 1 0 auto;
+    min-height: clamp(240px, 34dvh, 340px);
+  }
+  .login-variant-scrim {
+    background: linear-gradient(0deg, rgba(15, 14, 23, 0.5) 0%, rgba(15, 14, 23, 0) 30%);
+  }
   .login-dock,
   .login-variant-root[data-surface='panel'] .login-dock {
     position: relative;
@@ -433,43 +475,63 @@
     flex-direction: column;
     align-items: stretch;
     width: min(560px, calc(100% - 2 * var(--login-dock-x)));
-    max-width: none;
     min-height: 0;
-    /* Only the name tag reaches over the stage's faded bottom edge: the laptop stays in view. */
-    margin: calc(var(--login-top-h) + var(--login-stage-height) - 4px) auto 40px;
+    margin: 0 auto 16px;
     padding: 0;
     gap: 16px;
+    transition: none;
   }
   /* First screen: one box, her line → Kakao → email links, in that order. */
   .login-variant-root[data-surface='dialogue'] .login-dock {
-    padding: 38px 20px 20px;
-    gap: 14px;
+    padding: 40px 20px 16px;
+    gap: 12px;
+  }
+  .login-dock .login-dock-box.call-dialogue {
+    width: auto;
+  }
+  .login-auth {
+    position: static;
+    display: block;
+    width: auto;
   }
   .login-dock .login-dock-box .call-dialogue-text {
     font-size: 17px;
     line-height: 28px;
   }
-  .login-dock-narration {
-    font-size: 15px;
-    line-height: 24px;
-  }
+  /* Form screens: the box keeps her line in its own frame, the panel follows in the same frame. */
   .login-variant-root[data-surface='panel'] .login-dock-box.call-dialogue {
+    position: relative;
+    contain: layout;
+    isolation: isolate;
     min-height: 0;
-    padding: 36px 20px 18px;
+    padding: 40px 20px 16px;
   }
-  /* Form screens: the panel follows the box in the page (the page scrolls, not the panel). */
+  .login-panel-frame {
+    display: none;
+  }
   .login-variant-root[data-surface='panel'] .login-auth {
     position: static;
     display: block;
     width: 100%;
   }
   .login-variant-root[data-surface='panel'] .login-variant-panel {
-    max-height: none;
-    overflow: visible;
+    isolation: isolate;
+    height: auto;
   }
+  .login-variant-root[data-surface='panel'] .login-panel-bg {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    background: var(--login-frame-fill);
+    clip-path: var(--login-frame-steps);
+  }
+  /* The page scrolls here, not the panel: no inner fade. */
   .login-variant-root[data-surface='panel'] .login-variant-panel-scroll {
     overflow: visible;
-    padding: 28px 24px 30px;
+    margin-top: 30px;
+    padding: 14px 24px 28px;
     -webkit-mask-image: none;
     mask-image: none;
   }
@@ -497,9 +559,6 @@
   .login-variant-root[data-surface='panel'] .login-variant-panel .form-input {
     padding: 12px 16px;
   }
-  .login-auth .kakao-button {
-    min-height: 51px;
-  }
   .login-welcome {
     max-width: 400px;
     margin-inline: auto;
@@ -508,11 +567,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .login-dock-status-dot,
-  .login-variant-scrim::after {
+  .login-dock,
+  .login-panel-frame,
+  .login-variant-root[data-surface='panel'] .login-panel-frame {
     transition: none;
   }
-  .login-dock-hand,
-  .login-variant-root[data-surface='panel'] .login-variant-panel {
+  .login-auth,
+  .login-variant-root[data-surface='panel'] .login-auth {
     animation: none;
   }
 }

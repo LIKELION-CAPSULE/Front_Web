@@ -17,12 +17,13 @@ import { REACTION_PRIORITY, getDefaultLineForState } from '@/features/auth/login
 import { Dialog } from '@/shared/ui/Dialog'
 import { Icon } from '@/shared/ui/Icon'
 import { StageDialogueBox } from '@/features/mates/components/StageDialogueBox'
+import { PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
 import { speechPace } from '@/features/session/speech-pace'
 import { DESKTOP_LOGIN_ASSETS } from '@/features/auth/login-backgrounds/desktop/desktop-config'
 import { ScrollMoreHint } from '@/shared/ui/ScrollMoreHint'
 import { chaerinArtwork } from '@/features/mates/artwork'
 import DozeMateStage from './doze/DozeMateStage'
-import { TAP_BURST, dozeNarration, type DozePhase } from './doze/doze-motion'
+import { TAP_BURST, type DozePhase } from './doze/doze-motion'
 import { LOGIN_DOCK } from './doze/doze-view'
 import { loginSurface } from './login-surface'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
@@ -158,10 +159,12 @@ function TypedLine({ text, reducedMotion }: { text: string; reducedMotion: boole
 /**
  * `/login` layout (2026-12-03 user decision, concept b 「세계관 장면 + 대사창」): the whole screen is her night room —
  * the dozing mate behind her laptop (doze/), the desk running to both edges — with the call screen's dialogue box
- * (StageDialogueBox) along the bottom. The box says what she says (or, before she is awake, how to wake her) on the
- * left and holds the sign-in (카카오 로그인, 이메일 로그인 | 회원가입) on the right. The email forms open in a panel from
- * the right instead (login-surface.ts); the scene slides left so her face, and her reaction to the password field,
- * stay in view. Below 960px the scene, the box and the forms stack.
+ * (StageDialogueBox) along the bottom. The box says what she says on the left (quiet 「…」 until she is awake: the
+ * bubble beside her in the scene says how to wake her) and holds the sign-in (카카오 로그인, 이메일 로그인 | 회원가입) on
+ * the right. The email forms open in a panel at the right in the same frame (stepped corners, roof, tone); the panel,
+ * the scene sliding left and the box narrowing are one transition (login-variants.css `--login-move`), so her face and
+ * her reaction to the password field stay in view. Below 960px the logo line, the scene (the height the box leaves),
+ * the box and the forms stack.
  *
  * The page under the layout (<Outlet />) is rendered once, in one place (`.login-auth`); only CSS moves it between the
  * box and the panel, so switching screens never remounts it.
@@ -228,9 +231,8 @@ export default function LoginVariantLayout() {
   // she is awake; always with the words, so colour never carries it alone.
   const statusLabel = status.awake ? '깨어 있음' : doze.phase === 'waking' ? '깨는 중' : '자는 중'
   const speech = reactions.speech
-  const narration = status.awake
-    ? null
-    : dozeNarration(mate.name, doze.phase === 'waking' ? 'waking' : doze.keyboardHint ? 'keyboard' : 'pointer')
+  /** Before she is awake the box stays quiet (「…」): the scene's own bubble beside her says how to wake her. */
+  const quiet = !status.awake
 
   return (
     <DesktopShellContext value={shell}>
@@ -245,23 +247,28 @@ export default function LoginVariantLayout() {
           } as CSSProperties
         }
       >
-        {/* Top: the logo and the service in one line (left), the service introduction (right). First in the DOM, so her
+        {/* Top left: the logo, the service in one line and the service introduction. First in the DOM, so her
             button (the stage, next) comes right before the sign-in: Shift+Tab from the heading reaches her. */}
         <header className="login-scene-top">
-          <div className="login-scene-brand">
-            <img src={DESKTOP_LOGIN_ASSETS.logo.lockupWhite} alt="CAPSULE" className="login-scene-logo" draggable={false} />
-            <p className="login-scene-tagline">{SERVICE_LINE}</p>
-          </div>
-          {/* 「서비스 소개」 (the landing page, a new tab), quiet, on every login screen (2026-11-29 user decision). */}
-          <a className="login-variant-service-link text-caption" href={LANDING_URL} target="_blank" rel="noopener noreferrer">
-            서비스 소개
-            <Icon name="arrow" size={12} className="-rotate-45" aria-hidden="true" />
-            <span className="sr-only"> (새 탭)</span>
-          </a>
+          <img src={DESKTOP_LOGIN_ASSETS.logo.lockupWhite} alt="CAPSULE" className="login-scene-logo" draggable={false} />
+          <p className="login-scene-tagline">
+            {SERVICE_LINE}
+            <span className="login-scene-sep" aria-hidden="true">·</span>
+            {/* 「서비스 소개」 (the landing page, a new tab), quiet, on every login screen (2026-11-29 user decision). It
+                sits in the logo line so the screen's top right stays free for the form panel. */}
+            <a className="login-variant-service-link" href={LANDING_URL} target="_blank" rel="noopener noreferrer">
+              서비스 소개
+              <Icon name="arrow" size={12} className="-rotate-45" aria-hidden="true" />
+              <span className="sr-only"> (새 탭)</span>
+            </a>
+          </p>
         </header>
 
         <div className="login-variant-bg">
           <img src={chaerinArtwork.callBackground.landscape} alt="" aria-hidden="true" className="login-variant-bg-media login-variant-room" draggable={false} />
+        </div>
+        {/* Her desk and her. Wide: the whole screen. Narrow: the height the dialogue box leaves (login-variants.css). */}
+        <div className="login-stage-slot">
           <DozeMateStage
             mate={mate}
             allowLive2D={canRenderMate}
@@ -276,6 +283,12 @@ export default function LoginVariantLayout() {
           <div className="login-variant-scrim" />
         </div>
 
+        {/* The form panel's frame (wide screens): the dialogue box's stepped corners, roof and tone. Its own element, so it
+            slides and fades in and out with the scene (the form inside appears and leaves with the address). */}
+        <div className="login-panel-frame" aria-hidden="true">
+          <PixelRoofStrip />
+        </div>
+
         {/* The dialogue box and the sign-in. On the first screen the box's frame spans both (login-variants.css); on a
             form screen the sign-in leaves for the panel and the box keeps her line. */}
         <div className="login-dock">
@@ -284,7 +297,7 @@ export default function LoginVariantLayout() {
             passive
             className="login-dock-box"
             data-calm="true"
-            data-narration={narration ? 'true' : undefined}
+            data-quiet={quiet ? 'true' : undefined}
             nameExtras={
               <>
                 <span className="call-dialogue-sep" aria-hidden="true" />
@@ -302,16 +315,8 @@ export default function LoginVariantLayout() {
             }
           >
             {/* Screen readers get her line from the live region below and the wake-up from her own button. */}
-            {narration ? (
-              <span className="login-dock-narration" aria-hidden="true">
-                <svg className="login-dock-hand" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                  <path
-                    d="M9.5 11V4.75a1.75 1.75 0 0 1 3.5 0V10l4.1.85a2.4 2.4 0 0 1 1.85 2.73l-.62 4.02A3 3 0 0 1 15.36 20H11.1a3 3 0 0 1-2.36-1.15l-3.1-3.97a1.6 1.6 0 0 1 2.32-2.18L9.5 14z"
-                    fill="currentColor"
-                  />
-                </svg>
-                {narration}
-              </span>
+            {quiet ? (
+              <span className="login-dock-quiet" aria-hidden="true">…</span>
             ) : speech ? (
               <TypedLine key={speech.id} text={speech.text} reducedMotion={reducedMotion} />
             ) : null}
@@ -324,6 +329,8 @@ export default function LoginVariantLayout() {
               onFocusCapture={reactions.onFocusIn}
               onBlurCapture={reactions.onFocusOut}
             >
+              {/* The same frame for the panel when the page stacks (narrow screens). */}
+              <span className="login-panel-bg" aria-hidden="true"><PixelRoofStrip /></span>
               <div ref={formRef} className="login-variant-panel-scroll">
                 <div className="desktop-login-form-host">
                   <Suspense fallback={null}>

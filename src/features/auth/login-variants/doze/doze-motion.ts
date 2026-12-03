@@ -67,14 +67,15 @@ function hasBatchim(name: string): boolean {
 }
 
 /**
- * What the dialogue box says while she is not awake yet: a narration in the service's 해요체 (UX review 1-5; her own
- * lines are hers). Dozing: how to wake her (`keyboard` once her button has keyboard focus); waking: that she is coming
- * round. The particle 이/가 follows the name's last syllable.
+ * The "she is dozing" bubble beside her in the scene (2026-12-03 feedback: the hint reads best on her, not in the dialogue
+ * box): a UI hint in the service's 해요체 (UX review 1-5; her own lines are hers). `title` names her with the particle
+ * 이/가 for the name's last syllable; `action` says how to wake her (Enter once her button has keyboard focus).
  */
-export function dozeNarration(name: string, state: 'pointer' | 'keyboard' | 'waking'): string {
-  const subject = `${name}${hasBatchim(name) ? '이' : '가'}`
-  if (state === 'waking') return `${subject} 깨어나고 있어요`
-  return `${subject} 졸고 있어요 · ${state === 'keyboard' ? 'Enter 키로 깨워 보세요' : '눌러서 깨워 보세요'}`
+export function dozeHint(name: string, keyboard: boolean): { title: string; action: string } {
+  return {
+    title: `${name}${hasBatchim(name) ? '이' : '가'} 졸고 있어요`,
+    action: keyboard ? 'Enter 키로 깨워 보세요' : '눌러서 깨워 보세요',
+  }
 }
 
 /** Just woken: the 앗 owns up to having dozed off (the plain greeting is desktop-config's '왔어? 기다리고 있었어.'). */
