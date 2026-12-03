@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode, RefObject } from 'react'
+import type { CSSProperties, RefObject } from 'react'
 import { mateArtwork } from '@/features/mates/artwork'
 import { episodeLabel, WORLD_COPY, worldHue, worldLabel, worldLockedCaption, worldName, type MateWorld } from '@/features/mates/mate-worlds'
 import { useWorldScene, type WorldScenePictureProps } from '@/features/mates/use-world-scene'
@@ -125,11 +125,11 @@ export function MateWorldTilePlaceholder() {
 
 /**
  * A world's detail, a preview: 「EP.01 · 도서관에서」 as its title, the background large, the outfit still (when there
- * is one), its one-line introduction, then the place, the outfit and the sample line (each when known). `action`: a
- * screen that can connect in this world (내 메이트's 「이 세계관으로 연결」, 2026-12-03, 51 before 16) puts it under
- * them; without it (메이트 상세, 연결 기록) the window is a preview only, as before.
+ * is one), its one-line introduction, then the place, the outfit and the sample line (each when known). No 「연결하기」
+ * (2026-11-29): the server picks the episode of a connection, so a button here would promise a place it may not open
+ * in; the screen's own 연결하기 sits right beside the card.
  */
-export function MateWorldDialog({ world, mateName, mateId, onClose, returnFocus, action }: {
+export function MateWorldDialog({ world, mateName, mateId, onClose, returnFocus }: {
   world: MateWorld
   mateName: string
   /**
@@ -140,8 +140,6 @@ export function MateWorldDialog({ world, mateName, mateId, onClose, returnFocus,
   onClose: () => void
   /** Where focus goes when it closes (Dialog `returnFocus`; by default what had focus when it opened). */
   returnFocus?: RefObject<HTMLElement | null>
-  /** Shown under the facts (e.g. 「이 세계관으로 연결」); none by default. */
-  action?: ReactNode
 }) {
   // The world's own outfit still; else the mate's full still (no world-specific art yet: the mate, standing in the place).
   const mateStill = world.outfitPreviewUrl ? undefined : mateId ? mateArtwork(mateId)?.full : undefined
@@ -193,7 +191,6 @@ export function MateWorldDialog({ world, mateName, mateId, onClose, returnFocus,
           </dl>
         </>
       )}
-      {action && <div className="mate-world-dialog-action">{action}</div>}
     </Dialog>
   )
 }

@@ -51,13 +51,29 @@ export function chosenWorldEpisode(worlds: readonly PickWorld[], current: string
 }
 
 /**
+ * What a screen with the picker shows (내 메이트 and 메이트 상세, 2026-12-03 — one picker beside the connect button, no
+ * other way in): null when the choice is not offered (50 not read yet, never met, fewer than two choosable worlds);
+ * else the choosable episodes and the one shown (`choice`: the user's, kept while it is choosable).
+ */
+export function worldSelection({ worlds, current, ready, choice }: {
+  worlds: readonly PickWorld[] | null | undefined
+  current: string | null | undefined
+  /** 50 read for this mate (and the screen wants the choice: a met mate, nothing still loading). */
+  ready: boolean
+  choice: number | null | undefined
+}): { choosable: number[]; chosen: number } | null {
+  if (!ready || !worlds || !offersWorldChoice(worlds, current)) return null
+  const chosen = chosenWorldEpisode(worlds, current, choice)
+  return chosen === null ? null : { choosable: choosableWorlds(worlds, current).map(world => world.episode), chosen }
+}
+
+/**
  * Whether connecting in `episode` needs 51 first: only when it is not already the server's next one (50 `current`).
  * Without a known `current` (50 unread or failed) it always asks.
  */
 export const needsEpisodePick = (episode: number, current: string | null | undefined) => episodeFromCode(current) !== episode
 
 export const WORLD_SELECT_COPY = {
-  connect: '이 세계관으로 연결',
   choose: '세계관 고르기',
   current: '지금 세계관',
   locked: (stage: number) => `${stage}단계에 열려요`,
@@ -67,3 +83,18 @@ export const WORLD_SELECT_COPY = {
   pickerLabel: (label: string) => `세계관 고르기, 지금 ${label}`,
   episode: episodeLabel,
 } as const
+
+/**
+ * The connect option for the world shown (use-connect-mate.ts `episode`): none when it is already the server's next one
+ * (or nothing is chosen), else 51 with it — `onPicked` keeps 51's answer, `onLocked` puts the choice back (409).
+ */
+export function worldConnectOption<P>({ chosen, current, serverMateId, onPicked, onLocked }: {
+  chosen: number | null | undefined
+  current: string | null | undefined
+  serverMateId: number | null
+  onPicked?: (answer: P) => void
+  onLocked?: () => void
+}): { mateServerId: number; code: string; onPicked?: (answer: P) => void; onLocked?: () => void } | undefined {
+  if (typeof chosen !== 'number' || serverMateId === null || !needsEpisodePick(chosen, current)) return undefined
+  return { mateServerId: serverMateId, code: episodeCode(chosen), onPicked, onLocked }
+}

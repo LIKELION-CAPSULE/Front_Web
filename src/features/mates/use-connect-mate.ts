@@ -127,7 +127,7 @@ export function useConnectMate(mate: AvailableMate | null | undefined) {
   return { connect, busy, error }
 }
 
-type ConnectOptions = {
+export type ConnectOptions = {
   pickup?: boolean
   /** Connect in this world (51 `PUT /mates/{id}/episode` before 16); `mateServerId`: the server id 50 was read with. */
   episode?: { mateServerId: number; code: string; onPicked?: (answer: EpisodesResponse) => void; onLocked?: () => void }

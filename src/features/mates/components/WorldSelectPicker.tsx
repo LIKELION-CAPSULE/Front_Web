@@ -11,7 +11,7 @@ import './world-select.css'
  * of the worlds when pressed. A world the server takes now (`choosable`: 50 `selectable` or its `current`) is a choice
  * (the connect button then connects there, 51 before 16); a locked one stays in the list, not choosable, with what opens
  * it (「4단계에 열려요」); an open one the server does not take is left out. Choosing only changes the choice: the
- * connection starts with the connect button (or a world card's 「이 세계관으로 연결」).
+ * connection starts with the connect button beside it. The one way to choose (내 메이트 · 메이트 상세, 2026-12-03).
  *
  * A menu of radio items (WAI-ARIA menu button): ↑ ↓ Home End move, Enter / Space choose, Escape closes back to the button,
  * Tab or a click outside closes it.

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { choosableWorlds, chosenWorldEpisode, defaultWorldEpisode, episodeCode, needsEpisodePick, offersWorldChoice } from '../src/features/mates/world-select.ts'
+import { choosableWorlds, chosenWorldEpisode, defaultWorldEpisode, episodeCode, needsEpisodePick, offersWorldChoice, worldConnectOption, worldSelection } from '../src/features/mates/world-select.ts'
 import { keepCallWorldStage } from '../src/features/mates/call-world.ts'
 import { mateWorldsForStage, worldContentFromEpisodes, type MateWorldContent } from '../src/features/mates/mate-worlds.ts'
 
@@ -83,6 +83,26 @@ test('51 only when the world is not already the server\'s next one', () => {
   assert.equal(needsEpisodePick(2, 'EP02'), false)
   assert.equal(needsEpisodePick(2, 'EP03'), true)
   assert.equal(needsEpisodePick(2, null), true, 'unknown current: ask')
+})
+
+test('the picker (내 메이트 · 메이트 상세): shown only when ready with two or more choices', () => {
+  assert.deepEqual(worldSelection({ worlds, current: 'EP03', ready: true, choice: null }), { choosable: [1, 2, 3], chosen: 3 })
+  assert.deepEqual(worldSelection({ worlds, current: 'EP03', ready: true, choice: 1 }), { choosable: [1, 2, 3], chosen: 1 })
+  // Not ready (50 loading, never met, a mate still loading): hidden.
+  assert.equal(worldSelection({ worlds, current: 'EP03', ready: false, choice: 1 }), null)
+  assert.equal(worldSelection({ worlds: null, current: 'EP03', ready: true, choice: null }), null)
+  // Today's server (old contract): hidden, the connect button goes to the server's world.
+  assert.equal(worldSelection({ worlds: oldWorlds, current: 'EP03', ready: true, choice: 1 }), null)
+  // Never met: every world locked.
+  assert.equal(worldSelection({ worlds: mateWorldsForStage(3, { met: false, content: content(true) }), current: 'EP01', ready: true, choice: null }), null)
+})
+
+test('the connect option: 51 only for a world other than the server\'s next one', () => {
+  const onLocked = () => {}
+  assert.equal(worldConnectOption({ chosen: 3, current: 'EP03', serverMateId: 7 }), undefined)
+  assert.equal(worldConnectOption({ chosen: null, current: 'EP03', serverMateId: 7 }), undefined)
+  assert.equal(worldConnectOption({ chosen: 2, current: 'EP03', serverMateId: null }), undefined)
+  assert.deepEqual(worldConnectOption({ chosen: 2, current: 'EP03', serverMateId: 7, onLocked }), { mateServerId: 7, code: 'EP02', onPicked: undefined, onLocked })
 })
 
 test('call world chip: the stage the call started with stays for the connection', () => {
