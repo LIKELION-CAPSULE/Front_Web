@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {
-  PIP_CHAT_COMPACT, PIP_REVEAL, pipChatCompact, pipDialogueMode, pipLineContinues, pipLineSettled, pipRevealTextHeight, pipRevealTop,
-} from '../src/features/mates/pip-dialogue.ts'
+import { pipDialogueMode, pipLineContinues, pipLineSettled, pipRevealTextHeight } from '../src/features/mates/pip-dialogue.ts'
 
 test('a reply streaming in is the same line; anything else is a new one', () => {
   assert.equal(pipLineContinues('그래서', '그래서 내가 말했잖아.'), true)
@@ -31,18 +29,6 @@ test('the box follows while she speaks, opens only for a longer line once it is 
   assert.equal(pipDialogueMode({ settled: true, overflows: false }), 'rest')
 })
 
-test('stacked: the open box stays under her chin, name tag included', () => {
-  // The default window (360 × 464 page): the stage 57 → 305.
-  const top = pipRevealTop({ stacked: true, stageTop: 57, stageHeight: 248, panelTop: 305 })
-  assert.equal(top, 57 + 248 * PIP_REVEAL.faceLine + PIP_REVEAL.tag)
-  // Her chin (61% in the usual framing, 63% in a tall stage) is above the tag's top.
-  assert.ok(top - PIP_REVEAL.tag > 57 + 248 * 0.63)
-})
-
-test('side by side: the open box goes up the panel, never over the stage', () => {
-  assert.equal(pipRevealTop({ stacked: false, stageTop: 57, stageHeight: 283, panelTop: 57 }), 57 + PIP_REVEAL.panelPadding + PIP_REVEAL.tag)
-})
-
 test('the open text height: the whole line when it fits, else whole lines that fit, never under the usual lines', () => {
   const box = { top: 240, boxBottom: 408, chrome: 30, base: 46, line: 23 }
   // Room: 408 − 240 − 30 = 138.
@@ -54,19 +40,4 @@ test('the open text height: the whole line when it fits, else whole lines that f
   assert.equal(pipRevealTextHeight({ ...box, content: 184, top: 380 }), 46)
   // Shorter than the usual lines: the usual lines (the box never shrinks).
   assert.equal(pipRevealTextHeight({ ...box, content: 23 }), 46)
-})
-
-test('a very small window keeps the chat box behind 「채팅」', () => {
-  // The window sizes (T-9) as pages: 작게 ~306 × 386, 보통 ~360 × 464, 크게 ~432 × 568 — all show the chat box.
-  assert.equal(pipChatCompact(306, 386), false)
-  assert.equal(pipChatCompact(360, 464), false)
-  assert.equal(pipChatCompact(432, 568), false)
-  // Dragged smaller.
-  assert.equal(pipChatCompact(300, PIP_CHAT_COMPACT.stackedHeight - 1), true)
-  assert.equal(pipChatCompact(PIP_CHAT_COMPACT.width - 1, 420), true)
-  // Wide: the chat box sits beside the button in the panel, so a lower window still has room for it.
-  assert.equal(pipChatCompact(560, 340), false)
-  assert.equal(pipChatCompact(560, PIP_CHAT_COMPACT.wideHeight - 1), true)
-  // Not measured yet.
-  assert.equal(pipChatCompact(0, 0), false)
 })
