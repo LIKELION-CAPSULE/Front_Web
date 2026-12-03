@@ -13,8 +13,8 @@ import { AFFINITY_STAGES } from './affinity-stages.ts'
  *   2026-11-29 the server's source is 50 `GET /mates/{id}/episodes` (`worldContentFromEpisodes`); development and the
  *   local mock also have the planning examples (mate-world-samples.ts, never bundled in production), and 37's unlocks
  *   stay a fallback (`worldContentFromServer`, once a type is named in `WORLD_UNLOCK_TYPES`).
- * - Which world a call is in is the server's (16 · 17 `episode`, call-world.ts); the screens only preview the worlds.
- *   Picking one for the next connection is 51 `PUT /mates/{id}/episode` (not used yet).
+ * - Which world a call is in is the server's (16 · 17 `episode`, call-world.ts). Picking one of the open worlds for the
+ *   next connection is 51 `PUT /mates/{id}/episode` (내 메이트, 2026-12-03: world-select.ts); the other screens preview.
  *
  * Dependency-free (no React, no `import.meta`) so the unit tests import it directly.
  */

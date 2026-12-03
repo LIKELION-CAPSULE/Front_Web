@@ -5,6 +5,7 @@ import type { ReportResponse, MeResponse, AffinityChange, ActiveConnectionSummar
 import { LOCAL_CACHE_PREFIX, LOCAL_PANEL_OPEN_KEY } from './storage.ts'
 import { mateProfileByName } from '../mates/catalog.ts'
 import { MATES, type MateId } from '../mates/mate-registry.ts'
+import { AFFINITY_STAGES } from '../mates/affinity-stages.ts'
 import { REFERRAL_STORAGE_KEY } from '../auth/referral-code.ts'
 import { isPatternRecordId, isRecordPattern, PATTERN_ID_BASE, patternSessions, type RecordPattern } from './record-patterns.ts'
 import { attendanceSource, type AttendanceSource } from '../attendance/attendance-source.ts'
@@ -68,6 +69,11 @@ export const LOCAL_AFFINITY = {
   stageTargetSeconds: 10 * 3600,
   nextLevelSeconds: 1.5 * 3600,
 } as const
+/** QA `capsule-local-stage-up`: 22 · 23 `relation` of a connection whose stage went up from the sample's to `stage`. */
+export function localStageUpIntimacy(stage: number): IntimacyView {
+  return { ...localIntimacy(true), stageAfter: stage, stageName: AFFINITY_STAGES.find(value => value.stage === stage)?.name ?? LOCAL_AFFINITY.nextStageName, stageProgress: 0 }
+}
+
 /** The same sample as 22 · 23 `relation` (IntimacyView; `stageProgress` 0–100). */
 export function localIntimacy(stageUp = false): IntimacyView {
   return { stageBefore: LOCAL_AFFINITY.stage, stageAfter: LOCAL_AFFINITY.stage, stageName: LOCAL_AFFINITY.stageName, stageUp,
@@ -100,7 +106,9 @@ type Session = { id: number; startedAt: number; characterId?: number; studySecon
   /** The most strokes 21 · 22 reported (the server keeps only a larger value). */
   tapCount?: number
   /** The episode the local server picked at 16 (`EP03`), kept to the end like the server's. */
-  episode?: string }
+  episode?: string
+  /** QA `capsule-local-stage-up`: the stage a 21 heartbeat of this connection raised it to (22 settles it). */
+  stageUpTo?: number }
 /** One day's attendance credit: what is left of it and when it goes (the server's `CreditGrant` of kind ATTENDANCE). */
 type AttendanceLot = { day: string; amount: number; expiresAt: number }
 /**
@@ -116,6 +124,10 @@ type LocalData = {
   points: number; settings: { voice: boolean; advanced: boolean }; rewardedCodes: string[]
   /** QA record pattern; absent in data saved before patterns existed. */
   recordPattern?: RecordPattern
+  /** 51 picks by character id (`EP02`): the scene the mate's next connection uses (absent: the newest open one). */
+  episodePicks?: Record<string, string>
+  /** `characterId:EP03` of the scenes already connected in once: 16 sends their `intro` only the first time. */
+  introsSeen?: string[]
   /** How this account signed up (`/me` `loginType`); absent = EMAIL (data saved before, the sample account). */
   loginType?: 'EMAIL' | 'KAKAO'
   /**
@@ -543,7 +555,7 @@ export class LocalBetaStore {
     const report: ReportResponse = { connectionId: active.id, mate: { id: mate.characterId, name: mate.name, myRole: mate.myRole }, startedAt: new Date(active.startedAt).toISOString(), endedAt: new Date(this.now()).toISOString(), endType,
       connectedSeconds: totals.connectedSeconds, presentSeconds: totals.presentSeconds, cameraOnSeconds: totals.cameraOnSeconds,
       awaySeconds: Math.max(0, totals.cameraOnSeconds - totals.presentSeconds), returnCount: 0, messageCount, tapCount: taps, firstMeet,
-      relation: localIntimacy(), closingLine: mate.closingLine, closingLineAudioUrl: mate.closingLineAudioUrl, referralReward: reward ? { amount: 1000 } : null, betaFeedbackAvailable: true }
+      relation: active.stageUpTo ? localStageUpIntimacy(active.stageUpTo) : localIntimacy(), closingLine: mate.closingLine, closingLineAudioUrl: mate.closingLineAudioUrl, referralReward: reward ? { amount: 1000 } : null, betaFeedbackAvailable: true }
     const record = toRecord(report)
     // New camera measurements belong to MediaProvider, never to a generated percentage.
     delete record.cameraFocus

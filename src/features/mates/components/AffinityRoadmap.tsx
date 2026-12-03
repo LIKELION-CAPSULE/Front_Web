@@ -3,7 +3,9 @@ import { roadmapCardLine, takeStageUp, type AffinityRoadmap as Roadmap, type Roa
 import { affinityPercent } from '@/features/mates/affinity-progress'
 import { preloadWorldImage, worldImageReady } from '@/features/mates/world-image-cache'
 import { useSideScroll } from '@/features/mates/use-side-scroll'
-import { episodeLabel, mateWorldsForStage, WORLD_COPY, worldHue, type MateWorld } from '@/features/mates/mate-worlds'
+import { episodeLabel, mateWorldsForStage, WORLD_COPY, worldHue, worldLabel, type MateWorld } from '@/features/mates/mate-worlds'
+import { WORLD_SELECT_COPY } from '@/features/mates/world-select'
+import { Button } from '@/shared/ui/Button'
 import { useReducedMotion } from '@/shared/lib/use-reduced-motion'
 import { cn } from '@/shared/lib/cn'
 import { Icon } from '@/shared/ui/Icon'
@@ -11,6 +13,7 @@ import { BlockLabel } from './BlockLabel'
 import { warmWorldScene } from '@/features/mates/warm-world-scene'
 import { MateWorldDialog, MateWorldLockedDialog, WorldLabelText } from './MateWorldTile'
 import './affinity-roadmap.css'
+import './world-select.css'
 
 function safeLocal(): Storage | null {
   try {
@@ -115,7 +118,7 @@ function stageMark(item: RoadmapStage) {
  * A stage-up since this browser last showed the mate plays once (the new stages' marks pop, the road fills on to the
  * new stage, the new worlds come out of their blur, a line says so); under reduced motion only the line.
  */
-export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDuration, className, tour }: {
+export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDuration, className, tour, connectWorld }: {
   roadmap: Roadmap
   mateName: string
   mateId: string
@@ -124,6 +127,11 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
   formatDuration: (seconds: number) => string
   className?: string
   tour?: string
+  /**
+   * 세계관 선택 (내 메이트, 2026-12-03): each open world's card (and its window) gets 「이 세계관으로 연결」, which connects
+   * in that world (`onConnect`). Absent: the cards only preview their worlds, as before.
+   */
+  connectWorld?: { onConnect: (world: MateWorld) => void; busy: boolean } | null
 }) {
   const id = useId()
   const reduced = useReducedMotion()
@@ -235,6 +243,17 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
                   , {worldLocked ? WORLD_COPY.lockedOpen : WORLD_COPY.open}
                 </span>
               </button>
+              {connectWorld && world && world.unlocked && !world.placeholder && item.state !== 'locked' && (
+                <button
+                  type="button"
+                  className="world-card-connect"
+                  disabled={connectWorld.busy}
+                  aria-label={`${worldLabel(world)}, ${WORLD_SELECT_COPY.connect}`}
+                  onClick={() => connectWorld.onConnect(world)}
+                >
+                  <Icon name="phone" size={12} />{WORLD_SELECT_COPY.connect}
+                </button>
+              )}
             </li>
           )
         })}
@@ -249,7 +268,18 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
 
       {detail && (detail.locked
         ? <MateWorldLockedDialog world={detail.world} stage={current} returnFocus={opener} onClose={() => setDetail(null)} />
-        : <MateWorldDialog world={detail.world} mateName={mateName} mateId={mateId} returnFocus={opener} onClose={() => setDetail(null)} />)}
+        : <MateWorldDialog
+            world={detail.world}
+            mateName={mateName}
+            mateId={mateId}
+            returnFocus={opener}
+            onClose={() => setDetail(null)}
+            action={connectWorld && !detail.world.placeholder ? (
+              <Button className="w-full" loading={connectWorld.busy} onClick={() => { const world = detail.world; setDetail(null); connectWorld.onConnect(world) }}>
+                <Icon name="phone" size={16} />{WORLD_SELECT_COPY.connect}
+              </Button>
+            ) : undefined}
+          />)}
     </section>
   )
 }

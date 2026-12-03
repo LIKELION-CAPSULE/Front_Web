@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { capsulesForConnection } from '@/features/mates/capsule-jar/capsule-floor-layout'
 import type { CapsuleJarTheme, CapsuleRecord } from '@/features/mates/capsule-jar/capsule-jar-types'
 import { capsuleKeepsakes } from '@/features/mates/capsule-jar/capsule-moments'
@@ -79,7 +79,11 @@ export function MateTimeColumn({
   /** Null: no affinity data (feature off) — the block is left out. */
   affinity: AffinityProgressView | null
   /** 친밀도 로드맵 (2026-11-29): the stages and the worlds they open, in one card. Null: no stage (left out). */
-  roadmap?: { roadmap: AffinityRoadmapModel; mateId: string; userId?: string | number | null; formatDuration: (seconds: number) => string } | null
+  roadmap?: {
+    roadmap: AffinityRoadmapModel; mateId: string; userId?: string | number | null; formatDuration: (seconds: number) => string
+    /** 세계관 선택 (2026-12-03): the open worlds' 「이 세계관으로 연결」 (AffinityRoadmap `connectWorld`). */
+    connectWorld?: ComponentProps<typeof AffinityRoadmap>['connectWorld']
+  } | null
   mateName: string
   /** Mate colours of the scene's capsules. */
   theme: CapsuleJarTheme
@@ -131,6 +135,7 @@ export function MateTimeColumn({
           mateId={roadmap.mateId}
           userId={roadmap.userId}
           formatDuration={roadmap.formatDuration}
+          connectWorld={roadmap.connectWorld}
           tour="my-mates-affinity"
         />
       )}

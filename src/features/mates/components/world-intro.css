@@ -1,0 +1,67 @@
+/* 세계관 도입 나레이션 (WorldIntroNarration): a black screen over the call, the scene's narration in the story serif
+   (Hahmlet, --font-story) like an ending credit. It sits inside the call's screen, so the pickup's 「TV on」 opens on it;
+   under the pickup overlay (call-pickup.css 10050), over everything of the call. */
+.world-intro {
+  position: fixed;
+  z-index: 9000;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  color: var(--color-ink);
+  opacity: 1;
+  transition: opacity var(--intro-fade, 900ms) ease;
+  outline: none;
+}
+.world-intro[data-leaving] { opacity: 0; }
+
+/* The paragraphs rest on a line a little under the middle; the earlier ones go up from there and fade into the top. */
+.world-intro-frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 24px 38vh;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 34%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 34%);
+}
+.world-intro-list {
+  display: grid;
+  width: min(36em, 100%);
+  gap: 1.5em;
+  font-family: var(--font-story);
+  font-size: clamp(17px, 1.35vw, 21px);
+  font-weight: 400;
+  line-height: 1.9;
+  letter-spacing: 0.01em;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.world-intro-paragraph {
+  margin: 0;
+  text-wrap: pretty;
+  transition: opacity 1600ms ease;
+}
+.world-intro-rest { visibility: hidden; }
+
+/* Reduced motion: no typing and no drift; each paragraph fades in whole. */
+.world-intro[data-reduced] .world-intro-paragraph[data-current] { animation: world-intro-fade-in 900ms ease both; }
+@keyframes world-intro-fade-in {
+  from { opacity: 0; }
+}
+
+.world-intro-hint {
+  position: absolute;
+  right: 0;
+  bottom: 28px;
+  left: 0;
+  margin: 0;
+  color: var(--color-subtle);
+  font-size: 12.5px;
+  line-height: 18px;
+  text-align: center;
+  opacity: 0.7;
+  transition: opacity 200ms ease;
+}
+.world-intro-hint[data-fast] { color: var(--color-muted); opacity: 1; }
+.world-intro-speed { color: var(--color-text-accent); font-weight: 700; }

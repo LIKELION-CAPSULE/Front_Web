@@ -121,13 +121,13 @@
 
 | 번호 | 메서드·경로 | 설명 | 요청 | 응답 |
 |---|---|---|---|---|
-| 16 | `POST /api/connections` | 메이트 1명과 연결 시작 + 메이트 · 내 아바타 모델, 설정, 인사, 친밀도, 크레딧, 배경 | [StartRequest](#startrequest) (필수) | `201` → [StartResponse](#startresponse) |
+| 16 | `POST /api/connections` | 메이트 1명과 연결 시작 + 메이트 · 내 아바타 모델, 설정, 인사, 친밀도, 크레딧, 배경. **요청 중(2026-12-03):** 새 필드 `intro`(세계관 도입 나레이션, 이 메이트의 이 장면 첫 연결에만) | [StartRequest](#startrequest) (필수) | `201` → [StartResponse](#startresponse) |
 | 17 | `POST /api/connections/{connectionId}/resume` | 비정상 종료된 연결 이어하기. 끊긴 동안은 시간에 안 들어감 | 없음 | `200` → [ResumeResponse](#resumeresponse) |
 | 18 | `POST /api/connections/{connectionId}/events` | 카메라 상태 · 말 걸기 타이머 1건 → `eventId` + 반응 표정. type은 `PRESENT` · `AWAY` · `RETURN` · `IDLE_TALK` | [EventRequest](#eventrequest) (필수) | `201`, 같은 이벤트 재전송 `200`(OpenAPI 200) → [EventResponse](#eventresponse) |
 | 21 | `POST /api/connections/{connectionId}/heartbeat` | 1분마다 생존 신호 + 누적 시간 4개 → 청소년 남은 시간 · 단계 상승 미리보기 | [HeartbeatRequest](#heartbeatrequest) (OpenAPI 선택, 서버는 필수) | `200` → [HeartbeatResponse](#heartbeatresponse) |
 | 37 | `GET /api/mates/me` | 한 번이라도 연결한 메이트: 친밀도 · 해금 · 최근 기록 | 없음 | `200` → [MyMatesResponse](#mymatesresponse) |
-| 50 | `GET /api/mates/{mateId}/episodes` | 이 메이트의 장면(에피소드) 목록 · 열렸는지(친밀도 단계) · 다음 연결에서 쓸 장면. 장면마다 배경 · 의상 · 장소 · 샘플 대사 · 연 시각 (2026-11-29) | 없음 | `200` → [EpisodesResponse](#episodesresponse) |
-| 51 | `PUT /api/mates/{mateId}/episode` | 장면이 다 열린 뒤 다음 연결의 장면 고르기. 다 열리기 전이면 409 `EPISODE_LOCKED` (2026-11-29 OpenAPI에 있음, **프런트는 아직 안 부름**) | `{ code }` (필수) | `200` → [EpisodesResponse](#episodesresponse) |
+| 50 | `GET /api/mates/{mateId}/episodes` | 이 메이트의 장면(에피소드) 목록 · 열렸는지(친밀도 단계) · 다음 연결에서 쓸 장면. 장면마다 배경 · 의상 · 장소 · 샘플 대사 · 연 시각 (2026-11-29). **요청 중(2026-12-03):** `selectable`을 51과 같은 기준(열린 장면이 있으면 고를 수 있음)으로 | 없음 | `200` → [EpisodesResponse](#episodesresponse) |
+| 51 | `PUT /api/mates/{mateId}/episode` | 다음 연결의 장면 고르기. 지금 서버: 장면이 다 열린 뒤에만, 그 전이면 409 `EPISODE_LOCKED`. **요청 중(2026-12-03): 열린 장면이면 허용.** 프런트는 내 메이트의 세계관 선택에서 부른다(2026-12-03) | `{ code }` (필수) | `200` → [EpisodesResponse](#episodesresponse) |
 | 38 | `GET /api/records` | 기간별(WEEK · MONTH · YEAR) 시간 · 달력 칸 · 메이트별 · 최근 연결 | query `range`(필수) · `date` · `mateId` | `200` → [RecordsResponse](#recordsresponse) |
 
 ### 3.4. 대화
@@ -244,7 +244,17 @@ POST /api/connections { mateId }
 - 채린처럼 장면에 배경이 붙은 메이트는 대화 중 배경이 바뀌지 않는다(20 · 28 `background`는 항상 null). 프런트는 20 · 28 `background`를 읽지 않는다.
 - 의상: 의상마다 모델을 따로 두지 않고 Aliving2D 모델 하나 안에서 갈아입는다(백엔드 명세 PR #265). 모델을 불러온 뒤 `player.outfits`에서 `label === outfit.code`인 의상을 찾아 `player.setOutfit(name)`(0.6초 섞임), 없거나 `outfit`이 null이면 `'default'`. 지금 채린 모델엔 의상이 없어 기본 옷이다.
 - 프런트(2026-11-29): 통화 배경 · 머리 세계관 칩 · 의상을 이 값으로 정한다(`features/backend/adapters.ts` `connectionBackground` · `connectionEpisode` · `connectionOutfitCode`). 값이 없으면(옛 서버) 전처럼 기본 방 배경과 친밀도 단계의 세계관이다. 17 이어하기 · 새로고침도 17 응답의 같은 값을 쓴다.
-- 50은 세계관 카드 · 자세히 보기의 미리 보기에 쓴다(`mate-worlds.ts` `worldContentFromEpisodes`). 51(고르기)은 아직 화면이 없다.
+- 50은 세계관 카드 · 자세히 보기의 미리 보기에 쓴다(`mate-worlds.ts` `worldContentFromEpisodes`).
+
+**세계관 선택 · 도입 나레이션 (PM 기획, 사용자 결정 2026-12-03. 백엔드 요청 중, 아직 서버 미반영).**
+
+- 선택: 사용자는 열린 세계관 중 하나를 골라 연결한다(3단계면 EP01~03). 화면은 내 메이트(연결 버튼 옆 「세계관 · EP.03 … ▾」, 열린 세계관 카드의 「이 세계관으로 연결」). 고른 장면이 50 `current`와 다르면 51을 먼저 부르고 16으로 연결한다(`use-connect-mate.ts`, `world-select.ts`). 다른 진입점(홈 등)은 서버 기본 장면 그대로다.
+- **요청 중 ① 51:** 지금은 「5개가 다 열린 뒤」에만 허용(409 `EPISODE_LOCKED`). **열린 장면이면 허용**으로 바꿔 달라고 요청했다. 50 `selectable`도 같은 기준으로. 고른 장면은 다음 16의 `episode` · `background` · `outfit`에 반영된다.
+- **요청 중 ② 16 `intro: { text } | null`**(이름 잠정): 이 메이트의 이 장면에서 **처음** 연결할 때만 값이 온다. 문단 구분은 `\n\n`. 17에는 없다(null). 프런트는 첫마디 전에 검은 화면에 문단별 타이핑으로 보여 주고(무음, 스페이스바를 누르고 있는 동안만 2배속, 다른 건너뛰기 없음), 다 나오면 통화 화면으로 페이드한다(`world-intro.ts`, `WorldIntroNarration.tsx`). 없거나 모양이 틀리면 null로 두어 나레이션이 나오지 않는다(`adapters.ts` `connectionIntro`).
+- 20 · 28 · 32 `narration`(답장마다 붙는 행동 묘사)과는 무관하다.
+- **반영 전 운영:** 내 메이트에서 서버 기본 장면이 아닌 세계관을 고르면 51이 409 → 「아직 열리지 않은 세계관이에요. 원래 세계관으로 돌려놓았어요.」 알림 뒤 선택을 서버 기본 장면으로 되돌린다(연결하지 않음). 나레이션은 나오지 않는다.
+- 통화 중 해금(2026-12-03): 통화 중 21 `stageUp`으로 새 세계관이 열려도 통화 화면은 세계관을 알리지 않고(친밀도 단계 안내만), 배경 · 의상 · 세계관 칩은 시작한 그대로다. 끝난 뒤 연결 기록의 「새 세계관이 열렸어요」로 알리고, 다음 연결부터 고를 수 있다.
+- 로컬 mock(`local-demo/transport.ts`)은 요청한 계약대로 동작한다: 51은 열린 장면만(QA `capsule-local-episode-locked=1`이면 지금 서버처럼 409), 16 `intro`는 장면별 첫 연결에만(문구는 PM 초안 `local-demo/world-intros.ts`, 운영 번들 제외). QA `capsule-local-intro=off`는 옛 서버(나레이션 없음), `capsule-local-stage-up=4`는 통화 중 단계 상승.
 
 **비정상 종료.** heartbeat가 2분 넘게 없으면 끊긴 상태로 기다린다. 8 · 11의 `activeConnection` → 이어하기 팝업 → 17. 6시간 동안 이어하지 않으면 배치가 `AUTO_CLOSED`로 마감하고 마지막 heartbeat 값으로 정산한다. 17이 409 `CONNECTION_ENDED`면 23으로 간다.
 
@@ -389,7 +399,7 @@ POST /api/connections { mateId }
 | 47 | 404 `MATE_NOT_FOUND` · 409 `CONNECTION_IN_PROGRESS`(2026-12-02 이후 서버는 연결 중에도 허용해 더는 내지 않음. 구버전 서버만 — 통화 화면은 「통화를 끝낸 뒤 초기화할 수 있어요」로 안내하고 채팅은 그대로 둔다) |
 | 48 | 429 `TOO_MANY_REQUESTS` |
 | 53 | 409 `ALREADY_CHECKED_IN`(오늘 이미 출석 — 33 첫 조회 자동 지급이 남아 있으면 체크인 전에도 이렇게 답할 수 있음) · 409 `ATTENDANCE_COMPLETED`(칸을 다 채움, 더 지급 없음). 프런트는 둘 다 오류로 보이지 않고 52를 다시 읽어 '오늘 출석 완료' · '다 채움'으로 보인다 |
-| 51 | 409 `EPISODE_LOCKED` (장면이 다 열리기 전. 2026-11-29 OpenAPI 설명 기준) |
+| 51 | 409 `EPISODE_LOCKED` (지금 서버: 장면이 다 열리기 전. 2026-11-29 OpenAPI 설명 기준. 요청 중(2026-12-03): 잠긴 장면일 때만). 프런트는 알림 뒤 선택을 되돌린다 |
 
 ## 6. 현재 프런트와의 관계 (요약)
 
@@ -657,7 +667,7 @@ POST /api/connections { mateId }
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
 | `current` | string | — | 다음 연결에서 쓸 장면 코드(`EP03`) |
-| `selectable` | boolean | — | 장면이 다 열려 51로 고를 수 있으면 true |
+| `selectable` | boolean | — | 장면이 다 열려 51로 고를 수 있으면 true. 요청 중(2026-12-03): 열린 장면이 하나라도 있으면 true(51과 같은 기준). 프런트는 장면별 `unlocked`와 51의 409로 판단한다 |
 | `stage` | integer (int32) | — | 이 메이트와의 친밀도 단계 |
 | `episodes` | array<[EpisodeItem](#episodeitem)> | — | 장면 목록 |
 
@@ -1398,6 +1408,7 @@ POST /api/connections { mateId }
 | `background` | string | — | 지금 배경 코드. 없으면 null. 2026-11-29: 장면(`episode`)의 배경, 연결 내내 그대로 |
 | `episode` | string | — | 서버가 정한 이 연결의 장면 코드(`EP01`). 끝날 때까지 그대로 (2026-11-29) |
 | `outfit` | [OutfitView](#outfitview) | — | 그 장면의 의상 또는 null (2026-11-29) |
+| `intro` | object | — | **요청 중(2026-12-03), 이름 잠정, 서버 미반영.** `{ text }`: 세계관 도입 나레이션. 이 메이트의 이 장면 첫 연결에만, 문단 구분 `\n\n`. 그 밖에는 null. 17에는 없음 |
 
 ### TermVersion
 
