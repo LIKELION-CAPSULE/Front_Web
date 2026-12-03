@@ -291,15 +291,29 @@ test('password pose turns from where her head was and back there, so neither end
   assert.deepEqual(Object.keys(passwordShutPose(1, null, turn)).sort(), ['ParamAngleZ', 'ParamEyeLOpen', 'ParamEyeROpen'])
 })
 
-test('the dozing bubble sits beside her face when there is room, else above her head, else on her chest', () => {
+test('the dozing bubble sits beside her face when there is room, else above her head, else in the top right corner', () => {
   const wide = computeDozeScene(1440, 900)
   const right = dozeBubbleAnchor(wide, 1440)
   assert.equal(right.side, 'right')
   assert.ok(right.x > wide.face.x && right.y > wide.face.y, 'right of and a little below the eyes (under the z z Z)')
-  const tall = computeDozeScene(390, 540, computeDozeCamera(390, 540, true))
-  const top = dozeBubbleAnchor(tall, 390)
+  const phone = { width: 200, height: 56 }
+  // A 390 × 844 phone's stage (about 520 tall): room is kept above her head, so the bubble never covers her chest.
+  const tall = computeDozeScene(390, 520, computeDozeCamera(390, 520, true))
+  const top = dozeBubbleAnchor(tall, 390, phone)
   assert.equal(top.side, 'top')
-  assert.ok(top.y < tall.head.y)
-  const short = computeDozeScene(390, 300, computeDozeCamera(390, 300, true))
-  assert.equal(dozeBubbleAnchor(short, 390).side, 'chest')
+  assert.ok(top.y - phone.height >= 0, 'inside the stage')
+  // A really short stage keeps her size; the bubble goes to the corner, above her eyes.
+  const short = computeDozeScene(390, 340, computeDozeCamera(390, 340, true))
+  const corner = dozeBubbleAnchor(short, 390, phone)
+  assert.equal(corner.side, 'corner')
+  assert.ok(corner.y + phone.height < short.face.y - 10, 'above her eyes')
+})
+
+test('phone stage: room above her head for the bubble only when it costs her little size', () => {
+  const roomy = computeDozeCamera(390, 520, true)
+  const short = computeDozeCamera(390, 340, true)
+  const head = (cam: { view: { zoom: number; cx: number; cy: number }; k: number }, h: number) =>
+    modelPointToScreen(CHAERIN_V2_LANDMARKS.centerX, CHAERIN_V2_LANDMARKS.headTopY, 390, h, cam.view).y
+  assert.ok(head(roomy, 520) >= DOZE_COMPACT_FRAMING.bubbleRoom - 1e-6)
+  assert.ok(head(short, 340) < DOZE_COMPACT_FRAMING.bubbleRoom)
 })

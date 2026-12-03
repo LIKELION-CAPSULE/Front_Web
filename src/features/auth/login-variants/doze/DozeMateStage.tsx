@@ -57,6 +57,8 @@ import './doze.css'
  */
 
 const NO_DEV_QUERY = { forceStatic: false, forceAwake: false } as const
+/** The dozing bubble's size on a phone's stage (doze.css, half screen), for dozeBubbleAnchor. */
+const PHONE_BUBBLE = { width: 200, height: 56 } as const
 
 type Phase = DozePhase
 type WakeMethod = 'tap' | 'keyboard' | 'near' | 'auto'
@@ -657,7 +659,8 @@ export default function DozeMateStage({
   const handleHitBlur = () => setKeyboardHint(false)
 
   const shownStill: StillName = phase === 'awake' && shy ? 'shy' : still
-  const bubble = scene ? dozeBubbleAnchor(scene, size.w) : null
+  // A phone's bubble is set smaller (doze.css), so it needs less room above her head.
+  const bubble = scene ? dozeBubbleAnchor(scene, size.w, size.compact ? PHONE_BUBBLE : undefined) : null
   const hint = dozeHint(mate.name, keyboardHint)
   const dozing = phase === 'dozing' || phase === 'falling'
   const screenAwake = phase === 'waking' || phase === 'awake'

@@ -19,7 +19,7 @@ import { Icon } from '@/shared/ui/Icon'
 import { StageDialogueBox } from '@/features/mates/components/StageDialogueBox'
 import { PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
 import { speechPace } from '@/features/session/speech-pace'
-import { DESKTOP_LOGIN_ASSETS } from '@/features/auth/login-backgrounds/desktop/desktop-config'
+import { Brand } from '@/shared/ui/Brand'
 import { ScrollMoreHint } from '@/shared/ui/ScrollMoreHint'
 import { chaerinArtwork } from '@/features/mates/artwork'
 import DozeMateStage from './doze/DozeMateStage'
@@ -231,9 +231,10 @@ export default function LoginVariantLayout() {
     formRef.current?.scrollTo({ top: 0 })
   }, [config?.scrollResetKey])
 
-  // Status on her name tag: a calm lavender dot while she dozes or wakes (not red: that read as an error), green once
-  // she is awake; always with the words, so colour never carries it alone.
-  const statusLabel = status.awake ? '깨어 있음' : doze.phase === 'waking' ? '깨는 중' : '자는 중'
+  // Status on her name tag: 「● 자는 중」 (a calm dot, not red: that read as an error) until she is awake, then
+  // 「● 깨어 있음」 in green; always with the words, so colour never carries it alone. While she wakes it flickers two or
+  // three times, once (login-variants.css), then the two labels cross-fade; it never blinks on its own otherwise.
+  const statusState = status.awake ? 'awake' : doze.phase === 'waking' ? 'waking' : 'asleep'
   const speech = reactions.speech
   /** Before she is awake the box stays quiet (「…」): the scene's own bubble beside her says how to wake her. */
   const quiet = !status.awake
@@ -255,7 +256,8 @@ export default function LoginVariantLayout() {
             glass box; large type on a faint shade of the scene). First in the DOM, so her button (the stage, next) comes
             right before the sign-in: Shift+Tab from the heading reaches her. */}
         <header className="login-scene-top">
-          <img src={DESKTOP_LOGIN_ASSETS.logo.lockupWhite} alt="CAPSULE" className="login-scene-logo" draggable={false} />
+          {/* The app header's purple lockup (SiteHeader's Brand, same asset). */}
+          <Brand className="login-scene-logo" />
           <p className="login-scene-tagline">
             {SERVICE_LINE_HEAD}
             <br className="login-scene-break" />
@@ -311,11 +313,20 @@ export default function LoginVariantLayout() {
                 <span className="call-dialogue-sep" aria-hidden="true" />
                 <span
                   className="login-dock-status"
+                  data-state={statusState}
                   data-awake={status.awake ? 'true' : 'false'}
                   data-immediate={status.immediate || reducedMotion ? 'true' : undefined}
                 >
                   <i className="login-dock-status-dot" aria-hidden="true" />
-                  {statusLabel}
+                  {/* Both labels share one cell (cross-fade); only the current one is in the accessibility tree. */}
+                  <span className="login-dock-status-labels">
+                    <span className="login-dock-status-label" data-label="asleep" aria-hidden={status.awake || undefined}>
+                      자는 중
+                    </span>
+                    <span className="login-dock-status-label" data-label="awake" aria-hidden={!status.awake || undefined}>
+                      깨어 있음
+                    </span>
+                  </span>
                 </span>
                 {/* Required disclosure (AI 기본법), next to her name from the first screen. */}
                 <span className="login-ai-badge">AI 캐릭터</span>

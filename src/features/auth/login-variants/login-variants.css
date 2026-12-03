@@ -116,17 +116,18 @@
   -webkit-user-select: none;
   user-select: none;
 }
-.login-scene-logo {
-  display: block;
+/* The app header's purple lockup (Brand, `.brand-wordmark`), larger. A faint lavender glow keeps its purple wordmark
+   apart from the dark purple room (non-text contrast, checked 2026-12-03). */
+.login-scene-logo.brand-wordmark {
   width: auto;
   height: clamp(40px, 3.2cqw, 46px);
-  filter: drop-shadow(0 2px 12px rgba(15, 14, 23, 0.55));
+  filter: drop-shadow(0 0 10px rgba(196, 185, 243, 0.32)) drop-shadow(0 2px 10px rgba(15, 14, 23, 0.5));
 }
 /* The headline: 「화면 너머, / 나만의 AI 메이트」 in two lines, ink, bold. */
 .login-scene-tagline {
   margin: 18px 0 0;
   color: var(--color-ink);
-  font-size: clamp(28px, 2.35cqw, 34px);
+  font-size: clamp(28px, 2.7cqw, 40px);
   font-weight: 700;
   line-height: 1.28;
   letter-spacing: -0.01em;
@@ -228,15 +229,46 @@
   color: var(--color-muted);
   font-size: 12px;
 }
+.login-dock-status-labels {
+  display: inline-grid;
+}
+.login-dock-status-label {
+  grid-area: 1 / 1;
+  transition: opacity 300ms ease;
+}
+.login-dock-status-label[data-label='awake'] {
+  color: var(--color-success);
+  opacity: 0;
+}
+.login-dock-status[data-awake='true'] .login-dock-status-label[data-label='asleep'] {
+  opacity: 0;
+}
+.login-dock-status[data-awake='true'] .login-dock-status-label[data-label='awake'] {
+  opacity: 1;
+}
+.login-dock-status[data-immediate='true'] .login-dock-status-label {
+  transition: none;
+}
+/* Waking: 「● 자는 중」 flickers three times (about 150ms apart), once, then holds until the labels cross-fade. */
+.login-dock-status[data-state='waking'] .login-dock-status-dot,
+.login-dock-status[data-state='waking'] .login-dock-status-label[data-label='asleep'] {
+  animation: login-status-flicker 900ms steps(1, end) 1 both;
+}
+@keyframes login-status-flicker {
+  0% { opacity: 1; }
+  16.6% { opacity: 0.2; }
+  33.3% { opacity: 1; }
+  50% { opacity: 0.2; }
+  66.6% { opacity: 1; }
+  83.3% { opacity: 0.2; }
+  100% { opacity: 1; }
+}
 .login-dock-status-dot {
   width: 7px;
   height: 7px;
   border-radius: 999px;
   background: var(--color-text-accent);
   transition: background-color 300ms ease;
-}
-.login-dock-status[data-awake='true'] {
-  color: var(--color-success);
 }
 .login-dock-status[data-awake='true'] .login-dock-status-dot {
   background: var(--color-success);
@@ -446,14 +478,14 @@
   .login-scene-top {
     position: relative;
     margin: 0;
-    padding: 14px 16px 6px;
+    padding: 10px 16px 4px;
   }
-  .login-scene-logo {
-    height: 28px;
+  .login-scene-logo.brand-wordmark {
+    height: 26px;
   }
   /* One line on a phone (the head / tail join with a space), clear of her head and the bubble: it sits above the stage. */
   .login-scene-tagline {
-    margin-top: 8px;
+    margin-top: 6px;
     font-size: clamp(18px, 5cqw, 22px);
     line-height: 1.3;
   }
@@ -586,6 +618,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* No flicker: the labels cross straight over. */
+  .login-dock-status[data-state='waking'] .login-dock-status-dot,
+  .login-dock-status[data-state='waking'] .login-dock-status-label[data-label='asleep'] {
+    animation: none;
+  }
   .login-variant-scrim::after,
   .login-dock-status-dot,
   .login-dock,

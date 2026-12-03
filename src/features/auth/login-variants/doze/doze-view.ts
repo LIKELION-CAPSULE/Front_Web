@@ -65,6 +65,13 @@ export const DOZE_COMPACT_FRAMING = {
   deskFrontRatio: 0.07,
   deskFrontMin: 28,
   deskFrontMax: 48,
+  /**
+   * Room kept above her head for the "she is dozing" bubble (a phone's stage, 2026-12-03 feedback: on her chest it hid
+   * the name tag and tie), px. Kept only while it costs her at most `bubbleRoomMaxShrink` of her size; on a really short
+   * stage (390 × 664) she keeps her size and the bubble goes to the corner instead (dozeBubbleAnchor).
+   */
+  bubbleRoom: 78,
+  bubbleRoomMaxShrink: 0.1,
 } as const
 
 export function computeDozeCamera(cw: number, ch: number, compact = false): DozeCamera {
@@ -72,9 +79,14 @@ export function computeDozeCamera(cw: number, ch: number, compact = false): Doze
   const { minVisibleModelWidth, deskTopModelY } = DOZE_FRAMING
   const { headMarginRatio: m, deskFrontRatio, deskFrontMin, deskFrontMax } = compact ? DOZE_COMPACT_FRAMING : DOZE_FRAMING
   const deskFront = Math.min(deskFrontMax, Math.max(deskFrontMin, ch * deskFrontRatio))
-  const kHeight = (ch - deskFront - m * ch) / (deskTopModelY - headTopY)
+  const span = deskTopModelY - headTopY
   const kWidth = cw / minVisibleModelWidth
-  const k = Math.max(0.0001, Math.min(kHeight, kWidth))
+  let k = Math.max(0.0001, Math.min((ch - deskFront - m * ch) / span, kWidth))
+  if (compact) {
+    const { bubbleRoom, bubbleRoomMaxShrink } = DOZE_COMPACT_FRAMING
+    const roomy = Math.min((ch - deskFront - Math.max(m * ch, bubbleRoom)) / span, kWidth)
+    if (roomy >= k * (1 - bubbleRoomMaxShrink)) k = Math.max(0.0001, roomy)
+  }
   // The desk edge stays `deskFront` above the bottom; on narrow stages the extra room goes above the head.
   const cy = deskTopModelY - (ch / 2 - deskFront) / k
   const minStage = Math.max(1, Math.min(cw, ch))
@@ -151,11 +163,13 @@ export function computeDozeScene(cw: number, ch: number, camera: DozeCamera = co
 
 /**
  * Where the "she is dozing" bubble goes (stage px): beside her face, right of it under the rising z z Z, with its tail
- * pointing back at her; on a stage too narrow for that, above her head (tail down); with no room above either (a short
- * phone stage), on her chest below the chin (tail up).
+ * pointing back at her; on a stage too narrow for that (a phone), above her head (tail down); with no room above either
+ * (a really short phone stage), in the stage's top right corner over her hair, above her eyes (tail pointing down-left
+ * at her), so it never covers her face, name tag or tie. `x` / `y`: right → left middle of the bubble; top → bottom
+ * centre; corner → top right.
  */
 export interface DozeBubbleAnchor {
-  side: 'right' | 'top' | 'chest'
+  side: 'right' | 'top' | 'corner'
   x: number
   y: number
 }
@@ -164,8 +178,8 @@ export function dozeBubbleAnchor(scene: DozeSceneLayout, stageWidth: number, bub
   const { face, head, k } = scene
   const right = { x: face.x + 175 * k, y: face.y + 92 * k }
   if (stageWidth - right.x >= bubble.width + 12) return { side: 'right', ...right }
-  if (head.y >= bubble.height + 8) return { side: 'top', x: head.x, y: head.y - 12 }
-  return { side: 'chest', x: face.x, y: face.y + 214 * k }
+  if (head.y >= bubble.height + 12) return { side: 'top', x: head.x, y: head.y - 10 }
+  return { side: 'corner', x: stageWidth - 8, y: 6 }
 }
 
 /** True when the pointer is within `radius` px of the face (the "다가옴" wake trigger). */
