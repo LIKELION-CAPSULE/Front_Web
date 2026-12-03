@@ -11,23 +11,42 @@ import { episodeFromCode, episodeLabel, type MateWorld } from './mate-worlds.ts'
 /** `3` → `EP03` (16 · 17 `episode`, 50 · 51 `code`). */
 export const episodeCode = (episode: number) => `EP${String(episode).padStart(2, '0')}`
 
+type PickWorld = Pick<MateWorld, 'episode' | 'unlocked' | 'placeholder' | 'selectable'>
+
 /**
- * The world the picker starts on: the server's next one (50 `current`) while it is open, else the newest open world; null
- * when none is open (never met).
+ * The worlds the user can connect in from 내 메이트 (2026-12-03): the open worlds the server says 51 takes now (50
+ * `selectable`), and the server's own next one (50 `current`, no 51 needed). Today's server says `selectable` only once
+ * all five are open, so until the backend changes that only `current` is here; the moment it does, the choice opens
+ * with no change here.
  */
-export function defaultWorldEpisode(worlds: readonly Pick<MateWorld, 'episode' | 'unlocked'>[], current: string | null | undefined): number | null {
-  const open = worlds.filter(world => world.unlocked)
+export function choosableWorlds<T extends PickWorld>(worlds: readonly T[], current: string | null | undefined): T[] {
   const server = episodeFromCode(current)
-  if (server !== null && open.some(world => world.episode === server)) return server
-  return open.at(-1)?.episode ?? null
+  return worlds.filter(world => world.unlocked && !world.placeholder && (world.selectable || world.episode === server))
 }
 
 /**
- * The world the picker shows: the user's choice while it is still open, else the default. A choice of another mate or a
- * world that closed (another account) falls back.
+ * Whether 내 메이트 offers the choice at all (the picker beside the connect button and the cards' 「이 세계관으로
+ * 연결」): only with two or more worlds to choose from. With one or none it is hidden and the connect button connects in
+ * the server's own world, as before.
  */
-export function chosenWorldEpisode(worlds: readonly Pick<MateWorld, 'episode' | 'unlocked'>[], current: string | null | undefined, choice: number | null | undefined): number | null {
-  if (typeof choice === 'number' && worlds.some(world => world.episode === choice && world.unlocked)) return choice
+export const offersWorldChoice = (worlds: readonly PickWorld[], current: string | null | undefined) => choosableWorlds(worlds, current).length >= 2
+
+/**
+ * The world the picker starts on: the server's next one (50 `current`) while it is open, else the newest choosable
+ * world; null when there is none (the connection then goes to the server's own pick).
+ */
+export function defaultWorldEpisode(worlds: readonly PickWorld[], current: string | null | undefined): number | null {
+  const server = episodeFromCode(current)
+  if (server !== null && worlds.some(world => world.episode === server && world.unlocked)) return server
+  return choosableWorlds(worlds, current).at(-1)?.episode ?? null
+}
+
+/**
+ * The world the picker shows: the user's choice while it is still choosable, else the default. A choice of another
+ * mate, a world that closed or one the server no longer takes falls back.
+ */
+export function chosenWorldEpisode(worlds: readonly PickWorld[], current: string | null | undefined, choice: number | null | undefined): number | null {
+  if (typeof choice === 'number' && choosableWorlds(worlds, current).some(world => world.episode === choice)) return choice
   return defaultWorldEpisode(worlds, current)
 }
 

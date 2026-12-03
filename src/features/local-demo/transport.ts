@@ -134,7 +134,9 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
    * 32 and `capsule-local-chat-fail` (N) fails its next N reads; `capsule-local-records-delay` (ms) slows 38;
    * `capsule-local-reply-delay` (ms) holds a reply's `done` back (a reply on its way, for the chat's 「대화 초기화」);
    * `capsule-local-reset-conflict` = `1` makes 47 answer 409 `CONNECTION_IN_PROGRESS` while that mate is connected (an older server);
-   * `capsule-local-episode-locked` = `1` makes 51 answer 409 `EPISODE_LOCKED` as today's server does before every scene is open;
+   * `capsule-local-episode-locked` = `1` makes 51 answer 409 `EPISODE_LOCKED` to every pick;
+   * `capsule-local-episode-contract` = `old` answers 50 · 51 as today's server: `selectable` true only once all five are
+   * open (no per-episode value) and 51 409 `EPISODE_LOCKED` before that;
    * `capsule-local-intro` = `off` leaves 16 `intro` out (an older server: no narration);
    * `capsule-local-stage-up` = a stage (e.g. `4`) makes the next 21 of a connection answer `stageUp` to that stage, once,
    * and its 22 settle it (`relation.stageUp`): a stage-up during a call.
@@ -162,7 +164,9 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
    * 50 by the server's rules (2026-11-29): the mate's five scenes from the planning examples (mate-world-samples.ts;
    * this whole module is development only), each with its background and outfit; EP.N opens at the stage N once met.
    * `current` is the scene 51 picked while it is open, else the newest open one; `selectable` (requested 2026-12-03):
-   * true once a scene is open (51 takes any open one). QA: `sessionStorage['capsule-local-episode'] = 'EP01'` makes that
+   * each open scene's own `selectable` true and the response's true once a scene is open (51 takes any open one); QA
+   * `capsule-local-episode-contract` = `old`: today's server (the response's only, true once all five are open).
+   * QA: `sessionStorage['capsule-local-episode'] = 'EP01'` makes that
    * one current when it is open and nothing was picked; `capsule-local-outfit` = a code replaces every outfit code (e.g.
    * the local 채린 model's label `네이비 가디건`, to see `setOutfit` work).
    */
@@ -175,6 +179,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
       const unlocked = met && world.episode <= stage
       return {
         code, title: world.title ?? null, unlockStage: world.episode, unlocked, place: world.place ?? null, summary: world.summary ?? null,
+        ...(oldContract() ? {} : { selectable: unlocked }),
         sampleLine: world.sampleLine ?? null,
         background: world.backgroundUrl ? { code: `${mate.mateId.toUpperCase()}_${code}`, name: world.place, imageUrl: world.backgroundUrl } : null,
         outfit: world.outfit ? { code: outfitCode || `${mate.mateId.toUpperCase()}_${code}_OUTFIT`, name: world.outfit, imageUrl: world.outfitPreviewUrl ?? null } : null,
@@ -185,8 +190,10 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
     const picked = store.data.episodePicks?.[String(mate.characterId)]
     const wanted = qa('capsule-local-episode')?.trim().toUpperCase()
     const current = open.find(item => item.code === picked)?.code ?? open.find(item => item.code === wanted)?.code ?? open.at(-1)?.code ?? items[0]?.code ?? null
-    return { current, selectable: open.length > 0, stage, episodes: items }
+    return { current, selectable: oldContract() ? open.length === items.length && items.length > 0 : open.length > 0, stage, episodes: items }
   }
+  /** QA `capsule-local-episode-contract` = `old`: 50 · 51 as today's server (picking only once every scene is open). */
+  const oldContract = () => qa('capsule-local-episode-contract') === 'old'
   /**
    * 51 `PUT /mates/{id}/episode` `{ code }` as requested (2026-12-03): any open scene is picked for the next connection;
    * a locked one is 409 `EPISODE_LOCKED` (QA `capsule-local-episode-locked` = `1`: every pick, as today's server before
@@ -196,7 +203,7 @@ export function createLocalTransport(store: LocalBetaStore, original: typeof fet
     if (typeof code !== 'string' || !code.trim()) return { status: 400, code: 'INVALID_REQUEST' }
     const item = episodes(mate).episodes?.find(value => value.code === code.trim().toUpperCase())
     if (!item) return { status: 404, code: 'EPISODE_NOT_FOUND' }
-    if (!item.unlocked || qa('capsule-local-episode-locked') === '1') return { status: 409, code: 'EPISODE_LOCKED' }
+    if (!item.unlocked || qa('capsule-local-episode-locked') === '1' || (oldContract() && !episodes(mate).selectable)) return { status: 409, code: 'EPISODE_LOCKED' }
     store.data.episodePicks = { ...store.data.episodePicks, [String(mate.characterId)]: item.code! }
     store.changed()
     return { status: 200, data: episodes(mate) }

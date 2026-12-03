@@ -45,6 +45,11 @@ export type MateWorld = {
   sampleLine?: string
   /** No content yet: the place is the 「준비 중」 placeholder. */
   placeholder: boolean
+  /**
+   * The server takes it as the next connection's world now (50 `selectable`, 51; 2026-12-03). Only an open world with
+   * content; false when the server did not say so (an older server: picking is not offered).
+   */
+  selectable: boolean
 }
 
 /** What a source knows about one world; anything missing falls back to the placeholder. */
@@ -63,6 +68,8 @@ export type MateWorldContent = {
   unlockedAt?: number
   /** The server's own lock state, when it sends one (otherwise the stage decides). */
   unlocked?: boolean
+  /** 50: 51 takes it now (the item's `selectable`, else the response's). Absent: not choosable. */
+  selectable?: boolean
 }
 
 /** The raw 37 `unlocks[]` item as records-adapters.ts keeps it (type-agnostic). */
@@ -159,6 +166,7 @@ export function mateWorldsForStage(
       ...(item?.outfitPreviewUrl ? { outfitPreviewUrl: item.outfitPreviewUrl } : {}),
       ...(item?.sampleLine ? { sampleLine: item.sampleLine } : {}),
       placeholder: !place,
+      selectable: Boolean(unlocked && place && item?.selectable === true),
     }
   })
 }
@@ -229,6 +237,7 @@ type ServerEpisodeItem = {
   summary?: unknown
   sampleLine?: unknown
   unlockedAt?: unknown
+  selectable?: unknown
 }
 
 /**
@@ -237,8 +246,11 @@ type ServerEpisodeItem = {
  * episode. Missing fields stay missing (the screens fall back as before): no `place` → its `title`, then the background's
  * name, is the place; `background.imageUrl` is the picture, `outfit` its words and still, `unlockedAt` an ISO time.
  */
-export function worldContentFromEpisodes(response: { episodes?: unknown } | null | undefined): MateWorldContent[] {
+export function worldContentFromEpisodes(response: { episodes?: unknown; selectable?: unknown } | null | undefined): MateWorldContent[] {
   const items = Array.isArray(response?.episodes) ? (response.episodes as unknown[]) : []
+  // Whether 51 takes an episode now (2026-12-03): the item's own `selectable`, else the response's (today's server: true
+  // only once all five are open); neither sent: not choosable. The lock (`unlocked`) still applies on top (mateWorldsForStage).
+  const allSelectable = typeof response?.selectable === 'boolean' ? response.selectable : undefined
   const seen = new Set<number>()
   return items.flatMap((raw) => {
     if (!raw || typeof raw !== 'object') return []
@@ -270,6 +282,7 @@ export function worldContentFromEpisodes(response: { episodes?: unknown } | null
       ...(backgroundUrl ? { backgroundUrl } : {}),
       ...(outfitPreviewUrl ? { outfitPreviewUrl } : {}),
       ...(Number.isFinite(unlockedAt) ? { unlockedAt } : {}),
+      ...(typeof item.selectable === 'boolean' ? { selectable: item.selectable } : allSelectable !== undefined ? { selectable: allSelectable } : {}),
     }]
   })
 }

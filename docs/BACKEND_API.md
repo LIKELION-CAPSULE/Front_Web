@@ -248,13 +248,14 @@ POST /api/connections { mateId }
 
 **세계관 선택 · 도입 나레이션 (PM 기획, 사용자 결정 2026-12-03. 백엔드 요청 중, 아직 서버 미반영).**
 
-- 선택: 사용자는 열린 세계관 중 하나를 골라 연결한다(3단계면 EP01~03). 화면은 내 메이트(연결 버튼 옆 「세계관 · EP.03 … ▾」, 열린 세계관 카드의 「이 세계관으로 연결」). 고른 장면이 50 `current`와 다르면 51을 먼저 부르고 16으로 연결한다(`use-connect-mate.ts`, `world-select.ts`). 다른 진입점(홈 등)은 서버 기본 장면 그대로다.
+- 선택: 사용자는 열린 세계관 중 하나를 골라 연결한다(3단계면 EP01~03). 화면은 내 메이트(연결 버튼 옆 「세계관 · EP.03 … ▾」, 고를 수 있는 세계관 카드·창의 「이 세계관으로 연결」). 고른 장면이 50 `current`와 다르면 51을 먼저 부르고 16으로 연결한다(`use-connect-mate.ts`, `world-select.ts`). 다른 진입점(홈 등)은 서버 기본 장면 그대로다.
+- **고를 수 있는지는 서버 값으로 판단한다(2026-12-03):** 장면의 `episodes[].selectable`, 없으면 응답의 `selectable`(둘 다 없으면 못 고름)이 true이고 열린 장면, 그리고 서버의 `current`. 이런 장면이 2개 이상일 때만 선택기와 「이 세계관으로 연결」을 보이고, 아니면 숨긴다(서버 기본 장면으로 연결, #300 이전과 같은 화면). 열렸지만 고를 수 없는 장면은 미리 보기만 된다. 그래서 지금 서버(다 열리기 전 `selectable` false)에서는 선택이 보이지 않고, 백엔드가 기준을 바꾸면 프론트 수정 없이 열린다.
 - **요청 중 ① 51:** 지금은 「5개가 다 열린 뒤」에만 허용(409 `EPISODE_LOCKED`). **열린 장면이면 허용**으로 바꿔 달라고 요청했다. 50 `selectable`도 같은 기준으로. 고른 장면은 다음 16의 `episode` · `background` · `outfit`에 반영된다.
 - **요청 중 ② 16 `intro: { text } | null`**(이름 잠정): 이 메이트의 이 장면에서 **처음** 연결할 때만 값이 온다. 문단 구분은 `\n\n`. 17에는 없다(null). 프런트는 첫마디 전에 검은 화면에 문단별 타이핑으로 보여 주고(무음, 스페이스바를 누르고 있는 동안만 2배속, 다른 건너뛰기 없음), 다 나오면 통화 화면으로 페이드한다(`world-intro.ts`, `WorldIntroNarration.tsx`). 없거나 모양이 틀리면 null로 두어 나레이션이 나오지 않는다(`adapters.ts` `connectionIntro`).
 - 20 · 28 · 32 `narration`(답장마다 붙는 행동 묘사)과는 무관하다.
-- **반영 전 운영:** 내 메이트에서 서버 기본 장면이 아닌 세계관을 고르면 51이 409 → 「아직 열리지 않은 세계관이에요. 원래 세계관으로 돌려놓았어요.」 알림 뒤 선택을 서버 기본 장면으로 되돌린다(연결하지 않음). 나레이션은 나오지 않는다.
+- **반영 전 운영:** `selectable`이 false라 선택 UI가 숨겨지고 서버 기본 장면으로 연결한다. 나레이션은 나오지 않는다. 그래도 51이 409를 주면(서버 값이 어긋난 경우) 「아직 열리지 않은 세계관이에요. 원래 세계관으로 돌려놓았어요.」 알림 뒤 선택을 서버 기본 장면으로 되돌린다(연결하지 않음).
 - 통화 중 해금(2026-12-03): 통화 중 21 `stageUp`으로 새 세계관이 열려도 통화 화면은 세계관을 알리지 않고(친밀도 단계 안내만), 배경 · 의상 · 세계관 칩은 시작한 그대로다. 끝난 뒤 연결 기록의 「새 세계관이 열렸어요」로 알리고, 다음 연결부터 고를 수 있다.
-- 로컬 mock(`local-demo/transport.ts`)은 요청한 계약대로 동작한다: 51은 열린 장면만(QA `capsule-local-episode-locked=1`이면 지금 서버처럼 409), 16 `intro`는 장면별 첫 연결에만(문구는 PM 초안 `local-demo/world-intros.ts`, 운영 번들 제외). QA `capsule-local-intro=off`는 옛 서버(나레이션 없음), `capsule-local-stage-up=4`는 통화 중 단계 상승.
+- 로컬 mock(`local-demo/transport.ts`)은 요청한 계약대로 동작한다: 50은 열린 장면마다 `selectable: true`, 51은 열린 장면만(QA `capsule-local-episode-contract=old`면 지금 서버처럼 `selectable`은 다 열린 뒤에만 true · 장면별 값 없음 · 51 409, `capsule-local-episode-locked=1`이면 51이 항상 409), 16 `intro`는 장면별 첫 연결에만(문구는 PM 초안 `local-demo/world-intros.ts`, 운영 번들 제외). QA `capsule-local-intro=off`는 옛 서버(나레이션 없음), `capsule-local-stage-up=4`는 통화 중 단계 상승.
 
 **비정상 종료.** heartbeat가 2분 넘게 없으면 끊긴 상태로 기다린다. 8 · 11의 `activeConnection` → 이어하기 팝업 → 17. 6시간 동안 이어하지 않으면 배치가 `AUTO_CLOSED`로 마감하고 마지막 heartbeat 값으로 정산한다. 17이 409 `CONNECTION_ENDED`면 23으로 간다.
 
@@ -659,6 +660,7 @@ POST /api/connections { mateId }
 | `summary` | string | — | 한 줄 소개 |
 | `sampleLine` | string | — | 그 장면에서 할 법한 대사 |
 | `unlockedAt` | string (date-time) | — | 열린 시각 |
+| `selectable` | boolean | — | **요청 중(2026-12-03), 서버 미반영.** 51로 지금 고를 수 있으면 true(열린 장면). 없으면 응답의 `selectable`을 쓴다 |
 
 ### EpisodesResponse
 
@@ -667,7 +669,7 @@ POST /api/connections { mateId }
 | 필드 | 타입 | OpenAPI 필수 | 의미 · 값 |
 |---|---|---|---|
 | `current` | string | — | 다음 연결에서 쓸 장면 코드(`EP03`) |
-| `selectable` | boolean | — | 장면이 다 열려 51로 고를 수 있으면 true. 요청 중(2026-12-03): 열린 장면이 하나라도 있으면 true(51과 같은 기준). 프런트는 장면별 `unlocked`와 51의 409로 판단한다 |
+| `selectable` | boolean | — | 장면이 다 열려 51로 고를 수 있으면 true. 요청 중(2026-12-03): 열린 장면이 하나라도 있으면 true(51과 같은 기준). 프런트는 장면별 `selectable`이 없으면 이 값으로 열린 장면을 고를 수 있는지 판단한다 |
 | `stage` | integer (int32) | — | 이 메이트와의 친밀도 단계 |
 | `episodes` | array<[EpisodeItem](#episodeitem)> | — | 장면 목록 |
 

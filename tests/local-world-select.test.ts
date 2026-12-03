@@ -24,6 +24,25 @@ test('local mock: 51 picks an open scene only, and 16 sends a scene\'s intro on 
     assert.equal((await call('PUT', `${mate}/episode`, { code: 'EP09' })).status, 404)
     assert.equal((await call('PUT', `${mate}/episode`, {})).status, 400)
     assert.equal((await call('GET', `${mate}/episodes`)).json.data.current, 'EP03')
+    // The new contract: each open scene says it can be picked.
+    const listed = (await call('GET', `${mate}/episodes`)).json.data
+    assert.deepEqual(listed.episodes.map((item: { selectable?: boolean }) => item.selectable), [true, true, true, false, false])
+    assert.equal(listed.selectable, true)
+    // QA `capsule-local-episode-contract=old`: today's server — no per-scene value, `selectable` false until all five
+    // are open, and 51 refuses an open scene.
+    const storage = new Map<string, string>([['capsule-local-episode-contract', 'old']])
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (key: string) => storage.get(key) ?? null } })
+    try {
+      const old = (await call('GET', `${mate}/episodes`)).json.data
+      assert.equal(old.selectable, false)
+      assert.ok(old.episodes.every((item: object) => !('selectable' in item)))
+      const refused = await call('PUT', `${mate}/episode`, { code: 'EP02' })
+      assert.deepEqual([refused.status, refused.json.code], [409, 'EPISODE_LOCKED'])
+    } finally {
+      if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous)
+      else delete (globalThis as { sessionStorage?: unknown }).sessionStorage
+    }
     // An open one: 200 in 50's shape, and the next connection is there.
     const picked = await call('PUT', `${mate}/episode`, { code: 'ep02' })
     assert.deepEqual([picked.status, picked.json.data.current, picked.json.data.selectable], [200, 'EP02', true])

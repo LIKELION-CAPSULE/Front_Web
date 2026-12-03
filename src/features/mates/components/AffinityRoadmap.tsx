@@ -128,10 +128,11 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
   className?: string
   tour?: string
   /**
-   * 세계관 선택 (내 메이트, 2026-12-03): each open world's card (and its window) gets 「이 세계관으로 연결」, which connects
-   * in that world (`onConnect`). Absent: the cards only preview their worlds, as before.
+   * 세계관 선택 (내 메이트, 2026-12-03): each world the server takes now (`canConnect`) gets 「이 세계관으로 연결」 on its
+   * card and in its window, which connects in that world (`onConnect`); the other open worlds are a preview only. Absent:
+   * the cards only preview their worlds, as before.
    */
-  connectWorld?: { onConnect: (world: MateWorld) => void; busy: boolean } | null
+  connectWorld?: { onConnect: (world: MateWorld) => void; canConnect: (world: MateWorld) => boolean; busy: boolean } | null
 }) {
   const id = useId()
   const reduced = useReducedMotion()
@@ -243,7 +244,7 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
                   , {worldLocked ? WORLD_COPY.lockedOpen : WORLD_COPY.open}
                 </span>
               </button>
-              {connectWorld && world && world.unlocked && !world.placeholder && item.state !== 'locked' && (
+              {connectWorld && world && world.unlocked && !world.placeholder && item.state !== 'locked' && connectWorld.canConnect(world) && (
                 <button
                   type="button"
                   className="world-card-connect"
@@ -274,7 +275,7 @@ export function AffinityRoadmap({ roadmap, mateName, mateId, userId, formatDurat
             mateId={mateId}
             returnFocus={opener}
             onClose={() => setDetail(null)}
-            action={connectWorld && !detail.world.placeholder ? (
+            action={connectWorld && !detail.world.placeholder && connectWorld.canConnect(detail.world) ? (
               <Button className="w-full" loading={connectWorld.busy} onClick={() => { const world = detail.world; setDetail(null); connectWorld.onConnect(world) }}>
                 <Icon name="phone" size={16} />{WORLD_SELECT_COPY.connect}
               </Button>

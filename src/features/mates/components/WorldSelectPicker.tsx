@@ -8,15 +8,18 @@ import './world-select.css'
 
 /**
  * The world the connect button connects in (내 메이트, 2026-12-03): 「세계관 · EP.03 주말 오후의 카페 ▾」 beside it, a menu
- * of the five worlds when pressed. An open world is a choice (the connect button then connects there, 51 before 16); a
- * locked one stays in the list, not choosable, with what opens it (「4단계에 열려요」). Choosing only changes the choice:
- * the connection starts with the connect button (or a world card's 「이 세계관으로 연결」).
+ * of the worlds when pressed. A world the server takes now (`choosable`: 50 `selectable` or its `current`) is a choice
+ * (the connect button then connects there, 51 before 16); a locked one stays in the list, not choosable, with what opens
+ * it (「4단계에 열려요」); an open one the server does not take is left out. Choosing only changes the choice: the
+ * connection starts with the connect button (or a world card's 「이 세계관으로 연결」).
  *
  * A menu of radio items (WAI-ARIA menu button): ↑ ↓ Home End move, Enter / Space choose, Escape closes back to the button,
  * Tab or a click outside closes it.
  */
-export function WorldSelectPicker({ worlds, chosen, onChoose, disabled = false }: {
+export function WorldSelectPicker({ worlds, choosable, chosen, onChoose, disabled = false }: {
   worlds: readonly MateWorld[]
+  /** The episodes the server takes now (world-select.ts `choosableWorlds`). */
+  choosable: readonly number[]
   chosen: number
   onChoose: (episode: number) => void
   disabled?: boolean
@@ -83,7 +86,7 @@ export function WorldSelectPicker({ worlds, chosen, onChoose, disabled = false }
       </button>
       {open && (
         <ul ref={menu} id={`${id}-menu`} className="world-pick-menu" role="menu" aria-label={WORLD_SELECT_COPY.choose} onKeyDown={onMenuKey}>
-          {worlds.map(world => {
+          {worlds.filter(world => !world.unlocked || choosable.includes(world.episode)).map(world => {
             const locked = !world.unlocked
             const checked = world.episode === chosen
             return (

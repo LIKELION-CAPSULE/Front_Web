@@ -30,7 +30,7 @@ import { mateWorldsForStage, worldContentFromServer } from '@/features/mates/mat
 import { affinityRoadmap } from '@/features/mates/affinity-roadmap'
 import { useMateWorldContent, WORLD_SAMPLES_ON } from '@/features/mates/use-mate-worlds'
 import { useMateEpisodeChoice, usePrefetchOtherMateWorlds } from '@/features/mates/use-mate-episodes'
-import { chosenWorldEpisode, episodeCode, needsEpisodePick } from '@/features/mates/world-select'
+import { choosableWorlds, chosenWorldEpisode, episodeCode, needsEpisodePick } from '@/features/mates/world-select'
 import { WorldSelectPicker } from '@/features/mates/components/WorldSelectPicker'
 import type { MateWorld } from '@/features/mates/mate-worlds'
 import type { StudySettlement } from '@/shared/api/types'
@@ -299,12 +299,14 @@ export default function MyMatesPage() {
         content: episodes ?? worldSamples ?? worldContentFromServer(mine?.unlocks),
       })
     : null
-  // 세계관 선택 (2026-12-03): with 50 read (its `current`) and a world open, the connect button connects in the chosen
-  // world — the user's choice while it is open, else the server's next one, else the newest open (world-select.ts). 51
-  // goes first only when it is not already the server's (`needsEpisodePick`). Preview mates and production without 50:
-  // no picker, the server's own pick as before.
+  // 세계관 선택 (2026-12-03): offered only when the server takes two or more worlds now (50 `selectable`, plus its own
+  // `current`; world-select.ts). Today's server says `selectable` only once all five are open, so the choice stays
+  // hidden until the backend changes that — then it opens with no front change. Offered, the connect button connects in
+  // the chosen world (the user's choice while choosable, else the server's next one); 51 goes first only when it is not
+  // already the server's (`needsEpisodePick`). Not offered (that, preview mates, no 50): the server's own pick as before.
   const serverMateId = episodeMateId && /^\d+$/.test(episodeMateId) ? Number(episodeMateId) : null
-  const pickable = Boolean(worlds && episodeChoice.loaded && !previewMate && serverMateId !== null && worlds.some(world => world.unlocked && !world.placeholder))
+  const choosable = worlds && episodeChoice.loaded && !previewMate && serverMateId !== null ? choosableWorlds(worlds, episodeChoice.current) : []
+  const pickable = Boolean(worlds) && choosable.length >= 2
   const chosenEpisode = pickable && worlds
     ? chosenWorldEpisode(worlds, episodeChoice.current, worldChoice?.mateId === selectedMate.id ? worldChoice.episode : null)
     : null
@@ -328,6 +330,8 @@ export default function MyMatesPage() {
   const connectWorld = pickable
     ? {
         busy: meet.busy,
+        // Only the worlds the server takes now: an open world it does not is a preview only.
+        canConnect: (world: MateWorld) => choosable.some(value => value.episode === world.episode),
         onConnect: (world: MateWorld) => {
           setWorldChoice({ mateId: selectedMate.id, episode: world.episode })
           connectIn(world.episode)
@@ -408,6 +412,7 @@ export default function MyMatesPage() {
             {chosenEpisode !== null && worlds && (
               <WorldSelectPicker
                 worlds={worlds}
+                choosable={choosable.map(world => world.episode)}
                 chosen={chosenEpisode}
                 disabled={meet.busy}
                 onChoose={(episode) => setWorldChoice({ mateId: selectedMate.id, episode })}

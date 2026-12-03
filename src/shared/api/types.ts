@@ -255,6 +255,11 @@ export type EpisodeItem = {
   summary?: string | null
   sampleLine?: string | null
   unlockedAt?: string | null
+  /**
+   * Requested 2026-12-03 (not on the server yet): whether 51 takes this episode now. Absent: the response's `selectable`
+   * stands for every open episode (mate-worlds.ts `worldContentFromEpisodes`).
+   */
+  selectable?: boolean | null
 }
 /** 50 `GET /mates/{mateId}/episodes` (51 answers the same). `current`: the episode the next connection uses. */
 export type EpisodesResponse = {
