@@ -29,7 +29,9 @@ import { normalizeAffinityStage, notMetAffinity } from '@/features/mates/affinit
 import { mateWorldsForStage, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { affinityRoadmap } from '@/features/mates/affinity-roadmap'
 import { useMateWorldContent, WORLD_SAMPLES_ON } from '@/features/mates/use-mate-worlds'
-import { useMateEpisodes, usePrefetchOtherMateWorlds } from '@/features/mates/use-mate-episodes'
+import { useMateEpisodeChoice, usePrefetchOtherMateWorlds } from '@/features/mates/use-mate-episodes'
+import { worldConnectOption, worldSelection } from '@/features/mates/world-select'
+import { WorldSelectPicker } from '@/features/mates/components/WorldSelectPicker'
 import type { StudySettlement } from '@/shared/api/types'
 import { capsuleVisitKey } from '@/features/mates/capsule-jar/capsule-jar-visit'
 import { useCapsuleVisit } from '@/features/mates/capsule-jar/use-capsule-visit'
@@ -145,7 +147,10 @@ export default function MyMatesPage() {
   // The episodes of the server id the relation (`mine`) belongs to, so a persona listed twice never mixes one entry's
   // stage with the other's episodes; never connected: the /home card's id.
   const episodeMateId = mine?.serverIds[0] !== undefined ? String(mine.serverIds[0]) : selectedMate?.characterId
-  const episodes = useMateEpisodes({ enabled: features.world && !previewMate, mateId: episodeMateId })
+  const episodeChoice = useMateEpisodeChoice({ enabled: features.world && !previewMate, mateId: episodeMateId })
+  const episodes = episodeChoice.content
+  // 세계관 선택 (2026-12-03): the world the user chose for this mate (null: the server's next one, 50 `current`).
+  const [worldChoice, setWorldChoice] = useState<{ mateId: string; episode: number } | null>(null)
   // The other mates' worlds (episodes and pictures) are read while this one shows, so switching never shows empty cards.
   usePrefetchOtherMateWorlds({ enabled: features.world && !previewMate, mates, selectedId: selectedMate?.id })
 
@@ -293,6 +298,28 @@ export default function MyMatesPage() {
         content: episodes ?? worldSamples ?? worldContentFromServer(mine?.unlocks),
       })
     : null
+  // 세계관 선택 (2026-12-03): one picker beside the connect button, the only way to choose (the world cards and their
+  // windows only preview). Offered only when the server takes two or more worlds now (50 `selectable`, plus its own
+  // `current`; world-select.ts). Today's server says `selectable` only once all five are open, so the choice stays
+  // hidden until the backend changes that — then it opens with no front change. Offered, the connect button connects in
+  // the chosen world; 51 goes first only when it is not already the server's. Not offered (that, preview mates, no 50):
+  // the server's own pick as before.
+  const serverMateId = episodeMateId && /^\d+$/.test(episodeMateId) ? Number(episodeMateId) : null
+  const selection = worldSelection({
+    worlds,
+    current: episodeChoice.current,
+    ready: episodeChoice.loaded && !previewMate && serverMateId !== null,
+    choice: worldChoice?.mateId === selectedMate.id ? worldChoice.episode : null,
+  })
+  const selectedMateId = selectedMate.id
+  const episodeOption = worldConnectOption({
+    chosen: selection?.chosen,
+    current: episodeChoice.current,
+    serverMateId,
+    onPicked: episodeChoice.remember,
+    // 409 EPISODE_LOCKED (the server's value was off, or a world closed): the choice goes back to the server's.
+    onLocked: () => setWorldChoice(choice => (choice?.mateId === selectedMateId ? null : choice)),
+  })
   // The one progress on the page: the affinity stage (the panel caption shows the stage, the column the rest).
   const affinity = relation ? affinityProgressView(relation, AFFINITY_STAGE_COUNT) : null
   // 친밀도 로드맵 (2026-11-29 team feedback): the five stages and the worlds they open in one card. The current and next
@@ -357,10 +384,24 @@ export default function MyMatesPage() {
         // The tour's 「만나러 와」 step points at both actions together, so its line never covers 「프로필 보기」.
         <div className="my-mates-meet-group">
           {meet.error && <FeedbackMessage tone="error">{meet.error}</FeedbackMessage>}
-          <Button className="my-mates-meet" loading={meet.busy} onClick={() => void meet.connect({ pickup: true })}>
-            <Icon name="phone" size={16} />
-            {`${mateName} 만나러 가기`}
-          </Button>
+          {/* 세계관 선택 (2026-12-03): the world it connects in, beside it; pressed, the five worlds to choose from. */}
+          <div className={selection && worlds ? 'world-pick-row' : undefined}>
+            <Button className="my-mates-meet" loading={meet.busy} onClick={() => void meet.connect({ pickup: true, episode: episodeOption })}>
+              <Icon name="phone" size={16} />
+              {`${mateName} 만나러 가기`}
+            </Button>
+            {selection && worlds && (
+              <WorldSelectPicker
+                worlds={worlds}
+                choosable={selection.choosable}
+                chosen={selection.chosen}
+                disabled={meet.busy}
+                mateId={selectedMate.id}
+                mateName={mateName}
+                onChoose={(episode) => setWorldChoice({ mateId: selectedMateId, episode })}
+              />
+            )}
+          </div>
           <div className="my-mates-profile-row">
             <Link to={`/mates/${selectedMate.id}`} className="my-mates-profile-link">프로필 보기</Link>
           </div>

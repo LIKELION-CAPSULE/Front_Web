@@ -44,6 +44,12 @@ export const getLoginMates = (client: Client) => client.request<LoginMatesRespon
 export const getMyMates = (client: Client) => client.request<MyMatesResponse>('/mates/me')
 /** [50] The mate's episodes (scenes): lock state, background · outfit previews, the one the next connection uses. */
 export const getMateEpisodes = (client: Client, mateId: number) => client.request<EpisodesResponse>(`/mates/${segment(mateId)}/episodes`)
+/**
+ * [51] The episode the mate's next connection uses (`EP02`); answers 50's shape. Requested 2026-12-03: any open episode;
+ * today's server takes one only once all are open (409 `EPISODE_LOCKED`).
+ */
+export const selectMateEpisode = (client: Client, mateId: number, code: string) =>
+  client.request<EpisodesResponse>(`/mates/${segment(mateId)}/episode`, { method: 'PUT', body: { code } })
 /** [46] '알림 받기' for a coming-soon mate (204). */
 export const requestMateAlert = (client: Client, mateId: number) => client.request<null>(`/mates/${segment(mateId)}/alert`, { method: 'POST' })
 

@@ -8,6 +8,10 @@ import type { ActiveSession } from '@/features/demo/types'
 import { availableMates, connectBlockedMessage, type AvailableMate } from './catalog'
 import { showPickupCancel } from './pickup-cancel'
 import { playPickup } from './pickup-sequence'
+import { WORLD_SELECT_COPY } from './world-select'
+import { selectMateEpisode } from '@/features/backend/server-api'
+import { api, ApiError } from '@/shared/api/client'
+import type { EpisodesResponse } from '@/shared/api/types'
 
 /**
  * Starts (or resumes) a connection with a mate and goes to its study room: the same path "다시 연결하기" has
@@ -41,7 +45,7 @@ export function useConnectMate(mate: AvailableMate | null | undefined) {
     if (target.isConnected) target.focus({ preventScroll: true })
   }, [busy])
 
-  const connect = useCallback(async (options: { pickup?: boolean } = {}) => {
+  const connect = useCallback(async (options: ConnectOptions = {}) => {
     if (busy || !mate) return
     // A coming-soon mate cannot be connected (16 answers 409 MATE_COMING_SOON): its page offers the alert instead.
     // Said, not silently ignored (the same words as the server's refusal).
@@ -53,6 +57,22 @@ export function useConnectMate(mate: AvailableMate | null | undefined) {
     // ends that one.
     const runningBefore = Boolean(state.activeSession || activeSummary)
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    // The world asked for (내 메이트, 2026-12-03): 51 first, so the 16 below starts there. Not while a connection runs
+    // (it goes on in its own world; a pick would only move the next one). 409 `EPISODE_LOCKED` (today's server before all
+    // five are open, or a world that is not open): said, and the screen puts its choice back; nothing is connected.
+    if (options.episode && !runningBefore) {
+      try {
+        const answer = await selectMateEpisode(api, options.episode.mateServerId, options.episode.code)
+        options.episode.onPicked?.(answer)
+      } catch (reason) {
+        if (!mounted.current) return
+        const locked = reason instanceof ApiError && reason.status === 409
+        setError(locked ? WORLD_SELECT_COPY.lockedRefused : WORLD_SELECT_COPY.failed)
+        if (locked) options.episode.onLocked?.()
+        setBusy(false)
+        return
+      }
+    }
     const pickup = options.pickup ? playPickup({ name: mate.name, reduced: prefersReducedMotion() }) : null
     let cancelled = false
     const cancelControl = pickup ? showPickupCancel(() => { cancelled = true; pickup.cancel() }) : null
@@ -105,6 +125,12 @@ export function useConnectMate(mate: AvailableMate | null | undefined) {
   }, [busy, mate, connectMate, finishSession, home, navigate, state.activeSession, activeSummary])
 
   return { connect, busy, error }
+}
+
+export type ConnectOptions = {
+  pickup?: boolean
+  /** Connect in this world (51 `PUT /mates/{id}/episode` before 16); `mateServerId`: the server id 50 was read with. */
+  episode?: { mateServerId: number; code: string; onPicked?: (answer: EpisodesResponse) => void; onLocked?: () => void }
 }
 
 const prefersReducedMotion = () =>

@@ -20,7 +20,9 @@ import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { mateWorldsForStage, worldContentFromServer } from '@/features/mates/mate-worlds'
 import { useMateWorldContent } from '@/features/mates/use-mate-worlds'
 import { useMyMates } from '@/features/mates/use-my-mates'
-import { useMateEpisodes } from '@/features/mates/use-mate-episodes'
+import { useMateEpisodeChoice } from '@/features/mates/use-mate-episodes'
+import { worldConnectOption, worldSelection } from '@/features/mates/world-select'
+import { WorldSelectPicker } from '@/features/mates/components/WorldSelectPicker'
 import NotFoundPage from './NotFoundPage'
 import capsuleOpen from '@/assets/capsule/capsule-open.webp'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
@@ -46,7 +48,11 @@ export default function MateDetailPage() {
   // 세계관 examples (development with the local mock); production: the server's content or 「준비 중」 (mate-worlds.ts).
   const worldSamples = useMateWorldContent({ enabled: features.world, mateId: id, mateName: mate?.name, mateImage: mate?.image })
   // 50 (2026-11-29): the server's episodes — place, sample line, background, outfit and when each opened.
-  const episodes = useMateEpisodes({ enabled: features.world, mateId: mate?.characterId })
+  // With its `current` (the episode the next connection uses), for the world picker beside the connect button (2026-12-03).
+  const episodeChoice = useMateEpisodeChoice({ enabled: features.world, mateId: mate?.characterId })
+  const episodes = episodeChoice.content
+  /** 세계관 선택 (2026-12-03): the world the user chose for this mate (null: the server's next one). */
+  const [worldChoice, setWorldChoice] = useState<{ mateId: string; episode: number } | null>(null)
 
   useEffect(() => {
     if (!id || !loadMateDetail) return
@@ -76,8 +82,8 @@ export default function MateDetailPage() {
   // sit on top of each other however long the name is. Longer names get smaller letters (mate-detail.css).
   const nameLetters = Array.from(mate.name)
 
-  // 세계관, as on 내 메이트: five places opened by the affinity stage (37 내 메이트), a preview only (the server picks
-  // the episode a connection opens in). Content: 50's episodes, else the local examples, else 37's unlocks. Signed out
+  // 세계관, as on 내 메이트: five places opened by the affinity stage (37 내 메이트), a preview only (the world a
+  // connection opens in is the server's, or the one chosen with the picker beside the connect button). Content: 50's episodes, else the local examples, else 37's unlocks. Signed out
   // or never met: all five locked (「첫 연결 후 열려요」). Left out while 37 is still loading, for a mate met but sent no stage (nothing is
   // guessed) and for a mate not open yet.
   const mine = myMates.byMate.get(mate.id)
@@ -93,6 +99,25 @@ export default function MateDetailPage() {
     worldsWanted && !worldsLoading && stage !== null
       ? mateWorldsForStage(stage, { met, content: episodes ?? worldSamples ?? worldContentFromServer(mine?.unlocks) })
       : null
+  // 세계관 선택 (2026-12-03, as on 내 메이트): one picker beside the connect button, the only way to choose (the strip's
+  // cards and their windows only preview). Offered only for a mate met, with 50 read and two or more worlds the server
+  // takes now (world-select.ts); hidden while anything is loading. Connecting in a world that is not the server's next
+  // one sends 51 first, then 16 (use-connect-mate.ts), and a 409 puts the choice back.
+  const serverMateId = /^\d+$/.test(mate.characterId) ? Number(mate.characterId) : null
+  const selection = worldSelection({
+    worlds,
+    current: episodeChoice.current,
+    ready: episodeChoice.loaded && signedIn && met && !worldsLoading && serverMateId !== null,
+    choice: worldChoice?.mateId === mate.id ? worldChoice.episode : null,
+  })
+  const mateKey = mate.id
+  const episodeOption = worldConnectOption({
+    chosen: selection?.chosen,
+    current: episodeChoice.current,
+    serverMateId,
+    onPicked: episodeChoice.remember,
+    onLocked: () => setWorldChoice(choice => (choice?.mateId === mateKey ? null : choice)),
+  })
 
   return (
     <>
@@ -179,7 +204,24 @@ export default function MateDetailPage() {
             {(worlds || worldsLoading) && <MateWorldStrip worlds={worlds} mateName={mate.name} mateId={mate.id} className="mate-hero-world" />}
 
             <div className="mate-hero-actions">
-              {comingSoon ? <MateAlertButton mate={mate} /> : <ConnectMateButton mate={withComingSoon(mate, comingSoon)} pickup />}
+              {comingSoon ? <MateAlertButton mate={mate} /> : (
+                <ConnectMateButton
+                  mate={withComingSoon(mate, comingSoon)}
+                  pickup
+                  episode={episodeOption}
+                  picker={selection && worlds ? (busy) => (
+                    <WorldSelectPicker
+                      worlds={worlds}
+                      choosable={selection.choosable}
+                      chosen={selection.chosen}
+                      disabled={busy}
+                      mateId={mate.id}
+                      mateName={mate.name}
+                      onChoose={(episode) => setWorldChoice({ mateId: mateKey, episode })}
+                    />
+                  ) : undefined}
+                />
+              )}
               {/* Under the button but out of the flow (mate-detail.css): it goes when 31 arrives and must not pull the page up. */}
               {loadMateDetail && !detail && !error && (
                 <p role="status" className="mate-hero-status mate-hero-status--loading">
