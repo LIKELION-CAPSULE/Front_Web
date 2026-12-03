@@ -96,6 +96,7 @@ import { pickStageLine } from '@/features/mates/call-dialogue'
 import { unreadArrivals } from '@/features/mates/chat-groups'
 import { PixelImage, PixelRoofStrip } from '@/shared/ui/pixel/PixelFrame'
 import { LineActions, MESSAGE_DELETE_COPY, MessageDeleteDialog, ReplyActions, ReportedReply } from '@/features/mates/components/ReplyActions'
+import { callChatClosed, callChatNotice } from '@/features/mates/call-chat-send'
 import { CREDIT_NOTICE_COPY, DAILY_LIMIT_COPY, creditShortage, dailyChatLimit, shouldNoteVoiceFallback } from '@/features/mates/credit-notice'
 import { DailyLimitNotice } from '@/features/mates/components/DailyLimitNotice'
 import { useVoiceReply } from '@/features/mates/use-voice-reply'
@@ -453,6 +454,8 @@ export default function ConnectionPage() {
   }, [dailyLimit])
   // The cap shuts 기본 모드 only (고급 모드 is not counted): the chat box, quick replies and 누르고 말하기 wait for 00:00 or 고급 모드.
   const dailyCapped = dailyLimit !== null && backend.connectionMode !== 'advanced'
+  // The chat box's send waits (the call screen's and the PIP window's alike; typing goes on).
+  const chatClosed = callChatClosed({ sending, speaking, finishing, resetting: chatResetting, dailyCapped })
   // 「누르고 말하기」: browser speech recognition while the mic button or Space (T-8) is held; the sentence goes out
   // as a chat message (same API and credit rule). Same rule as the chat box: not while a reply is on its way.
   const pushToTalk = usePushToTalk({
@@ -1804,7 +1807,7 @@ export default function ConnectionPage() {
               text={draft}
               onChange={setDraft}
               onSend={sendTyped}
-              sendDisabled={sending || speaking || finishing || chatResetting || dailyCapped}
+              sendDisabled={chatClosed}
               placeholder={dailyCapped ? DAILY_LIMIT_COPY.placeholder : undefined}
               waiting={sending}
               hint
@@ -1866,6 +1869,16 @@ export default function ConnectionPage() {
             status: pushToTalk.snapshot.status,
             noticeTone: pushToTalk.snapshot.noticeTone,
             dismiss: pushToTalk.dismiss,
+          }}
+          // The call's own chat box: the same text, send and closed rule (what goes is in the chat log as any line).
+          chat={{
+            text: draft,
+            onChange: setDraft,
+            onSend: sendTyped,
+            sendDisabled: chatClosed,
+            waiting: sending,
+            placeholder: dailyCapped ? DAILY_LIMIT_COPY.placeholder : undefined,
+            notice: callChatNotice({ credit: creditNotice.notice, error, dailyCapped }),
           }}
           speech={showPipSpeech ? (latestReply && (latestReply.createdAt ?? 0) >= speech.at ? latestReply.text : speech.text) : undefined}
           // The call stage's own parts, small: the same background and 친밀도, the call time, 말하는 중 / her reply on its way.
