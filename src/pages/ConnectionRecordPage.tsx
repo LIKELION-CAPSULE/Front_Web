@@ -19,12 +19,11 @@ import { HeaderAccount } from '@/app/components/HeaderAccount'
 import { SiteHeader } from '@/app/components/SiteHeader'
 import { CapsuleRecordCard, CapsuleRecordLayout } from '@/features/reports/components/CapsuleRecordCard'
 import { ConnectionRecordCardSkeleton, ConnectionRecordLoadingActions, ConnectionRecordMateSkeleton } from '@/features/reports/components/ConnectionRecordSkeleton'
-import { recordModeLabel } from '@/features/reports/capsule-record'
 import { connectionOutfitCode, reportClosingLineAudioUrl, reportFirstMeet, reportSettlement, reportTapCount } from '@/features/backend/adapters'
 import { engineAllowlist } from '@/features/mate-render/engine-allowlist'
 import { useClosingLineAudio } from '@/features/mates/use-closing-line-audio'
 import { formatNextStageCaption, resolveStageProgress } from '@/features/mates/affinity-progress'
-import { normalizeAffinityStage } from '@/features/mates/affinity-stages'
+import { AFFINITY_STAGES, normalizeAffinityStage } from '@/features/mates/affinity-stages'
 import { previewStagePair, recordAffinity, recordAffinityMotion, recordOpensStage } from '@/features/reports/record-affinity'
 import { resolveMateFeatures } from '@/features/mates/mate-features'
 import { episodeLabel, openedWorldFrom, WORLD_COPY, worldHue, worldName } from '@/features/mates/mate-worlds'
@@ -196,6 +195,10 @@ export default function ConnectionRecordPage() {
   // Straight after the hang-up the bar plays from where this connection started; a record opened later (내 기록, 내 메이트)
   // shows the final value. (Reduced motion: the card shows the final value too.)
   const progressMotion = entrance === 'hangup' && !devPreview ? recordAffinityMotion(affinity) : null
+  // The next stage's name: the server's when it sends one (37), else the stage table's (22 · 23 send none); none at the last.
+  const nextStageNumber = affinity?.stage ? affinity.stage + 1 : null
+  const nextStageName = relation?.nextStageName?.trim()
+    || (nextStageNumber ? AFFINITY_STAGES.find((item) => item.stage === nextStageNumber)?.name : undefined)
 
   // The model's record face; the still before it wears the same one (record-stills.ts).
   const recordFace = levelUp ? 'celebrate' : 'smile'
@@ -240,8 +243,11 @@ export default function ConnectionRecordPage() {
             speaking: closingVoice.speaking,
             button: closingVoice.offer ? { playing: closingVoice.playing, onToggle: closingVoice.toggle } : undefined,
           }}
-          modeLabel={recordModeLabel(undefined /* 22 · 23 have no `mode` yet (backend request) */)}
+          startedAt={record.startedAt}
           endedAt={record.endedAt}
+          // 「N번째 캡슐」 and the timeline: 22 · 23 have no count or stretches yet (backend request); the card leaves them out.
+          capsuleNumber={undefined}
+          timeline={undefined}
           floaterSeed={String(record.id)}
           stage={stage}
           levelUp={levelUp}
@@ -253,7 +259,10 @@ export default function ConnectionRecordPage() {
             tapCount: tapCount || undefined,
           }}
           nextStageCaption={formatNextStageCaption(relation) ?? undefined}
+          nextStageName={nextStageName}
+          nextStageSeconds={relation?.nextLevelSeconds}
           stageProgress={stageProgress ?? undefined}
+          gainSeconds={devPreview ? undefined : affinity?.creditedSeconds || undefined}
           progressMotion={progressMotion}
           revealBaseMs={entrance === 'hangup' ? 900 : 120}
           unlock={
@@ -268,6 +277,7 @@ export default function ConnectionRecordPage() {
                 }
               : undefined
           }
+          // TODO(카드 이미지 저장): pass `onSaveImage` once the card can be saved as an image; until then no button.
           homeTo="/"
           reconnect={mate ? <ConnectMateButton mate={mate} label="다시 연결하기" errorPlacement="above" /> : undefined}
           notice={

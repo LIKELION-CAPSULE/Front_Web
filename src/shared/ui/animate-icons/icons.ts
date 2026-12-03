@@ -47,6 +47,9 @@ import { CircleAlertIcon } from './circle-alert-icon'
 import { LinkIcon } from './link-icon'
 import { UsersIcon } from './users-icon'
 import { TrashIcon } from './trash-icon'
+import { DownloadIcon } from './download-icon'
+import { TargetIcon } from './target-icon'
+import { HandIcon } from './hand-icon'
 
 export const animatedIcons = {
   search: SearchIcon,
@@ -98,6 +101,9 @@ export const animatedIcons = {
   link: LinkIcon,
   users: UsersIcon,
   trash: TrashIcon,
+  download: DownloadIcon,
+  focus: TargetIcon,
+  hand: HandIcon,
 } as const
 
 export type IconName = keyof typeof animatedIcons
