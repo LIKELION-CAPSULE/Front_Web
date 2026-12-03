@@ -220,13 +220,13 @@
   letter-spacing: 0.1em;
 }
 
-/* The roof's pixel capsule: in the middle of the roof left of the name tag (`--login-roof-capsule-x`, measured by the
-   layout), hidden where that is too short. Login only; the shared frame keeps it centred elsewhere. */
+/* The roof's pixel capsule stays centred (pixel-frame.css); it fades out where the name tag comes within 8px of it
+   (`data-roof-capsule-hidden`, judged by the layout on every resize and during the panel's move). Login only. */
 .login-dock-box .px-roof-strip > .px-image {
-  left: var(--login-roof-capsule-x, 50%);
+  transition: opacity 160ms ease;
 }
 .login-dock[data-roof-capsule-hidden] .login-dock-box .px-roof-strip > .px-image {
-  display: none;
+  opacity: 0;
 }
 
 /* Name tag: 채린 | ● 자는 중 · AI 캐릭터. The status dot is lavender (`text-accent`) while she dozes or wakes (red read as

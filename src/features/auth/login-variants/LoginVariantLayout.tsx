@@ -140,8 +140,8 @@ function useMateReactions() {
 }
 
 
-/** The roof capsule (40px) with 12px clear on each side, px: below this the capsule is hidden. */
-const ROOF_CAPSULE_ROOM = 64
+/** Clear space the roof capsule keeps from the name tag, px: closer than this, the capsule is hidden. */
+const ROOF_CAPSULE_CLEARANCE = 8
 
 /** The service introduction (landing page). */
 const LANDING_URL = 'https://landing.capsule.ai.kr'
@@ -242,25 +242,23 @@ export default function LoginVariantLayout() {
   /** Before she is awake the box stays quiet (「…」): the scene's own bubble beside her says how to wake her. */
   const quiet = !status.awake
 
-  // The roof's pixel capsule sits in the middle of the roof the name tag leaves free (on a phone the tag reaches the
-  // middle), and is hidden where that stretch is too short. Followed on every resize, the panel's move included.
+  // The roof's pixel capsule stays in the middle of the roof (as everywhere else); where the name tag reaches it (a
+  // phone, a narrow box beside the form panel) it fades out. Judged again on every resize, the panel's move included.
   const dockRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const dock = dockRef.current
     if (!dock) return
     const update = () => {
-      const frame = dock.querySelector<HTMLElement>('.call-dialogue-frame')
-      const tag = dock.querySelector<HTMLElement>('.call-dialogue-name')
-      if (!frame || !tag) return
-      const f = frame.getBoundingClientRect()
+      const capsule = dock.querySelector<HTMLElement>('.login-dock-box .px-roof-strip > .px-image')
+      const tag = dock.querySelector<HTMLElement>('.login-dock-box .call-dialogue-name')
+      if (!capsule || !tag) return
+      // Screen px → CSS px (the wide-window zoom) for the clearance.
+      const c = capsule.getBoundingClientRect()
       const t = tag.getBoundingClientRect()
-      // Screen px → CSS px (the wide-window zoom).
-      const scale = frame.offsetWidth > 0 ? f.width / frame.offsetWidth : 1
-      const from = (t.right - f.left) / scale
-      const width = f.width / scale
-      const free = width - from
-      dock.style.setProperty('--login-roof-capsule-x', `${from + free / 2}px`)
-      dock.toggleAttribute('data-roof-capsule-hidden', free < ROOF_CAPSULE_ROOM)
+      const scale = capsule.offsetWidth > 0 ? c.width / capsule.offsetWidth : 1
+      const gap = ROOF_CAPSULE_CLEARANCE * scale
+      const clash = c.left < t.right + gap && c.right > t.left - gap && c.top < t.bottom + gap && c.bottom > t.top - gap
+      dock.toggleAttribute('data-roof-capsule-hidden', clash)
     }
     update()
     const observer = new ResizeObserver(update)
