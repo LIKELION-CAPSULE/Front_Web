@@ -396,6 +396,8 @@ export default function MyMatesPage() {
                 choosable={selection.choosable}
                 chosen={selection.chosen}
                 disabled={meet.busy}
+                mateId={selectedMate.id}
+                mateName={mateName}
                 onChoose={(episode) => setWorldChoice({ mateId: selectedMateId, episode })}
               />
             )}

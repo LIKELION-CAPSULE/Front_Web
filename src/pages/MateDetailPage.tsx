@@ -215,6 +215,8 @@ export default function MateDetailPage() {
                       choosable={selection.choosable}
                       chosen={selection.chosen}
                       disabled={busy}
+                      mateId={mate.id}
+                      mateName={mate.name}
                       onChoose={(episode) => setWorldChoice({ mateId: mateKey, episode })}
                     />
                   ) : undefined}

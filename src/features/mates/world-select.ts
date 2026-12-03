@@ -75,6 +75,7 @@ export const needsEpisodePick = (episode: number, current: string | null | undef
 
 export const WORLD_SELECT_COPY = {
   choose: '세계관 고르기',
+  selected: '선택됨',
   current: '지금 세계관',
   locked: (stage: number) => `${stage}단계에 열려요`,
   lockedRefused: '아직 열리지 않은 세계관이에요. 원래 세계관으로 돌려놓았어요.',
