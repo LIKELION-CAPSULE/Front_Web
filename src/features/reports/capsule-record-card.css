@@ -224,7 +224,7 @@
   /* The column's side padding and the card's width, also for placing the floaters beside the card. */
   --record-pad-left: clamp(8px, 1vw, 24px);
   --record-pad-right: clamp(24px, 4vw, 80px);
-  --record-card-width: clamp(540px, 40vw, 720px);
+  --record-card-width: 640px;
   position: relative;
   display: grid;
   place-items: center;
@@ -257,9 +257,8 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  padding: clamp(28px, 2.3vw, 44px);
+  padding: 34px 36px;
   overflow: hidden;
-  border: 1px solid var(--capsule-record-glass-line);
   border-radius: 28px;
   background:
     radial-gradient(120% 90% at 10% 0%, color-mix(in srgb, var(--color-primary) 18%, transparent), transparent 60%),
@@ -338,29 +337,62 @@
 }
 
 /* Brand line */
-.capsule-record-brand-row {
+/* ⓪ Eyebrow: the mate's pixel name tag (the dialogue box's), 「과 함께한 N번째 캡슐」 and the save button at the end. */
+.capsule-record-eyebrow {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+  min-height: 24px;
 }
 
-.capsule-record-brand {
+.capsule-record-eyebrow-text {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  font-size: 14px;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.01em;
   white-space: nowrap;
   color: var(--color-text-accent);
 }
 
-.capsule-record-brand img {
-  display: block;
-  width: 22px;
-  height: auto;
+.capsule-record-eyebrow-text strong {
+  font-weight: 700;
+}
+
+.capsule-record-nametag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  background: var(--color-dialog-roof);
+  clip-path: polygon(0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% 100%, 0 100%);
+  font-size: 12px;
+  color: var(--color-on-solid);
+}
+
+.capsule-record-save {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  color: var(--color-muted);
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.capsule-record-save:hover {
+  background: color-mix(in srgb, var(--color-ink) 14%, transparent);
+  color: var(--color-ink);
+}
+
+.capsule-record-save:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
 }
 
 /* The stage-up's sparkle is 친밀도 pink (the affection tokens; gold is kept for attendance rewards and credits, docs/DESIGN_SYSTEM.md). */
@@ -369,13 +401,9 @@
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-affection) 85%, transparent));
 }
 
-/* ① Header: the title on the left, the mate on the right. */
+/* ① Header: the title with its heart, the date range under it. */
 .capsule-record-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 20px;
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
 .capsule-record-title {
@@ -383,8 +411,8 @@
   align-items: center;
   gap: 10px;
   margin: 0;
-  font-size: clamp(26px, 2.1vw, 34px);
-  line-height: 1.25;
+  font-size: 28px;
+  line-height: 1.3;
   font-weight: 700;
   letter-spacing: -0.02em;
   word-break: keep-all;
@@ -401,37 +429,46 @@
   color: var(--color-muted);
 }
 
-.capsule-record-meta-mate {
-  flex: none;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text-accent);
+.capsule-record-date {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-subtle);
 }
 
-/* ② The connection time, large, and the camera and dialogue chips */
+/* ② The connection time, large, and the label–value list beside it (no chips: nothing here is a control). */
 .capsule-record-time {
-  margin-top: 20px;
-  padding-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-top: 24px;
+  padding-top: 24px;
   border-top: 1px solid var(--capsule-record-glass-line);
 }
 
 .capsule-record-hero {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 14px;
+  min-width: 0;
+}
+
+.capsule-record-hero-label {
   margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-subtle);
 }
 
 .capsule-record-hero-value {
   display: inline-block;
+  margin: 4px 0 0;
   /* The clipped gradient needs room under the digits. */
   padding-bottom: 0.04em;
-  font-size: clamp(60px, 5vw, 84px);
+  font-size: 60px;
   line-height: 1;
   font-weight: 800;
   letter-spacing: -0.03em;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   background: var(--capsule-record-gradient-text);
   -webkit-background-clip: text;
@@ -440,76 +477,128 @@
 }
 
 .capsule-record-hero-value small {
-  margin-left: 4px;
-  font-size: 0.42em;
+  margin-left: 3px;
+  font-size: 26px;
   font-weight: 700;
   letter-spacing: 0;
 }
 
-.capsule-record-hero-text {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--color-muted);
+.capsule-record-stats {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 14px 28px;
+  margin: 0 0 4px;
+  font-size: 13px;
 }
 
-.capsule-record-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
+.capsule-record-stat {
+  display: contents;
 }
 
-.capsule-record-chip {
+.capsule-record-stat dt {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 34px;
-  padding: 6px 14px 6px 11px;
-  border: 1px solid var(--capsule-record-glass-line);
-  border-radius: 999px;
-  background: var(--capsule-record-glass);
-  font-size: 14px;
-  font-weight: 500;
+  white-space: nowrap;
+  color: var(--color-subtle);
+}
+
+.capsule-record-stat dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
   white-space: nowrap;
   color: var(--color-ink);
 }
 
-.capsule-record-chip svg {
-  flex: none;
+.capsule-record-stat dd.capsule-record-stat-accent {
   color: var(--color-text-accent);
 }
 
-.capsule-record-chip--off,
-.capsule-record-chip--off svg {
-  color: var(--color-muted);
+.capsule-record-stat dd.capsule-record-stat-off {
+  font-weight: 500;
+  color: var(--color-subtle);
 }
 
-.capsule-record-mini-ring circle {
-  fill: none;
-  stroke-width: 2.6;
-  stroke: color-mix(in srgb, var(--color-ink) 16%, transparent);
+/* The connection's stretches in order (shown only when the API sends them). */
+.capsule-record-timeline {
+  margin: 18px 0 0;
 }
 
-.capsule-record-mini-ring circle + circle {
-  stroke: var(--color-text-accent);
-  stroke-linecap: round;
+.capsule-record-timeline-bar {
+  display: flex;
+  gap: 3px;
+  height: 10px;
 }
 
-/* ③ Affinity, one line: 친밀도 · stage · progress · time to the next stage */
-.capsule-record-affinity {
+.capsule-record-timeline-bar > span {
+  flex-basis: 0;
+  min-width: 3px;
+  border-radius: 3px;
+}
+
+.capsule-record-timeline [data-kind='focus'] {
+  --kind: linear-gradient(90deg, var(--color-text-accent), var(--color-primary));
+}
+
+.capsule-record-timeline [data-kind='away'] {
+  --kind: color-mix(in srgb, var(--color-ink) 16%, transparent);
+}
+
+.capsule-record-timeline [data-kind='cameraOff'] {
+  --kind: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-ink) 22%, transparent) 0 3px, transparent 3px 6px);
+}
+
+.capsule-record-timeline-bar > span,
+.capsule-record-timeline-legend i {
+  background: var(--kind);
+}
+
+.capsule-record-timeline-foot {
   display: grid;
-  grid-template-columns: auto auto minmax(48px, 1fr) auto;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-subtle);
+}
+
+.capsule-record-timeline-legend {
+  display: inline-flex;
+  justify-content: center;
   gap: 14px;
-  margin-top: 22px;
-  padding-top: 18px;
+}
+
+.capsule-record-timeline-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.capsule-record-timeline-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+/* ③ Affinity: 「친밀도」 · stage badge · next stage, the stage bar, the caption. */
+.capsule-record-affinity {
+  margin-top: 24px;
+  padding-top: 26px;
   border-top: 1px solid var(--capsule-record-glass-line);
 }
 
 .capsule-record-affinity p {
   margin: 0;
+}
+
+.capsule-record-affinity-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .capsule-record-affinity-label {
@@ -521,6 +610,30 @@
   font-weight: 700;
   white-space: nowrap;
   color: var(--color-muted);
+}
+
+.capsule-record-stage-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-affection) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-affection) 34%, transparent);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--color-affection-strong);
+}
+
+.capsule-record-next-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--color-subtle);
 }
 
 .capsule-record-stage-text {
@@ -537,6 +650,22 @@
   color: var(--color-subtle);
 }
 
+/* The regular card's bar sits under the 친밀도 head. */
+.capsule-record-affinity > .capsule-record-progress {
+  margin-top: 22px;
+}
+
+.capsule-record-gauge-caption {
+  margin-top: 14px !important;
+  font-size: 12px;
+  color: var(--color-subtle);
+}
+
+.capsule-record-gauge-caption strong {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
 /* The bar with a knob where the stage stands. */
 /* The track stays visible at 0% too: a line in its own right (no stage name, nothing earned yet), not only the knob. */
 .capsule-record-progress {
@@ -545,11 +674,6 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-ink) 16%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 8%, transparent);
-}
-
-/* In the one-line grid (label · stage · bar · time left) the bar always takes the bar's column, a stage name or not. */
-.capsule-record-affinity > .capsule-record-progress {
-  grid-column: 3;
 }
 
 /* After a hang-up the bar fills (the knob and the fill share `--progress`); `data-instant` is the jump back to 0 on a stage-up. */
@@ -617,6 +741,7 @@
   translate: -50% -50%;
   content: '';
 }
+
 
 /* ③ Stage-up: 친밀도 상승, the stage change large (the one accent), progress, and the world that opened */
 .capsule-record-affinity--levelup {
@@ -695,10 +820,9 @@
   color: var(--color-ink);
 }
 
-/* In the regular card's one-line grid the row takes the whole width under it. */
+/* In the regular card the row sits under the caption. */
 .capsule-record-affinity > .capsule-record-unlock {
-  grid-column: 1 / -1;
-  margin-top: 0;
+  margin-top: 22px;
 }
 
 button.capsule-record-unlock {
@@ -786,9 +910,9 @@ button.capsule-record-unlock:hover {
 /* ⑤ Actions, about 1 : 2 */
 .capsule-record-actions {
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) 2fr;
-  gap: 12px;
-  margin-top: 24px;
+  grid-template-columns: minmax(max-content, 1fr) 1.7fr;
+  gap: 10px;
+  margin-top: 30px;
 }
 
 .capsule-record-home {
@@ -796,7 +920,7 @@ button.capsule-record-unlock:hover {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 56px;
+  min-height: 52px;
   padding: 0 20px;
   border-radius: 16px;
   background: color-mix(in srgb, var(--color-ink) 9%, transparent);
@@ -824,7 +948,7 @@ button.capsule-record-unlock:hover {
 
 .capsule-record-reconnect .ui-button {
   width: 100%;
-  min-height: 56px;
+  min-height: 52px;
   border: 0;
   border-radius: 16px;
   background: var(--color-primary);
@@ -917,36 +1041,8 @@ button.capsule-record-unlock:hover {
 }
 
 @media (max-width: 599px) {
-  .capsule-record-head {
-    flex-wrap: wrap;
-  }
-
   .capsule-record-hero-value {
-    font-size: 56px;
-  }
-
-  .capsule-record-hero-text {
-    font-size: 16px;
-  }
-
-  .capsule-record-chip {
-    font-size: 13.5px;
-  }
-
-  /* 친밀도 · stage · time to the next stage on one line, the bar under them. */
-  .capsule-record-affinity {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 10px 12px;
-  }
-
-  .capsule-record-affinity .capsule-record-progress {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  .capsule-record-affinity--levelup .capsule-record-progress {
-    grid-column: auto;
-    grid-row: auto;
+    font-size: 52px;
   }
 
   .capsule-record-stage--previous {
@@ -962,19 +1058,10 @@ button.capsule-record-unlock:hover {
   .capsule-record-home {
     padding: 0 16px;
   }
-
-  .capsule-record-brand {
-    gap: 7px;
-    font-size: 12.5px;
-  }
-
-  .capsule-record-brand img {
-    width: 18px;
-  }
 }
 
 /*
- * Opening: the content rises in order (brand → header → time → affinity → actions); the floaters fade in and start
+ * Opening: the content rises in order (eyebrow → header → time → affinity → actions); the floaters fade in and start
  * bobbing. After the hang-up the card itself scales in first (connections.css), so the steps start later.
  */
 @media (prefers-reduced-motion: no-preference) {
@@ -1155,18 +1242,13 @@ html[data-review-scenario] .capsule-record-dev-toggle {
   display: none;
 }
 
-/* Loading (ConnectionRecordSkeleton.tsx): what has no text of its own — the closing line's box, a chip, an action. */
+/* Loading (ConnectionRecordSkeleton.tsx): what has no text of its own — the closing line's box, an action. */
 .capsule-skeleton-quote.skeleton-line {
   height: 130px;
   border-radius: 20px;
 }
 
-.capsule-record-chip.capsule-skeleton-chip {
-  border-color: transparent;
-  background: none;
-}
-
 .capsule-skeleton-action.skeleton-line {
-  min-height: 56px;
+  min-height: 52px;
   border-radius: 16px;
 }

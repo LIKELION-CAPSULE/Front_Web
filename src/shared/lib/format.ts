@@ -25,6 +25,26 @@ export function durationInMinutes(seconds: number) {
     : `${minutes}분`
 }
 
+/**
+ * A length of time as number and unit pairs, for a figure drawn large with a smaller unit (the connection record):
+ * under a minute 「N초」, under an hour 「N분」, from an hour 「N시간 N분」 (no 「0분」 after the hours). Seconds are dropped
+ * from a minute on.
+ */
+export function durationParts(seconds: number): { value: string; unit: string }[] {
+  const total = Math.floor(Number.isFinite(seconds) ? Math.max(0, seconds) : 0)
+  if (total < 60) return [{ value: String(total), unit: '초' }]
+  const minutes = Math.floor(total / 60)
+  if (minutes < 60) return [{ value: String(minutes), unit: '분' }]
+  const parts = [{ value: String(Math.floor(minutes / 60)), unit: '시간' }]
+  if (minutes % 60) parts.push({ value: String(minutes % 60), unit: '분' })
+  return parts
+}
+
+/** `durationParts` as one string: 「52분」, 「1시간 12분」, 「40초」. */
+export function durationText(seconds: number) {
+  return durationParts(seconds).map(({ value, unit }) => `${value}${unit}`).join(' ')
+}
+
 export function measuredDuration(seconds: number) {
   const safe = Number.isFinite(seconds) ? Math.max(0, seconds) : 0
   return safe < 60 ? `${Math.round(safe * 10) / 10}초` : duration(safe)

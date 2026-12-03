@@ -6,20 +6,32 @@ import type { RecordAffinityMotion } from './record-affinity.ts'
 export const CAPSULE_RECORD_COPY = {
   title: '오늘도 함께했어요',
   levelUpTitle: '우리, 조금 더 가까워졌어요!',
-  /** Beside the connection time, the card's one large number: 「5초 함께 있었어요」. */
-  together: '함께 있었어요',
-  camera: '카메라',
+  /** After the mate's name tag: 「채린 과 함께한 5번째 캡슐」 (the particle follows the name). */
+  together: (count?: number) => (count ? `${count}번째 캡슐` : '캡슐'),
+  togetherLead: '함께한',
+  /** Over the connection time, the card's one large number. */
+  togetherTime: '함께한 시간',
+  focus: '집중',
   cameraOff: '카메라 꺼짐',
-  togetherRing: '카메라로 함께한 비율',
-  dialogue: (count: number) => `대화 ${count.toLocaleString('ko-KR')}번`,
+  dialogue: '대화',
+  dialogueCount: (count: number) => `${count.toLocaleString('ko-KR')}번`,
   dialogueNone: '조용히 함께',
-  /** Beside the dialogue chip: how many times the user stroked the mate in this call. */
-  tap: (count: number) => `쓰다듬기 ${count.toLocaleString('ko-KR')}번`,
+  /** How many times the user stroked the mate in this call. */
+  tap: '쓰다듬기',
+  tapCount: (count: number) => `${count.toLocaleString('ko-KR')}번`,
+  timeline: '연결 흐름',
+  timelineKinds: { focus: '집중', away: '자리 비움', cameraOff: '카메라 꺼짐' },
   affinityLabel: '친밀도',
   affinity: (name: string) => `${name} · 친밀도`,
+  /** Under the gauge: 「이번 캡슐로 47분 쌓였어요」. */
+  gained: ['이번 캡슐로 ', ' 쌓였어요'] as const,
+  /** 「다음 단계까지 43분」 */
+  nextLeft: (left: string) => `다음 단계까지 ${left}`,
+  nextStage: '다음 단계',
   /** The stage-up's label in place of 「친밀도」: the card's one stage-up accent. */
   levelUpLabel: '친밀도 상승',
   remembered: '기억한 것',
+  saveImage: '카드 이미지 저장',
   home: '홈으로',
 } as const
 
@@ -32,6 +44,9 @@ export type CapsuleRecordStats = {
   /** Strokes in this call (this tab's own count: the server has none); absent or 0: no chip. */
   tapCount?: number
 }
+
+/** One stretch of the connection, in order (no API field yet: the card shows no timeline without it). */
+export type RecordTimelineSegment = { kind: 'focus' | 'away' | 'cameraOff'; seconds: number }
 
 /**
  * The world a connection opened (mate-worlds.ts), as one row in the same visual language as the 내 메이트 world card: its
@@ -66,17 +81,27 @@ export type CapsuleRecordCardProps = {
    * sounds (the call screen's mark); `button` is a small play / stop button when the browser refused the automatic play.
    */
   quoteVoice?: { speaking: boolean; button?: { playing: boolean; onToggle: () => void } }
-  /** "기본 모드" / "고급 모드". */
-  modeLabel?: string
+  /** When the connection started and ended (the date line: 「12월 3일 (목) · 오후 1:06 – 1:58」). */
+  startedAt?: number
   endedAt: number
+  /** The how-manyth connection with this mate (「5번째 캡슐」); absent until the API sends it. */
+  capsuleNumber?: number
+  /** The connection's stretches in order (focus · away · camera off); absent until the API sends them: no timeline. */
+  timeline?: readonly RecordTimelineSegment[]
   /** Picks the pictures drifting beside the card (the connection id: the same record, the same set); else `endedAt`. */
   floaterSeed?: string
   stage: { previous?: string; current?: string }
   levelUp: boolean
   stats: CapsuleRecordStats
   nextStageCaption?: string
+  /** The next stage's name (「→ 아는 사이」 with a lock); absent at the last stage. */
+  nextStageName?: string
+  /** Seconds left to the next stage (22 · 23 `nextStageSeconds`). */
+  nextStageSeconds?: number
   /** Progress toward the next stage in [0, 1]. */
   stageProgress?: number
+  /** The affinity time this connection added (22 · 23 `creditedSeconds`): 「이번 캡슐로 47분 쌓였어요」. */
+  gainSeconds?: number
   /**
    * Straight after a hang-up only (a record opened later shows the final value): the bar fills from where this connection
    * started to `stageProgress`, with 「+N%」; on a stage-up it fills the old stage to 100% first. Absent: the final value at once.
@@ -87,6 +112,8 @@ export type CapsuleRecordCardProps = {
   /** What the mate remembered from this connection (P1; no API field yet). */
   remembered?: string
   unlock?: CapsuleRecordUnlock
+  /** Saves the card as an image; absent (not built yet): no button. */
+  onSaveImage?: () => void
   homeTo: string
   /** The reconnect control (keeps the existing connect flow, its loading and errors). */
   reconnect?: ReactNode
@@ -126,11 +153,6 @@ export function recordTimeText(seconds: number) {
   return recordTime(seconds).map(({ value, unit }) => `${value}${unit}`).join(' ')
 }
 
-export function recordModeLabel(mode: string | undefined) {
-  if (mode === 'BASIC') return '기본 모드'
-  if (mode === 'ADVANCED') return '고급 모드'
-  return undefined
-}
 
 /**
  * "2026. 11. 25. 00:47" in Korea time: when the connection ended, on the card's brand line (user decision 2026-11-29:
@@ -140,4 +162,38 @@ export function recordEndedStamp(timestamp: number) {
   return new Intl.DateTimeFormat('ko-KR', {
     timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
   }).format(timestamp)
+}
+
+const WEEKDAYS = '일월화수목금토'
+const SEOUL_PARTS = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h23',
+})
+
+/** A time in Korea time: its day (「12월 3일 (목)」) and its time of day (「오후 1:06」), apart. */
+function seoulMoment(timestamp: number) {
+  const parts = Object.fromEntries(SEOUL_PARTS.formatToParts(timestamp).map((part) => [part.type, part.value]))
+  const [year, month, day, hour, minute] = ['year', 'month', 'day', 'hour', 'minute'].map((key) => Number(parts[key]))
+  const weekday = WEEKDAYS[new Date(Date.UTC(year!, month! - 1, day!)).getUTCDay()]
+  const h = hour! % 24
+  return {
+    day: `${month}월 ${day}일 (${weekday})`,
+    period: h < 12 ? '오전' : '오후',
+    clock: `${h % 12 || 12}:${String(minute).padStart(2, '0')}`,
+  }
+}
+
+/**
+ * The record's date line in Korea time: 「12월 3일 (목) · 오후 1:06 – 1:58」 (the period once when both ends share it;
+ * the second day written out when the connection ran past midnight). Without a start, the end alone.
+ */
+export function recordDateRange(startedAt: number | undefined, endedAt: number) {
+  const end = seoulMoment(endedAt)
+  if (startedAt === undefined || !Number.isFinite(startedAt) || startedAt > endedAt) {
+    return `${end.day} · ${end.period} ${end.clock}`
+  }
+  const start = seoulMoment(startedAt)
+  const tail = start.day !== end.day
+    ? `${end.day} ${end.period} ${end.clock}`
+    : start.period !== end.period ? `${end.period} ${end.clock}` : end.clock
+  return `${start.day} · ${start.period} ${start.clock} – ${tail}`
 }
