@@ -6,7 +6,7 @@ import {
   WAKE_EXPRESSION_CUES,
   dozePose,
   fallAsleepPose,
-  dozeCallLine,
+  dozeNarration,
   parseDozeDevQuery,
   PASSWORD_SHUT,
   passwordShutPose,
@@ -90,7 +90,7 @@ test('DEV query: static=1 forces the still path, doze=awake starts awake', () =>
   assert.deepEqual(parseDozeDevQuery('?mode=login'), { forceStatic: false, forceAwake: false })
 })
 
-test('camera: head below the top margin, desk edge leaves the dialogue room at the bottom', () => {
+test('camera: head below the top margin, desk edge leaves the dialogue dock\'s room at the bottom', () => {
   for (const [cw, ch] of [
     [893, 900],
     [794, 720],
@@ -130,16 +130,16 @@ test('scene: laptop lid between chest and desk, tap target over head and chest, 
   assert.ok(!isPointerNearFace({ x: scene.face.x + 300, y: scene.face.y }, scene.face, 120))
 })
 
-test('the tap bubble names her with the right particle, and sits on her chest below the face', () => {
-  assert.equal(dozeCallLine('채린'), '채린을 눌러 깨워 보세요')
-  assert.equal(dozeCallLine('도하'), '도하를 눌러 깨워 보세요')
+test('the dialogue box narration names her with the right particle; z z Z beside her head', () => {
+  assert.equal(dozeNarration('채린', 'pointer'), '채린이 졸고 있어요 · 눌러서 깨워 보세요')
+  assert.equal(dozeNarration('도하', 'pointer'), '도하가 졸고 있어요 · 눌러서 깨워 보세요')
+  assert.equal(dozeNarration('채린', 'keyboard'), '채린이 졸고 있어요 · Enter 키로 깨워 보세요')
+  assert.equal(dozeNarration('채린', 'waking'), '채린이 깨어나고 있어요')
   const scene = computeDozeScene(893, 900)
-  assert.ok(scene.call.y > scene.face.y + 80 * scene.k, 'below the face')
-  assert.ok(scene.call.y < scene.lid.top - 40, 'above the laptop')
   assert.ok(scene.zz.x > scene.face.x, 'z z Z on the side of her head')
 })
 
-test('half screen (compact): the desk front shrinks to a sliver, so she is drawn larger; bubbles centre on her', () => {
+test('half screen (compact): the desk front shrinks to a sliver, so she is drawn larger, centred', () => {
   const [cw, ch] = [900, 540]
   const wide = computeDozeCamera(cw, ch)
   const compact = computeDozeCamera(cw, ch, true)
@@ -149,7 +149,6 @@ test('half screen (compact): the desk front shrinks to a sliver, so she is drawn
   assert.ok(front >= DOZE_COMPACT_FRAMING.deskFrontMin - 1e-6 && front <= DOZE_COMPACT_FRAMING.deskFrontMax + 1e-6, `front ${front}`)
   const scene = computeDozeScene(cw, ch, compact)
   close(scene.mate.cx, scene.still.left + scene.still.width / 2)
-  close(scene.call.x, scene.mate.cx)
   close(scene.mate.cx, cw / 2, 1e-6)
 })
 

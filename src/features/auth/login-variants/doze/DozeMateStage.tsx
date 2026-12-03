@@ -19,8 +19,6 @@ import yawnStillUrl from '@/assets/characters/chaerin-v2/expressions-bust/yawn.w
 import happyStillUrl from '@/assets/characters/chaerin-v2/expressions-bust/happy.webp'
 import shyStillUrl from '@/assets/characters/chaerin-v2/expressions-bust/shy.webp'
 import {
-  dozeCallLine,
-  DOZE_KEY_LINE,
   DOZE_GREETING,
   DOZE_STILL_POSE,
   DOZE_TIMINGS_MS,
@@ -100,7 +98,7 @@ export default function DozeMateStage({
   reactionNonce,
   onGreet,
   onAwakeChange,
-  onMateFrame,
+  onDozeStatus,
   onTapBurst,
 }: {
   mate: LoginMateProfile
@@ -111,8 +109,11 @@ export default function DozeMateStage({
   /** Called once per wake-up, right after `onAwakeChange(true)`. */
   onGreet: (line: string) => void
   onAwakeChange: (awake: boolean, immediate: boolean) => void
-  /** Where she is drawn horizontally in stage px (centre, width), so the layout can centre the dialogue box on her. */
-  onMateFrame?: (frame: { cx: number; width: number } | null) => void
+  /**
+   * Her phase, and whether her button has keyboard focus while she dozes: the layout's dialogue box narrates it (how to
+   * wake her, that she is waking). Reported on every change.
+   */
+  onDozeStatus?: (status: { phase: DozePhase; keyboardHint: boolean }) => void
   /** Poked TAP_BURST.taps times in a row while awake (the layout says the line and sets `tapBurst`). */
   onTapBurst?: () => void
 }) {
@@ -149,7 +150,8 @@ export default function DozeMateStage({
   const [phase, setPhaseState] = useState<Phase>('dozing')
   const [still, setStill] = useState<StillName>('doze')
   const [shy, setShy] = useState(false)
-  const [hint, setHint] = useState<'none' | 'pointer' | 'keyboard'>('none')
+  /** Her button has keyboard focus while she dozes: the narration says Enter instead of a click. */
+  const [keyboardHint, setKeyboardHint] = useState(false)
   const [announce, setAnnounce] = useState('')
   /** The yawn / happy / shy stills are fetched only when the still path may need them (no live model yet). */
   const [allStills, setAllStills] = useState(false)
@@ -229,16 +231,14 @@ export default function DozeMateStage({
     faceRef.current = scene ? scene.face : null
   }, [scene])
 
-  // Tell the layout where she is drawn (follows every resize).
-  const mateCx = scene?.mate.cx
-  const mateWidth = scene?.mate.width
-  const onMateFrameRef = useRef(onMateFrame)
+  // Tell the layout her phase and hint (the dialogue box narrates them).
+  const onDozeStatusRef = useRef(onDozeStatus)
   useEffect(() => {
-    onMateFrameRef.current = onMateFrame
-  }, [onMateFrame])
+    onDozeStatusRef.current = onDozeStatus
+  }, [onDozeStatus])
   useEffect(() => {
-    onMateFrameRef.current?.(mateCx === undefined || mateWidth === undefined ? null : { cx: mateCx, width: mateWidth })
-  }, [mateCx, mateWidth])
+    onDozeStatusRef.current?.({ phase, keyboardHint })
+  }, [phase, keyboardHint])
 
   // Renderer: created with the preview's default options, so on leaving /login the warm pool hands this model to the
   // first mate preview (내 메이트, 메이트 상세) instead of loading it again, and a return to /login takes it back.
@@ -419,7 +419,7 @@ export default function DozeMateStage({
   )
 
   const finishWake = useCallback(() => {
-    setHint('none')
+    setKeyboardHint(false)
     setPhase('awake')
     setAnnounce('채린이가 깨어났어요')
     onAwakeChangeRef.current(true, reducedMotion)
@@ -514,15 +514,11 @@ export default function DozeMateStage({
     liveLostRef.current = handleLiveLost
   }, [handleLiveLost])
 
-  // Dozing: wake on her own after a while; show the "how to wake" hint after a moment.
+  // Dozing: wake on her own after a while (the dialogue box says how to wake her meanwhile).
   useEffect(() => {
     if (phase !== 'dozing') return
     const auto = window.setTimeout(() => wake('auto'), DOZE_TIMINGS_MS.autoWake)
-    const hintTimer = window.setTimeout(() => setHint((h) => (h === 'none' ? 'pointer' : h)), 1200)
-    return () => {
-      window.clearTimeout(auto)
-      window.clearTimeout(hintTimer)
-    }
+    return () => window.clearTimeout(auto)
   }, [phase, wake])
 
   // Coming close: the cursor stays near her face for a moment.
@@ -658,9 +654,9 @@ export default function DozeMateStage({
   }
   const handleHitFocus = (event: FocusEvent<HTMLButtonElement>) => {
     if (phaseRef.current !== 'dozing') return
-    if (event.currentTarget.matches(':focus-visible')) setHint('keyboard')
+    if (event.currentTarget.matches(':focus-visible')) setKeyboardHint(true)
   }
-  const handleHitBlur = () => setHint((h) => (h === 'keyboard' ? (phaseRef.current === 'dozing' ? 'pointer' : 'none') : h))
+  const handleHitBlur = () => setKeyboardHint(false)
 
   const shownStill: StillName = phase === 'awake' && shy ? 'shy' : still
   const dozing = phase === 'dozing' || phase === 'falling'
@@ -769,26 +765,6 @@ export default function DozeMateStage({
           onFocus={handleHitFocus}
           onBlur={handleHitBlur}
         />
-      )}
-
-      {/* "Tap her" bubble on her chest, pointing up at her (clicks fall through to her button underneath). Keyboard
-          users wake her with their first key press, so the line only changes when her button itself has focus. */}
-      {scene && (phase === 'dozing' || phase === 'waking') && hint !== 'none' && (
-        <div
-          className="doze-call"
-          aria-hidden="true"
-          data-keyboard={hint === 'keyboard' || undefined}
-          data-leaving={phase === 'waking' || undefined}
-          style={{ left: `${scene.call.x}px`, top: `${scene.call.y}px` }}
-        >
-          <svg className="doze-call-hand" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path
-              d="M9.5 11V4.75a1.75 1.75 0 0 1 3.5 0V10l4.1.85a2.4 2.4 0 0 1 1.85 2.73l-.62 4.02A3 3 0 0 1 15.36 20H11.1a3 3 0 0 1-2.36-1.15l-3.1-3.97a1.6 1.6 0 0 1 2.32-2.18L9.5 14z"
-              fill="currentColor"
-            />
-          </svg>
-          <span>{hint === 'keyboard' ? DOZE_KEY_LINE : dozeCallLine(mate.name)}</span>
-        </div>
       )}
 
       {phase === 'awake' && (

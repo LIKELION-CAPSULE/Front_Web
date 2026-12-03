@@ -1,5 +1,6 @@
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from 'react'
-import { Outlet } from 'react-router'
+import { Outlet, useLocation } from 'react-router'
+import { useWindupString } from 'windups'
 import { LegalDocumentBody } from '@/features/auth/components/LegalDocumentBody'
 import { legalDocumentTitle } from '@/features/auth/data/legal-documents'
 import type { MateReactionState } from '@/features/auth/login-backgrounds/desktop/desktop-config'
@@ -15,11 +16,15 @@ import { api } from '@/shared/api/client'
 import { REACTION_PRIORITY, getDefaultLineForState } from '@/features/auth/login-backgrounds/desktop/mate-reactions'
 import { Dialog } from '@/shared/ui/Dialog'
 import { Icon } from '@/shared/ui/Icon'
+import { StageDialogueBox } from '@/features/mates/components/StageDialogueBox'
+import { speechPace } from '@/features/session/speech-pace'
+import { DESKTOP_LOGIN_ASSETS } from '@/features/auth/login-backgrounds/desktop/desktop-config'
 import { ScrollMoreHint } from '@/shared/ui/ScrollMoreHint'
 import { chaerinArtwork } from '@/features/mates/artwork'
 import DozeMateStage from './doze/DozeMateStage'
-import { TAP_BURST } from './doze/doze-motion'
-import { MateDialogue } from './MateDialogue'
+import { TAP_BURST, dozeNarration, type DozePhase } from './doze/doze-motion'
+import { LOGIN_DOCK } from './doze/doze-view'
+import { loginSurface } from './login-surface'
 import '@/features/auth/login-backgrounds/desktop/desktop.css'
 import './login-variants.css'
 
@@ -47,7 +52,10 @@ function usePrefersReducedMotion(): boolean {
 function useMateReactions() {
   const [state, setState] = useState<MateReactionState>('idle')
   const [nonce, setNonce] = useState(0)
-  /** Current line; `id` changes per line so the same text said again restarts the dialogue box. */
+  /**
+   * Current line; `id` changes per line so the same text said again types out again. It stays in the dialogue box until
+   * the next line (the box is always there now), and goes when she dozes off again.
+   */
   const [speech, setSpeech] = useState<{ id: number; text: string } | null>(null)
   const speechId = useRef(0)
   const stateRef = useRef<MateReactionState>('idle')
@@ -67,7 +75,6 @@ function useMateReactions() {
     setState(next)
     setNonce((n) => n + 1)
     const line = options?.line !== undefined ? options.line : getDefaultLineForState(next)
-    // How long the line stays is decided by the dialogue box: its reading time starts after typing has finished.
     if (line) setSpeech({ id: ++speechId.current, text: line })
     if (options?.revertAfterMs) {
       revertTimer.current = setTimeout(() => {
@@ -91,11 +98,6 @@ function useMateReactions() {
       setNonce((n) => n + 1)
       setSpeech(null)
     }
-  }, [])
-
-  /** Called by the dialogue box when its line has been read; a newer line is left alone. */
-  const endSpeech = useCallback((id: number) => {
-    setSpeech((current) => (current?.id === id ? null : current))
   }, [])
 
   const onFocusIn = useCallback(
@@ -133,18 +135,43 @@ function useMateReactions() {
     }
   }, [apply])
 
-  return { state, nonce, speech: awake ? speech : null, endSpeech, apply, setAwake, onFocusIn, onFocusOut }
+  return { state, nonce, speech: awake ? speech : null, apply, setAwake, onFocusIn, onFocusOut }
 }
 
-/** `/login` layout: the dozing mate stage ("채린 깨우기", doze/) on the left, the login form panel on the right. */
+
 /** The service introduction (landing page). */
 const LANDING_URL = 'https://landing.capsule.ai.kr'
+/** The service in one line, under the logo (no study wording: 2026-12-03 user decision). */
+const SERVICE_LINE = '화면 너머, 나만의 AI 메이트'
 
+/** Her line typed out at the speech pace; the whole line reserves the box's size first (call-dialogue.css). */
+function TypedLine({ text, reducedMotion }: { text: string; reducedMotion: boolean }) {
+  const [typed] = useWindupString(text, { pace: speechPace, skipped: reducedMotion })
+  return (
+    <>
+      <span className="call-dialogue-measure" aria-hidden="true">{text}</span>
+      <span className="call-dialogue-typed" aria-hidden="true">{typed}</span>
+    </>
+  )
+}
+
+/**
+ * `/login` layout (2026-12-03 user decision, concept b 「세계관 장면 + 대사창」): the whole screen is her night room —
+ * the dozing mate behind her laptop (doze/), the desk running to both edges — with the call screen's dialogue box
+ * (StageDialogueBox) along the bottom. The box says what she says (or, before she is awake, how to wake her) on the
+ * left and holds the sign-in (카카오 로그인, 이메일 로그인 | 회원가입) on the right. The email forms open in a panel from
+ * the right instead (login-surface.ts); the scene slides left so her face, and her reaction to the password field,
+ * stay in view. Below 960px the scene, the box and the forms stack.
+ *
+ * The page under the layout (<Outlet />) is rendered once, in one place (`.login-auth`); only CSS moves it between the
+ * box and the panel, so switching screens never remounts it.
+ */
 export default function LoginVariantLayout() {
   // The legal modal's title uses the server's term names (a consent screen's own list first).
   const backendTerms = useContext(BackendContext)?.terms
-  const localReducedMotion = usePrefersReducedMotion()
-  const reducedMotion = localReducedMotion
+  const location = useLocation()
+  const surface = loginSurface(location.pathname, location.search)
+  const reducedMotion = usePrefersReducedMotion()
   const canRenderMate = !reducedMotion
   const [mate, setMate] = useState(() => createLoginMateSource().selectMate())
   // API 48 (public): 채린's server model and card image. Applied only when it changes something, so the stage keeps its
@@ -167,21 +194,19 @@ export default function LoginVariantLayout() {
   const [config, setConfig] = useState<DesktopShellWindowConfig | null>(null)
   const reactions = useMateReactions()
   const { apply, setAwake } = reactions
-  /** Mate caption (top left): her status dot is red while she dozes, green once awake; `immediate` skips the fade. */
-  const [caption, setCaption] = useState<{ awake: boolean; immediate: boolean }>({ awake: false, immediate: true })
+  /** Her phase and keyboard hint, from the stage: the box narrates them until she is awake. */
+  const [doze, setDoze] = useState<{ phase: DozePhase; keyboardHint: boolean }>({ phase: 'dozing', keyboardHint: false })
+  /** Awake once the stage says so (the greeting follows); `immediate` skips the status dot's fade. */
+  const [status, setStatus] = useState<{ awake: boolean; immediate: boolean }>({ awake: false, immediate: true })
   const handleAwakeChange = useCallback(
     (awake: boolean, immediate: boolean) => {
       setAwake(awake)
-      setCaption({ awake, immediate })
+      setStatus({ awake, immediate })
     },
     [setAwake],
   )
-  /** Where the stage draws her (stage px): the dialogue box centres on it (login-variants.css `--login-mate-*`). */
-  const [mateFrame, setMateFrame] = useState<{ cx: number; width: number } | null>(null)
   const handleGreet = useCallback((line: string) => apply('greet', { line, revertAfterMs: 4600 }), [apply])
   const handleTapBurst = useCallback(() => apply('tapBurst', { revertAfterMs: TAP_BURST.holdMs }), [apply])
-  const captionAwake = caption.awake
-  const captionImmediate = caption.immediate || reducedMotion
 
   const hasError = config?.hasErrorNotification ?? false
   useEffect(() => {
@@ -199,17 +224,42 @@ export default function LoginVariantLayout() {
     formRef.current?.scrollTo({ top: 0 })
   }, [config?.scrollResetKey])
 
+  // Status on her name tag: a calm lavender dot while she dozes or wakes (not red: that read as an error), green once
+  // she is awake; always with the words, so colour never carries it alone.
+  const statusLabel = status.awake ? '깨어 있음' : doze.phase === 'waking' ? '깨는 중' : '자는 중'
+  const speech = reactions.speech
+  const narration = status.awake
+    ? null
+    : dozeNarration(mate.name, doze.phase === 'waking' ? 'waking' : doze.keyboardHint ? 'keyboard' : 'pointer')
+
   return (
     <DesktopShellContext value={shell}>
       <div
         className="login-variant-root"
+        data-surface={surface}
         data-reduced-motion={reducedMotion || undefined}
         style={
-          mateFrame
-            ? ({ '--login-mate-cx': `${mateFrame.cx}px`, '--login-mate-w': `${mateFrame.width}px` } as CSSProperties)
-            : undefined
+          {
+            '--login-dock-bottom': `${LOGIN_DOCK.bottom}px`,
+            '--login-dock-height': `${LOGIN_DOCK.height}px`,
+          } as CSSProperties
         }
       >
+        {/* Top: the logo and the service in one line (left), the service introduction (right). First in the DOM, so her
+            button (the stage, next) comes right before the sign-in: Shift+Tab from the heading reaches her. */}
+        <header className="login-scene-top">
+          <div className="login-scene-brand">
+            <img src={DESKTOP_LOGIN_ASSETS.logo.lockupWhite} alt="CAPSULE" className="login-scene-logo" draggable={false} />
+            <p className="login-scene-tagline">{SERVICE_LINE}</p>
+          </div>
+          {/* 「서비스 소개」 (the landing page, a new tab), quiet, on every login screen (2026-11-29 user decision). */}
+          <a className="login-variant-service-link text-caption" href={LANDING_URL} target="_blank" rel="noopener noreferrer">
+            서비스 소개
+            <Icon name="arrow" size={12} className="-rotate-45" aria-hidden="true" />
+            <span className="sr-only"> (새 탭)</span>
+          </a>
+        </header>
+
         <div className="login-variant-bg">
           <img src={chaerinArtwork.callBackground.landscape} alt="" aria-hidden="true" className="login-variant-bg-media login-variant-room" draggable={false} />
           <DozeMateStage
@@ -221,72 +271,77 @@ export default function LoginVariantLayout() {
             onGreet={handleGreet}
             onTapBurst={handleTapBurst}
             onAwakeChange={handleAwakeChange}
-            onMateFrame={setMateFrame}
+            onDozeStatus={setDoze}
           />
           <div className="login-variant-scrim" />
         </div>
 
-        {/* Her name, status and the AI disclosure from the start. The dot is red while she dozes and green once she is
-            awake (status colours), steady: it does not pulse here (2026-12-01 user feedback: the blinking read as AI
-            slop). The state is also in words for screen readers, so colour never carries it alone. The stage announces
-            the change itself, so this is not a live region. */}
-        <div
-          className="login-variant-mate-caption"
-          data-awake={captionAwake ? 'true' : 'false'}
-          data-caption-immediate={captionImmediate ? 'true' : undefined}
-        >
-          <span className="login-variant-mate-name">
-            <span className="desktop-mate-dot login-variant-mate-dot" aria-hidden="true" />
-            {mate.name}
-            <span className="sr-only"> · {captionAwake ? '깨어 있음' : '자는 중'}</span>
-          </span>
-          <span className="login-variant-ai-badge">AI 캐릭터</span>
-        </div>
-        {/* Laid over the bottom of the stage (same geometry as the stage), never over the form panel. */}
-        <div className="login-dialogue-layer">
-          {reactions.speech && (
-            <MateDialogue
-              appearance="stage"
-              key={reactions.speech.id}
-              id={reactions.speech.id}
-              name={mate.name}
-              text={reactions.speech.text}
-              reducedMotion={reducedMotion}
-              onDone={reactions.endSpeech}
-            />
-          )}
-        </div>
-        {/* Screen readers get the whole line once here; the typed text in the box is aria-hidden. */}
-        <div className="sr-only" aria-live="polite" aria-atomic="true">
-          {reactions.speech ? `${mate.name}: ${reactions.speech.text}` : ''}
-        </div>
-
-        <main id="main-content" tabIndex={-1} className="login-variant-panel-wrap focus:outline-none">
-          <section
-            className="login-variant-panel"
-            aria-label={config?.windowTitle.replace(/^CAPSULE — /, '') ?? '로그인'}
-            onFocusCapture={reactions.onFocusIn}
-            onBlurCapture={reactions.onFocusOut}
+        {/* The dialogue box and the sign-in. On the first screen the box's frame spans both (login-variants.css); on a
+            form screen the sign-in leaves for the panel and the box keeps her line. */}
+        <div className="login-dock">
+          <StageDialogueBox
+            name={mate.name}
+            passive
+            className="login-dock-box"
+            data-calm="true"
+            data-narration={narration ? 'true' : undefined}
+            nameExtras={
+              <>
+                <span className="call-dialogue-sep" aria-hidden="true" />
+                <span
+                  className="login-dock-status"
+                  data-awake={status.awake ? 'true' : 'false'}
+                  data-immediate={status.immediate || reducedMotion ? 'true' : undefined}
+                >
+                  <i className="login-dock-status-dot" aria-hidden="true" />
+                  {statusLabel}
+                </span>
+                {/* Required disclosure (AI 기본법), next to her name from the first screen. */}
+                <span className="login-ai-badge">AI 캐릭터</span>
+              </>
+            }
           >
-            <div ref={formRef} className="login-variant-panel-scroll">
-              <div className="desktop-login-form-host">
-                <Suspense fallback={null}>
-                  <Outlet />
-                </Suspense>
-              </div>
-            </div>
-            {/* A long form (회원가입: terms and the button below the fields) says there is more (UX review 1-4). */}
-            <ScrollMoreHint target={formRef} />
-          </section>
-        </main>
+            {/* Screen readers get her line from the live region below and the wake-up from her own button. */}
+            {narration ? (
+              <span className="login-dock-narration" aria-hidden="true">
+                <svg className="login-dock-hand" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                  <path
+                    d="M9.5 11V4.75a1.75 1.75 0 0 1 3.5 0V10l4.1.85a2.4 2.4 0 0 1 1.85 2.73l-.62 4.02A3 3 0 0 1 15.36 20H11.1a3 3 0 0 1-2.36-1.15l-3.1-3.97a1.6 1.6 0 0 1 2.32-2.18L9.5 14z"
+                    fill="currentColor"
+                  />
+                </svg>
+                {narration}
+              </span>
+            ) : speech ? (
+              <TypedLine key={speech.id} text={speech.text} reducedMotion={reducedMotion} />
+            ) : null}
+          </StageDialogueBox>
 
-        {/* 「서비스 소개」 (the landing page, a new tab): outside the panel, the screen's bottom-right corner on every login
-            screen (2026-11-29 user decision; it was a line under the email links). Below the form when the page stacks. */}
-        <a className="login-variant-service-link text-caption" href={LANDING_URL} target="_blank" rel="noopener noreferrer">
-          서비스 소개
-          <Icon name="arrow" size={12} className="-rotate-45" aria-hidden="true" />
-          <span className="sr-only"> (새 탭)</span>
-        </a>
+          <main id="main-content" tabIndex={-1} className="login-auth focus:outline-none">
+            <section
+              className="login-variant-panel"
+              aria-label={config?.windowTitle.replace(/^CAPSULE — /, '') ?? '로그인'}
+              onFocusCapture={reactions.onFocusIn}
+              onBlurCapture={reactions.onFocusOut}
+            >
+              <div ref={formRef} className="login-variant-panel-scroll">
+                <div className="desktop-login-form-host">
+                  <Suspense fallback={null}>
+                    <Outlet />
+                  </Suspense>
+                </div>
+              </div>
+              {/* A long form (회원가입: terms and the button below the fields) says there is more (UX review 1-4). */}
+              {surface === 'panel' && <ScrollMoreHint target={formRef} />}
+            </section>
+          </main>
+        </div>
+
+        {/* Screen readers get the whole line once here; the typed text in the box is aria-hidden. The line stays in the
+            box until the next one, so each line gets its own node: the same words said again are announced again. */}
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {speech && <span key={speech.id}>{`${mate.name}: ${speech.text}`}</span>}
+        </div>
 
         <Dialog
           open={legal !== null}

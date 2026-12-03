@@ -13,16 +13,31 @@ import {
   type ScreenBox,
 } from '../../../mate-render/aliving-view.ts'
 
+/**
+ * The /login dialogue dock (wide screens): the call screen's dialogue box across the bottom of the scene, holding her
+ * line and the sign-in. The desk front is kept clear of it, so the laptop, the mug and the workbook stand above the box
+ * instead of under it. The layout reads these numbers too (LoginVariantLayout sets them as CSS variables), so the box
+ * and the framing never drift apart.
+ */
+export const LOGIN_DOCK = {
+  /** Gap under the box, px. */
+  bottom: 24,
+  /** The box's height without its name tag, px (its min-height; the sign-in column is laid out to fit). */
+  height: 190,
+  /** Desk top visible between the props' feet and the box's roof, px. */
+  clearance: 36,
+} as const
+
 export const DOZE_FRAMING = {
   /** Stage height left above the head (room for the small "zZ"). */
-  headMarginRatio: 0.08,
+  headMarginRatio: 0.05,
   /**
-   * Front of the desk below the laptop: the bottom of the stage where the dialogue box, the hint and 「다시 보기」 sit,
-   * so they lie on the desk instead of over the laptop. Share of the stage height, clamped in px.
+   * Front of the desk below the laptop, from the bottom of the stage: the dialogue dock (LOGIN_DOCK) and a strip of desk
+   * above it. Share of the stage height, clamped in px (both bounds are the dock's reserve: the dock does not scale).
    */
-  deskFrontRatio: 0.15,
-  deskFrontMin: 96,
-  deskFrontMax: 150,
+  deskFrontRatio: 0,
+  deskFrontMin: LOGIN_DOCK.bottom + LOGIN_DOCK.height + LOGIN_DOCK.clearance,
+  deskFrontMax: LOGIN_DOCK.bottom + LOGIN_DOCK.height + LOGIN_DOCK.clearance,
   /** Never zoom in so far that hair / shoulders are clipped on narrow stages. */
   minVisibleModelWidth: 640,
   /** Top edge of the laptop lid and of the desk, in model px. */
@@ -39,8 +54,8 @@ export interface DozeCamera {
 }
 
 /**
- * Half screen (container ≤ 959 px): the dialogue box sits below the stage, not on the desk, so the desk front only needs
- * a sliver and she gets the height back.
+ * Half screen (container ≤ 959 px): the dialogue box sits below the stage, not over the desk, so the desk front only
+ * needs a sliver and she gets the height back.
  */
 export const DOZE_COMPACT_FRAMING = {
   headMarginRatio: 0.06,
@@ -98,12 +113,7 @@ export interface DozeSceneLayout {
   hit: ScreenBox
   /** Where the big "z z Z" rise from (right of her head, over the hair). */
   zz: { x: number; y: number }
-  /** Top center of the "tap her" bubble: on her chest, below the chin and above the laptop, never over the face. */
-  call: { x: number; y: number }
-  /**
-   * Where she is actually drawn, horizontally: the still's box (the live model uses the same projection, so it lands on
-   * the same place). Speech bubbles centre on `cx` and keep within about `width`.
-   */
+  /** Where she is actually drawn, horizontally: the still's box (the live model uses the same projection). */
   mate: { cx: number; width: number }
   k: number
 }
@@ -119,7 +129,6 @@ export function computeDozeScene(cw: number, ch: number, camera: DozeCamera = co
   const hitTop = at(centerX - 230, 40)
   const hitBottom = at(centerX + 230, lidTopModelY)
   const zz = at(centerX + 150, 250)
-  const call = at(centerX, 452)
   const still = computeStillBox(DOZE_STILL_RENDER, cw, ch, view)
   return {
     still,
@@ -128,8 +137,6 @@ export function computeDozeScene(cw: number, ch: number, camera: DozeCamera = co
     deskTop,
     hit: { left: hitTop.x, top: hitTop.y, width: hitBottom.x - hitTop.x, height: hitBottom.y - hitTop.y },
     zz: { x: zz.x, y: zz.y },
-    // The hint bubble's tail points at her centre line.
-    call: { x: still.left + still.width / 2, y: call.y },
     mate: { cx: still.left + still.width / 2, width: still.width * 0.92 },
     k,
   }

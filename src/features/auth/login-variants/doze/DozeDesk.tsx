@@ -55,6 +55,10 @@ export function DozeDesk({
   const { k, lid, deskTop } = scene
   const u = (v: number) => v * k
 
+  // The desk runs past both stage edges (the SVG draws outside its box): on /login the stage slides left when the form
+  // panel opens (login-variants.css `--login-scene-shift`), and the desk must still reach the screen's right edge.
+  const deskLeft = -width * 0.5
+  const deskWidth = width * 2
   // Desk: back edge of the visible top (behind the laptop, against her body), front edge, lip thickness.
   const surfaceTop = deskTop - u(20)
   const frontEdge = deskTop + u(34)
@@ -130,10 +134,11 @@ export function DozeDesk({
             <stop offset="1" stopColor="#0f0e17" stopOpacity="0.98" />
           </linearGradient>
           {/* Front edge highlight: warm where the lamp light lands (left), cooler toward the right. */}
+          {/* Stops on the stage's own 0…1 inside the desk's −0.5…1.5 width. */}
           <linearGradient id={id('edge')} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#ffd9b8" stopOpacity="0.42" />
-            <stop offset="0.35" stopColor="#f3dccb" stopOpacity="0.22" />
-            <stop offset="1" stopColor="#d9d5f1" stopOpacity="0.1" />
+            <stop offset="0.25" stopColor="#ffd9b8" stopOpacity="0.42" />
+            <stop offset="0.425" stopColor="#f3dccb" stopOpacity="0.22" />
+            <stop offset="0.75" stopColor="#d9d5f1" stopOpacity="0.1" />
           </linearGradient>
           {/* Her body meets the desk: a soft contact shadow along the back edge. */}
           <linearGradient id={id('contact')} x1="0" y1="0" x2="0" y2="1">
@@ -154,7 +159,7 @@ export function DozeDesk({
             />
           </filter>
           <clipPath id={id('surface')}>
-            <rect x="0" y={surfaceTop} width={width} height={lipBottom - surfaceTop} />
+            <rect x={deskLeft} y={surfaceTop} width={deskWidth} height={lipBottom - surfaceTop} />
           </clipPath>
 
           <linearGradient id={id('hinge')} x1="0" y1="0" x2="0" y2="1">
@@ -189,18 +194,18 @@ export function DozeDesk({
         </defs>
 
         {/* ---------- Desk ---------- */}
-        <rect x="0" y={surfaceTop} width={width} height={frontEdge - surfaceTop} fill={url('top')} />
+        <rect x={deskLeft} y={surfaceTop} width={deskWidth} height={frontEdge - surfaceTop} fill={url('top')} />
         <g clipPath={url('surface')}>
-          <rect x="0" y={surfaceTop} width={width} height={lipBottom - surfaceTop} filter={url('grain')} opacity="0.22" />
+          <rect x={deskLeft} y={surfaceTop} width={deskWidth} height={lipBottom - surfaceTop} filter={url('grain')} opacity="0.22" />
         </g>
-        <rect x="0" y={surfaceTop} width={width} height={u(16)} fill={url('contact')} />
+        <rect x={deskLeft} y={surfaceTop} width={deskWidth} height={u(16)} fill={url('contact')} />
         <ellipse className="doze-desk-pool" cx={pool.x} cy={pool.y} rx={u(320)} ry={u(40)} fill={url('pool')} style={{ mixBlendMode: 'screen' }} />
         {/* The same lamp light on the front edge of the desk. */}
         <ellipse cx={pool.x} cy={frontEdge + u(4)} rx={u(260)} ry={u(10)} fill={url('pool')} style={{ mixBlendMode: 'screen' }} />
-        <rect x="0" y={frontEdge} width={width} height={lipBottom - frontEdge} fill={url('lip')} />
-        <rect x="0" y={lipBottom} width={width} height={Math.max(0, height - lipBottom)} fill={url('under')} />
-        <rect x="0" y={frontEdge - 0.5} width={width} height="1.5" fill={url('edge')} />
-        <rect x="0" y={lipBottom - 1} width={width} height="1" fill="#000" opacity="0.5" />
+        <rect x={deskLeft} y={frontEdge} width={deskWidth} height={lipBottom - frontEdge} fill={url('lip')} />
+        <rect x={deskLeft} y={lipBottom} width={deskWidth} height={Math.max(0, height - lipBottom)} fill={url('under')} />
+        <rect x={deskLeft} y={frontEdge - 0.5} width={deskWidth} height="1.5" fill={url('edge')} />
+        <rect x={deskLeft} y={lipBottom - 1} width={deskWidth} height="1" fill="#000" opacity="0.5" />
 
         {/* ---------- Workbook and pencil (in the lamp light) ---------- */}
         <ellipse cx={book.x} cy={book.bottom + u(2)} rx={book.wBottom * 0.55} ry={u(5)} fill="#000" opacity="0.45" filter={url('soft')} />
