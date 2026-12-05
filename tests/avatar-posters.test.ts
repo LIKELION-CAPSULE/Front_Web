@@ -43,11 +43,22 @@ test('a poster is used only for the same model with the same framing', () => {
   assert.equal(findAvatarPoster(undefined, sample), null)
 })
 
-test('the committed posters: production haru and hiyori only (1x and 2x, 4:5, transparent); none for the local samples', () => {
+test('the production Chitose poster matches its model and framing, and rejects changes', () => {
+  const model = { modelJsonUrl: `${PRODUCTION}chitose/v1/chitose.model3.json`, scale: 1, offsetX: 0, offsetY: 0 }
+  assert.equal(findAvatarPoster(model, manifest)?.key, 'chitose')
+  assert.equal(findAvatarPoster({ modelJsonUrl: model.modelJsonUrl }, manifest)?.key, 'chitose')
+  assert.equal(findAvatarPoster({ ...model, scale: 1.1 }, manifest), null)
+  assert.equal(findAvatarPoster({ ...model, offsetX: 10 }, manifest), null)
+  assert.equal(findAvatarPoster({ ...model, offsetY: 10 }, manifest), null)
+  assert.equal(findAvatarPoster({ ...model, modelJsonUrl: `${PRODUCTION}chitose/v2/chitose.model3.json` }, manifest), null)
+})
+
+test('the committed posters: production haru, hiyori and chitose only (1x and 2x, 4:5, transparent); none for the local samples', () => {
   assert.deepEqual(manifest.size, [1280, 1600])
   assert.deepEqual(manifest.avatars.map(entry => [entry.avatarId, entry.key, entry.model, entry.scale, entry.offsetX, entry.offsetY]), [
     [1, 'haru', 'haru/v1/Haru.model3.json', 1, 0, 0],
     [2, 'hiyori', 'hiyori/v1/hiyori_pro_t11.model3.json', 1, 0, 0],
+    [4, 'chitose', 'chitose/v1/chitose.model3.json', 1, 0, 0],
   ])
   for (const entry of manifest.avatars) {
     assert.equal(findAvatarPoster({ modelJsonUrl: `${PRODUCTION}${entry.model}`, scale: 1, offsetX: 0, offsetY: 0, format: 'CUBISM' }, manifest)?.key, entry.key)
@@ -55,7 +66,7 @@ test('the committed posters: production haru and hiyori only (1x and 2x, 4:5, tr
     assert.deepEqual(webpSize(new URL(`${entry.key}.webp`, postersDir)), [manifest.size[0] / 2, manifest.size[1] / 2])
   }
   const files = readdirSync(postersDir).filter(name => name.endsWith('.webp')).sort()
-  assert.deepEqual(files, ['haru.webp', 'haru@2x.webp', 'hiyori.webp', 'hiyori@2x.webp'], 'no other picture (local samples) in the repository')
+  assert.deepEqual(files, ['chitose.webp', 'chitose@2x.webp', 'haru.webp', 'haru@2x.webp', 'hiyori.webp', 'hiyori@2x.webp'], 'no other picture (local samples) in the repository')
   for (const item of localAvatarItems()) assert.equal(findAvatarPoster(item.model, manifest), null, `${item.name}: a local sample, not the production model`)
 })
 

@@ -19,6 +19,14 @@
       "scale": 1,
       "offsetX": 0,
       "offsetY": 0
+    },
+    {
+      "key": "chitose",
+      "avatarId": 4,
+      "model": "chitose/v1/chitose.model3.json",
+      "scale": 1,
+      "offsetX": 0,
+      "offsetY": 0
     }
   ]
 }

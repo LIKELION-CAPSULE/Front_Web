@@ -24,12 +24,13 @@ import { fileURLToPath } from 'node:url'
 
 const BUCKET = 'https://belbmclzeenlntgpekww.supabase.co/storage/v1/object/public/live2d-model/'
 /**
- * Production GET /api/avatars (2026-12-01): id, model path in the bucket and framing. Only Live2D 「original
+ * Production GET /api/avatars (2026-12-05): id, model path in the bucket and framing. Only Live2D 「original
  * characters」 may be drawn here (id 3, a collaboration character, was taken off the list on 2026-12-01).
  */
 const PRODUCTION_AVATARS = [
   { key: 'haru', avatarId: 1, model: 'haru/v1/Haru.model3.json', scale: 1, offsetX: 0, offsetY: 0 },
   { key: 'hiyori', avatarId: 2, model: 'hiyori/v1/hiyori_pro_t11.model3.json', scale: 1, offsetX: 0, offsetY: 0 },
+  { key: 'chitose', avatarId: 4, model: 'chitose/v1/chitose.model3.json', scale: 1, offsetX: 0, offsetY: 0 },
 ]
 /** Poster stage size in CSS px (4:5, about the largest onboarding stage); captured at 2x. */
 const STAGE = [640, 800]
